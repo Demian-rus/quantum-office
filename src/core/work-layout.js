@@ -469,7 +469,7 @@ async function qwPreparePrintDocument(){
    if(custom){
     const gap=figure.dataset.publishGap+'mm';
     const alignment=figure.dataset.publishAlign;
-    figure.style.setProperty('margin',position==='below'?gap+' '+(alignment==='right'?'0':'auto')+' 0 '+(alignment==='left'?'0':'auto'):'0 0 0 '+gap,'important');
+    figure.style.setProperty('margin',position==='below'?gap+' '+(alignment==='right'?'0':'auto')+' 0 '+(alignment==='left'?'0':'auto'):position==='left'?'0 '+gap+' 0 0':'0 0 0 '+gap,'important');
     figure.style.justifySelf=position==='below'?({left:'start',right:'end',center:'center'}[alignment]):'end';
    }
    if(custom&&graph&&svg)for(const item of svg.querySelectorAll('[stroke-width]:not(text)')){
@@ -492,6 +492,7 @@ async function qwPreparePrintDocument(){
   // A wide indivisible expression gets the whole text width, without modifying QWORK.
   if(figure&&!flow.classList.contains('qw-figure-below')&&[...text.querySelectorAll('math')].some(m=>mathInkWidth(m)>(format==='booklet'?flow.getBoundingClientRect().width-figure.getBoundingClientRect().width-3*MM:modern?contentWidth-7*MM-figure.getBoundingClientRect().width-3*MM:text.getBoundingClientRect().width))){
    flow.classList.remove('qw-figure-right','qw-figure-left');flow.classList.add('qw-figure-below');section.dataset.layoutReason='wide-formula';
+   figure.dataset.printPosition='below';
    if(modern)flow.append(figure);
   }
   // Reuse figure's lower level only when the rendered text plus answer

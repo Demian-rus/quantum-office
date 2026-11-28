@@ -130,6 +130,11 @@ function qwPublishObjects(task){
  }
  return objects;
 }
+const QW_FIGURE_POSITIONS={auto:'Автоматически',left:'Слева',right:'Справа',below:'Под условием'};
+function qwPlacementNote(task,actual){
+ const requested=qwFigurePosition(task);
+ return actual&&requested!==actual?'Задано: '+QW_FIGURE_POSITIONS[requested]+'. В макете: '+QW_FIGURE_POSITIONS[actual]+'.':'';
+}
 function qwPublishInspector(){
  return '<section class="qw-publish-inspector" data-qw-publish><h3>Объекты задания</h3><label data-publish-task-label>Задание<select data-publish-task></select></label>'+
   '<label>Объект<select data-publish-object></select></label><div class="qw-design-fields" data-publish-fields></div><p data-publish-message role="status" hidden></p></section>';
@@ -151,7 +156,7 @@ function qwBindPublishInspector(host,getTasks,onApply,selectedTask=()=>null){
   const align=[['left','Слева'],['center','По центру'],['right','Справа']];
   fields.innerHTML=(figure?
    number('width','Ширина, %',settings.width,15,100)+number('maxMm','Максимум, мм',settings.maxMm,20,190)+
-   choice('position','Размещение',settings.position,[['auto','Автоматически'],['right','Справа'],['below','Под условием']])+
+   choice('position','Размещение',qwFigurePosition(task),Object.entries(QW_FIGURE_POSITIONS))+
    choice('align','Выравнивание рисунка под условием',settings.align,align)+number('gapMm','Внешний отступ, мм',settings.gapMm,0,8,.5):
    number('width','Ширина, % (0 — по содержимому)',settings.width,0,100)+
    field('columns','Доли столбцов через пробел','<input DATA type="text" inputmode="numeric" maxlength="48" value="'+settings.columns.join(' ')+'" placeholder="Автоматически">')+
@@ -170,9 +175,15 @@ function qwBindPublishInspector(host,getTasks,onApply,selectedTask=()=>null){
   taskPicker.innerHTML=qwOptions(tasks.map((task,index)=>[task.id,'№ '+(index+1)+(task.title?' · '+task.title:'')]),previous);
   host.querySelector('[data-publish-task-label]').hidden=tasks.length<=1;chooseObjects();
  }
- function apply(reset=false){
+ function apply(reset=false,changedField=''){
   const task=selected(),object=current();if(!task||!object)return;
   try{
+   // Position alone must not opt a legacy illustration into a different sizing model.
+   if(changedField==='position'){
+    const position=fields.querySelector('[data-style-field=position]').value;
+    if(position!==qwFigurePosition(task))onApply(task,task.publishing||{},position);
+    return;
+   }
    let style=null;
    if(!reset){
     const values={};
@@ -194,17 +205,21 @@ function qwBindPublishInspector(host,getTasks,onApply,selectedTask=()=>null){
     table[object.index]=style;
    }
    const normalized=qwPublishSettings(publishing);
-   if(JSON.stringify(normalized)!==JSON.stringify(task.publishing||{}))onApply(task,normalized);
+   if(JSON.stringify(normalized)!==JSON.stringify(task.publishing||{}))onApply(task,normalized,object.kind==='figure'&&reset?'auto':undefined);
    warning('');if(reset)showFields();
   }catch(error){warning(error.message);}
  }
  taskPicker.onchange=chooseObjects;objectPicker.onchange=showFields;
- fields.addEventListener('input',e=>{if(e.target.type==='number'||e.target.tagName==='SELECT')apply();});
- fields.addEventListener('change',()=>apply());
+ fields.addEventListener('input',e=>{if(e.target.type==='number'||e.target.tagName==='SELECT')apply(false,e.target.dataset.styleField);});
+ fields.addEventListener('change',e=>apply(false,e.target.dataset.styleField));
  fields.addEventListener('click',e=>{if(e.target.closest('[data-publish-reset]'))apply(true);});
  sync();return sync;
 }
-function qwUsePublishing(task,publishing){
+function qwUsePublishing(task,publishing,position){
+ if(position!==undefined){
+  task.position=position;
+  if(publishing.figure)publishing={...publishing,figure:{...publishing.figure,position}};
+ }
  if(Object.keys(publishing).length)task.publishing=publishing;else delete task.publishing;
 }
 const QW_ZOOM_STEPS=[50,75,100,125,150,175,200];
@@ -344,8 +359,8 @@ function qwStudyTask(q,index,preferences,bankNumber,showWritingSpace,exam=false)
  tables.forEach(table=>table.remove());
  const figure=qwStudyFigureHTML(q);
  const settings=q.publishing?.figure;
- const position=settings?.position||(preferences?.figurePosition&&preferences.figurePosition!=='auto'?preferences.figurePosition:q.position);
- const placement=!figure?'none':position==='below'||position==='left'||tables.length||position==='auto'&&(settings?settings.width>46:q.figureWidth>300)?'below':'right';
+ const position=qwFigurePosition(q,preferences);
+ const placement=!figure?'none':position==='below'||tables.length||position==='auto'&&(settings?settings.width>46:q.figureWidth>300)?'below':position==='left'?'left':'right';
  const permanent=bankNumber===null||bankNumber===undefined?(q.source?.kind==='external-bank'||exam&&q.source?.kind!=='bank'?0:q.source?.number):qwBankNumber(bankNumber);
  const answer=q.answerVisible?'<div class="qw-study-answer">Ответ: '+(exam?'<span class="qw-study-line"></span>':q.answerStyle==='boxes'?
   '<span class="qw-study-boxes">'+Array.from({length:q.boxes},()=>'<i></i>').join('')+'</span>':
@@ -366,8 +381,8 @@ function qwTaskPreview(q,index=0,layout=qwDoc.layout,printing=false,preferences=
  const richText=rich||qwHasRichSyntax(q.prompt||'');
  const format=richText?qwRichMarkdownHTML:qwContentHTML;
  const text='<div class="qw-task-text'+(richText?' qw-rich qw-print-rich':'')+'">'+(q.prompt?qwPublishedFieldHTML(q,'prompt',format):format('Условие не заполнено'))+(q.type==='choice'?'<ol class="qw-choice-list">'+q.choices.map(c=>'<li>'+qwPrintFieldHTML(c)+'</li>').join('')+'</ol>':'')+'</div>';
- const position=q.publishing?.figure?.position||(preferences?.figurePosition&&preferences.figurePosition!=='auto'?preferences.figurePosition:q.position);
- const flow='<div class="qw-task-flow qw-figure-'+(standardized&&position==='left'?'below':position)+'">'+text+figure+'</div>';
+ const position=qwFigurePosition(q,preferences);
+ const flow='<div class="qw-task-flow qw-figure-'+position+'">'+text+figure+'</div>';
  const heading=standardized?qwTaskHeading(index,permanent,exam):'';
  if(layout==='booklet'||exam)return '<article class="qw-paper-task qw-compact-entry qw-booklet-entry qw-standard-task'+(exam?' qw-exam-publication':'')+'">'+heading+flow+
   (q.answerVisible?'<div class="qw-booklet-answer">Ответ: <span></span></div>':'')+'</article>';
@@ -380,6 +395,7 @@ function qwTaskPreview(q,index=0,layout=qwDoc.layout,printing=false,preferences=
 }
 function qwRender(){
  const host=document.getElementById('qo-work-root');if(!host)return;
+ const shellTitle=document.getElementById('qw-shell-title');if(shellTitle)shellTitle.textContent=qwDoc.title;
  if(!qwDoc.tasks.some(q=>q.id===qwSelected))qwSelected=qwDoc.tasks[0]?.id||'';
  qwFooter(qwActive());
  const q=qwCurrent(),navScroll=host.querySelector('.qw-left')?.scrollTop||0;
@@ -572,7 +588,7 @@ async function qwPreview(output='tasks'){
   label('Ориентация A4','<select data-print-setting="orientation">'+opt([['portrait','Книжная (вертикальная)'],['landscape','Альбомная (горизонтальная)']],prefs.orientation??'portrait')+'</select>')+
 
   label('Цвет текста','<input type="color" data-print-setting="bodyColor" value="'+(prefs.bodyColor??'#000000')+'">')+
-  label('Рисунки','<select data-print-setting="figurePosition">'+opt([['auto','Автоматически'],['right','Справа'],['below','Под условием']],prefs.figurePosition)+'</select>')+
+  label('Рисунки без индивидуального оформления','<select data-print-setting="figurePosition">'+opt(Object.entries(QW_FIGURE_POSITIONS),prefs.figurePosition)+'</select>')+
   selected('showMeta',prefs.showMeta??qwDoc.layout!=='booklet')+
   selected('showVariant',prefs.showVariant!==false)+selected('showPageNumbers',prefs.showPageNumbers!==false)+
   selected('topicHeadings',prefs.topicHeadings)+(!key?selected('examPartHeadings',prefs.examPartHeadings===true)+selected('examTopicHeadings',prefs.examTopicHeadings===true):'')+
@@ -665,7 +681,7 @@ async function qwPreview(output='tasks'){
   const figure=preview.contentDocument?.querySelector('.qw-print-section[data-task="'+number+'"] figure');
   const width=figure?.getBoundingClientRect().width;
   const task=qwDoc.tasks[number-1],mm=width*25.4/96,requested=task?.figureWidth*25.4/96;
-  output.textContent=width>0?'На странице: '+mm.toFixed(1)+' мм'+(task?.figureWidthMode==='manual'&&Math.abs(mm-requested)>.15?' (ограничение макета или читаемости)':''):'';
+  output.textContent=width>0?'На странице: '+mm.toFixed(1)+' мм'+(task?.figureWidthMode==='manual'&&Math.abs(mm-requested)>.15? ' (ограничение макета или читаемости)':'')+' '+qwPlacementNote(task,figure.dataset.printPosition):'';
  }
  if(taskControl){
   const selectedFigure=()=>qwDoc.tasks.find(q=>q.id===taskControl.value);
@@ -676,9 +692,10 @@ async function qwPreview(output='tasks'){
   widthControl.addEventListener('change',()=>{const raw=widthControl.value;changeFigure('manual',raw.trim()===''?NaN:Number(raw)*96/25.4);});
   resetControl.addEventListener('click',()=>changeFigure('auto'));
  }
- const syncPublishing=qwBindPublishInspector(d.querySelector('[data-qw-publish]'),()=>qwDoc.tasks,(task,publishing)=>{
-  qwRemember();qwUsePublishing(task,publishing);qwPersist();qwRender();
-  clearTimeout(typingTimer);typingTimer=setTimeout(refresh,140);
+ const syncPublishing=qwBindPublishInspector(d.querySelector('[data-qw-publish]'),()=>qwDoc.tasks,(task,publishing,position)=>{
+  qwRemember();qwUsePublishing(task,publishing,position);qwPersist();qwRender();
+  clearTimeout(typingTimer);
+  if(position!==undefined)refresh();else typingTimer=setTimeout(refresh,140);
  },()=>qwSelected);
  function keyOptionsChanged(){
   const detailed=d.querySelector('[data-key-option="includeComments"]')?.checked;
@@ -990,7 +1007,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   ['grade','topic','subtopic'].map((k,i)=>'<label>'+['Класс','Тема','Подтема'][i]+
    '<input data-bank-task-field="'+k+'" maxlength="'+(k==='grade'?24:120)+'" value="'+qwEsc(task[k]||'')+'"></label>').join('')+
   '<label>Экзамен<select data-bank-task-field="exam">'+qwOptions([['general','Практика'],['oge','ОГЭ'],['ege','ЕГЭ']],task.exam)+'</select></label>'+
-  qwSelect('position','Расположение рисунка',[['auto','Автоматически'],['right','Справа'],['below','Под условием'],...(task.position==='left'?[['left','Слева']]:[])],task.position)+
+  qwSelect('position','Расположение рисунка',Object.entries(QW_FIGURE_POSITIONS),qwFigurePosition(task))+
   qwSelect('answerStyle','Формат ответа',[['line','Строка'],['box','Рамка'],['boxes','Ячейки']],task.answerStyle)+
   (task.answerStyle==='boxes'?qwField('boxes','Количество ячеек',task.boxes,'number','min="1" max="30"'):'')+
   qwCheck('solutionVisible','Место для решения',task.solutionVisible)+(task.solutionVisible?qwField('solutionHeight','Высота, пт',task.solutionHeight,'number','min="24" max="500"')+
@@ -1007,14 +1024,14 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   field('grade','Класс',24)+
   opts('exam',[['general','Практика'],['oge','ОГЭ'],['ege','ЕГЭ']])+
   field('year','Год происхождения',4)+
-  '<section class="qw-exam-years-editor"><strong>Актуальность для экзамена</strong><div data-exam-year-chips></div>'+
+  '<section class="qw-exam-years-editor"><strong>Актуальность для экзамена</strong><div class="qw-year-tags" data-exam-year-chips></div>'+
   '<div class="qw-year-entry"><input data-exam-year-input type="number" min="1900" max="2099" step="1" aria-label="Год актуальности" placeholder="Год"><button type="button" data-exam-year-add>Добавить</button></div>'+
   '<div class="qw-year-entry">'+[new Date().getFullYear()-1,new Date().getFullYear(),new Date().getFullYear()+1].filter(y=>y>=1900&&y<=2099).map(y=>'<button type="button" data-exam-year-quick="'+y+'">'+y+'</button>').join('')+'<button type="button" data-exam-year-clear>Очистить</button></div></section>'+
   opts('part',[['','Без части'],['1','Часть 1'],['2','Часть 2']])+
   field('slot','Номер задания',2)+
   opts('difficulty',[['','Без уровня'],['basic','Базовый'],['advanced','Повышенный'],['high','Высокий']])+
-  field('topic','Тема')+field('subtopic','Подтема')+
-  opts('origin',[['original','Авторская'],['adapted','Авторский аналог'],['generated','С помощью ИИ']]))+
+  opts('origin',[['original','Авторская'],['adapted','Авторский аналог'],['generated','С помощью ИИ']])+
+  field('topic','Тема')+field('subtopic','Подтема'))+
  '</div>';
  const inspector=qwPublishInspector();
  const publishing='<section class="qw-bank-publishing" data-bank-publishing hidden>'+(work?'':inspector)+
@@ -1026,6 +1043,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    '<button type="button" data-bank-preview-toggle="prompt" data-bank-publish-toggle aria-pressed="false">'+qoWorkIcon('eye')+'<span>'+(work?'Лист задания':'Предпросмотр')+'</span></button>'+
    '<button type="button" data-bank-source aria-pressed="false">Исходный текст</button>'+
    qwPublishZoomControls()+'</div>'+
+   '<div data-placement-note class="qw-placement-note" role="status" hidden></div>'+
    '<div class="qw-bank-edit-layout">'+
    '<section class="qw-bank-edit-main"><div class="qw-bank-edit-commandbar">'+textTools+visualTools+qwEditorTextTools()+'</div>'+equationBox+
    '<div class="qw-edit-scroll">'+fields+'</div>'+publishing+qwEditorContextTools()+'</section>'+
@@ -1066,7 +1084,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const revision=++publishRevision,notice=publishingPane.querySelector('[data-bank-publish-error]');
   delete publishFrame.dataset.ready;
   transaction.view.orientation=orientation.value;
-  const exam=examContext(),options={orientation:orientation.value,showTitle:false,showVariant:false,showMeta:false,...(exam?{profile:'exam',monochrome:true}:{})};
+  const exam=examContext(),options={figurePosition:work?qwDoc.printSettings?.figurePosition:'auto',orientation:orientation.value,showTitle:false,showVariant:false,showMeta:false,...(exam?{profile:'exam',monochrome:true}:{})};
   const q={...task,...(!work&&permanentNumber()?{source:{kind:'bank',id:draft.id,number:permanentNumber()}}:{})};
   const setError=text=>{notice.hidden=!text;notice.textContent=text;};
   setError('');
@@ -1088,10 +1106,18 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   }catch(error){publishFrame.srcdoc='';setError(error.message);}
  }
  orientation.onchange=refreshPublishing;
- const syncPublishing=qwBindPublishInspector(d.querySelector('[data-qw-publish]'),()=>[task],(edited,settings)=>{
-  qwUsePublishing(edited,settings);saveWorking();
+ const syncPublishing=qwBindPublishInspector(d.querySelector('[data-qw-publish]'),()=>[task],(edited,settings,position)=>{
+  qwUsePublishing(edited,settings,position);saveWorking();
+  const control=d.querySelector('[data-qw-field=position]');
+  if(control)control.value=qwFigurePosition(task);
+  const graphic=d.querySelector('[data-bank-live-figure]');
+  if(!graphic.hidden){
+   updateFigurePlacement(live('prompt'));graphic.innerHTML=qwStudyFigureHTML(task);qwRefreshLiveGraphText(graphic);
+   updatePlacementNote();
+  }
   for(const surface of d.querySelectorAll('[data-bank-live]'))delete surface.qwRenderedSource;
-  clearTimeout(publishTimer);publishTimer=setTimeout(refreshPublishing,110);
+  clearTimeout(publishTimer);
+  if(position!==undefined)refreshPublishing();else publishTimer=setTimeout(refreshPublishing,110);
  });
  function mountLive(surface,input){
   qwLiveMount(surface,input.value);
@@ -1293,6 +1319,9 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   heading.innerHTML=heading.hidden?'':qwExamNumberHTML(taskIndex(),permanentNumber());
  }
  function collect(){
+  for(const control of d.querySelectorAll('.qw-bank-edit-dialog .qw-bank-edit-categories select,[data-bank-edit-field=topic],[data-bank-edit-field=subtopic]')){
+   control.title=control.selectedOptions?.[0]?.textContent??control.value;
+  }
   const examControl=d.querySelector('[data-bank-edit-field="exam"]');
   if(examControl&&examControl.value!==draft.exam&&bankExamYears(draft.examYears).length){
    if(confirm('Сменить экзамен и сбросить подтверждённые годы актуальности?')){
@@ -1335,7 +1364,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const current=qwCurrent();
   if(!current||current.id!==work.id)return;
   let next={...task};
-  for(const key of ['part','points','position','answerStyle','boxes','solutionVisible','solutionHeight','solutionStyle','pageBreak'])next[key]=current[key];
+  for(const key of ['part','points','answerStyle','boxes','solutionVisible','solutionHeight','solutionStyle','pageBreak'])next[key]=current[key];
   try{next=qwValidate({...qwProject(),tasks:[next]}).tasks[0];transaction.workInvalid=false;showError('');}
   catch(error){transaction.workInvalid=true;showError(error.message);return;}
   if(JSON.stringify(current)===JSON.stringify(next))return;
@@ -1363,7 +1392,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   renderEditor();
  }
  function updateFigurePlacement(surface){
-  const picture=task.publishing?.figure,requested=picture?.position||task.position,position=examContext()&&requested==='left'?'below':requested;
+  const picture=task.publishing?.figure,position=qwFigurePosition(task,work?qwDoc.printSettings:null);
   const wide=position==='below'||position==='auto'&&(picture?picture.width>46:task.figureWidth>300);
   const figure=d.querySelector('[data-bank-live-figure]');
   figure.toggleAttribute('data-wide',wide||!!surface.querySelector('table'));
@@ -1371,6 +1400,20 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   figure.dataset.position=position;
   figure.style.setProperty('--qw-editor-figure-gap',(picture?.gapMm??2)+'mm');
   figure.parentElement.style.setProperty('--qw-editor-figure-width',picture?'min('+picture.width+'%,'+picture.maxMm+'mm)':Math.min(task.figureWidth,470)+'px');
+ }
+ function updatePlacementNote(){
+  const note=d.querySelector('[data-placement-note]');
+  let actual;
+  if(transaction.view.mode==='publish'&&publishFrame.dataset.ready){
+   actual=publishFrame.contentDocument.querySelector('.qw-print-page figure')?.dataset.printPosition;
+  }else if(transaction.view.mode==='visual'&&transaction.view.tab==='prompt'&&task.figure!=='none'){
+   const graphic=d.querySelector('[data-bank-live-figure]').getBoundingClientRect();
+   const text=live('prompt').getBoundingClientRect();
+   actual=graphic.right<=text.left+1?'left':graphic.left>=text.right-1?'right':'below';
+  }
+  const message=qwPlacementNote(task,actual);
+  if(note.textContent!==message)note.textContent=message;
+  note.hidden=!message;
  }
  function renderEditor(){
   const {tab,mode}=transaction.view,show=mode==='preview',publish=mode==='publish';
@@ -1556,6 +1599,12 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   if(input.matches('[data-bank-edit-field],[data-bank-task-field],[data-bank-choices],[data-bank-tags]')){collect();preview();}
  });
  d.addEventListener('change',event=>{
+  if(event.target.matches('[data-qw-field=position]')){
+   event.stopPropagation();
+   transaction.recorded=false;
+   qwUsePublishing(task,task.publishing||{},event.target.value);
+   saveWorking();renderEditor();return;
+  }
   if(event.target.matches('[data-editor-scope]')){syncTextControls();return;}
   if(event.target.matches('[data-editor-style]')){
    if(event.target.value!=='')changeTextStyle(event.target.dataset.editorStyle,event.target.value,d.querySelector('[data-editor-scope]').value);
@@ -1677,7 +1726,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const width=Math.max(160,Math.min(820,scroll.clientWidth-32));
   scroll.style.setProperty('--qw-editor-width',width+'px');
   return {view:scroll,width:width+32,height:Math.max(360,editors.find(surface=>!surface.hidden)?.offsetHeight||0)+32};
- },scale=>{scroll.style.setProperty('--qw-edit-scale',scale);publishFrame.style.zoom=scale;});
+ },scale=>{scroll.style.setProperty('--qw-edit-scale',scale);publishFrame.style.zoom=scale;updatePlacementNote();});
  contextBar.addEventListener('pointerdown',event=>event.preventDefault());
  const caretEvents=new AbortController();
  document.addEventListener('selectionchange',updateEducationSelection,{signal:caretEvents.signal});

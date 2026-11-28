@@ -31,7 +31,7 @@ function qwExamNumberText(index,number){
 function qwPrintSettings(raw={}){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Некорректные параметры печати');
  const fontPt=raw.fontPt??10,figurePosition=raw.figurePosition??'auto',topicHeadings=raw.topicHeadings??true;
- if(!Number.isFinite(fontPt)||fontPt<9||fontPt>12||!['auto','right','below'].includes(figurePosition)||typeof topicHeadings!=='boolean')throw Error('Проверьте параметры печати');
+ if(!Number.isFinite(fontPt)||fontPt<9||fontPt>12||!['auto','left','right','below'].includes(figurePosition)||typeof topicHeadings!=='boolean')throw Error('Проверьте параметры печати');
  const options={fontPt,figurePosition,topicHeadings};
  if(raw.profile!==undefined){
   if(!Object.hasOwn(QW_PUBLISH_PROFILES,raw.profile))throw Error('Неизвестный профиль документа');
@@ -67,6 +67,12 @@ function qwSetFigureWidth(task,mode,width=task.figureWidth){
  if(mode!=='manual'||width===null||width===undefined||String(width).trim()===''||!Number.isFinite(Number(width))||Number(width)<=0)return false;
  task.figureWidth=qwNum(width,120,470,220);task.figureWidthMode='manual';return true;
 }
+// Preserve the publication setting of existing files, including conflicting legacy mirrors.
+function qwFigurePosition(task,preferences){
+ if(task.publishing?.figure)return task.publishing.figure.position;
+ if(preferences?.figurePosition&&preferences.figurePosition!=='auto')return preferences.figurePosition;
+ return task.position;
+}
 const QW_FIGURE_PUBLISH={width:40,maxMm:95,position:'auto',align:'center',gapMm:2};
 const QW_TABLE_PUBLISH={width:0,columns:[],align:'left',fontPt:9,padMm:1,borderPt:.5,header:'shade'};
 function qwPublishStyle(raw,kind){
@@ -79,7 +85,7 @@ function qwPublishStyle(raw,kind){
   if(!Number.isFinite(raw[key])||raw[key]<min||raw[key]>max)throw Error('Некорректный размер оформления');
   normalized[key]=raw[key];
  }
- const choices={align:['left','center','right'],...(kind==='figure'?{position:['auto','right','below']}:{header:['plain','bold','shade']})};
+ const choices={align:['left','center','right'],...(kind==='figure'?{position:['auto','left','right','below']}:{header:['plain','bold','shade']})};
  for(const [key,options] of Object.entries(choices))if(raw[key]!==undefined){
   if(!options.includes(raw[key]))throw Error('Некорректное выравнивание или стиль');
   normalized[key]=raw[key];
@@ -468,4 +474,4 @@ function qwReorder(d,id,gap,part){const i=d.tasks.findIndex(q=>q.id===id);if(i<0
 function qwMove(d,id,delta){const i=d.tasks.findIndex(q=>q.id===id),j=i+delta;if(i<0||j<0||j>=d.tasks.length)return false;return qwReorder(d,id,delta>0?j+1:j,d.tasks[j].part);}
 function qwDuplicate(d,id){if(d.tasks.length>=QW_LIMITS.tasks)return null;const i=d.tasks.findIndex(q=>q.id===id);if(i<0)return null;const q=structuredClone(d.tasks[i]);q.id=qwId();d.tasks.splice(i+1,0,q);return q;}
 function qwFromDiagnostic(q){const t=qwTask(q.type==='practice'?'extended':q.type==='numeric'?'short':'short');t.prompt=qwText(q.prompt);t.answer=qwText(q.answer);t.criteria=qwText(q.criteria);t.points=qwNum(q.points,0,100,2);t.source={kind:'diagnostic',id:qwText(q.id,80)};return t;}
-export {qwExamPublication,qwExamVariant,qwExamNumberText,qwSetFigureWidth,qwPublishSettings,qwPublishStyle,qwLabelPosition,qwPrintSettings,QW_TYPES,QW_SUBJECTS,QW_LIMITS,qwProject,qwTask,qwQuickTask,qwValidate,qwValidateGraph,qwValidateDiagram,qwMove,qwReorder,qwResolveDiagram,qwDuplicate,qwFromDiagnostic,qwGraphGridStep,qwSnapGraphPoint,qwEvaluateCurve,qwGeometryVertices,qwRegularPolygonVertices,qwTriangleConstruction,qwSnapDiagramPoint,qwValidateStyle,qwValidateGraphElements,qwCoordinatePreset,QW_PLOT,qwPlotXY,QW_MECHANICS,QW_ELECTRICS,qwDiagramPorts,qwNearestDiagramPort};
+export {qwFigurePosition,qwExamPublication,qwExamVariant,qwExamNumberText,qwSetFigureWidth,qwPublishSettings,qwPublishStyle,qwLabelPosition,qwPrintSettings,QW_TYPES,QW_SUBJECTS,QW_LIMITS,qwProject,qwTask,qwQuickTask,qwValidate,qwValidateGraph,qwValidateDiagram,qwMove,qwReorder,qwResolveDiagram,qwDuplicate,qwFromDiagnostic,qwGraphGridStep,qwSnapGraphPoint,qwEvaluateCurve,qwGeometryVertices,qwRegularPolygonVertices,qwTriangleConstruction,qwSnapDiagramPoint,qwValidateStyle,qwValidateGraphElements,qwCoordinatePreset,QW_PLOT,qwPlotXY,QW_MECHANICS,QW_ELECTRICS,qwDiagramPorts,qwNearestDiagramPort};
