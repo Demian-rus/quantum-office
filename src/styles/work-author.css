@@ -1,0 +1,10 @@
+.qw-editor-text-tools :is(select,input:not([type=checkbox]),summary) {box-sizing:border-box;height:28px;min-height:28px}
+.qw-editor-text-tools [data-editor-style=size] {width:62px}
+.qw-editor-text-tools input[type=color][data-mixed=true] {opacity:.6;border-style:dashed}
+.qw-bank-edit-commandbar [aria-pressed=true],.qw-editor-context [aria-pressed=true] {background:var(--qo-accent-soft);border-color:var(--qo-accent-border)}
+.qw-editor-text-tools .qw-author-library>div {z-index:12;width:min(330px,82vw);grid-template-columns:minmax(0,1fr);gap:9px;padding:12px}
+.qw-author-library label {display:grid;grid-template-columns:82px minmax(0,1fr);white-space:normal}
+.qw-author-library :is(input,select) {width:100%;min-width:0;max-width:none}
+.qw-author-actions {display:flex;flex-wrap:wrap;gap:4px}
+.qw-author-library small:empty {display:none}
+.qw-editor-text-tools select[data-editor-style=font] {max-width:210px}

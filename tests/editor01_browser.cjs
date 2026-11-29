@@ -44,7 +44,7 @@ async function main(){
   await select('Свободные');
   await page.locator('[data-editor-style=font]').selectOption('serif');
   await select('Свободные');
-  await page.locator('[data-editor-style=size]').selectOption('18');
+  await page.locator('[data-editor-style=size]').fill('18');await page.locator('[data-editor-style=size]').press('Enter');
   await select('Свободные');
   await page.locator('[data-editor-style=color]').fill('#203c7b');
   await select('Свободные');
@@ -57,7 +57,7 @@ async function main(){
   await page.locator('[data-bank-format=undo]').click();
   assert.match(await source().inputValue(),/font=serif size=18 color=#203c7b highlight=#ffe396/);
   await select('возникают');
-  const paragraphMenu=page.locator('.qw-editor-popover').first();
+  const paragraphMenu=page.locator('.qw-editor-popover').filter({has:page.locator('[data-editor-style=line]')});
   await paragraphMenu.locator('summary').click();
   await page.locator('[data-editor-style=line]').selectOption('1.5');
   await page.locator('[data-editor-style=after]').fill('9');
@@ -133,7 +133,7 @@ async function main(){
   await page.locator('[data-bank-source]').click();
   const bankEdit=page.locator('.qw-bank-edit-dialog');
   await bankEdit.locator('.qw-callout').waitFor();
-  await bankEdit.locator('[data-editor-scope]').selectOption('document');
+  await bankEdit.locator('[data-editor-scope]').selectOption('task');
   await bankEdit.locator('[data-editor-style=font]').selectOption('serif');
   await shot('bank-formatted-editor');
   await command('bank-edit-save').click();

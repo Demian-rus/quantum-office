@@ -338,6 +338,7 @@ function qwStudySolution(q){
   '<section><h3>Критерии оценивания</h3>'+field('criteria','Критерии ещё не указаны.')+'</section></div></details>';
 }
 function qwConstructorStudyTask(q,index){
+ if(qwDoc.printSettings?.text)q={...q,publishing:{...q.publishing,text:{...qwDoc.printSettings.text,...q.publishing?.text}}};
  return qwTaskPreview(q,index)+([q.comment,q.answer,q.criteria].some(value=>value?.trim())?qwStudySolution(q):'');
 }
 function qwPrintBankLabel(number){
@@ -827,7 +828,7 @@ function qwBankSave(){
     year:get('year').trim(),part:get('part'),slot:get('slot').trim(),difficulty:get('difficulty')};
    if(metadata.year&&!/^(19|20)\d{2}$/.test(metadata.year))throw Error('Год должен быть четырёхзначным');
    if(metadata.slot&&!/^([1-9]|[1-3]\d|40)$/.test(metadata.slot))throw Error('Номер задания: 1–40');
-   const task=structuredClone(q);Object.assign(task,{grade:metadata.grade,exam:metadata.exam,
+   const task=structuredClone(q);if(qwDoc.printSettings?.text)task.publishing={...task.publishing,text:{...qwDoc.printSettings.text,...task.publishing?.text}};Object.assign(task,{grade:metadata.grade,exam:metadata.exam,
     topic:metadata.topic,subtopic:metadata.subtopic,origin:metadata.origin});
    await qwBankRepository.createTask(qwBankNormalize({id:qwId(),bankNumber:0,...metadata,task}));
    await qwBankSnapshotSmall();
@@ -914,19 +915,27 @@ function qwBankMarkup(source,start,end,kind,argument=''){
 function qwBankTextState(input){
  return {value:input.value,start:input.selectionStart,end:input.selectionEnd};
 }
-function qwEditorTextTools(){
- const fontChoices=Object.entries(QW_TEXT_FONTS).map(([id,[title]])=>[id,title]);
+const QW_AUTHOR_STYLES_KEY='quantum-office.author-styles.v1';
+function qwReadAuthorStyles(){
+ const raw=localStorage.getItem(QW_AUTHOR_STYLES_KEY);if(raw===null)return [];
+ const rows=JSON.parse(raw);if(!Array.isArray(rows))throw Error('Не удалось прочитать библиотеку стилей');
+ return rows.map(row=>{if(typeof row.name!=='string'||typeof row.id!=='string')throw Error('Повреждена запись стиля');return {...row,text:qwTextStyle(row.text)};});
+}
+function qwEditorTextTools(work){
+ const fontChoices=Object.entries(QW_TEXT_FONTS).map(qwFontChoice);
  const sizes=[8,9,10,11,12,14,16,18,20,24,28,32,36,48];
  const picker=(key,caption,options)=>'<label>'+caption+' <select data-editor-style="'+key+'"><option value="">—</option>'+qwOptions(options,'')+'</select></label>';
  const color=(key,caption,style='editor-style',value='#16202a')=>'<label title="'+caption+'"><span>'+caption+'</span><input type="color" aria-label="'+caption+'" data-'+style+'="'+key+'" value="'+value+'"></label>';
  return '<div class="qw-editor-text-tools" role="group" aria-label="Шрифт и абзац">'+
-  picker('font','Шрифт',fontChoices)+picker('size','Размер',sizes.map(n=>[n,n+' пт']))+
+  qwLibraryMarkup(work)+picker('font','Шрифт',fontChoices)+'<label>Размер <input data-editor-style="size" list="qw-author-sizes" aria-label="Размер в пунктах" inputmode="decimal" autocomplete="off"> пт</label><datalist id="qw-author-sizes">'+sizes.map(n=>'<option value="'+n+'"></option>').join('')+'</datalist>'+
   color('color','Текст')+color('highlight','Маркер','editor-style','#ffe396')+
-  '<label>Применить к <select data-editor-scope>'+qwOptions([['selection','Выделению'],['document','Всему документу']],'selection')+'</select></label>'+
+  '<label>Применить к <select data-editor-scope>'+qwOptions([['selection','Выделению'],['paragraph','Абзацу'],['task','Заданию'],...(work?[['document','Всему документу']]:[])],'selection')+'</select></label>'+
   '<details class="qw-editor-popover"><summary>Абзац</summary><div>'+
   picker('line','Интервал строки',[1,1.15,1.3,1.5,1.75,2,2.5,3].map(n=>[n,n]))+
-  ['before','after'].map((key,i)=>'<label>'+['До абзаца','После абзаца'][i]+' <input data-editor-style="'+key+'" type="number" min="0" max="48" step=".5" aria-label="'+['До абзаца, пт','После абзаца, пт'][i]+'"></label>').join('')+
+  picker('align','Выравнивание',[['left','По левому краю'],['center','По центру'],['right','По правому краю'],['justify','По ширине']])+
+  ['before','after','indent'].map((key,i)=>'<label>'+['До абзаца','После абзаца','Первая строка'][i]+' <input data-editor-style="'+key+'" type="number" min="0" max="48" step=".5" aria-label="'+['До абзаца, пт','После абзаца, пт','Первая строка, пт'][i]+'"></label>').join('')+
   '</div></details>'+
+  '<details class="qw-editor-popover"><summary>Заголовки</summary><div><label>Кегль, пт <input title="Размер заголовков задания или документа" data-editor-style="headingsize" type="number" min="6" max="64" step="0.5"></label>'+color('headingcolor','Цвет заголовков')+'</div></details>'+
   qwBankFormatSelect('callout','Блок',Object.entries(QW_CALLOUTS).map(([key,[title]])=>[key,title]))+
   '<details class="qw-editor-popover" data-editor-callout hidden><summary>Свойства блока</summary><div>'+
   '<label>Тип <select data-callout-setting="type">'+qwOptions(Object.entries(QW_CALLOUTS).map(([key,[title]])=>[key,title]),'info')+'</select></label>'+
@@ -1054,7 +1063,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    qwPublishZoomControls()+'</div>'+
    '<div data-placement-note class="qw-placement-note" role="status" hidden></div>'+
    '<div class="qw-bank-edit-layout">'+
-   '<section class="qw-bank-edit-main"><div class="qw-bank-edit-commandbar">'+textTools+visualTools+qwEditorTextTools()+'</div>'+equationBox+
+   '<section class="qw-bank-edit-main"><div class="qw-bank-edit-commandbar">'+textTools+visualTools+qwEditorTextTools(work)+'</div>'+equationBox+
    '<div class="qw-edit-scroll">'+fields+'</div>'+publishing+qwEditorContextTools()+'</section>'+
    '<aside class="qw-bank-edit-side" aria-label="'+(work?'Свойства задания':'Метаданные задания')+'">'+(work?qwButton('close-panels','Закрыть','class="qw-drawer-close"'):'')+category+
    (work?'<details class="qw-work-publishing"><summary>Рисунки и таблицы</summary>'+inspector+'</details>':'')+'</aside>'+
@@ -1096,7 +1105,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const revision=++publishRevision,notice=publishingPane.querySelector('[data-bank-publish-error]');
   delete publishFrame.dataset.ready;
   transaction.view.orientation=orientation.value;
-  const exam=examContext(),options={figurePosition:work?qwDoc.printSettings?.figurePosition:'auto',orientation:orientation.value,showTitle:false,showVariant:false,showMeta:false,...(exam?{profile:'exam',monochrome:true}:{})};
+  const exam=examContext(),options={...(work?qwDoc.printSettings:{}),figurePosition:work?qwDoc.printSettings?.figurePosition:'auto',orientation:orientation.value,showTitle:false,showVariant:false,showMeta:false,...(exam?{profile:'exam',monochrome:true}:{})};
   const q={...task,...(!work&&permanentNumber()?{source:{kind:'bank',id:draft.id,number:permanentNumber()}}:{})};
   const setError=text=>{notice.hidden=!text;notice.textContent=text;};
   setError('');
@@ -1138,50 +1147,76 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   for(const node of surface.children){const source=surface.qwSourceBlocks.get(node);if(source)source.html=node.outerHTML;}
   surface.qwRenderedSource=input.value;
  }
- function authorStyle(){return {...(work?qwDoc.printSettings?.text:null),...task.publishing?.text};}
+ function authorStyle(){const p=work?qwDoc.printSettings:null;return {...(p?.bodyFont?{font:p.bodyFont}:{}),...(p?.fontPt?{size:p.fontPt}:{}),...(p?.bodyColor?{color:p.bodyColor}:{}),...p?.text,...task.publishing?.text};}
  function styleSurface(surface){
   const style=authorStyle();
   qwLiveApplyStyle(surface,style,true);
  }
- function syncTextControls(){
-  const defaults=authorStyle();
-  const scope=d.querySelector('[data-editor-scope]').value;
+ function appearance(){
   const surface=live(transaction.view.tab),range=qwLiveRange(surface);
-  const node=range?.startContainer.nodeType===1?range.startContainer:range?.startContainer.parentElement;
-  const styled=node?.closest('[data-qw-text-style]'),local=styled&&styled!==surface?qwReadTextStyle(styled.dataset.qwTextStyle):null;
-  const selected=scope==='document'?defaults:{...defaults,...local};
+  if(range){surface.qwLastRange=range.cloneRange();rememberLive(surface);}
+  const scope=d.querySelector('[data-editor-scope]').value;
+  const target=scope==='selection'||scope==='paragraph'?(range||surface.qwLastRange):null;
+  const defaults=authorStyle();
+  let result;
+  if(work&&scope==='document'){
+   const probe=surface.cloneNode(false);probe.removeAttribute('id');probe.hidden=false;probe.style.visibility='hidden';probe.style.position='absolute';
+   const p=qwDoc.printSettings||{},docStyle={...(p.bodyFont?{font:p.bodyFont}:{}),...(p.fontPt?{size:p.fontPt}:{}),...(p.bodyColor?{color:p.bodyColor}:{}),...p.text};
+   qwLiveApplyStyle(probe,docStyle,true);surface.after(probe);
+   try{result={style:{...qwReadAppearance(probe,probe),...docStyle},mixed:new Set()};}finally{probe.remove();}
+   return result;
+  }
+  result=qwSelectionAppearance(surface,target&&surface.contains(target.commonAncestorContainer)?target:null);
+  if(scope==='task')Object.assign(result.style,defaults);
+  for(const key of ['headingsize','headingcolor'])if(defaults[key]!==undefined)result.style[key]=defaults[key];
+  return result;
+ }
+ function syncTextControls(){
+  const {style,mixed}=appearance();
   for(const control of d.querySelectorAll('[data-editor-style]')){
-   if(control===document.activeElement)continue;
-   const key=control.dataset.editorStyle,value=selected[key];
-   if(control.type==='color'){if(value)control.value=value;}else control.value=value??'';
+   const key=control.dataset.editorStyle,value=style[key];
+   if(control===document.activeElement&&control.tagName==='INPUT'&&control.type!=='color')continue;
+   control.title=mixed.has(key)?'Смешанное оформление':String(value??'');
+   if(control.type==='color'){
+    control.dataset.mixed=mixed.has(key)?'true':'false';control.value=value||(key==='highlight'?'#ffe396':'#000000');
+   }else{
+    if(control.tagName==='SELECT'&&value!==undefined&&![...control.options].some(o=>o.value===String(value)))control.add(new Option(String(value),value));
+    control.value=value??'';if(control.tagName==='INPUT')control.placeholder=mixed.has(key)?'—':'Авто';
+   }
+  }
+  for(const [cmd,key,test] of [['bold','weight',v=>v==='bold'],['italic','slant',v=>v==='italic'],['underline','decoration',v=>v?.includes('underline')],['strike','decoration',v=>v?.includes('line-through')]]){
+   for(const button of d.querySelectorAll('[data-bank-format="'+cmd+'"],[data-editor-context="'+cmd+'"]'))button.setAttribute('aria-pressed',mixed.has(cmd==='underline'||cmd==='strike'?cmd:key)?'mixed':String(cmd==='underline'||cmd==='strike'?!!(style[cmd]??test(style[key])):!!test(style[key])));
   }
  }
- function changeDocText(key,value){
-  const current=work?qwDoc.printSettings?.text:task.publishing?.text;
-  const requested=key?{...current,version:1}:{version:1};
-  if(key){if(value===undefined)delete requested[key];else requested[key]=value;}
-  const format=qwTextStyle(requested);
-  const next=qwStyleSource(format)?format:null;
-  if(work){
+ function applyAuthorStyle(next,scope){
+  if(scope==='document'&&work){
    const settings={...qwDoc.printSettings};
-   if(next)settings.text=next;else delete settings.text;
+   if(next)settings.text={...next};else delete settings.text;
    qwRemember();qwDoc.printSettings=qwPrintSettings(settings);qwPersist();
   }else{
    const settings={...task.publishing};
-   if(next)settings.text=next;else delete settings.text;
-   qwUsePublishing(task,settings);
+   if(next)settings.text={...next};else delete settings.text;
+   qwUsePublishing(task,settings);saveWorking();
   }
   for(const [section] of QW_BANK_SECTIONS)styleSurface(live(section));
-  syncTextControls();refreshPublishing();
+  syncTextControls();preview();refreshPublishing();
+ }
+ function changeDocText(key,value,scope=d.querySelector('[data-editor-scope]').value){
+  const current=scope==='document'&&work?qwDoc.printSettings?.text:task.publishing?.text;
+  const requested=key?{...current,version:1}:{version:1};
+  if(key){if(value===undefined)delete requested[key];else requested[key]=value;}
+  const format=qwTextStyle(requested);
+  applyAuthorStyle(qwStyleSource(format)?format:null,scope);
  }
  function changeTextStyle(key,argument,scope){
-  const value=QW_TEXT_RULES[key].min===undefined?argument:Number(argument);
-  try{qwTextStyle({version:1,[key]:value});}catch(error){showError(error.message);return;}
-  if(scope==='document'){changeDocText(key,value);return;}
+  let value;
+  try{value=key==='size'?qwPointValue(argument):QW_TEXT_RULES[key].min===undefined?argument:Number(argument);qwTextStyle({version:1,[key]:value});}catch(error){showError(error.message);return;}
+  showError('');if(key.startsWith('heading')&&scope!=='document')scope='task';
+  if(scope==='document'||scope==='task'){changeDocText(key,value,scope);return;}
   const input=fieldInput(transaction.view.tab),surface=live(transaction.view.tab);
   if(transaction.view.mode==='source'){
    const before=qwBankTextState(input),{start,end}=before, spec=key+'='+value;
-   if(QW_PARAGRAPH_STYLES.has(key)){
+   if(scope==='paragraph'||QW_PARAGRAPH_STYLES.has(key)){
     const first=start?input.value.lastIndexOf('\n',start-1)+1:0;
     const previous=first?input.value.lastIndexOf('\n',first-2)+1:0;
     const prior=input.value.slice(previous,first).match(/^::format ([^\n]+)\n$/);
@@ -1193,9 +1228,10 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   }
   qwLiveRestore(surface,qwLiveBookmark(surface)||bookmarks.get(surface));
   const before=currentSnapshot(input,surface),range=qwLiveRange(surface);
-  const changed=QW_PARAGRAPH_STYLES.has(key)?qwLiveParagraphStyle(surface,range,key,value):
+  const changed=scope==='paragraph'||QW_PARAGRAPH_STYLES.has(key)?qwLiveParagraphStyle(surface,range,key,value):
    qwLiveTextSelection(surface,range,key,value);
-  if(changed){historyFor(input).before=before;commitLive(surface);showError('');}
+  if(changed){historyFor(input).before=before;commitLive(surface);syncTextControls();showError('');}
+  else showError('Выделите текст или выберите область «Абзацу» или «Заданию».');
  }
  function syncCallout(block){
   if(block===currentCallout)return;
@@ -1237,7 +1273,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const anchor=range?.startContainer.nodeType===1?range.startContainer:range?.startContainer.parentElement;
   if(!calloutPanel.open&&range&&surface.contains(document.activeElement))syncCallout(anchor?.closest('[data-qw-callout]')||null);
   syncTextControls();
-  if(!range||range.collapsed||!range.toString().trim()){contextBar.hidden=true;return;}
+  if(!surface.contains(document.activeElement)||!range||range.collapsed||!range.toString().trim()){contextBar.hidden=true;return;}
   const selected=range.getBoundingClientRect(),viewport=surface.closest('.qw-edit-scroll').getBoundingClientRect();
   if(selected.top<viewport.top||selected.bottom>viewport.bottom){contextBar.hidden=true;return;}
   contextBar.hidden=false;
@@ -1520,12 +1556,20 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  function format(kind,argument){
   const input=fieldInput(transaction.view.tab);
   if(formula||transaction.view.mode==='preview'||saving)return;
-  if(d.querySelector('[data-editor-scope]').value==='document'){
+  const scope=d.querySelector('[data-editor-scope]').value;
+  if(scope==='paragraph'&&['bold','italic','underline','strike','align'].includes(kind)){
+   const current=appearance().style;
+   if(kind==='align')changeTextStyle('align',argument,scope);
+   else if(kind==='bold'||kind==='italic'){const key=kind==='bold'?'weight':'slant';changeTextStyle(key,current[key]===kind?'normal':kind,scope);}
+   else{const line=kind==='underline'?'underline':'line-through';const lines=['underline','line-through'].filter(k=>!!current.decoration?.includes(k)!==(k===line));changeTextStyle('decoration',lines.join('-')||'none',scope);}
+   return;
+  }
+  if(scope==='document'||scope==='task'){
    if(kind==='clear'){changeDocText('');return;}
-   const defaults=work?qwDoc.printSettings?.text:task.publishing?.text;
+   const defaults=scope==='document'&&work?qwDoc.printSettings?.text:authorStyle();
    if(kind==='align'){changeDocText('align',argument);return;}
    if(kind==='bold'||kind==='italic'){
-    const key=kind==='bold'?'weight':'slant';changeDocText(key,defaults?.[key]?undefined:kind);return;
+    const key=kind==='bold'?'weight':'slant';changeDocText(key,defaults?.[key]===kind?'normal':kind);return;
    }
    if(kind==='underline'||kind==='strike'){
     const line=kind==='underline'?'underline':'line-through',existing=defaults?.decoration||'';
@@ -1742,6 +1786,14 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   return {view:scroll,width:width+32,height:Math.max(360,editors.find(surface=>!surface.hidden)?.offsetHeight||0)+32};
  },scale=>{scroll.style.setProperty('--qw-edit-scale',scale);publishFrame.style.zoom=scale;updatePlacementNote();});
  contextBar.addEventListener('pointerdown',event=>event.preventDefault());
+ const toolsBar=d.querySelector('.qw-editor-text-tools');
+ toolsBar.addEventListener('pointerdown',()=>rememberLive(live(transaction.view.tab)));
+ const sizeControl=toolsBar.querySelector('[data-editor-style=size]');
+ sizeControl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sizeControl.blur();}});
+ qwBindLibrary(toolsBar.querySelector('.qw-author-library'),qwReadAuthorStyles,rows=>localStorage.setItem(QW_AUTHOR_STYLES_KEY,JSON.stringify(rows)),()=>{
+  const {style,mixed}=appearance();if(mixed.size)throw Error('Для образца выберите текст с единым оформлением');
+  return qwTextStyle({version:1,...Object.fromEntries(Object.entries(style).filter(([key,value])=>Object.hasOwn(QW_TEXT_RULES,key)&&value!==undefined))});
+ },applyAuthorStyle);
  const caretEvents=new AbortController();
  document.addEventListener('selectionchange',updateEducationSelection,{signal:caretEvents.signal});
  scroll.addEventListener('scroll',updateEducationSelection,{signal:caretEvents.signal});
@@ -1754,7 +1806,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const input=live(transaction.view.tab);
   if(fieldInput(transaction.view.tab).value)qwLiveRestore(input,bookmarks.get(input));else qwFocusCondition(input);
  });
- selectSection(transaction.view.tab);
+ selectSection(transaction.view.tab);syncTextControls();
  if(creating&&!task.prompt&&transaction.view.mode==='visual'){
   requestAnimationFrame(()=>{if(d.isConnected&&!live('prompt').hidden)qwFocusCondition(live('prompt'));});
  }

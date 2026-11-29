@@ -1,0 +1,110 @@
+{
+  "format": "quantum-work",
+  "version": 1,
+  "id": "wmx1uhs1jjx77tzy",
+  "title": "Подробное решение · плавание тел",
+  "subject": "physics",
+  "grade": "7,8",
+  "topic": "",
+  "variant": "1",
+  "instructions": "",
+  "identity": false,
+  "layout": "worksheet",
+  "exam": "ege",
+  "tasks": [
+    {
+      "id": "pilot-001-task-ice",
+      "type": "extended",
+      "part": "",
+      "prompt": "В цилиндрическом сосуде с площадью сечения 100 см² плавает кусок льда с полностью заключённой в нём металлической деталью массой 90 г. Лёд растаял, деталь целиком погрузилась и легла на дно. На сколько и в какую сторону изменился уровень воды? Плотность воды 1 г/см³, металла 9 г/см³. Потерями воды пренебрегите.",
+      "answer": "Уровень понизился на 0,8 см.",
+      "criteria": "1 балл — применён закон плавания.\n1 балл — обосновано сокращение вклада льда.\n1 балл — сопоставлены два объёма для металла.\n1 балл — указаны направление и величина изменения.",
+      "comment": "# Решение\n\n**До таяния.** Плавающий кусок вытесняет воду с массой, равной суммарной массе льда и детали. На долю веса детали приходится 90 см³ вытесненной воды.\n\n**После таяния.** Масса льда превращается в такую же массу воды. Её объём в точности равен прежнему водоизмещению, приходившемуся на лёд. Погружённый металл занимает только 90/9 = 10 см³.\n\nОбъём под уровнем уменьшился на [[style color=#8b402c weight=bold]]80 см³[[/style]]. В сосуде постоянного сечения это даёт понижение на 80/100 = 0,8 см.",
+      "grade": "7,8",
+      "exam": "general",
+      "topic": "Гидростатика",
+      "subtopic": "Плавание тел",
+      "origin": "original",
+      "points": 4,
+      "answerVisible": true,
+      "answerStyle": "line",
+      "boxes": 6,
+      "solutionVisible": false,
+      "solutionHeight": 110,
+      "solutionStyle": "lines",
+      "figure": "none",
+      "position": "right",
+      "figureWidth": 220,
+      "pageBreak": false,
+      "graph": {
+        "xmin": 0,
+        "xmax": 10,
+        "ymin": 0,
+        "ymax": 10,
+        "step": 1,
+        "xlabel": "t, с",
+        "ylabel": "v, м/с",
+        "coordinateMode": "first",
+        "grid": true,
+        "connected": true,
+        "smooth": false,
+        "snapToGrid": true,
+        "curveFamily": "points",
+        "curve": {
+          "a": 1,
+          "b": 0,
+          "c": 0,
+          "amplitude": 3,
+          "frequency": 1,
+          "phase": 0,
+          "offset": 0,
+          "trig": "sin"
+        },
+        "points": [],
+        "elements": []
+      },
+      "diagram": [],
+      "image": "",
+      "title": "Лёд с включением",
+      "olympiad": true,
+      "tags": [
+        "Закон Архимеда",
+        "Баланс объёмов",
+        "Фазовый переход"
+      ],
+      "publishing": {
+        "text": {
+          "version": 1,
+          "font": "georgia",
+          "size": 11.5,
+          "color": "#20435a",
+          "weight": "normal",
+          "slant": "normal",
+          "decoration": "none",
+          "line": 1.5,
+          "before": 2,
+          "after": 5,
+          "indent": 9,
+          "align": "left",
+          "headingsize": 15,
+          "headingcolor": "#275d54"
+        }
+      },
+      "source": {
+        "kind": "bank",
+        "id": "pilot-001-ice",
+        "createdAt": "2026-11-29T12:58:31.349Z",
+        "number": 1
+      }
+    }
+  ],
+  "printSettings": {
+    "fontPt": 10,
+    "figurePosition": "auto",
+    "topicHeadings": true,
+    "profile": "notes",
+    "numbering": "continuous",
+    "showMeta": false,
+    "showVariant": false
+  }
+}

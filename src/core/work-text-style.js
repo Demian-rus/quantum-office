@@ -2,22 +2,26 @@
 const QW_TEXT_FONTS={
  serif:['Книжный', '"QO Print Serif",Georgia,serif'],
  sans:['Без засечек', '"QO Print Sans",Arial,sans-serif'],
- mono:['Моноширинный','Consolas,"Courier New",monospace']
+ mono:['Моноширинный','Consolas,"Courier New",monospace'],
+ ...Object.fromEntries([['times','Times New Roman','serif'],['cambria','Cambria','serif'],['georgia','Georgia','serif'],['arial','Arial','sans'],['calibri','Calibri','sans'],['verdana','Verdana','sans'],['consolas','Consolas','mono']].map(([id,name,base])=>[id,[name,'"'+name+'",'+({serif:'"QO Print Serif",serif',sans:'"QO Print Sans",sans-serif',mono:'"Courier New",monospace'})[base],base]]))
 };
 const QW_TEXT_RULES={
  font:{property:'font-family',choices:Object.keys(QW_TEXT_FONTS)},
  size:{property:'font-size',min:6,max:48,unit:'pt'},
  color:{property:'color',color:true},
  highlight:{property:'background-color',color:true},
- weight:{property:'font-weight',choices:['bold']},
- slant:{property:'font-style',choices:['italic']},
- decoration:{property:'text-decoration-line',choices:['underline','line-through','underline-line-through']},
+ weight:{property:'font-weight',choices:['normal','bold']},
+ slant:{property:'font-style',choices:['normal','italic']},
+ decoration:{property:'text-decoration-line',choices:['none','underline','line-through','underline-line-through']},
  line:{property:'line-height',min:1,max:3,unit:''},
  before:{property:'margin-block-start',min:0,max:48,unit:'pt'},
  after:{property:'margin-block-end',min:0,max:48,unit:'pt'},
+ indent:{property:'text-indent',min:0,max:72,unit:'pt'},
+ headingsize:{property:'--qw-author-heading-size',min:6,max:64,unit:'pt'},
+ headingcolor:{property:'--qw-author-heading-color',color:true},
  align:{property:'text-align',choices:['left','center','right','justify']}
 };
-const QW_PARAGRAPH_STYLES=new Set(['line','before','after','align']);
+const QW_PARAGRAPH_STYLES=new Set(['line','before','after','align','indent']);
 const QW_CALLOUTS={
  info:['Информация','ℹ','blue'],theory:['Теория','§','blue'],
  definition:['Определение','≡','green'],formula:['Формула','∑','blue'],
@@ -108,7 +112,9 @@ function qwCalloutLook(type,options){
  return {label,icon:options.icon==='0'?'':icon,tone,css};
 }
 const QW_EDUCATION_TEXT_CSS=
- '.qw-callout{margin:.65em 0;padding:var(--qw-callout-pad);background:var(--qw-callout-fill);color:#151d2a;border:1px solid var(--qw-callout-border);border-inline-start-width:3px;border-radius:4px;overflow-wrap:anywhere;print-color-adjust:exact}'+
+ '[data-qw-text-style*="headingsize="] :is(h3,h4,h5,h6):not([data-qw-text-style]){font-size:var(--qw-author-heading-size)}'+
+ '[data-qw-text-style*="headingcolor="] :is(h3,h4,h5,h6):not([data-qw-text-style]){color:var(--qw-author-heading-color)}'+
+  '.qw-callout{margin:.65em 0;padding:var(--qw-callout-pad);background:var(--qw-callout-fill);color:#151d2a;border:1px solid var(--qw-callout-border);border-inline-start-width:3px;border-radius:4px;overflow-wrap:anywhere;print-color-adjust:exact}'+
  '.qw-callout-title{display:flex;align-items:baseline;gap:.55em;font-weight:700;color:#172333;margin:0 0 .35em}'+
  '.qw-callout-icon{color:var(--qw-callout-color);user-select:none;flex:none}'+
  '.qw-callout-body>:first-child{margin-block-start:0!important}.qw-callout-body>:last-child{margin-block-end:0!important}'+

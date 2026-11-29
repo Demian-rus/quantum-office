@@ -206,7 +206,7 @@ function qwLiveTextSelection(surface,range,key,value){
   const parent=node.parentElement;
   if(end<node.length)node.splitText(end);
   const text=start?node.splitText(start):node;
-  const current=parent.dataset.qwTextStyle&&parent.childNodes.length===1?parent:null;
+  const current=parent.tagName==='SPAN'&&parent.dataset.qwTextStyle&&parent.childNodes.length===1?parent:null;
   const format=qwTextStyle({...((current&&qwReadTextStyle(current.dataset.qwTextStyle))||{version:1}),[key]:value});
   const span=current||document.createElement('span');
   if(!current){text.replaceWith(span);span.append(text);}
