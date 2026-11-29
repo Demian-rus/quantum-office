@@ -1,0 +1,78 @@
+// The photo editor already owns .qstudio. Authoring materials have their own
+// versioned envelope, database and independently revisioned document records.
+const MATERIAL_TYPES = {lecture:'Лекция',mini:'Мини-лекция',script:'Видеосценарий',post:'Публикация'};
+const MATERIAL_LIMIT = 64*1024*1024;
+const materialId = () => crypto.randomUUID();
+const materialText = () => ({id:materialId(),kind:'text',source:''});
+const materialBlock = () => ({id:materialId(),title:'',items:[materialText()]});
+function materialNew(type) {
+ return {format:'quantum-office-material',version:1,id:materialId(),type,title:MATERIAL_TYPES[type],
+  tags:[],updatedAt:new Date().toISOString(),blocks:[materialBlock()]};
+}
+function materialValidate(doc) {
+ const invalid = message => {throw Error('Материал не открыт. '+message);};
+ if(!doc || doc.format!=='quantum-office-material' || doc.version!==1)invalid('Неизвестный формат или версия.');
+ if(!Object.hasOwn(MATERIAL_TYPES,doc.type) || typeof doc.title!=='string' || !doc.title.trim() || doc.title.length>240)invalid('Проверьте тип и название.');
+ if(!Array.isArray(doc.tags)||doc.tags.length>32||doc.tags.some(t=>typeof t!=='string'||t.length>64))invalid('Некорректные теги.');
+ if(typeof doc.updatedAt!=='string'||!Number.isFinite(Date.parse(doc.updatedAt)))invalid('Некорректная дата.');
+ const ids=new Set();
+ function identify(obj) {
+  if(!obj || typeof obj.id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(obj.id)||ids.has(obj.id))invalid('Отсутствующий или повторный ID.');
+  ids.add(obj.id);
+ }
+ identify(doc);
+ if(!Array.isArray(doc.blocks)||!doc.blocks.length)invalid('Отсутствуют разделы.');
+ for(const block of doc.blocks) {
+  identify(block);
+  if(typeof block.title!=='string'||!Array.isArray(block.items)||!block.items.length)invalid('Повреждён раздел.');
+  for(const item of block.items) {
+   identify(item);
+   if(item.kind!=='text'||typeof item.source!=='string')invalid('Неизвестный объект.');
+   if(item.style)qwTextStyle(item.style);
+  }
+ }
+ if(new TextEncoder().encode(JSON.stringify(doc)).length>MATERIAL_LIMIT)invalid('Размер больше 64 МБ.');
+ return doc;
+}
+function materialCopy(original) {
+ const copy=structuredClone(materialValidate(original));
+ copy.id=materialId();
+ for(const block of copy.blocks){block.id=materialId();for(const item of block.items)item.id=materialId();}
+ return copy;
+}
+function materialMeta({id,type,title,tags,updatedAt}) {return {id,type,title,tags,updatedAt};}
+
+let materialConnection;
+function materialIDB() {
+ if(!materialConnection)materialConnection=new Promise((resolve,reject)=>{
+  const request=indexedDB.open('quantum-office-materials',1);
+  request.onupgradeneeded=()=>{
+   request.result.createObjectStore('documents');
+   request.result.createObjectStore('catalog');
+  };
+  request.onsuccess=()=>{const db=request.result;db.onversionchange=()=>{db.close();materialConnection=null;};resolve(db);};
+  request.onerror=()=>reject(request.error);
+ }).catch(e=>{materialConnection=null;throw e;});
+ return materialConnection;
+}
+async function materialStore(op,p={}) {
+ if(op==='put') {materialValidate(p.doc);p={...p,meta:materialMeta(p.doc)};}
+ if(qoNativeDesktop)return globalThis.__TAURI__.core.invoke('material_command',{operation:op,payload:p});
+ const db=await materialIDB();
+ const write=op==='put'||op==='delete';
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(['documents','catalog'],write?'readwrite':'readonly');
+  const docs=tx.objectStore('documents'),catalog=tx.objectStore('catalog');
+  let result=null,problem;
+  tx.oncomplete=()=>resolve(result);
+  tx.onabort=()=>reject(problem||tx.error||Error('Транзакция Studio прервана'));
+  const req=op==='list'?catalog.getAll():docs.get(p.id);
+  req.onsuccess=()=>{
+   if(!write){result=req.result??null;return;}
+   if((req.result?.revision??0)!==p.revision){problem=Error('Материал изменён в другом окне');tx.abort();return;}
+   result=p.revision+1;
+   if(op==='put'){docs.put({doc:p.doc,revision:result},p.id);catalog.put(p.meta,p.id);}
+   else {docs.delete(p.id);catalog.delete(p.id);}
+  };
+ });
+}

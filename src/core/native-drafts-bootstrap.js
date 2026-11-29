@@ -83,7 +83,7 @@
    // Do not destroy the WebView while startup is loading or migrating drafts.
    // A failed boot never starts editable documents; its legacy sources remain intact.
    if(!ready)await bootTask;
-   if(ready){globalThis.qoFlushForClose?.();await flush();if(qoDraftStorage.error)throw Error(qoDraftStorage.error);}
+   if(ready){if(globalThis.qoMaterialNeedsFlush?.())await globalThis.qoMaterialFlush();globalThis.qoFlushForClose?.();await flush();if(qoDraftStorage.error)throw Error(qoDraftStorage.error);}
    await invoke('draft_close');
   }catch(e){error=errText(e);notify();if(app)app.inert=false;closing=false;}
  }
@@ -99,7 +99,7 @@
   if(!editorAllowsClose()){closing=false;return;}
   if(app)app.inert=true;if(button)button.disabled=true;
   try{
-   globalThis.qoFlushForClose?.();
+   if(globalThis.qoMaterialNeedsFlush?.())await globalThis.qoMaterialFlush();globalThis.qoFlushForClose?.();
    clearTimeout(timer);timer=null;
    if(running)await running.catch(()=>{});
    const entries=recoveryValues();

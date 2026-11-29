@@ -1,5 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod bank;
+mod materials;
+#[tauri::command]
+async fn material_command(app:AppHandle,operation:String,payload:Value)->Result<Value,String>{
+ let file=app.path().app_data_dir().map_err(|e|e.to_string())?.join("materials.sqlite3");
+ tauri::async_runtime::spawn_blocking(move||materials::command(&file,&operation,&payload).map_err(|e|e.to_string())).await.map_err(|e|e.to_string())?
+}
 mod save_file;
 mod drafts;
 use std::{collections::HashMap,path::PathBuf,sync::{Arc,Mutex,atomic::{AtomicBool,Ordering}}};
@@ -42,5 +48,5 @@ fn draft_path(app:&AppHandle)->Result<PathBuf,String>{Ok(app.path().app_data_dir
 }
 fn main(){tauri::Builder::default().manage(Requests::default())
  .on_window_event(|window,event|{if window.label()=="main"{if let tauri::WindowEvent::CloseRequested{api,..}=event{api.prevent_close();let _=window.emit("qo-draft-close",());}}})
- .invoke_handler(tauri::generate_handler![bank_command,bank_cancel,open_data_folder,save_export,draft_load,draft_write,draft_close])
+ .invoke_handler(tauri::generate_handler![material_command,bank_command,bank_cancel,open_data_folder,save_export,draft_load,draft_write,draft_close])
  .run(tauri::generate_context!()).expect("Quantum Office desktop startup failed");}

@@ -916,6 +916,7 @@ function qwBankTextState(input){
  return {value:input.value,start:input.selectionStart,end:input.selectionEnd};
 }
 const QW_AUTHOR_STYLES_KEY='quantum-office.author-styles.v1';
+function qwWriteAuthorStyles(rows){localStorage.setItem(QW_AUTHOR_STYLES_KEY,JSON.stringify(rows));}
 function qwReadAuthorStyles(){
  const raw=localStorage.getItem(QW_AUTHOR_STYLES_KEY);if(raw===null)return [];
  const rows=JSON.parse(raw);if(!Array.isArray(rows))throw Error('Не удалось прочитать библиотеку стилей');
@@ -1790,7 +1791,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  toolsBar.addEventListener('pointerdown',()=>rememberLive(live(transaction.view.tab)));
  const sizeControl=toolsBar.querySelector('[data-editor-style=size]');
  sizeControl.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sizeControl.blur();}});
- qwBindLibrary(toolsBar.querySelector('.qw-author-library'),qwReadAuthorStyles,rows=>localStorage.setItem(QW_AUTHOR_STYLES_KEY,JSON.stringify(rows)),()=>{
+ qwBindLibrary(toolsBar.querySelector('.qw-author-library'),qwReadAuthorStyles,qwWriteAuthorStyles,()=>{
   const {style,mixed}=appearance();if(mixed.size)throw Error('Для образца выберите текст с единым оформлением');
   return qwTextStyle({version:1,...Object.fromEntries(Object.entries(style).filter(([key,value])=>Object.hasOwn(QW_TEXT_RULES,key)&&value!==undefined))});
  },applyAuthorStyle);
