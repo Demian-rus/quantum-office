@@ -10,5 +10,6 @@ tests/*.png
 
 /dist-native/
 /src-tauri/target/
+/src-tauri/gen/schemas/
 /src-tauri/icons/icon.ico
 /Quantum-Office-Windows-x64.zip
