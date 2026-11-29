@@ -104,7 +104,7 @@ function materialImageView(entry,wrap){
  wrap.append(settings);
 }
 function materialInsertionTools(){
- const select='<select data-ms="insert-kind" aria-label="Объект для вставки">'+[['text','Текст'],['image','Изображение'],['quote','Цитата'],['note','Заметка'],['section','Раздел']].map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select>';
+ const select='<select data-ms="insert-kind" aria-label="Объект для вставки">'+[['text','Текст'],['image','Изображение'],['quote','Цитата'],['note','Заметка'],['section','Раздел'],['formula','Формула'],['table','Таблица'],['callout','Определение'],['graph','График'],['diagram','Схема или чертёж']].map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select>';
  return '<div class="ms-insert">'+select+materialButton('insert','Вставить')+'<input hidden multiple type="file" data-ms="images" accept="image/png,image/jpeg,image/webp"></div>';
 }
 function materialBindInsertion(body){
@@ -113,6 +113,8 @@ function materialBindInsertion(body){
  materialControl('insert').onclick=()=>{
   const kind=materialControl('insert-kind').value;
   if(kind==='section'){const doc=materialSession.doc;materialBlockOperation(materialObjectLocation(materialSession.active)?.block||doc.blocks.at(-1),'add');return;}
+  if(['graph','diagram'].includes(kind)){materialOpenScience(kind);return;}
+  if(['formula','table','callout'].includes(kind)){materialRichInsert(kind);return;}
   if(kind==='image')field.click();else materialInsert([{...materialText(),kind}]);
  };
  body.ondragover=e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();};

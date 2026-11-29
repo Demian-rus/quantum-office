@@ -57,3 +57,13 @@
 .ms-reading-page figure{max-width:100%;margin:0}.ms-reading-page figure[data-align=center]{margin-inline:auto}.ms-reading-page figure[data-align=right]{margin-left:auto}.ms-reading-page img{width:100%;height:auto}.ms-reading-page figcaption{font-size:.85em}
 .ms-reading-page aside,.ms-reading-page blockquote{border-left:3px solid #9aae9c;padding-left:12px;margin-inline:0}.ms-reading-page aside{background:#fbf6e8}
 .ms-reading:fullscreen{height:100vh}
+.material-studio.qw-mode-active>:not(.qw-mode-host){display:none!important}
+.ms-scientific{width:min(100%,560px);margin-inline:auto!important}
+.ms-scientific svg{display:block;width:100%;height:auto}
+.ms-science-actions{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:.4em 0}
+.ms-text table{border-collapse:collapse;max-width:100%}.ms-text td,.ms-text th{border:1px solid #b7c9be;padding:5px 10px}
+.ms-text math{max-width:100%}.ms-text .qw-rich-equation{overflow-x:auto}
+.ms-tools details>div{max-width:min(320px,85vw)}
+.ms-paragraph{position:relative}.ms-paragraph summary{cursor:pointer}.ms-paragraph[open]>div{position:absolute;z-index:5;top:100%;background:var(--panel,#fff);padding:10px;display:grid;gap:5px;border:1px solid var(--border,#c9d6ce);border-radius:6px;min-width:220px}.ms-paragraph input{width:65px}
+.material-studio .qw-visual-inspector .qw-visual-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.material-studio .qw-visual-actions button{justify-content:center;padding:4px;min-width:0}

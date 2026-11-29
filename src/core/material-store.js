@@ -28,7 +28,9 @@ function materialValidate(doc) {
   if(typeof block.title!=='string'||block.title.length>240||!Array.isArray(block.items)||!block.items.length)invalid('Повреждён раздел.');
   for(const item of block.items) {
    identify(item);
-   if(item.kind==='image'){
+   if(item.kind==='graph'||item.kind==='diagram'){
+    if(item.kind==='graph')qwValidateGraph(item.model);else qwValidateDiagram(item.model);
+   }else if(item.kind==='image'){
     materialRasterParts(item.data);
     if(!Number.isFinite(item.width)||item.width<10||item.width>100||!['left','center','right'].includes(item.align)||typeof item.caption!=='string'||item.caption.length>500)invalid('Повреждены параметры изображения.');
    }else{

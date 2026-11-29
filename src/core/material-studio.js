@@ -109,7 +109,7 @@ function materialDraw(){
  button('bold','<b>Ж</b>','title="Полужирный" aria-label="Полужирный"')+button('italic','<i>К</i>','title="Курсив" aria-label="Курсив"')+
  '<select data-ms="font" aria-label="Гарнитура"><option value="">—</option>'+Object.entries(QW_TEXT_FONTS).map(entry=>{const [id,name]=qwFontChoice(entry);return '<option value="'+id+'">'+esc(name)+'</option>';}).join('')+'</select>'+
  '<label>Кегль <input data-ms="size" aria-label="Кегль в пунктах" inputmode="decimal"></label>'+
- '<input data-ms="color" type="color" aria-label="Цвет текста">'+qwLibraryMarkup(false).replace('Текущему заданию','Текущему фрагменту')+materialInsertionTools()+'</div><article data-ms="body"></article>':
+ '<input data-ms="color" type="color" aria-label="Цвет текста">'+materialParagraphTools()+qwLibraryMarkup(false).replace('Текущему заданию','Текущему фрагменту')+materialInsertionTools()+'</div><article data-ms="body"></article>':
  '<div class="ms-empty"><h1>Студия</h1><p>Выберите тип материала и нажмите «Создать» или откройте готовый файл.</p></div>')+'</section>'+
  (doc?'<aside class="ms-properties"><h2>Свойства</h2><label>Тематические теги<input data-ms="tags" placeholder="Через запятую"></label>'+button('duplicate','Создать копию')+button('delete','Удалить материал')+'</aside>':'')+'</div><div data-ms="status" role="alert"></div>';
  const control=materialControl;
@@ -159,6 +159,8 @@ function materialContent(root,doc){
   materialControl('color').value=style.color||'#000000';
   materialControl('bold').setAttribute('aria-pressed',style.weight==='bold');
   materialControl('italic').setAttribute('aria-pressed',style.slant==='italic');
+  for(const key of ['align','line','before','after','indent'])materialControl(key).value=style[key]??'';
+  materialControl('underline').setAttribute('aria-pressed',style.underline===true);
  }
  function save(el){const entry=items.find(v=>v.id===el.dataset.msText);entry.source=qwLiveSource(el);materialChanged();}
  for(const [index,block] of doc.blocks.entries()){
@@ -170,11 +172,14 @@ function materialContent(root,doc){
    wrap.onpointerdown=e=>{if(!e.target.closest('[data-ms-text]')&&s.active!==entry.id){s.active=entry.id;s.bookmark=null;}};
    wrap.append(materialObjectOps(entry));
    if(entry.kind==='image'){materialImageView(entry,wrap);continue;}
+   if(['graph','diagram'].includes(entry.kind)){materialScienceView(entry,wrap);continue;}
    if(entry.kind!=='text'){const label=document.createElement('small');label.textContent=entry.kind==='note'?(doc.type==='script'?'Режиссёрская заметка':'Личная заметка'):'Цитата';wrap.append(label);}
    const el=document.createElement('div');el.className='ms-text qw-rich';el.contentEditable='true';el.dataset.msText=entry.id;
    el.setAttribute('role','textbox');el.setAttribute('aria-multiline','true');el.setAttribute('aria-label','Текст материала');wrap.append(el);
    if(entry.style)qwLiveApplyStyle(el,entry.style,true);
    qwLiveMount(el,entry.source);
+   el.onclick=e=>{const atom=e.target.closest('[data-qw-live-atom]');if(atom){s.active=entry.id;s.bookmark=qwLiveBookmark(el);materialFormula(el,atom);}};
+   el.onkeydown=e=>{const atom=e.target.closest('[data-qw-live-atom]');if(atom&&['Enter',' '].includes(e.key)){e.preventDefault();atom.click();}};
    el.oninput=()=>{save(el);remember(el);};el.onkeyup=el.onmouseup=el.onfocus=()=>remember(el);
    el.onpaste=e=>{if([...e.clipboardData.items].some(i=>i.kind==='file')){s.active=entry.id;s.bookmark=qwLiveBookmark(el);return;}
     e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));};
@@ -184,16 +189,18 @@ function materialContent(root,doc){
  function format(key,value){
   const el=surface();if(!el)return;
   qwLiveRestore(el,s.bookmark);const range=qwLiveRange(el);
-  if(!range.collapsed){qwLiveTextSelection(el,range,key,value);save(el);}
+  if(QW_PARAGRAPH_STYLES.has(key)){qwLiveParagraphStyle(el,range,key,value);save(el);}
+  else if(!range.collapsed){qwLiveTextSelection(el,range,key,value);save(el);}
   else{const entry=item();entry.style=qwTextStyle({...entry.style,version:1,[key]:value});qwLiveApplyStyle(el,entry.style,true);materialChanged();}
   remember(el);
  }
- for(const [button,key,on,off] of [['bold','weight','bold','normal'],['italic','slant','italic','normal']]){
+ for(const [button,key,on,off] of [['bold','weight','bold','normal'],['italic','slant','italic','normal'],['underline','decoration','underline','none']]){
   const element=materialControl(button);element.onmousedown=e=>e.preventDefault();
   element.onclick=()=>format(key,element.getAttribute('aria-pressed')==='true'?off:on);
  }
- for(const key of ['font','size','color']){
-  materialControl(key).onchange=e=>{try{format(key,key==='size'?qwPointValue(e.target.value):e.target.value);}catch(err){status(err.message,true);}};
+ for(const key of ['font','size','color','align','line','before','after','indent']){
+  materialControl(key).onchange=e=>{try{const value=key==='size'?qwPointValue(e.target.value):['line','before','after','indent'].includes(key)?Number(e.target.value):e.target.value;
+   qwTextStyle({version:1,[key]:value});format(key,value);}catch(err){status(err.message,true);}};
  }
  const library=root.querySelector('.qw-author-library');
  qwBindLibrary(library,qwReadAuthorStyles,qwWriteAuthorStyles,()=>{

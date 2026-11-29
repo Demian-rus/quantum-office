@@ -1,0 +1,83 @@
+function materialParagraphTools(){
+ const numeric=(key,label,min,max,step)=>'<label>'+label+' <input data-ms="'+key+'" aria-label="'+label+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label>';
+ return '<details class="ms-paragraph"><summary>Абзац и текст</summary><div>'+materialButton('underline','Подчёркивание')+
+ '<label>Выравнивание <select data-ms="align"><option value="">—</option>'+[['left','Слева'],['right','Справа'],['center','По центру'],['justify','По ширине']].map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label>'+
+ numeric('line','Межстрочный интервал',1,3,.05)+numeric('before','Перед абзацем, пт',0,48,.5)+numeric('after','После абзаца, пт',0,48,.5)+numeric('indent','Отступ, пт',0,72,.5)+'</div></details>';
+}
+function materialScienceSVG(item){
+ return item.kind==='graph'?qwGraphSVG(qwValidateGraph(item.model)):qwDiagramSVG(qwValidateDiagram(item.model));
+}
+function materialOpenScience(kind,item=null){
+ const root=materialRoot(),s=materialSession;
+ const model=item?item.model:kind==='graph'?qwGraphDefault():[];
+ // The shared editor owns a working copy. Only its Apply action reaches this callback.
+ qwVisualEditor(kind,{[kind]:model},(_,validated)=>{
+  if(item){item.model=validated;materialChanged();materialDraw();}
+  else materialInsert([{id:materialId(),kind,model:validated}]);
+ },null,null,root);
+}
+async function materialScienceExport(item,format){
+ const template=document.createElement('template');template.innerHTML=materialScienceSVG(item);
+ const svg=template.content.firstElementChild;
+ svg.setAttribute('width','1040');svg.setAttribute('height','640');
+ if(format==='transparent'){
+  svg.style.background='transparent';
+  if(item.kind==='graph')svg.querySelector('rect[fill="white"]')?.setAttribute('fill','none');
+ }
+ const blob=new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'});
+ const base=safeFile(materialSession.doc.title)+'-'+(item.kind==='graph'?'график':'схема')+'-'+item.id.slice(-6);
+ if(format==='svg'){await download(base+'.svg',blob,'image/svg+xml');return;}
+ const url=URL.createObjectURL(blob);
+ try{
+  const img=new Image();img.src=url;await img.decode();
+  const canvas=document.createElement('canvas');canvas.width=1040;canvas.height=640;
+  const ctx=canvas.getContext('2d');
+  if(format!=='transparent'){ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);}
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!png)throw Error('Не удалось получить PNG');
+  await download(base+(format==='transparent'?'-прозрачный':'')+'.png',png,'image/png');
+ }finally{URL.revokeObjectURL(url);}
+}
+function materialScienceView(entry,wrap){
+ const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);wrap.append(figure);
+ const actions=document.createElement('div');actions.className='ms-science-actions';
+ actions.innerHTML='<button data-science="edit">'+(entry.kind==='graph'?'Изменить график':'Изменить схему')+'</button><select aria-label="Формат иллюстрации"><option value="svg">SVG</option><option value="png">PNG</option><option value="transparent">Прозрачный PNG</option></select><button data-science="export">Скачать рисунок</button>';
+ actions.querySelector('[data-science=edit]').onclick=()=>materialOpenScience(entry.kind,entry);
+ actions.querySelector('[data-science=export]').onclick=()=>materialScienceExport(entry,actions.querySelector('select').value).catch(e=>status(e.message,true));
+ wrap.append(actions);
+}
+function materialFormula(el,atom=null){
+ const s=materialSession,mark=s.bookmark;
+ const dialog=qwDialog('Формула','<label>Математическая запись<textarea data-ms-formula rows="3" maxlength="600"></textarea></label><div data-ms-preview></div><small role="status"></small>', '<button data-ms-apply>Применить</button>');
+ const input=dialog.querySelector('textarea'),preview=dialog.querySelector('[data-ms-preview]'),apply=dialog.querySelector('[data-ms-apply]');
+ const display=atom?.dataset.qwLiveAtom==='display';
+ input.value=atom?.dataset.qwLiveValue||'';
+ function update(){
+  try{if(!input.value.trim())throw Error('Введите формулу');qwMath(input.value);
+   preview.innerHTML=qwRichMath(input.value,display);dialog.querySelector('small').textContent='';apply.disabled=false;
+  }catch(e){preview.replaceChildren();dialog.querySelector('small').textContent=e.message;apply.disabled=true;}
+ }
+ input.oninput=update;update();input.focus();
+ apply.onclick=()=>{
+  const value=input.value,source=display?'$$\n'+value+'\n$$':'\\('+value+'\\)';
+  dialog.close();qwLiveRestore(el,mark);
+  const temp=document.createElement('template');temp.innerHTML=qwLiveHTML(source);
+  const next=temp.content.querySelector('[data-qw-live-atom]');
+  if(!next)return;
+  const range=qwLiveRange(el);
+  if(atom)atom.replaceWith(next);else{range.deleteContents();range.insertNode(next);}
+  range.setStartAfter(next);range.collapse(true);
+  const sel=getSelection();sel.removeAllRanges();sel.addRange(range);
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+ };
+}
+function materialRichInsert(kind){
+ const s=materialSession,el=materialRoot().querySelector('[data-ms-text="'+s.active+'"]');
+ if(!el){status('Установите курсор в текст материала');return;}
+ if(kind==='formula'){materialFormula(el);return;}
+ qwLiveRestore(el,s.bookmark);
+ const source=kind==='table'?'| Величина | Значение |\n| --- | --- |\n| Обозначение | Единица |':'> [!definition] Определение\n> Текст определения';
+ qwLiveInsertBlock(el,qwLiveHTML(source));
+ el.dispatchEvent(new Event('input',{bubbles:true}));
+}

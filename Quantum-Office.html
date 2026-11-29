@@ -12906,6 +12906,16 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 .ms-reading-page figure{max-width:100%;margin:0}.ms-reading-page figure[data-align=center]{margin-inline:auto}.ms-reading-page figure[data-align=right]{margin-left:auto}.ms-reading-page img{width:100%;height:auto}.ms-reading-page figcaption{font-size:.85em}
 .ms-reading-page aside,.ms-reading-page blockquote{border-left:3px solid #9aae9c;padding-left:12px;margin-inline:0}.ms-reading-page aside{background:#fbf6e8}
 .ms-reading:fullscreen{height:100vh}
+.material-studio.qw-mode-active>:not(.qw-mode-host){display:none!important}
+.ms-scientific{width:min(100%,560px);margin-inline:auto!important}
+.ms-scientific svg{display:block;width:100%;height:auto}
+.ms-science-actions{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:.4em 0}
+.ms-text table{border-collapse:collapse;max-width:100%}.ms-text td,.ms-text th{border:1px solid #b7c9be;padding:5px 10px}
+.ms-text math{max-width:100%}.ms-text .qw-rich-equation{overflow-x:auto}
+.ms-tools details>div{max-width:min(320px,85vw)}
+.ms-paragraph{position:relative}.ms-paragraph summary{cursor:pointer}.ms-paragraph[open]>div{position:absolute;z-index:5;top:100%;background:var(--panel,#fff);padding:10px;display:grid;gap:5px;border:1px solid var(--border,#c9d6ce);border-radius:6px;min-width:220px}.ms-paragraph input{width:65px}
+.material-studio .qw-visual-inspector .qw-visual-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.material-studio .qw-visual-actions button{justify-content:center;padding:4px;min-width:0}
 
 [data-qw-text-style*="headingsize="] :is(h3,h4,h5,h6):not([data-qw-text-style]){font-size:var(--qw-author-heading-size)}[data-qw-text-style*="headingcolor="] :is(h3,h4,h5,h6):not([data-qw-text-style]){color:var(--qw-author-heading-color)}.qw-callout{margin:.65em 0;padding:var(--qw-callout-pad);background:var(--qw-callout-fill);color:#151d2a;border:1px solid var(--qw-callout-border);border-inline-start-width:3px;border-radius:4px;overflow-wrap:anywhere;print-color-adjust:exact}.qw-callout-title{display:flex;align-items:baseline;gap:.55em;font-weight:700;color:#172333;margin:0 0 .35em}.qw-callout-icon{color:var(--qw-callout-color);user-select:none;flex:none}.qw-callout-body>:first-child{margin-block-start:0!important}.qw-callout-body>:last-child{margin-block-end:0!important}.qw-format-block{display:flow-root}.qw-format-block>:first-child{margin-block-start:0}.qw-format-block>:last-child{margin-block-end:0}.qw-format-block :is(p,ul,ol,blockquote,h3,h4,h5,h6){line-height:inherit}[data-qw-default-spacing~=before] :is(p,ul,ol,blockquote,h3,h4,h5,h6,.qw-rich-equation):not([data-qw-text-style],.qw-local-format *){margin-block-start:var(--qw-default-before)}[data-qw-default-spacing~=after] :is(p,ul,ol,blockquote,h3,h4,h5,h6,.qw-rich-equation):not([data-qw-text-style],.qw-local-format *){margin-block-end:var(--qw-default-after)}body[data-qw-profile=practice] .qw-topic-title{margin:2mm 0 1mm;font-weight:700}body[data-qw-profile=notes] .qw-task-text{line-height:1.45}body[data-qw-profile=notes] .qw-task-text :is(h3,h4,h5,h6){font-size:revert;margin-block-start:.6em}body[data-qw-monochrome=true] :is(.qw-format-block,[data-qw-text-style]){color:#000!important;background-color:transparent!important}body[data-qw-monochrome=true] .qw-callout{background:#fff;color:#000;border-color:#777}body[data-qw-monochrome=true] .qw-callout :is(.qw-callout-title,.qw-callout-icon){color:#000}.qw-print-document[data-qw-numbering=none] .qw-paper-task > header:not(.qw-print-header){display:none}.qw-print-document[data-qw-numbering=none] .qw-paper-task.qw-standard-task{grid-template-columns:minmax(0,1fr)}.qw-print-document[data-qw-numbering=none] .qw-paper-task.qw-standard-task > *{grid-column:1}
 @media (forced-colors:none){
@@ -27730,8 +27740,8 @@ function qwCanNavigate(){const d=document.getElementById('qw-dialog')||document.
 globalThis.qoCanCloseEditors=qwCanNavigate;
 if(typeof window!=='undefined')window.addEventListener('beforeunload',e=>{if(!globalThis.__TAURI__&&qwActiveEditorDirty()){e.preventDefault();e.returnValue='';}});
 function qwEnsureEducationMode(){if(!document.querySelector('.qo-education-workspace>.qo-education-body'))route('work');return !!document.querySelector('.qo-education-workspace>.qo-education-body');}
-function qwOpenMode(d,mode){
- const body=document.querySelector('.qo-education-workspace>.qo-education-body');if(!body)throw Error('Рабочая область недоступна');
+function qwOpenMode(d,mode,body=document.querySelector('.qo-education-workspace>.qo-education-body')){
+ if(!body)throw Error('Рабочая область недоступна');
  const host=document.createElement('section');host.className='qw-mode-host';host.dataset.qwMode=mode;host.setAttribute('aria-label',d.querySelector('header strong').textContent);
  host.qwReturnScroll=body.querySelector('.qw-center')?.scrollTop;for(const el of body.children)el.inert=true;body.classList.add('qw-mode-active');body.append(host);host.append(d);d.classList.add('qw-workspace-mode');
  d.querySelector('[data-qw-close]').setAttribute('aria-label','Вернуться');d.querySelector('[data-qw-close]').title='Вернуться';
@@ -28115,7 +28125,7 @@ function qwRefreshLiveGraphText(scope){
  for(const svg of scope.querySelectorAll('svg:has(.qw-axis-title[data-axis-tip-x])'))if(svg.getCTM())qwAlignSVGText(svg);
 }
 function qwPreviewSelected(){const p=document.getElementById('qw-task-preview'),q=qwCurrent();if(p&&q){const open=p.querySelector('.qw-bank-solution')?.open;p.innerHTML=qwConstructorStudyTask(q,qwDoc.tasks.indexOf(q));const solution=p.querySelector('.qw-bank-solution');if(solution)solution.open=!!open;qwRefreshLiveGraphText(p);}const t=document.querySelector('.qw-nav-task[aria-current="true"] span');if(t&&q){const label=qwTaskLabel(q);t.textContent=label;t.parentElement.title=label;}}
-function qwDialog(title,body,footer='',inline=false){const old=document.getElementById('qw-dialog');qwReleaseMode(old);old?.remove();const d=document.createElement('dialog');d.id='qw-dialog';d.className='qw-dialog';d.innerHTML='<header><strong>'+title+'</strong><button type="button" data-qw-close aria-label="Закрыть">'+qoWorkIcon('x')+'</button></header><div class="qw-dialog-body">'+body+'</div>'+(footer?'<footer>'+footer+'</footer>':'');d.addEventListener('close',()=>d.remove());d.querySelector('[data-qw-close]').onclick=()=>d.close();if(typeof inline==='string'){qwOpenMode(d,inline);}else if(inline){const host=document.getElementById('qo-bank-root');if(!host)throw Error('Bank workspace unavailable');d.classList.add('qw-bank-inline');host.append(d);d.show();d.querySelector('[data-qw-close]').onclick=()=>route(qoBankReturnPage);}else{document.body.append(d);d.showModal();}return d;}
+function qwDialog(title,body,footer='',inline=false,modeHost){const old=document.getElementById('qw-dialog');qwReleaseMode(old);old?.remove();const d=document.createElement('dialog');d.id='qw-dialog';d.className='qw-dialog';d.innerHTML='<header><strong>'+title+'</strong><button type="button" data-qw-close aria-label="Закрыть">'+qoWorkIcon('x')+'</button></header><div class="qw-dialog-body">'+body+'</div>'+(footer?'<footer>'+footer+'</footer>':'');d.addEventListener('close',()=>d.remove());d.querySelector('[data-qw-close]').onclick=()=>d.close();if(typeof inline==='string'){qwOpenMode(d,inline,modeHost);}else if(inline){const host=document.getElementById('qo-bank-root');if(!host)throw Error('Bank workspace unavailable');d.classList.add('qw-bank-inline');host.append(d);d.show();d.querySelector('[data-qw-close]').onclick=()=>route(qoBankReturnPage);}else{document.body.append(d);d.showModal();}return d;}
 function qwFormatOptions(current){return qwOptions([['booklet','Экзаменационный сборник'],['compact','Компактный сборник'],['practice','Лист для решения'],['worksheet','Обычная контрольная работа'],...(current==='exam'?[['exam','Прежний компактный макет (без проверки ФИПИ)']]:[])],current);}
 function qwPracticeControls(settings={},attribute='data-practice'){
  return '<label>Задач на странице<select '+attribute+'="perPage">'+qwOptions([[1,'Одна'],[2,'Две'],[3,'Три'],[4,'Четыре']],settings.perPage||2)+'</select></label><label>Пространство для решения<select '+attribute+'="grid">'+qwOptions([['none','Без разлиновки'],['fine','Мелкая светлая клетка'],['normal','Обычная клетка']],settings.grid||'fine')+'</select></label>';
@@ -30306,8 +30316,8 @@ function qwGraphSidebar(tool,coordinateMode){
   '<details class="qw-tool-group qw-coordinate-group" open><summary>Координатная система</summary><label>Режим осей<select id="qw-coordinate-mode" aria-label="Координатная система" title="Координатная система">'+qwOptions([['first','Первая четверть'],['positiveX','X ≥ 0, Y ±'],['math','X ±, Y ±'],['custom','Свой диапазон']],coordinateMode||'first')+'</select></label><p class="qw-muted" id="qw-coordinate-hint"></p></details>'+
   '<details class="qw-tool-group qw-template-group" open><summary>Шаблоны</summary><label>Готовый график<select id="qw-graph-preset">'+qwOptions([['custom','Свой график'],['v','v(t)'],['x','x(t)'],['a','a(t)'],['p','p(V)'],['i','I(U)'],['parabola','Парабола'],['sin','Синус'],['cos','Косинус']],'custom')+'</select></label><div id="qw-graph-mode"></div><button type="button" id="qw-add-point" data-tool="legacyPoint" aria-label="Добавить точку шаблона">'+qwVisualIcon('point')+'<span>Точка шаблона</span></button></details>';
 }
-function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDirty=null){
- if(!qwEnsureEducationMode())return;
+function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDirty=null,modeHost=null){
+ if(!modeHost&&!qwEnsureEducationMode())return;
  const q=bankTask||qwCurrent();if(!q)return;let value=structuredClone(kind==='graph'?q.graph:q.diagram),selected=-1,labelSelected='',tool='select',drag=null,history=[],future=[],snapGeometry=true,geometryStep=20,multi=new Set(),polyline=[],constructionReference=-1;
  const linear=o=>o&&['line','dashed','arrow','dimension','doubleArrow','ray','infiniteLine'].includes(o.kind);
  const panelButton=(panel,title)=>'<button type="button" data-visual-panel="'+panel+'" aria-controls="qw-visual-'+panel+'" aria-expanded="false">'+title+'</button>';
@@ -30318,7 +30328,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   '<section class="qw-visual-canvas" aria-label="Рабочий холст"><div class="qw-visual-stage-space"><div id="qw-visual-stage" tabindex="0" aria-label="Поле редактирования '+(kind==='graph'?'графика':'схемы')+'"></div></div>'+
   (kind==='diagram'?'<div class="qw-visual-canvas-footer"><label class="qw-check"><input id="qw-snap-geometry" type="checkbox" checked>Сетка и привязка</label><label class="qw-grid-step-label">Шаг<select id="qw-grid-step-geometry" aria-label="Шаг сетки">'+qwOptions([['10','10 px'],['20','20 px'],['40','40 px']],'20')+'</select></label></div>':'')+'</section>'+
   '<aside class="qw-visual-inspector" aria-label="Свойства и действия"><div id="qw-visual-properties" aria-label="Свойства выбранного объекта" tabindex="0"></div><div class="qw-visual-actions" aria-label="Действия с выделением"><button type="button" id="qw-visual-undo" aria-label="Отменить" title="Отменить последнее изменение" disabled>'+qwVisualIcon('undo')+'<span>Отменить</span></button><button type="button" id="qw-visual-redo" aria-label="Повторить" title="Повторить отменённое" disabled>'+qwVisualIcon('undo')+'<span>Повторить</span></button><button type="button" id="qw-visual-copy" aria-label="Копировать выбранное" title="Дублировать выделение" disabled>'+qwVisualIcon('rect')+'<span>Копия</span></button><button type="button" id="qw-visual-delete" aria-label="Удалить выбранное" title="Удалить выбранный объект" disabled>'+qwVisualIcon('trash')+'<span>Удалить</span></button></div></aside>',
-  '<span id="qw-visual-state" role="status"></span>'+qwButton('visual-cancel','Отменить редактирование')+qwButton('visual-apply','Применить','class="qw-primary"'),'visual');
+  '<span id="qw-visual-state" role="status"></span>'+qwButton('visual-cancel','Отменить редактирование')+qwButton('visual-apply','Применить','class="qw-primary"'),'visual',modeHost||undefined);
  d.classList.add('qw-visual-dialog','qw-visual-'+kind);d.querySelector('.qw-dialog-body').classList.add('qw-visual-body');
  qwInstallPanels(d.querySelector('.qw-visual-body'),'visual',d.querySelector('header'),{left:['.qw-visual-tools','Инструменты'],right:['.qw-visual-inspector','Свойства']});
  let visualCommitted=false;const initialVisual=JSON.stringify(value);d.qwDirty=()=>!visualCommitted&&(JSON.stringify(value)!==initialVisual||polyline.length>0||!!drag);d.qwCanLeave=()=>!d.qwDirty()||confirm('Отменить несохранённые изменения рисунка?');d.qwParentDirty=parentDirty;
@@ -30883,7 +30893,9 @@ function materialValidate(doc) {
   if(typeof block.title!=='string'||block.title.length>240||!Array.isArray(block.items)||!block.items.length)invalid('Повреждён раздел.');
   for(const item of block.items) {
    identify(item);
-   if(item.kind==='image'){
+   if(item.kind==='graph'||item.kind==='diagram'){
+    if(item.kind==='graph')qwValidateGraph(item.model);else qwValidateDiagram(item.model);
+   }else if(item.kind==='image'){
     materialRasterParts(item.data);
     if(!Number.isFinite(item.width)||item.width<10||item.width>100||!['left','center','right'].includes(item.align)||typeof item.caption!=='string'||item.caption.length>500)invalid('Повреждены параметры изображения.');
    }else{
@@ -31045,7 +31057,7 @@ function materialImageView(entry,wrap){
  wrap.append(settings);
 }
 function materialInsertionTools(){
- const select='<select data-ms="insert-kind" aria-label="Объект для вставки">'+[['text','Текст'],['image','Изображение'],['quote','Цитата'],['note','Заметка'],['section','Раздел']].map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select>';
+ const select='<select data-ms="insert-kind" aria-label="Объект для вставки">'+[['text','Текст'],['image','Изображение'],['quote','Цитата'],['note','Заметка'],['section','Раздел'],['formula','Формула'],['table','Таблица'],['callout','Определение'],['graph','График'],['diagram','Схема или чертёж']].map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select>';
  return '<div class="ms-insert">'+select+materialButton('insert','Вставить')+'<input hidden multiple type="file" data-ms="images" accept="image/png,image/jpeg,image/webp"></div>';
 }
 function materialBindInsertion(body){
@@ -31054,6 +31066,8 @@ function materialBindInsertion(body){
  materialControl('insert').onclick=()=>{
   const kind=materialControl('insert-kind').value;
   if(kind==='section'){const doc=materialSession.doc;materialBlockOperation(materialObjectLocation(materialSession.active)?.block||doc.blocks.at(-1),'add');return;}
+  if(['graph','diagram'].includes(kind)){materialOpenScience(kind);return;}
+  if(['formula','table','callout'].includes(kind)){materialRichInsert(kind);return;}
   if(kind==='image')field.click();else materialInsert([{...materialText(),kind}]);
  };
  body.ondragover=e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();};
@@ -31070,6 +31084,91 @@ function materialBindInsertion(body){
   const files=[...e.clipboardData.items].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);
   if(files.length){e.preventDefault();void materialImageFiles(files);}
  };
+}
+
+
+function materialParagraphTools(){
+ const numeric=(key,label,min,max,step)=>'<label>'+label+' <input data-ms="'+key+'" aria-label="'+label+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label>';
+ return '<details class="ms-paragraph"><summary>Абзац и текст</summary><div>'+materialButton('underline','Подчёркивание')+
+ '<label>Выравнивание <select data-ms="align"><option value="">—</option>'+[['left','Слева'],['right','Справа'],['center','По центру'],['justify','По ширине']].map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label>'+
+ numeric('line','Межстрочный интервал',1,3,.05)+numeric('before','Перед абзацем, пт',0,48,.5)+numeric('after','После абзаца, пт',0,48,.5)+numeric('indent','Отступ, пт',0,72,.5)+'</div></details>';
+}
+function materialScienceSVG(item){
+ return item.kind==='graph'?qwGraphSVG(qwValidateGraph(item.model)):qwDiagramSVG(qwValidateDiagram(item.model));
+}
+function materialOpenScience(kind,item=null){
+ const root=materialRoot(),s=materialSession;
+ const model=item?item.model:kind==='graph'?qwGraphDefault():[];
+ // The shared editor owns a working copy. Only its Apply action reaches this callback.
+ qwVisualEditor(kind,{[kind]:model},(_,validated)=>{
+  if(item){item.model=validated;materialChanged();materialDraw();}
+  else materialInsert([{id:materialId(),kind,model:validated}]);
+ },null,null,root);
+}
+async function materialScienceExport(item,format){
+ const template=document.createElement('template');template.innerHTML=materialScienceSVG(item);
+ const svg=template.content.firstElementChild;
+ svg.setAttribute('width','1040');svg.setAttribute('height','640');
+ if(format==='transparent'){
+  svg.style.background='transparent';
+  if(item.kind==='graph')svg.querySelector('rect[fill="white"]')?.setAttribute('fill','none');
+ }
+ const blob=new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml;charset=utf-8'});
+ const base=safeFile(materialSession.doc.title)+'-'+(item.kind==='graph'?'график':'схема')+'-'+item.id.slice(-6);
+ if(format==='svg'){await download(base+'.svg',blob,'image/svg+xml');return;}
+ const url=URL.createObjectURL(blob);
+ try{
+  const img=new Image();img.src=url;await img.decode();
+  const canvas=document.createElement('canvas');canvas.width=1040;canvas.height=640;
+  const ctx=canvas.getContext('2d');
+  if(format!=='transparent'){ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);}
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  const png=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!png)throw Error('Не удалось получить PNG');
+  await download(base+(format==='transparent'?'-прозрачный':'')+'.png',png,'image/png');
+ }finally{URL.revokeObjectURL(url);}
+}
+function materialScienceView(entry,wrap){
+ const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);wrap.append(figure);
+ const actions=document.createElement('div');actions.className='ms-science-actions';
+ actions.innerHTML='<button data-science="edit">'+(entry.kind==='graph'?'Изменить график':'Изменить схему')+'</button><select aria-label="Формат иллюстрации"><option value="svg">SVG</option><option value="png">PNG</option><option value="transparent">Прозрачный PNG</option></select><button data-science="export">Скачать рисунок</button>';
+ actions.querySelector('[data-science=edit]').onclick=()=>materialOpenScience(entry.kind,entry);
+ actions.querySelector('[data-science=export]').onclick=()=>materialScienceExport(entry,actions.querySelector('select').value).catch(e=>status(e.message,true));
+ wrap.append(actions);
+}
+function materialFormula(el,atom=null){
+ const s=materialSession,mark=s.bookmark;
+ const dialog=qwDialog('Формула','<label>Математическая запись<textarea data-ms-formula rows="3" maxlength="600"></textarea></label><div data-ms-preview></div><small role="status"></small>', '<button data-ms-apply>Применить</button>');
+ const input=dialog.querySelector('textarea'),preview=dialog.querySelector('[data-ms-preview]'),apply=dialog.querySelector('[data-ms-apply]');
+ const display=atom?.dataset.qwLiveAtom==='display';
+ input.value=atom?.dataset.qwLiveValue||'';
+ function update(){
+  try{if(!input.value.trim())throw Error('Введите формулу');qwMath(input.value);
+   preview.innerHTML=qwRichMath(input.value,display);dialog.querySelector('small').textContent='';apply.disabled=false;
+  }catch(e){preview.replaceChildren();dialog.querySelector('small').textContent=e.message;apply.disabled=true;}
+ }
+ input.oninput=update;update();input.focus();
+ apply.onclick=()=>{
+  const value=input.value,source=display?'$$\n'+value+'\n$$':'\\('+value+'\\)';
+  dialog.close();qwLiveRestore(el,mark);
+  const temp=document.createElement('template');temp.innerHTML=qwLiveHTML(source);
+  const next=temp.content.querySelector('[data-qw-live-atom]');
+  if(!next)return;
+  const range=qwLiveRange(el);
+  if(atom)atom.replaceWith(next);else{range.deleteContents();range.insertNode(next);}
+  range.setStartAfter(next);range.collapse(true);
+  const sel=getSelection();sel.removeAllRanges();sel.addRange(range);
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+ };
+}
+function materialRichInsert(kind){
+ const s=materialSession,el=materialRoot().querySelector('[data-ms-text="'+s.active+'"]');
+ if(!el){status('Установите курсор в текст материала');return;}
+ if(kind==='formula'){materialFormula(el);return;}
+ qwLiveRestore(el,s.bookmark);
+ const source=kind==='table'?'| Величина | Значение |\n| --- | --- |\n| Обозначение | Единица |':'> [!definition] Определение\n> Текст определения';
+ qwLiveInsertBlock(el,qwLiveHTML(source));
+ el.dispatchEvent(new Event('input',{bubbles:true}));
 }
 
 
@@ -31125,6 +31224,7 @@ function materialOutline(){
 }
 function materialStaticItem(item,images=true,notes=false){
  if(item.kind==='note'&&!notes)return '';
+ if(['graph','diagram'].includes(item.kind))return images?'<figure class="ms-scientific">'+materialScienceSVG(item)+'</figure>':'';
  if(item.kind==='image')return images?'<figure data-align="'+item.align+'" style="width:'+item.width+'%"><img alt="'+esc(item.caption)+'" src="'+item.data+'"><figcaption>'+esc(item.caption)+'</figcaption></figure>':'';
  const html=qwRichMarkdownHTML(item.source);
  const tag=item.kind==='quote'?'blockquote':item.kind==='note'?'aside':'div';
@@ -31268,7 +31368,7 @@ function materialDraw(){
  button('bold','<b>Ж</b>','title="Полужирный" aria-label="Полужирный"')+button('italic','<i>К</i>','title="Курсив" aria-label="Курсив"')+
  '<select data-ms="font" aria-label="Гарнитура"><option value="">—</option>'+Object.entries(QW_TEXT_FONTS).map(entry=>{const [id,name]=qwFontChoice(entry);return '<option value="'+id+'">'+esc(name)+'</option>';}).join('')+'</select>'+
  '<label>Кегль <input data-ms="size" aria-label="Кегль в пунктах" inputmode="decimal"></label>'+
- '<input data-ms="color" type="color" aria-label="Цвет текста">'+qwLibraryMarkup(false).replace('Текущему заданию','Текущему фрагменту')+materialInsertionTools()+'</div><article data-ms="body"></article>':
+ '<input data-ms="color" type="color" aria-label="Цвет текста">'+materialParagraphTools()+qwLibraryMarkup(false).replace('Текущему заданию','Текущему фрагменту')+materialInsertionTools()+'</div><article data-ms="body"></article>':
  '<div class="ms-empty"><h1>Студия</h1><p>Выберите тип материала и нажмите «Создать» или откройте готовый файл.</p></div>')+'</section>'+
  (doc?'<aside class="ms-properties"><h2>Свойства</h2><label>Тематические теги<input data-ms="tags" placeholder="Через запятую"></label>'+button('duplicate','Создать копию')+button('delete','Удалить материал')+'</aside>':'')+'</div><div data-ms="status" role="alert"></div>';
  const control=materialControl;
@@ -31318,6 +31418,8 @@ function materialContent(root,doc){
   materialControl('color').value=style.color||'#000000';
   materialControl('bold').setAttribute('aria-pressed',style.weight==='bold');
   materialControl('italic').setAttribute('aria-pressed',style.slant==='italic');
+  for(const key of ['align','line','before','after','indent'])materialControl(key).value=style[key]??'';
+  materialControl('underline').setAttribute('aria-pressed',style.underline===true);
  }
  function save(el){const entry=items.find(v=>v.id===el.dataset.msText);entry.source=qwLiveSource(el);materialChanged();}
  for(const [index,block] of doc.blocks.entries()){
@@ -31329,11 +31431,14 @@ function materialContent(root,doc){
    wrap.onpointerdown=e=>{if(!e.target.closest('[data-ms-text]')&&s.active!==entry.id){s.active=entry.id;s.bookmark=null;}};
    wrap.append(materialObjectOps(entry));
    if(entry.kind==='image'){materialImageView(entry,wrap);continue;}
+   if(['graph','diagram'].includes(entry.kind)){materialScienceView(entry,wrap);continue;}
    if(entry.kind!=='text'){const label=document.createElement('small');label.textContent=entry.kind==='note'?(doc.type==='script'?'Режиссёрская заметка':'Личная заметка'):'Цитата';wrap.append(label);}
    const el=document.createElement('div');el.className='ms-text qw-rich';el.contentEditable='true';el.dataset.msText=entry.id;
    el.setAttribute('role','textbox');el.setAttribute('aria-multiline','true');el.setAttribute('aria-label','Текст материала');wrap.append(el);
    if(entry.style)qwLiveApplyStyle(el,entry.style,true);
    qwLiveMount(el,entry.source);
+   el.onclick=e=>{const atom=e.target.closest('[data-qw-live-atom]');if(atom){s.active=entry.id;s.bookmark=qwLiveBookmark(el);materialFormula(el,atom);}};
+   el.onkeydown=e=>{const atom=e.target.closest('[data-qw-live-atom]');if(atom&&['Enter',' '].includes(e.key)){e.preventDefault();atom.click();}};
    el.oninput=()=>{save(el);remember(el);};el.onkeyup=el.onmouseup=el.onfocus=()=>remember(el);
    el.onpaste=e=>{if([...e.clipboardData.items].some(i=>i.kind==='file')){s.active=entry.id;s.bookmark=qwLiveBookmark(el);return;}
     e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));};
@@ -31343,16 +31448,18 @@ function materialContent(root,doc){
  function format(key,value){
   const el=surface();if(!el)return;
   qwLiveRestore(el,s.bookmark);const range=qwLiveRange(el);
-  if(!range.collapsed){qwLiveTextSelection(el,range,key,value);save(el);}
+  if(QW_PARAGRAPH_STYLES.has(key)){qwLiveParagraphStyle(el,range,key,value);save(el);}
+  else if(!range.collapsed){qwLiveTextSelection(el,range,key,value);save(el);}
   else{const entry=item();entry.style=qwTextStyle({...entry.style,version:1,[key]:value});qwLiveApplyStyle(el,entry.style,true);materialChanged();}
   remember(el);
  }
- for(const [button,key,on,off] of [['bold','weight','bold','normal'],['italic','slant','italic','normal']]){
+ for(const [button,key,on,off] of [['bold','weight','bold','normal'],['italic','slant','italic','normal'],['underline','decoration','underline','none']]){
   const element=materialControl(button);element.onmousedown=e=>e.preventDefault();
   element.onclick=()=>format(key,element.getAttribute('aria-pressed')==='true'?off:on);
  }
- for(const key of ['font','size','color']){
-  materialControl(key).onchange=e=>{try{format(key,key==='size'?qwPointValue(e.target.value):e.target.value);}catch(err){status(err.message,true);}};
+ for(const key of ['font','size','color','align','line','before','after','indent']){
+  materialControl(key).onchange=e=>{try{const value=key==='size'?qwPointValue(e.target.value):['line','before','after','indent'].includes(key)?Number(e.target.value):e.target.value;
+   qwTextStyle({version:1,[key]:value});format(key,value);}catch(err){status(err.message,true);}};
  }
  const library=root.querySelector('.qw-author-library');
  qwBindLibrary(library,qwReadAuthorStyles,qwWriteAuthorStyles,()=>{
