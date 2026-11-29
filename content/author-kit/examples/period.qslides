@@ -1,0 +1,27 @@
+{
+  "format": "quantum-office-slides-v1",
+  "presentation": {
+    "name": "Период колебаний",
+    "active": 0,
+    "slides": [
+      {
+        "id": "slide-period",
+        "bg": "#ffffff",
+        "items": [
+          {
+            "id": "period-text",
+            "kind": "text",
+            "text": "Период — время одного полного колебания. При t = 14,2 с и N = 10 период равен 1,42 с.",
+            "x": 10,
+            "y": 20,
+            "w": 80,
+            "h": 60,
+            "size": 28,
+            "color": "#193b32",
+            "align": "center"
+          }
+        ]
+      }
+    ]
+  }
+}

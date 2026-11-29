@@ -1,0 +1,131 @@
+{
+  "format": "quantum-work",
+  "version": 1,
+  "id": "author-motion-practice",
+  "title": "Движение и силы",
+  "layout": "practice",
+  "practice": {
+    "perPage": 2,
+    "grid": "fine"
+  },
+  "subject": "physics",
+  "tasks": [
+    {
+      "id": "qo-authoring-task-velocity",
+      "title": "Путь по графику скорости",
+      "type": "graph",
+      "grade": "9",
+      "exam": "oge",
+      "topic": "Механика",
+      "subtopic": "Кинематика",
+      "origin": "original",
+      "points": 1,
+      "part": "Часть 1",
+      "answerVisible": true,
+      "solutionVisible": false,
+      "figure": "graph",
+      "prompt": "На графике показана зависимость скорости тележки от времени. Определите путь за первые 6 с. Ответ дайте в метрах.",
+      "answer": "20",
+      "comment": "Путь равен площади под графиком: \\(s=\\frac{2\\cdot4}{2}+4\\cdot4=20\\) м.",
+      "criteria": "1 балл — ответ 20; иначе 0 баллов.",
+      "graph": {
+        "xmin": 0,
+        "xmax": 7,
+        "ymin": 0,
+        "ymax": 5,
+        "step": 1,
+        "xlabel": "t, с",
+        "ylabel": "v, м/с",
+        "grid": true,
+        "connected": true,
+        "points": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "x": 2,
+            "y": 4
+          },
+          {
+            "x": 6,
+            "y": 4
+          }
+        ]
+      },
+      "publishing": {
+        "figure": {
+          "width": 43,
+          "maxMm": 75,
+          "position": "below",
+          "align": "center"
+        }
+      }
+    },
+    {
+      "id": "qo-authoring-task-forces",
+      "title": "Ускорение бруска",
+      "type": "diagram",
+      "grade": "9",
+      "exam": "oge",
+      "topic": "Механика",
+      "subtopic": "Динамика",
+      "origin": "original",
+      "points": 1,
+      "part": "Часть 1",
+      "answerVisible": true,
+      "solutionVisible": false,
+      "figure": "diagram",
+      "prompt": "Брусок массой 2 кг движется по горизонтальной поверхности. Сила тяги направлена вправо и равна 10 Н, сила трения — влево и равна 4 Н. Найдите модуль ускорения бруска в м/с².",
+      "answer": "3",
+      "comment": "По второму закону Ньютона \\(ma=F-F_{\\mathrm{тр}}\\). Тогда \\(a=\\frac{10-4}{2}=3\\) м/с².",
+      "criteria": "1 балл — ответ 3; иначе 0 баллов.",
+      "diagram": [
+        {
+          "id": "floor",
+          "kind": "line",
+          "x": 65,
+          "y": 196,
+          "x2": 455,
+          "y2": 196,
+          "label": ""
+        },
+        {
+          "id": "body",
+          "kind": "block",
+          "x": 171,
+          "y": 122,
+          "x2": 259,
+          "y2": 196,
+          "label": ""
+        },
+        {
+          "id": "pull",
+          "kind": "forceVector",
+          "x": 215,
+          "y": 159,
+          "x2": 415,
+          "y2": 159,
+          "label": "F"
+        },
+        {
+          "id": "friction",
+          "kind": "forceVector",
+          "x": 215,
+          "y": 159,
+          "x2": 135,
+          "y2": 159,
+          "label": "F_{тр}"
+        }
+      ],
+      "publishing": {
+        "figure": {
+          "width": 45,
+          "maxMm": 80,
+          "position": "below",
+          "align": "center"
+        }
+      }
+    }
+  ]
+}

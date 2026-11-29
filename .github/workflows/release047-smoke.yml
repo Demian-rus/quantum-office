@@ -1,0 +1,47 @@
+name: Installed 0.4.7 smoke
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.tag_name == 'v0.4.7'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v0.4.7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - name: Verify published bytes, install, open Studio and restart
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable host required' }
+          $data = Join-Path $env:APPDATA 'com.quantumoffice.desktop'
+          if (Test-Path -LiteralPath $data) { throw 'Existing application profile' }
+          gh release download v0.4.7 -p 'Quantum-Office_0.4.7_x64-setup.exe' -D $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw 'Could not download installer' }
+          $setup = Join-Path $env:RUNNER_TEMP 'Quantum-Office_0.4.7_x64-setup.exe'
+          if ((Get-FileHash $setup).Hash -ne 'AB94DDF7B4D0162B40197F8D9B3F2B391F39BA0B6E18F97EFD4891A1F6C78734') { throw 'Installer hash mismatch' }
+          $dir = Join-Path $env:LOCALAPPDATA 'Quantum Office Release CI'
+          $exe = Join-Path $dir 'quantum-office.exe'
+          $installer = Start-Process $setup -ArgumentList "/S /D=$dir" -WindowStyle Hidden -Wait -PassThru
+          if ($installer.ExitCode -or (Get-Item $exe).VersionInfo.ProductVersion -ne '0.4.7') { throw 'Installation failed' }
+          $policy = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $policy -Force | Out-Null
+          New-ItemProperty $policy -Name 'quantum-office.exe' -PropertyType String -Value '--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1' | Out-Null
+          foreach ($stage in 'create','restart') {
+            $app = Start-Process $exe -WindowStyle Hidden -PassThru
+            node tests/release047_studio.cjs $stage
+            if ($LASTEXITCODE) { throw "Studio smoke failed at $stage" }
+            if (!$app.CloseMainWindow() -or !$app.WaitForExit(20000) -or $app.ExitCode) { throw 'Clean shutdown failed' }
+          }
+          if (!(Test-Path (Join-Path $data 'materials.sqlite3'))) { throw 'Missing SQLite catalog' }

@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "name": "Маятник",
+  "width": 240,
+  "height": 165,
+  "bg": "#ffffff",
+  "strokes": [
+    {
+      "id": "string",
+      "tool": "line",
+      "points": [
+        [
+          120,
+          14
+        ],
+        [
+          155,
+          125
+        ]
+      ],
+      "size": 3,
+      "color": "#263d4d"
+    },
+    {
+      "id": "mass",
+      "tool": "ellipse",
+      "points": [
+        [
+          143,
+          114
+        ],
+        [
+          167,
+          138
+        ]
+      ],
+      "size": 3,
+      "color": "#285d7b"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "format": "quantum-office-book-v1",
+  "book": {
+    "id": "demo-group",
+    "type": "sheet",
+    "name": "Учебная группа",
+    "created": "2026-11-29T18:55:34.291Z",
+    "updated": "2026-11-29T18:55:34.292Z",
+    "sheets": [
+      {
+        "id": "roster",
+        "name": "Группа",
+        "cells": {
+          "A1": {
+            "value": "Ученик",
+            "style": {}
+          },
+          "A2": {
+            "value": "Учебный пример",
+            "style": {}
+          },
+          "B1": {
+            "value": "Тема",
+            "style": {}
+          },
+          "B2": {
+            "value": "Колебания",
+            "style": {}
+          }
+        },
+        "charts": [],
+        "conditionalRules": [],
+        "validations": [],
+        "printSettings": {
+          "paper": "A4",
+          "orientation": "portrait",
+          "scale": 100,
+          "fitWidth": true,
+          "area": null
+        },
+        "columnWidths": {},
+        "rowHeights": {},
+        "hiddenRows": {},
+        "hiddenColumns": {},
+        "freeze": {
+          "rows": 0,
+          "cols": 0
+        },
+        "autoFilter": null,
+        "smartTable": null,
+        "merges": [],
+        "hyperlinks": {},
+        "defaultAlign": null,
+        "defaultStyle": {},
+        "columnStyles": {},
+        "rowStyles": {},
+        "rectangleStyles": []
+      }
+    ],
+    "activeSheetId": "roster"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "format": "quantum-diagnostic",
+  "version": 1,
+  "title": "Период маятника",
+  "subject": "physics",
+  "grade": "9",
+  "purpose": "practice",
+  "sections": [
+    {
+      "id": "pend-section",
+      "title": "Измерение периода",
+      "questions": [
+        {
+          "id": "pend-period",
+          "type": "numeric",
+          "prompt": "За 14,2 с маятник совершил 10 полных колебаний. Чему равен период в секундах?",
+          "numericAnswer": "1.42",
+          "tolerance": 0.005,
+          "answer": "T = 14,2 с / 10 = 1,42 с.",
+          "points": 2
+        },
+        {
+          "id": "pend-method",
+          "type": "question",
+          "prompt": "Почему время лучше измерять для серии колебаний?",
+          "answer": "При одинаковой абсолютной погрешности запуска и остановки секундомера относительная погрешность измеренного интервала уменьшается.",
+          "points": 2
+        }
+      ]
+    }
+  ]
+}
