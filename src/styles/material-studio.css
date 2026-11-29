@@ -172,3 +172,13 @@
  .ms-catalog{grid-area:1/1/3/2;width:170px}.ms-editor{grid-area:1/2}
  .ms-right .ms-properties{position:static;grid-area:2/2;width:auto;max-height:26vh;border:0;border-top:1px solid var(--qo-border);box-shadow:none}
 }
+
+.ms-page .ms-object{margin-bottom:14px}
+.ms-gap{position:absolute;left:0;bottom:-16px;height:20px;z-index:1}
+.ms-gap summary{list-style:none;cursor:pointer;height:100%;width:30px;display:flex;justify-content:center;align-items:center;border-radius:5px;background:var(--qo-accent-soft);color:var(--qo-accent);font:bold 18px system-ui;opacity:0}
+.ms-object:hover>.ms-gap summary{opacity:1}
+.ms-gap:is(:hover,:focus-within,[open]) summary{opacity:1}
+@media(hover:none){.ms-object:focus-within>.ms-gap summary,.ms-object[aria-current=true]>.ms-gap summary{opacity:1}}
+.ms-gap .ms-flyout:popover-open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:270px}
+.ms-tools button svg{width:16px;height:16px;vertical-align:middle}
+.ms-tools [data-ms=align]{width:110px}

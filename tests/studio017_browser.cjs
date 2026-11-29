@@ -47,6 +47,22 @@ async function main(){
   for(const id of [b,copy.id])assert.equal(await p.evaluate(id=>materialStore('get',{id}),id),null);
   assert.equal(JSON.parse(await fs.readFile(backup,'utf8')).title,'Колебания пружины');
   await command(a,'open');assert.match((await documentCopy()).blocks[0].items[0].source,/период/);
+  const first=p.locator('[data-ms-text]').first();await first.focus();await first.press('Control+End');
+  await first.press('Enter');await p.keyboard.insertText('Запишем длительность десяти колебаний.');
+  await first.press('Control+a');await ms('underline').click();await ms('align').selectOption('left');
+  await ms('bullet').click();assert.match((await documentCopy()).blocks[0].items[0].source,/- /);
+  await ms('numbered').click();assert.match((await documentCopy()).blocks[0].items[0].source,/1\. /);
+  await first.press('Control+End');await ms('insert-kind').selectOption('text');await ms('insert').click();
+  await p.keyboard.insertText('Сравним полученное значение с расчётом.');
+  const gap=p.locator('.ms-gap').first();
+  await gap.locator('summary').click();await shot('04-insert');
+  const fixture=await ctx.newPage();await fixture.setContent('<div style="width:420px;padding:14px;background:#eff5f1;font:24px Georgia">Десять колебаний · 14,2 с</div>');
+  const png=await fixture.locator('div').screenshot();await fixture.close();await p.bringToFront();
+  const chooser=p.waitForEvent('filechooser');await gap.locator('[data-insert-here=image]').click();
+  await(await chooser).setFiles({name:'measurement.png',mimeType:'image/png',buffer:png});await p.locator('.ms-image-object figure').waitFor();
+  await gap.locator('summary').click();await gap.locator('[data-insert-here=formula]').click();await p.locator('[data-ms-formula]').fill('T=t/n');await p.locator('[data-ms-apply]').click();
+  const composed=(await documentCopy()).blocks[0].items;
+  assert.deepEqual(composed.map(i=>i.kind),['text','text','image','text']);assert.match(composed[1].source,/T=t\/n/);assert.match(composed[3].source,/Сравним/);
   assert.deepEqual(errors,[]);console.log('PASS geometry and catalogue actions, deletion and restart');
  }finally{await ctx?.close();await fs.rm(profile,{recursive:true,force:true});}
 }

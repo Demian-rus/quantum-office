@@ -1,20 +1,19 @@
 function materialParagraphTools(){
  const numeric=(key,label,min,max,step)=>'<label>'+label+' <input data-ms="'+key+'" aria-label="'+label+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label>';
- return '<details class="ms-paragraph"><summary>Абзац</summary><div>'+materialButton('underline','Подчёркивание')+
- '<label>Выравнивание <select data-ms="align"><option value="">—</option>'+[['left','Слева'],['right','Справа'],['center','По центру'],['justify','По ширине']].map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label>'+
+ return '<details class="ms-paragraph"><summary>Абзац</summary><div>'+
  numeric('line','Межстрочный интервал',1,3,.05)+numeric('before','Перед абзацем, пт',0,48,.5)+numeric('after','После абзаца, пт',0,48,.5)+numeric('indent','Отступ, пт',0,72,.5)+'</div></details>';
 }
 function materialScienceSVG(item){
  return item.kind==='graph'?qwGraphSVG(qwValidateGraph(item.model)):qwDiagramSVG(qwValidateDiagram(item.model));
 }
-function materialOpenScience(kind,item=null){
+function materialOpenScience(kind,item=null,afterId=null){
  const root=materialRoot(),s=materialSession;
  materialCloseMenu();
  const model=item?item.model:kind==='graph'?qwGraphDefault():[];
  // The shared editor owns a working copy. Only its Apply action reaches this callback.
  qwVisualEditor(kind,{[kind]:model},(_,validated)=>{
   if(item){item.model=validated;materialChanged();materialDraw();}
-  else materialInsert([{id:materialId(),kind,model:validated}]);
+  else materialInsert([{id:materialId(),kind,model:validated}],afterId);
  },null,null,root);
 }
 async function materialScienceExport(item,format){
@@ -50,7 +49,7 @@ function materialScienceSettings(entry,host){
  actions.querySelector('[data-science=export]').onclick=()=>materialScienceExport(entry,actions.querySelector('select').value).catch(e=>status(e.message,true));
  host.append(actions);
 }
-function materialFormula(el,atom=null){
+function materialFormula(el,atom=null,afterId=null){
  const s=materialSession,mark=s.bookmark;
  const dialog=qwDialog('Формула','<label>Математическая запись<textarea data-ms-formula rows="3" maxlength="600"></textarea></label><div data-ms-preview></div><small role="status"></small>', '<button data-ms-apply>Применить</button>');
  const input=dialog.querySelector('textarea'),preview=dialog.querySelector('[data-ms-preview]'),apply=dialog.querySelector('[data-ms-apply]');
@@ -64,7 +63,9 @@ function materialFormula(el,atom=null){
  input.oninput=update;update();input.focus();
  apply.onclick=()=>{
   const value=input.value,source=display?'$$\n'+value+'\n$$':'\\('+value+'\\)';
-  dialog.close();qwLiveRestore(el,mark);
+  dialog.close();
+  if(afterId){materialInsert([{...materialText(),source}],afterId);materialFocusText(materialSession.active);return;}
+  qwLiveRestore(el,mark);
   const temp=document.createElement('template');temp.innerHTML=qwLiveHTML(source);
   const next=temp.content.querySelector('[data-qw-live-atom]');
   if(!next)return;
@@ -75,12 +76,12 @@ function materialFormula(el,atom=null){
   el.dispatchEvent(new Event('input',{bubbles:true}));
  };
 }
-function materialRichInsert(kind){
+function materialRichInsert(kind,afterId=null){
  const s=materialSession,el=materialRoot().querySelector('[data-ms-text="'+s.active+'"]');
- if(!el){status('Установите курсор в текст материала');return;}
- if(kind==='formula'){materialFormula(el);return;}
- qwLiveRestore(el,s.bookmark);
+ if(!el&&!afterId){status('Установите курсор в текст материала');return;}
+ if(kind==='formula'){materialFormula(el,null,afterId);return;}
  const source=kind==='table'?'| Величина | Значение |\n| --- | --- |\n| Обозначение | Единица |':'> [!definition] Определение\n> Текст определения';
- qwLiveInsertBlock(el,qwLiveHTML(source));
+ if(afterId){materialInsert([{...materialText(),source}],afterId);return;}
+ qwLiveRestore(el,s.bookmark);qwLiveInsertBlock(el,qwLiveHTML(source));
  el.dispatchEvent(new Event('input',{bubbles:true}));
 }

@@ -25,21 +25,23 @@ function materialFocusText(id,start=false){
  if(start){const range=document.createRange();range.selectNodeContents(el.firstElementChild||el);range.collapse(true);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}
  materialSession.active=id;materialSession.bookmark=qwLiveBookmark(el);el.scrollIntoView({block:'nearest'});
 }
-function materialInsert(items,split=true){
- const s=materialSession,loc=materialObjectLocation(s.active);
+function materialInsert(items,afterId=null){
+ const s=materialSession,loc=materialObjectLocation(afterId||s.active);
  if(!loc)return;
  const {block,index,item}=loc,added=[...items];
  if(block.collapsed)block.collapsed=false;
  if(items.some(i=>i.kind==='note'))s.hideNotes=false;
  const el=materialRoot().querySelector('[data-ms-text="'+item.id+'"]');
- if(el&&split&&s.bookmark){
+ if(el&&!afterId&&s.bookmark){
   qwLiveRestore(el,s.bookmark);
   const selection=qwLiveRange(el);
   // Insertion preserves the selected text on the right side of the insertion.
   selection.collapse(true);
   const cut=end=>{const r=document.createRange();r.selectNodeContents(el);
    if(end)r.setEnd(selection.startContainer,selection.startOffset);else r.setStart(selection.startContainer,selection.startOffset);
-   const box=document.createElement('div');box.append(r.cloneContents());return qwLiveSource(box);};
+   const box=document.createElement('div');box.append(r.cloneContents());
+   if(!box.textContent.trim()&&!box.querySelector('hr,table,pre,[data-qw-live-atom],[data-qw-callout]'))return '';
+   return qwLiveSource(box);};
   const left=cut(true),right=cut(false);
   if(right)added.push({...structuredClone(item),id:materialId(),source:right});
   item.source=left;
@@ -48,11 +50,15 @@ function materialInsert(items,split=true){
  if(['image','graph','diagram'].includes(focus.kind)){
   const next=added[items.length]||block.items[index+1];
   if(next?.kind==='text')focus=next;
+  else if(afterId&&next)focus=items.at(-1);
   else{focus=materialText();added.splice(items.length,0,focus);}
  }
  block.items.splice(index+1,0,...added);
  s.active=focus.id;s.bookmark=null;materialChanged();materialDraw();
- const resume=()=>{if(s.active===focus.id)materialFocusText(focus.id,true);};
+ const resume=()=>{if(s.active!==focus.id)return;
+  const figure=materialRoot()?.querySelector('[data-ms-object="'+focus.id+'"] figure');
+  if(figure)figure.focus();else materialFocusText(focus.id,true);
+ };
  if(s.busy)s.idle.then(resume);else resume();
 }
 function materialObjectOps(item){
@@ -90,7 +96,7 @@ function materialObjectOps(item){
  }
  return wrap;
 }
-async function materialImageFiles(files){
+async function materialImageFiles(files,afterId=null){
  const s=materialSession;
  if(s.busy||!files.length)return;
  const root=materialRoot(),finish=materialBusy(root);
@@ -104,7 +110,7 @@ async function materialImageFiles(files){
    await bankAssetValidateRaster({mime:file.type,bytes});
    pics.push({id:materialId(),kind:'image',data:'data:'+file.type+';base64,'+bankAssetB64(new Uint8Array(bytes)),caption:'',width:75,align:'center'});
   }
-  if(root.isConnected)materialInsert(pics);
+  if(root.isConnected)materialInsert(pics,afterId);
  }catch(e){s.error=String(e.message||e);materialNotify();}
  finally{finish();}
 }
@@ -132,20 +138,30 @@ function materialImageSettings(entry,fig,host){
  };
  host.append(settings);
 }
+const materialKinds=[['text','Текст'],['image','Изображение'],['formula','Формула'],['quote','Цитата'],['table','Таблица'],['graph','График'],['diagram','Схема или чертёж'],['note','Заметка'],['callout','Определение'],['section','Раздел']];
+function materialGap(entry){
+ const gap=document.createElement('details');gap.className='ms-gap';
+ gap.innerHTML='<summary title="Вставить после объекта" aria-label="Вставить после объекта">+</summary><div>'+materialKinds.filter(([k])=>k!=='section').map(([k,label])=>'<button data-insert-here="'+k+'">'+label+'</button>').join('')+'</div>';
+ gap.onclick=e=>{const kind=e.target.closest('[data-insert-here]')?.dataset.insertHere;if(kind){materialCloseMenu();materialChooseInsertion(kind,entry.id);}};
+ return gap;
+}
 function materialInsertionTools(){
- const select='<select data-ms="insert-kind" aria-label="Объект для вставки">'+[['text','Текст'],['image','Изображение'],['quote','Цитата'],['note','Заметка'],['section','Раздел'],['formula','Формула'],['table','Таблица'],['callout','Определение'],['graph','График'],['diagram','Схема или чертёж']].map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select>';
+ const select='<select data-ms="insert-kind" aria-label="Объект для вставки">'+materialKinds.map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select>';
  return '<div class="ms-insert">'+select+materialButton('insert','Вставить')+'<input hidden multiple type="file" data-ms="images" accept="image/png,image/jpeg,image/webp"></div>';
+}
+function materialChooseInsertion(kind,afterId=null){
+ const s=materialSession;
+ if(kind==='section'){materialBlockOperation(materialObjectLocation(s.active)?.block||s.doc.blocks.at(-1),'add');return;}
+ if(['graph','diagram'].includes(kind)){materialOpenScience(kind,null,afterId);return;}
+ if(['formula','table','callout'].includes(kind)){materialRichInsert(kind,afterId);return;}
+ if(kind==='image'){const field=materialControl('images');field.dataset.after=afterId||'';field.click();return;}
+ materialInsert([{...materialText(),kind}],afterId);
 }
 function materialBindInsertion(body){
  const field=materialControl('images');
- field.onchange=()=>{const files=[...field.files];field.value='';void materialImageFiles(files);};
- materialControl('insert').onclick=()=>{
-  const kind=materialControl('insert-kind').value;
-  if(kind==='section'){const doc=materialSession.doc;materialBlockOperation(materialObjectLocation(materialSession.active)?.block||doc.blocks.at(-1),'add');return;}
-  if(['graph','diagram'].includes(kind)){materialOpenScience(kind);return;}
-  if(['formula','table','callout'].includes(kind)){materialRichInsert(kind);return;}
-  if(kind==='image')field.click();else materialInsert([{...materialText(),kind}]);
- };
+ field.onchange=()=>{const files=[...field.files],after=field.dataset.after;field.value='';delete field.dataset.after;void materialImageFiles(files,after);};
+ field.oncancel=()=>{delete field.dataset.after;};
+ materialControl('insert').onclick=()=>materialChooseInsertion(materialControl('insert-kind').value);
  body.ondragover=e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();};
  body.ondrop=e=>{
   if(!e.dataTransfer.files.length)return;e.preventDefault();

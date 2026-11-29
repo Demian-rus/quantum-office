@@ -95,6 +95,8 @@ function qwLiveBlock(node,withStyle=true) {
   const code=node.querySelector('code');
   return '\x60\x60\x60'+(code?.dataset.language||'')+'\n'+node.textContent+'\n\x60\x60\x60';
  }
+ // Chromium can wrap a native list command in the existing styled paragraph.
+ if(tag==='P'&&node.querySelector(':scope > ul,:scope > ol'))return qwLiveSource(node);
  if(tag==='UL'||tag==='OL'){
   return [...node.children].filter(item=>item.tagName==='LI').map((item,index)=>
    (tag==='UL'?'- ':(index+1)+'. ')+qwLiveInline(item).trim().replace(/\n+/g,' ')).join('\n');

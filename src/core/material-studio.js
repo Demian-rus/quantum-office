@@ -171,12 +171,14 @@ function materialCreateDialog(options){
 function materialToolbar(){
  const button=materialButton;
  const group=(label,controls)=>'<div class="ms-tool-group" role="group" aria-label="'+label+'">'+controls+'</div>';
+ const icon=(key,symbol,label)=>button(key,qoWorkIcon(symbol),'title="'+label+'" aria-label="'+label+'"');
  const fonts=Object.entries(QW_TEXT_FONTS).map(entry=>{const [id,name]=qwFontChoice(entry);return '<option value="'+id+'">'+esc(name)+'</option>';}).join('');
  const view='<details class="ms-view"><summary>Вид</summary><div><label>Ширина листа<select data-ms="page-width"><option value="compact">Компактная</option><option value="wide">Широкая</option></select></label><label>Масштаб<select data-ms="editor-zoom">'+[75,90,100,110,125,150].map(v=>'<option value="'+v+'">'+v+'%</option>').join('')+'</select></label></div></details>';
  return '<div class="ms-tools" role="toolbar" aria-label="Редактирование материала">'+
- group('История',button('undo','↶','title="Отменить" aria-label="Отменить"')+button('redo','↷','title="Повторить" aria-label="Повторить"'))+
+ group('История',icon('undo','undo','Отменить')+icon('redo','redo','Повторить'))+
  group('Шрифт и размер','<select data-ms="font" aria-label="Гарнитура"><option value="">—</option>'+fonts+'</select><input data-ms="size" title="Кегль, пт" aria-label="Кегль в пунктах" inputmode="decimal">')+
- group('Начертание и цвет',button('bold','<b>Ж</b>','title="Полужирный" aria-label="Полужирный"')+button('italic','<i>К</i>','title="Курсив" aria-label="Курсив"')+'<input data-ms="color" type="color" title="Цвет текста" aria-label="Цвет текста">')+
+ group('Начертание и цвет',button('bold','<b>Ж</b>','title="Полужирный" aria-label="Полужирный"')+button('italic','<i>К</i>','title="Курсив" aria-label="Курсив"')+button('underline','<u>Ч</u>','title="Подчёркивание" aria-label="Подчёркивание"')+'<input data-ms="color" type="color" title="Цвет текста" aria-label="Цвет текста">')+
+ group('Абзац и списки','<select data-ms="align" title="Выравнивание" aria-label="Выравнивание"><option value="">—</option><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option><option value="justify">По ширине</option></select>'+icon('bullet','bullet','Маркированный список')+icon('numbered','numbered','Нумерованный список'))+
  group('Форматирование',materialParagraphTools()+qwLibraryMarkup(false).replace('Текущему заданию','Текущему фрагменту'))+
  group('Вставка',materialInsertionTools())+group('Представление',view)+'</div>';
 }
@@ -275,7 +277,7 @@ function materialSelectFigure(entry,figure){
 }
 function materialTextTools(enabled){
  const tools=materialRoot()?.querySelector('.ms-tools');if(!tools)return;
- for(const key of ['font','size','bold','italic','color','underline','align','line','before','after','indent'])materialControl(key).disabled=!enabled;
+ for(const key of ['font','size','bold','italic','color','underline','bullet','numbered','align','line','before','after','indent'])materialControl(key).disabled=!enabled;
  for(const menu of tools.querySelectorAll('.ms-paragraph,.qw-author-library'))menu.firstElementChild.setAttribute('aria-disabled',String(!enabled));
 }
 function materialContent(root,doc){
@@ -303,7 +305,11 @@ function materialContent(root,doc){
   materialControl('bold').setAttribute('aria-pressed',style.weight==='bold');
   materialControl('italic').setAttribute('aria-pressed',style.slant==='italic');
   for(const key of ['align','line','before','after','indent'])materialControl(key).value=style[key]??'';
-  materialControl('underline').setAttribute('aria-pressed',style.underline===true);
+  materialControl('underline').setAttribute('aria-pressed',style.decoration==='underline'||style.underline===true);
+  for(const [key,tag] of [['bullet','ul'],['numbered','ol']]){
+   const node=qwLiveRange(el)?.startContainer;
+   materialControl(key).setAttribute('aria-pressed',Boolean((node?.nodeType===1?node:node?.parentElement)?.closest(tag)));
+  }
  }
  function save(el,typing=false){const entry=items.find(v=>v.id===el.dataset.msText);entry.source=qwLiveSource(el);el.dataset.empty=String(!entry.source.trim());materialChanged(typing?entry.id:null);}
  for(const [index,block] of doc.blocks.entries()){
@@ -314,12 +320,12 @@ function materialContent(root,doc){
    if(entry.kind==='note'&&s.hideNotes)continue;
    const wrap=document.createElement('div');wrap.dataset.msObject=entry.id;wrap.className='ms-object ms-'+entry.kind+'-object';section.append(wrap);
    wrap.onpointerdown=e=>{
-    if(!e.target.closest('[data-ms-text],figure')&&s.active!==entry.id){
+    if(!e.target.closest('[data-ms-text],figure,.ms-gap')&&s.active!==entry.id){
      s.active=entry.id;s.bookmark=null;s.objectPanel=null;materialProperties();
      materialTextTools(['text','quote','note'].includes(entry.kind));
     }
    };
-   wrap.append(materialObjectOps(entry));
+   wrap.append(materialObjectOps(entry),materialGap(entry));
    if(entry.kind==='image'){materialImageView(entry,wrap);continue;}
    if(['graph','diagram'].includes(entry.kind)){materialScienceView(entry,wrap);continue;}
    if(entry.kind!=='text'){const label=document.createElement('small');label.textContent=entry.kind==='note'?(doc.type==='script'?'Режиссёрская заметка':'Личная заметка'):'Цитата';wrap.append(label);}
@@ -352,6 +358,10 @@ function materialContent(root,doc){
    typing={el,mark,style:qwTextStyle({...prior,[key]:value})};
   }
   remember(el);
+ }
+ for(const [key,cmd] of [['bullet','insertUnorderedList'],['numbered','insertOrderedList']]){
+  const btn=materialControl(key);btn.onmousedown=e=>e.preventDefault();
+  btn.onclick=()=>{const el=surface();if(!el)return;qwLiveRestore(el,s.bookmark);document.execCommand(cmd);remember(el);};
  }
  for(const [button,key,on,off] of [['bold','weight','bold','normal'],['italic','slant','italic','normal'],['underline','decoration','underline','none']]){
   const element=materialControl(button);element.onmousedown=e=>e.preventDefault();
@@ -410,7 +420,7 @@ document.addEventListener('pointerdown',e=>{
 },true);
 document.addEventListener('click',e=>{
  const summary=e.target.closest('#material-studio summary');
- if(!summary||!summary.closest('.ms-tools,.ms-bar,.ms-section-head,.ms-object-menu,.ms-catalog-menu'))return;
+ if(!summary||!summary.closest('.ms-tools,.ms-bar,.ms-section-head,.ms-object-menu,.ms-catalog-menu,.ms-gap'))return;
  const menu=summary.parentElement,panel=menu.querySelector(':scope > div');if(!panel)return;
  e.preventDefault();if(summary.getAttribute('aria-disabled')==='true')return;
  if(materialMenu?.menu===menu){materialCloseMenu(true);return;}
