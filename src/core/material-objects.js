@@ -119,7 +119,7 @@ function materialImageView(entry,wrap){
  fig.style.width=entry.width+'%';fig.dataset.align=entry.align;
  img.src=entry.data;img.alt=entry.caption||'Иллюстрация';fig.append(img);
  if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;fig.append(caption);}
- wrap.append(fig);materialSelectFigure(entry,fig);
+ wrap.append(fig);materialSelectFigure(entry,fig);materialResizeHandles(entry,fig,img);
 }
 function materialImageSettings(entry,fig,host){
  const img=fig.querySelector('img'),settings=document.createElement('div');settings.className='ms-image-settings';
@@ -176,4 +176,36 @@ function materialBindInsertion(body){
   const files=[...e.clipboardData.items].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);
   if(files.length){e.preventDefault();void materialImageFiles(files);}
  };
+}
+
+function materialResizeHandles(entry,figure,art){
+ const frame=document.createElement('div');frame.className='ms-resize-frame';art.replaceWith(frame);frame.append(art);
+ for(const corner of ['nw','ne','sw','se']){
+  const handle=document.createElement('span');handle.dataset.corner=corner;handle.setAttribute('aria-hidden','true');frame.append(handle);
+  handle.onclick=e=>e.stopPropagation();
+  handle.onpointerdown=e=>{
+   if(e.button!==0||!e.isPrimary)return;
+   e.preventDefault();e.stopPropagation();
+   const box=art.getBoundingClientRect(),available=figure.parentElement.getBoundingClientRect().width;
+   if(!box.width||!available)return;
+   const field=materialControl('object-properties').querySelector('[data-img=width],[data-science=width]');
+   const original=figure.style.width,oldValue=field.value,x=e.clientX,y=e.clientY,ratio=box.height/box.width;
+   const dx=corner.endsWith('e')?1:-1,dy=corner.startsWith('s')?1:-1;
+   let percent=null;
+   const move=event=>{
+    const delta=((event.clientX-x)*dx+(event.clientY-y)*dy*ratio)/(1+ratio*ratio);
+    percent=Math.min(100,Math.max(10,Math.round(100*(box.width+delta)/available)));
+    field.value=percent;figure.style.width=percent+'%';
+   };
+   const finish=event=>{
+    handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null;
+    if(handle.hasPointerCapture(e.pointerId))handle.releasePointerCapture(e.pointerId);
+    figure.classList.remove('ms-resizing');
+    if(event.type==='pointerup'&&percent!==null&&percent!==Number(oldValue)){entry.width=percent;materialChanged();}
+    else{figure.style.width=original;field.value=oldValue;}
+   };
+   figure.classList.add('ms-resizing');handle.setPointerCapture(e.pointerId);
+   handle.onpointermove=move;handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=finish;
+  };
+ }
 }

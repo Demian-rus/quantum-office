@@ -4,7 +4,7 @@ use rusqlite::{params,Connection,OpenFlags,OptionalExtension,TransactionBehavior
 use serde_json::{json,Value};
 use sha2::{Digest,Sha256};
 use std::{fs,path::Path,time::Duration,collections::HashSet};
-const KEYS:&[&str]=&["quantum-office.workspace.v3","quantum-office.workspace.v3.previous","quantum-office-writer-v1","quantum-office-slides-v1","quantum-studio-task093","quantum-office.work-builder.v1","quantum-office.diagnostic-question-bank.v1","quantum-office.diagnostic-templates.v1","quantum-office.diagnostic-template-versions.v1","quantum-office.diagnostic-workbench.v1","quantum-office.student-hub.source.v1","quantum-office.student-hub.results.v1","quantum-office-theme-v1","quantum-office-accent-v1","qo-studio-colors-v1","quantum-office-last-font-v2","quantum-office-recent-colors-v2","quantum-office.education-panels.v1","quantum-office.author-styles.v1"];
+const KEYS:&[&str]=&["quantum-office.workspace.v3","quantum-office.workspace.v3.previous","quantum-office-writer-v1","quantum-office-slides-v1","quantum-studio-task093","quantum-office.work-builder.v1","quantum-office.diagnostic-question-bank.v1","quantum-office.diagnostic-templates.v1","quantum-office.diagnostic-template-versions.v1","quantum-office.diagnostic-workbench.v1","quantum-office.student-hub.source.v1","quantum-office.student-hub.results.v1","quantum-office-theme-v1","quantum-office-accent-v1","qo-studio-colors-v1","quantum-office-last-font-v2","quantum-office-recent-colors-v2","quantum-office.education-panels.v1","quantum-office.author-styles.v1","quantum-office.material-view.v1"];
 const LIMIT:usize=64*1024*1024;
 const TOTAL:usize=192*1024*1024;
 fn hash(v:&str)->String{format!("{:x}",Sha256::digest(v.as_bytes()))}

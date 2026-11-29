@@ -111,6 +111,7 @@ async function main(){
   await page.locator('.qo-theme-toggle').click();await page.locator('[data-appearance-theme=dark]').click();
   assert.equal(await page.locator('html').getAttribute('data-qo-theme'),'dark');await styles.click();await fits();await page.keyboard.press('Escape');
   await ctx.close();await open();
+  if(await ms('left').getAttribute('aria-expanded')==='false')await ms('left').click();
   for(const {snapshot,file} of records){
    await page.locator('[data-material-id="'+snapshot.id+'"]').click();await page.waitForFunction(id=>materialSession.doc.id===id&&!materialSession.busy,snapshot.id);
    assert.deepEqual(await doc(),snapshot);

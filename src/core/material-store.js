@@ -30,6 +30,7 @@ function materialValidate(doc) {
   for(const item of block.items) {
    identify(item);
    if(item.kind==='graph'||item.kind==='diagram'){
+    if(item.width!==undefined&&(!Number.isFinite(item.width)||item.width<10||item.width>100))invalid('Повреждена ширина рисунка.');
     if(item.kind==='graph')qwValidateGraph(item.model);else qwValidateDiagram(item.model);
    }else if(item.kind==='image'){
     materialRasterParts(item.data);

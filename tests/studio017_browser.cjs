@@ -63,7 +63,26 @@ async function main(){
   await gap.locator('summary').click();await gap.locator('[data-insert-here=formula]').click();await p.locator('[data-ms-formula]').fill('T=t/n');await p.locator('[data-ms-apply]').click();
   const composed=(await documentCopy()).blocks[0].items;
   assert.deepEqual(composed.map(i=>i.kind),['text','text','image','text']);assert.match(composed[1].source,/T=t\/n/);assert.match(composed[3].source,/Сравним/);
-  assert.deepEqual(errors,[]);console.log('PASS geometry and catalogue actions, deletion and restart');
+  const image=p.locator('.ms-image-object figure'),picture=image.locator('img');
+  await image.click();await picture.evaluate(el=>el.decode());const preDrag=await documentCopy();
+  const size=await picture.boundingBox(),knob=await image.locator('[data-corner=se]').boundingBox();
+  const history=()=>p.evaluate(()=>materialSession.undo.length);
+  const depth=await history();await p.mouse.move(knob.x+6,knob.y+6);await p.mouse.down();
+  await p.mouse.move(knob.x-135,knob.y-16,{steps:10});await shot('05-resize');
+  const resized=await picture.boundingBox(),field=Number(await p.locator('[data-img=width]').inputValue());
+  assert.ok(field<75&&field>=10);assert.ok(Math.abs(resized.width/resized.height-size.width/size.height)<0.03);assert.equal(await history(),depth);
+  await p.mouse.up();assert.equal(await history(),depth+1);const afterDrag=await documentCopy();
+  await ms('undo').click();assert.deepEqual((await documentCopy()).blocks,preDrag.blocks);await ms('redo').click();assert.deepEqual((await documentCopy()).blocks,afterDrag.blocks);
+  const original=p.waitForEvent('download');await p.locator('[data-img=export]').click();const file=path.join(profile,'original.png');await(await original).saveAs(file);assert.ok(png.equals(await fs.readFile(file)));
+  await ms('right').click();await ms('left').click();await ms('right').click();await idle();
+  const stable=await documentCopy(),viewDepth=await history();await p.locator('.ms-view summary').click();await ms('page-width').selectOption('compact');await ms('editor-zoom').selectOption('125');await p.keyboard.press('Escape');
+  await ms('read').click();await ms('zoom').selectOption('175');await ms('back').click();
+  assert.equal(await history(),viewDepth);assert.deepEqual(await documentCopy(),stable);
+  await ctx.close();await open();assert.deepEqual(await documentCopy(),stable);
+  assert.equal(await ms('left').getAttribute('aria-expanded'),'false');assert.equal(await ms('right').getAttribute('aria-expanded'),'true');
+  assert.equal(await ms('page-width').inputValue(),'compact');assert.equal(await ms('editor-zoom').inputValue(),'125');
+  await ms('read').click();assert.equal(await ms('zoom').inputValue(),'175');await ms('back').click();
+  assert.deepEqual(errors,[]);console.log('PASS geometry, catalogue, anchored insertion, lists, image drag/undo/redo/original and preference restart');
  }finally{await ctx?.close();await fs.rm(profile,{recursive:true,force:true});}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

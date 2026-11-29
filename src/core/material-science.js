@@ -40,14 +40,19 @@ async function materialScienceExport(item,format){
  }finally{URL.revokeObjectURL(url);}
 }
 function materialScienceView(entry,wrap){
- const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);wrap.append(figure);materialSelectFigure(entry,figure);
+ const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);if(entry.width!==undefined)figure.style.width=entry.width+'%';
+ wrap.append(figure);materialSelectFigure(entry,figure);materialResizeHandles(entry,figure,figure.querySelector('svg'));
 }
 function materialScienceSettings(entry,host){
  const actions=document.createElement('div');actions.className='ms-science-actions';
  actions.innerHTML='<button data-science="edit">'+(entry.kind==='graph'?'Изменить график':'Изменить схему')+'</button><select aria-label="Формат иллюстрации"><option value="svg">SVG</option><option value="png">PNG</option><option value="transparent">Прозрачный PNG</option></select><button data-science="export">Скачать рисунок</button>';
  actions.querySelector('[data-science=edit]').onclick=()=>materialOpenScience(entry.kind,entry);
  actions.querySelector('[data-science=export]').onclick=()=>materialScienceExport(entry,actions.querySelector('select').value).catch(e=>status(e.message,true));
- host.append(actions);
+ const figure=materialRoot().querySelector('[data-ms-object="'+entry.id+'"] figure');
+ const width=document.createElement('label');width.innerHTML='Ширина, % <input type="number" data-science="width" min="10" max="100">';
+ const input=width.querySelector('input');input.value=entry.width??Math.round(100*figure.getBoundingClientRect().width/figure.parentElement.getBoundingClientRect().width);
+ input.onchange=()=>{if(input.value&&input.checkValidity()){entry.width=Number(input.value);figure.style.width=entry.width+'%';materialChanged();}else materialProperties();};
+ host.append(width,actions);
 }
 function materialFormula(el,atom=null,afterId=null){
  const s=materialSession,mark=s.bookmark;

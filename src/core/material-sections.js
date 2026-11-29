@@ -53,7 +53,7 @@ function materialOutline(){
 }
 function materialStaticItem(item,images=true,notes=false){
  if(item.kind==='note'&&!notes)return '';
- if(['graph','diagram'].includes(item.kind))return images?'<figure class="ms-scientific">'+materialScienceSVG(item)+'</figure>':'';
+ if(['graph','diagram'].includes(item.kind))return images?'<figure class="ms-scientific"'+(Number.isFinite(item.width)?' style="width:'+item.width+'%"':'')+'>'+materialScienceSVG(item)+'</figure>':'';
  if(item.kind==='image')return images?'<figure data-align="'+item.align+'" style="width:'+item.width+'%"><img alt="'+esc(item.caption)+'" src="'+item.data+'"><figcaption>'+esc(item.caption)+'</figcaption></figure>':'';
  const html=qwRichMarkdownHTML(item.source);
  const tag=item.kind==='quote'?'blockquote':item.kind==='note'?'aside':'div';
@@ -77,7 +77,7 @@ function materialRead(){
  control('notes').checked=r.notes;control('pictures').checked=r.images;
  control('back').onclick=async()=>{if(document.fullscreenElement===root)await document.exitFullscreen();materialDraw();};
  control('chapter').onchange=e=>{r.index=Number(e.target.value);materialRead();};
- control('zoom').onchange=e=>{r.zoom=Number(e.target.value);materialRead();};
+ control('zoom').onchange=e=>{r.zoom=Number(e.target.value);materialSaveView();materialRead();};
  control('notes').onchange=e=>{r.notes=e.target.checked;materialRead();};
  control('pictures').onchange=e=>{r.images=e.target.checked;materialRead();};
  control('previous').disabled=r.index===0;control('next').disabled=r.index===doc.blocks.length-1;

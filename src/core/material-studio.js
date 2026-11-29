@@ -1,5 +1,20 @@
 const materialSession={doc:null,revision:0,rows:[],ready:false,dirty:false,pending:null,error:'',timer:0,
  undo:[],redo:[],baseline:null,group:null,lastEdit:0,busy:false,left:true,right:false,objectPanel:null,pageWidth:'wide',editorZoom:100,hideNotes:false,query:'',filter:'',active:null,bookmark:null};
+const MATERIAL_VIEW_KEY='quantum-office.material-view.v1';
+function materialLoadView(){
+ try{
+  const view=JSON.parse(localStorage.getItem(MATERIAL_VIEW_KEY)||'{}'),s=materialSession;
+  if(['wide','compact'].includes(view.pageWidth))s.pageWidth=view.pageWidth;
+  if([75,90,100,110,125,150].includes(view.editorZoom))s.editorZoom=view.editorZoom;
+  if([100,125,150,175,200].includes(view.readerZoom))materialReader.zoom=view.readerZoom;
+  for(const key of ['left','right'])if(typeof view[key]==='boolean')s[key]=view[key];
+ }catch{/* Missing or invalid profile preferences use the session defaults. */}
+}
+function materialSaveView(){
+ const {pageWidth,editorZoom,left,right}=materialSession;
+ try{localStorage.setItem(MATERIAL_VIEW_KEY,JSON.stringify({pageWidth,editorZoom,left,right,readerZoom:materialReader.zoom}));}
+ catch(e){status('Не удалось сохранить настройки Studio: '+e.message,true);}
+}
 const materialRoot=()=>document.getElementById('material-studio');
 const materialControl=name=>materialRoot()?.querySelector('[data-ms="'+name+'"]');
 const materialButton=(key,label,extra='')=>'<button type="button" data-ms="'+key+'" '+extra+'>'+label+'</button>';
@@ -147,7 +162,7 @@ async function materialMount(){
  const root=materialRoot(),s=materialSession;
  if(!root)return;
  if(s.ready){materialDraw();return;}
- root.textContent='Открытие каталога…';
+ materialLoadView();root.textContent='Открытие каталога…';
  try{
   s.rows=await materialStore('list');
   s.rows.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
@@ -202,7 +217,7 @@ function materialDraw(){
  control('filter').onchange=e=>{s.filter=e.target.value;materialCatalog();};
 
  control('new').onclick=()=>materialCreateDialog(opts);
- control('left').onclick=()=>{s.left=!s.left;root.classList.toggle('ms-left',s.left);control('left').setAttribute('aria-expanded',s.left);};
+ control('left').onclick=()=>{s.left=!s.left;root.classList.toggle('ms-left',s.left);control('left').setAttribute('aria-expanded',s.left);materialSaveView();};
  const file=root.querySelector('#material-file');
  control('open').onclick=()=>file.click();
  file.onchange=()=>{const selected=file.files[0];file.value='';if(selected)void materialAction(async()=>{
@@ -218,10 +233,10 @@ function materialDraw(){
   root.dataset.pageWidth=s.pageWidth;root.querySelector('.ms-page').style.zoom=s.editorZoom/100;
   control('page-width').value=s.pageWidth;control('editor-zoom').value=String(s.editorZoom);
  };
- control('page-width').onchange=e=>{s.pageWidth=e.target.value;view();};
- control('editor-zoom').onchange=e=>{s.editorZoom=Number(e.target.value);view();};view();
+ control('page-width').onchange=e=>{s.pageWidth=e.target.value;view();materialSaveView();};
+ control('editor-zoom').onchange=e=>{s.editorZoom=Number(e.target.value);view();materialSaveView();};view();
  control('add-section').onclick=()=>materialBlockOperation(doc.blocks.at(-1),'add');
- control('right').onclick=()=>{s.right=!root.classList.contains('ms-right');s.objectPanel=null;materialProperties();};
+ control('right').onclick=()=>{s.right=!root.classList.contains('ms-right');s.objectPanel=null;materialProperties();materialSaveView();};
  control('read').onclick=()=>{const loc=materialObjectLocation(s.active);materialReader.index=loc?doc.blocks.indexOf(loc.block):0;materialRead();};
  control('export').onclick=()=>materialExport().catch(e=>{s.error=e.message;materialNotify();});
  for(const command of ['duplicate','delete'])control(command).onclick=()=>materialCatalogCommand(doc.id,command);

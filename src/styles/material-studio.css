@@ -182,3 +182,12 @@
 .ms-gap .ms-flyout:popover-open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:270px}
 .ms-tools button svg{width:16px;height:16px;vertical-align:middle}
 .ms-tools [data-ms=align]{width:110px}
+
+.ms-resize-frame{position:relative}
+.ms-resize-frame>[data-corner]{display:none;position:absolute;width:12px;height:12px;border:2px solid var(--qo-accent);border-radius:3px;background:var(--qo-surface);touch-action:none;z-index:2}
+.ms-object[aria-current=true] .ms-resize-frame>[data-corner]{display:block}
+.ms-resize-frame>[data-corner^=n]{top:-5px}.ms-resize-frame>[data-corner^=s]{bottom:-5px}
+.ms-resize-frame>[data-corner$=e]{right:-5px}.ms-resize-frame>[data-corner$=w]{left:-5px}
+.ms-resize-frame :is([data-corner=nw],[data-corner=se]){cursor:nwse-resize}
+.ms-resize-frame :is([data-corner=ne],[data-corner=sw]){cursor:nesw-resize}
+.ms-resizing{user-select:none}
