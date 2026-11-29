@@ -55,6 +55,32 @@ pub fn command(path: &Path, op: &str, p: &Value) -> Result<Value> {
 mod tests {
     use super::*;
     #[test]
+    fn four_portable_documents_reopen_with_all_nested_objects() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("materials.sqlite3");
+        let files = [
+            include_str!("../../evidence/studio-01/lecture.qmaterial"),
+            include_str!("../../evidence/studio-01/mini.qmaterial"),
+            include_str!("../../evidence/studio-01/script.qmaterial"),
+            include_str!("../../evidence/studio-01/publication.qmaterial"),
+        ];
+        let mut docs = Vec::new();
+        for file in files {
+            let doc: Value = serde_json::from_str(file)?;
+            let mut meta = doc.clone();
+            meta.as_object_mut().unwrap().remove("blocks");
+            let row = json!({"id":doc["id"],"revision":0,"doc":doc,"meta":meta});
+            assert_eq!(command(&path,"put",&row)?,1);
+            docs.push(doc);
+        }
+        assert_eq!(command(&path,"list",&json!({}))?.as_array().unwrap().len(),4);
+        for doc in docs {
+            let row = command(&path,"get",&json!({"id":doc["id"]}))?;
+            assert_eq!(row["doc"],doc);
+        }
+        Ok(())
+    }
+    #[test]
     fn independent_materials_restart_conflict_and_rollback() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("materials.sqlite3");

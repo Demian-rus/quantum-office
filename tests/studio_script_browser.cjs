@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
 (async()=>{
- const out=path.resolve('evidence/studio-01');await fs.mkdir(out,{recursive:true});
+ const out=path.resolve(process.env.QO_STUDIO_EVIDENCE||'evidence/studio-checks');await fs.mkdir(out,{recursive:true});
  const browser=await chromium.launch();
  try{
   const p=await browser.newPage({offline:true,viewport:{width:1600,height:900},colorScheme:'light'});
@@ -26,7 +26,13 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
     await section.locator('figure img').waitFor();
    }
   }
-  const original=await doc(),last=p.locator('[data-section]').last();
+  const original=await doc();
+  const moving=p.locator('[data-section]').nth(1).locator('[data-ms-object]').first();
+  const movingId=await moving.getAttribute('data-ms-object');
+  await moving.locator('.ms-object-menu summary').click();await moving.locator('[data-ms-object-action=up]').click();
+  assert.equal((await doc()).blocks[0].items.at(-1).id,movingId);
+  await ms('undo').click();assert.deepEqual((await doc()).blocks,original.blocks);
+  const last=p.locator('[data-section]').last();
   await last.locator('.ms-section-head summary').click();await last.locator('[data-block=duplicate]').click();
   assert.equal((await doc()).blocks.length,4);
   const dup=p.locator('[data-section]').last();await dup.locator('.ms-section-head summary').click();await dup.locator('[data-block=up]').click();
@@ -43,6 +49,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   await ms('notes').uncheck();await ms('next').click();await p.locator('.ms-reading-page img').waitFor();await ms('pictures').uncheck();
   assert.equal(await p.locator('.ms-reading-page img').count(),0);await ms('pictures').check();await ms('zoom').selectOption('150');
   await p.screenshot({path:path.join(out,'reading.png')});
+  if(await ms('full').count()){await ms('full').click();await p.waitForFunction(()=>document.fullscreenElement===document.getElementById('material-studio'));await ms('full').click();await p.waitForFunction(()=>!document.fullscreenElement);}
   await ms('back').click();assert.deepEqual(await doc(),before);
   await fs.writeFile(path.join(out,'script.qmaterial'),JSON.stringify(before,null,2));
   console.log('PASS three timed sections, nested illustration and director note, duplicate/move/delete/collapse, reader navigation/zoom/toggles, model unchanged');

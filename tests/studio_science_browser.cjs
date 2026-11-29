@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
 (async()=>{
- const out=path.resolve('evidence/studio-01');await fs.mkdir(out,{recursive:true});
+ const out=path.resolve(process.env.QO_STUDIO_EVIDENCE||'evidence/studio-checks');await fs.mkdir(out,{recursive:true});
  const browser=await chromium.launch();
  try{
   const p=await browser.newPage({viewport:{width:1920,height:1080},offline:true,colorScheme:'light',acceptDownloads:true}),errors=[];
@@ -46,10 +46,12 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   await p.locator('[data-qw-action=visual-apply]').click();
   assert.deepEqual(await p.evaluate(()=>materialSession.doc.blocks[1].items[1]),savedGraph);
   assert.equal(await p.evaluate(()=>JSON.stringify(qwDoc)),prior);
-  for(const [obj,format,name] of [[graph,'svg','photoeffect.svg'],[diagram,'transparent','photoeffect.png']]){
+  for(const [obj,format,name] of [[graph,'svg','photoeffect.svg'],[diagram,'png','opaque.png'],[diagram,'transparent','photoeffect.png']]){
    await obj.locator('select').selectOption(format);const event=p.waitForEvent('download');await obj.locator('[data-science=export]').click();await(await event).saveAs(path.join(out,name));
   }
   const svg=await fs.readFile(path.join(out,'photoeffect.svg'),'utf8');assert.match(svg,/<svg/);assert.doesNotMatch(svg,/data-qw-(?:element|object)=/);
+  const opaque=await fs.readFile(path.join(out,'opaque.png'));
+  assert.deepEqual(await p.evaluate(async data=>{const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();const c=document.createElement('canvas'),g=c.getContext('2d');g.drawImage(img,0,0);return [...g.getImageData(0,0,1,1).data];},opaque.toString('base64')),[255,255,255,255]);
   const png=await fs.readFile(path.join(out,'photoeffect.png'));assert.equal(png.readUInt32BE(16),1040);
   assert.deepEqual(await p.evaluate(async data=>{const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();const c=document.createElement('canvas'),g=c.getContext('2d');g.drawImage(img,0,0);return [...g.getImageData(0,0,1,1).data];},png.toString('base64')),[0,0,0,0]);
   await p.evaluate(()=>materialFlush());const final=await p.evaluate(()=>structuredClone(materialSession.doc));

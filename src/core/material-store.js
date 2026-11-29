@@ -15,6 +15,7 @@ function materialValidate(doc) {
  if(!Object.hasOwn(MATERIAL_TYPES,doc.type) || typeof doc.title!=='string' || !doc.title.trim() || doc.title.length>240)invalid('Проверьте тип и название.');
  if(!Array.isArray(doc.tags)||doc.tags.length>32||doc.tags.some(t=>typeof t!=='string'||t.length>64))invalid('Некорректные теги.');
  if(typeof doc.updatedAt!=='string'||!Number.isFinite(Date.parse(doc.updatedAt)))invalid('Некорректная дата.');
+ for(const [key,max] of [['subject',120],['grade',40],['topic',240]])if(doc[key]!==undefined&&(typeof doc[key]!=='string'||doc[key].length>max))invalid('Некорректные свойства материала.');
  const ids=new Set();
  function identify(obj) {
   if(!obj || typeof obj.id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(obj.id)||ids.has(obj.id))invalid('Отсутствующий или повторный ID.');

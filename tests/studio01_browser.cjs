@@ -4,7 +4,7 @@ const path=require('node:path');
 const os=require('node:os');
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
-const out=path.resolve('evidence/studio-01');
+const out=path.resolve(process.env.QO_STUDIO_EVIDENCE||'evidence/studio-checks');
 async function run(){
  await fs.mkdir(out,{recursive:true});
  const profile=await fs.mkdtemp(path.join(os.tmpdir(),'quantum-material-'));

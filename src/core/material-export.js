@@ -1,0 +1,84 @@
+function materialMathText(node){
+ if(!node)return '';
+ const kids=[...node.children].map(materialMathText);
+ if(node.localName==='mfrac')return '('+kids[0]+')/('+kids[1]+')';
+ if(node.localName==='msqrt')return '√('+kids.join('')+')';
+ if(node.localName==='msup')return kids[0]+'^('+kids[1]+')';
+ if(node.localName==='msub')return kids[0]+'_'+kids[1];
+ if(node.localName==='msubsup')return kids[0]+'_'+kids[1]+'^('+kids[2]+')';
+ return kids.length?kids.join(''):node.textContent;
+}
+function materialExportText(doc,{markdown=false,voice=false,notes=false}={}){
+ const parts=voice?[]:[(markdown?'# ':'')+doc.title];
+ for(const block of doc.blocks){
+  if(!voice&&(block.title||block.time))parts.push((markdown?'## ':'')+[block.time,block.title].filter(Boolean).join(' · '));
+  for(const item of block.items){
+   if(item.kind==='note'&&(voice||!notes))continue;
+   if(item.kind==='image'){if(!voice&&item.caption)parts.push(item.caption);continue;}
+   if(item.kind==='graph'||item.kind==='diagram')continue;
+   const box=document.createElement('div');qwLiveMount(box,item.source);
+   if(markdown){
+    // Strip local typography while retaining semantic headings, formulas, lists and tables.
+    for(const el of box.querySelectorAll('[data-qw-text-style]')){el.removeAttribute('data-qw-text-style');el.removeAttribute('style');}
+    box.qwSourceBlocks=null;
+    const source=qwLiveSource(box);
+    parts.push(item.kind==='quote'?source.split('\n').map(t=>'> '+t).join('\n'):source);
+   }else{
+    for(const atom of box.querySelectorAll('[data-qw-live-atom]'))atom.replaceWith(document.createTextNode(materialMathText(atom.querySelector('math'))||atom.dataset.qwLiveValue));
+    for(const br of box.querySelectorAll('br'))br.replaceWith('\n');
+    for(const cell of box.querySelectorAll('td,th'))cell.append('\t');
+    for(const el of box.querySelectorAll('p,li,tr,blockquote,pre,h3,h4,h5,h6'))el.append('\n');
+    const value=box.textContent.trim();
+    parts.push(item.kind==='quote'?'«'+value+'»':value);
+   }
+  }
+ }
+ return parts.filter(Boolean).join('\n\n');
+}
+async function materialClipboard(text){
+ try{await navigator.clipboard.writeText(text);}
+ catch{
+  const textBox=document.createElement('textarea');textBox.value=text;textBox.style.position='fixed';textBox.style.left='-9999px';
+  document.body.append(textBox);textBox.select();
+  try{if(!document.execCommand('copy'))throw Error('Буфер обмена недоступен. Используйте экспорт TXT.');}finally{textBox.remove();}
+ }
+ status('Текст скопирован');
+}
+function materialPrintHTML(doc,notes){
+ const style=qoWriterPageRules({paper:'A4',orientation:'portrait',margin:18,pageNumber:true})+
+ QW_PRINT_FONT_CSS+QW_MATH_FONT_CSS+QW_PUBLISH_CSS+
+ 'body{font:11pt/1.5 Georgia,serif;color:#172722;margin:0;overflow-wrap:anywhere}h1,h2,h3{break-after:avoid}section+section{margin-top:6mm}figure{break-inside:avoid;margin:3mm 0;max-width:100%}figure[data-align=center]{margin-inline:auto}figure[data-align=right]{margin-left:auto}img,svg{display:block;max-width:100%;height:auto}.ms-scientific{width:130mm}img{width:100%}figcaption{font-size:9pt}blockquote,aside{border-left:2pt solid #a8b9aa;padding-left:3mm}table{border-collapse:collapse}th,td{border:1px solid #b2c1b9;padding:1mm 2mm}.ms-static-text p{margin-top:var(--qw-default-before,0);margin-bottom:var(--qw-default-after,.5em)}';
+ return '<!doctype html><html lang="ru"><meta charset="utf-8"><title>'+esc(doc.title)+'</title><style>'+style+'</style><body data-material-print><h1>'+esc(doc.title)+'</h1>'+
+ doc.blocks.map(block=>'<section>'+(block.title?'<h2>'+esc(block.title)+'</h2>':'')+(block.time?'<p>'+esc(block.time)+'</p>':'')+block.items.map(item=>materialStaticItem(item,true,notes)).join('')+'</section>').join('')+'</body></html>';
+}
+function materialPrint(doc,notes){
+ const frame=document.createElement('iframe');frame.title='Печать материала Studio';frame.className='ms-print-frame';
+ frame.onload=async()=>{
+  const win=frame.contentWindow;
+  if(!win.document.body?.hasAttribute('data-material-print'))return;
+  try{await win.document.fonts.ready;await Promise.all([...win.document.images].map(img=>img.decode()));qwPrintPreparedFrame(frame);}
+  catch(e){frame.remove();status('Не удалось подготовить печать: '+e.message,true);}
+ };
+ frame.srcdoc=materialPrintHTML(doc,notes);document.body.append(frame);
+}
+function materialExportMenu(doc){
+ return '<details class="ms-export"><summary>Экспорт</summary><div><label><input data-ms="export-notes" type="checkbox"> Включить личные заметки</label>'+
+ materialButton('copy','Копировать текст')+(doc.type==='script'?materialButton('voice','Копировать для озвучивания'):'')+
+ materialButton('txt','Скачать TXT')+materialButton('md','Скачать Markdown')+materialButton('print','Печать / PDF')+'</div></details>';
+}
+function materialBindExport(doc){
+ const control=materialControl,notes=()=>control('export-notes').checked;
+ control('copy').onclick=()=>materialClipboard(materialExportText(doc,{notes:notes()})).catch(e=>status(e.message,true));
+ if(control('voice'))control('voice').onclick=()=>materialClipboard(materialExportText(doc,{voice:true})).catch(e=>status(e.message,true));
+ for(const [key,mime] of [['txt','text/plain'],['md','text/markdown']]){
+  control(key).onclick=()=>download(safeFile(doc.title)+'.'+key,materialExportText(doc,{markdown:key==='md',notes:notes()}),mime+';charset=utf-8');
+ }
+ control('print').onclick=()=>materialPrint(doc,notes());
+}
+function materialEditSource(item){
+ const dialog=qwDialog('Разметка текста','<textarea class="ms-source-input" aria-label="Разметка текста"></textarea>','<button data-source-apply>Применить</button>');
+ const input=dialog.querySelector('textarea');input.value=item.source;input.focus();
+ dialog.querySelector('button[data-source-apply]').onclick=()=>{
+  item.source=input.value;dialog.close();materialChanged();materialDraw();
+ };
+}

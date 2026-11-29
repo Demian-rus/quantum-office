@@ -23,6 +23,8 @@ function materialInsert(items,split=true){
  const s=materialSession,loc=materialObjectLocation(s.active);
  if(!loc)return;
  const {block,index,item}=loc,added=[...items];
+ if(block.collapsed)block.collapsed=false;
+ if(items.some(i=>i.kind==='note'))s.hideNotes=false;
  const el=materialRoot().querySelector('[data-ms-text="'+item.id+'"]');
  if(el&&split&&s.bookmark){
   qwLiveRestore(el,s.bookmark);
@@ -46,14 +48,27 @@ function materialObjectOps(item){
  const summary=document.createElement('summary');summary.textContent='Действия';wrap.append(summary);
  const panel=document.createElement('div');wrap.append(panel);
  const loc=materialObjectLocation(item.id);
+ if(['text','quote','note'].includes(item.kind)){
+  const source=document.createElement('button');source.textContent='Разметка';source.onclick=()=>materialEditSource(item);panel.append(source);
+ }
  for(const [key,label] of [['up','Выше'],['down','Ниже'],['copy','Дублировать'],['remove','Удалить']]){
   const btn=document.createElement('button');btn.type='button';btn.dataset.msObjectAction=key;btn.textContent=label;panel.append(btn);
-  btn.disabled=key==='up'&&loc.index===0||key==='down'&&loc.index===loc.block.items.length-1;
+  const blocks=materialSession.doc.blocks,sectionIndex=blocks.indexOf(loc.block);
+  btn.disabled=key==='up'&&loc.index===0&&sectionIndex===0||key==='down'&&loc.index===loc.block.items.length-1&&sectionIndex===blocks.length-1;
   btn.onclick=()=>{
    const {block,index}=materialObjectLocation(item.id);
    let active=item.id;
    switch(key){
-    case 'up':case 'down':block.items.splice(index,1);block.items.splice(index+(key==='up'?-1:1),0,item);break;
+    case 'up':case 'down':{
+     const next=index+(key==='up'?-1:1),outside=next<0||next>=block.items.length;
+     block.items.splice(index,1);
+     if(outside){
+      const target=blocks[sectionIndex+(key==='up'?-1:1)];target.collapsed=false;
+      target.items.splice(key==='up'?target.items.length:0,0,item);
+      if(!block.items.length)block.items.push(materialText());
+     }else block.items.splice(next,0,item);
+     break;
+    }
     case 'copy':{const copy={...structuredClone(item),id:materialId()};block.items.splice(index+1,0,copy);active=copy.id;break;}
     case 'remove':if(!confirm('Удалить объект из материала?'))return;
      block.items.splice(index,1);if(!block.items.length)block.items.push(materialText());active=block.items[Math.min(index,block.items.length-1)].id;break;
@@ -66,7 +81,7 @@ function materialObjectOps(item){
 async function materialImageFiles(files){
  const s=materialSession;
  if(s.busy||!files.length)return;
- const root=materialRoot();s.busy=true;root.inert=true;
+ const root=materialRoot(),finish=materialBusy(root);
  try{
   const pics=[];
   let estimate=new TextEncoder().encode(JSON.stringify(s.doc)).length;
@@ -79,7 +94,7 @@ async function materialImageFiles(files){
   }
   if(root.isConnected)materialInsert(pics);
  }catch(e){s.error=String(e.message||e);materialNotify();}
- finally{s.busy=false;root.inert=false;}
+ finally{finish();}
 }
 function materialImageView(entry,wrap){
  const fig=document.createElement('figure'),img=document.createElement('img');

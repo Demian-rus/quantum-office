@@ -1,11 +1,11 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
 (async()=>{
- const out=path.resolve('evidence/studio-01'),profile=await fs.mkdtemp(path.join(os.tmpdir(),'qo-post-'));
+ const out=path.resolve(process.env.QO_STUDIO_EVIDENCE||'evidence/studio-checks'),profile=await fs.mkdtemp(path.join(os.tmpdir(),'qo-post-'));
  await fs.mkdir(out,{recursive:true});
  let ctx,p;
  async function open(){
-  ctx=await chromium.launchPersistentContext(profile,{offline:true,viewport:{width:1600,height:900},colorScheme:'light'});
+  ctx=await chromium.launchPersistentContext(profile,{offline:true,permissions:['clipboard-read','clipboard-write'],viewport:{width:1600,height:900},colorScheme:'light'});
   p=await ctx.newPage();p.setDefaultTimeout(5000);p.on('dialog',d=>d.accept());await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);
   await p.locator('.global-bar [data-target=studio]').click();await p.locator('[data-ms=new]').waitFor();
  }
@@ -53,6 +53,9 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   await p.waitForFunction(n=>document.querySelectorAll('.ms-image-object').length===n,start+1);
   await p.locator('[data-ms=body]').evaluate((el,bytes)=>{const data=new DataTransfer();data.items.add(new File([Uint8Array.from(bytes)],'drop.png',{type:'image/png'}));el.dispatchEvent(new DragEvent('drop',{dataTransfer:data,bubbles:true,cancelable:true}));},[...shots[1]]);
   await p.waitForFunction(n=>document.querySelectorAll('.ms-image-object').length===n,start+2);
-  console.log('PASS paste two screenshots between paragraphs, reorder, caption, proportional sizing, notes, quotes, restart, corrupt raster, upload and drop');
+  await p.locator('[data-ms-text]').first().focus();
+  await p.evaluate(async bytes=>{const blob=new Blob([Uint8Array.from(bytes)],{type:'image/png'});await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);},[...shots[0]]);
+  await p.keyboard.press('Control+v');await p.waitForFunction(n=>document.querySelectorAll('.ms-image-object').length===n,start+3);
+  console.log('PASS clipboard Ctrl+V, paste two screenshots between paragraphs, reorder, caption, proportional sizing, notes, quotes, restart, corrupt raster, upload and drop');
  }finally{await ctx?.close();await fs.rm(profile,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
