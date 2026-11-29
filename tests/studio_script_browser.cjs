@@ -9,13 +9,16 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);await p.locator('.global-bar [data-target=studio]').click();
   const ms=k=>p.locator('[data-ms="'+k+'"]'),doc=()=>p.evaluate(()=>structuredClone(materialSession.doc));
   const insert=async kind=>{await ms('insert-kind').selectOption(kind);await ms('insert').click();};
-  await ms('newtype').selectOption('script');await ms('new').click();await ms('title').fill('Почему нельзя складывать знаменатели дробей');
+  await ms('newtype').selectOption('script');await ms('new-title').fill('Почему нельзя складывать знаменатели дробей');await ms('new-title').press('Enter');
+  await p.waitForFunction(()=>document.activeElement?.matches('[data-ms-text]'));
+  assert.equal(await ms('title').inputValue(),'Почему нельзя складывать знаменатели дробей');
   for(const [i,[name,time,voice]] of [
    ['Вступление','00:00–00:30','Две половины дают целое. Если сложить знаменатели, получится две четверти — всего половина. Что пошло не так?'],
    ['Общая единица','00:30–01:30','Знаменатель показывает, на сколько равных частей разделено целое. Одну вторую и одну треть удобно выразить в шестых долях.'],
    ['Проверка ответа','01:30–02:00','Три шестых и две шестых дают пять шестых. Новый результат больше каждой из исходных положительных дробей.']
   ].entries()){
-   if(i)await insert('section');
+   if(i){await (i===1?ms('add-section'):ms('outline').getByRole('button',{name:'+ Добавить раздел'})).click();
+    assert.equal(await p.locator('[data-block=title]').nth(i).evaluate(el=>document.activeElement===el),true);}
    const section=p.locator('[data-section]').nth(i);
    await section.locator('[data-block=title]').fill(name);await section.locator('.ms-timing input').fill(time);
    await section.locator('[data-ms-text]').first().fill(voice);
