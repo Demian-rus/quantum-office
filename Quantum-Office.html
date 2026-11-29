@@ -12931,6 +12931,24 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 .material-studio .qw-visual-inspector .qw-visual-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .material-studio .qw-visual-actions button{justify-content:center;padding:4px;min-width:0}
 
+.ms-object{padding-inline-end:38px}
+.ms-object>.ms-object-menu{position:absolute;inset:2px 0 auto auto;margin:0;z-index:1}
+.ms-object>.ms-object-menu:not([open]):not(:focus-within){opacity:0}
+.ms-object:is(:hover,:focus-within,[aria-current=true])>.ms-object-menu:not([open]),.ms-object>.ms-object-menu[open]{opacity:1}
+.ms-object-menu summary,.ms-section-head summary{list-style:none;cursor:pointer}
+.ms-object-menu summary{width:30px;height:28px;text-align:center;font:bold 20px/24px system-ui;border-radius:5px}
+.ms-object-menu summary:hover,.ms-object-menu[open] summary{background:var(--qo-surface-hover,#eaf1ed)}
+@media(hover:none){.ms-object>.ms-object-menu:not([open]):not(:focus-within){opacity:.8}}
+.material-studio details[open]>.ms-flyout:popover-open{position:fixed;inset:auto;margin:0;box-sizing:border-box;min-width:0;max-width:calc(100vw - 16px);overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid var(--qo-border,#c5d1c9);border-radius:8px;background:var(--qo-surface,#fff);color:var(--qo-text,#26382f);box-shadow:0 8px 24px #162a2324}
+.material-studio :is(.ms-section-head,.ms-object-menu) .ms-flyout:popover-open{display:grid;width:198px;gap:3px}
+.material-studio :is(.ms-section-head,.ms-object-menu) .ms-flyout button{text-align:left}
+.ms-properties .ms-image-settings>div,.ms-properties .ms-science-actions{display:grid;gap:8px;font:inherit}
+.ms-properties .ms-image-settings{font:inherit;color:inherit}
+.ms-properties .ms-image-settings input{width:100%}
+.ms-object figure[role=button]{cursor:pointer}
+.ms-object[aria-current=true] figure,.ms-object figure:focus-visible{outline:2px solid var(--qo-primary,#256956);outline-offset:3px}
+.ms-tools summary[aria-disabled=true]{opacity:.45;cursor:default}
+
 [data-qw-text-style*="headingsize="] :is(h3,h4,h5,h6):not([data-qw-text-style]){font-size:var(--qw-author-heading-size)}[data-qw-text-style*="headingcolor="] :is(h3,h4,h5,h6):not([data-qw-text-style]){color:var(--qw-author-heading-color)}.qw-callout{margin:.65em 0;padding:var(--qw-callout-pad);background:var(--qw-callout-fill);color:#151d2a;border:1px solid var(--qw-callout-border);border-inline-start-width:3px;border-radius:4px;overflow-wrap:anywhere;print-color-adjust:exact}.qw-callout-title{display:flex;align-items:baseline;gap:.55em;font-weight:700;color:#172333;margin:0 0 .35em}.qw-callout-icon{color:var(--qw-callout-color);user-select:none;flex:none}.qw-callout-body>:first-child{margin-block-start:0!important}.qw-callout-body>:last-child{margin-block-end:0!important}.qw-format-block{display:flow-root}.qw-format-block>:first-child{margin-block-start:0}.qw-format-block>:last-child{margin-block-end:0}.qw-format-block :is(p,ul,ol,blockquote,h3,h4,h5,h6){line-height:inherit}[data-qw-default-spacing~=before] :is(p,ul,ol,blockquote,h3,h4,h5,h6,.qw-rich-equation):not([data-qw-text-style],.qw-local-format *){margin-block-start:var(--qw-default-before)}[data-qw-default-spacing~=after] :is(p,ul,ol,blockquote,h3,h4,h5,h6,.qw-rich-equation):not([data-qw-text-style],.qw-local-format *){margin-block-end:var(--qw-default-after)}body[data-qw-profile=practice] .qw-topic-title{margin:2mm 0 1mm;font-weight:700}body[data-qw-profile=notes] .qw-task-text{line-height:1.45}body[data-qw-profile=notes] .qw-task-text :is(h3,h4,h5,h6){font-size:revert;margin-block-start:.6em}body[data-qw-monochrome=true] :is(.qw-format-block,[data-qw-text-style]){color:#000!important;background-color:transparent!important}body[data-qw-monochrome=true] .qw-callout{background:#fff;color:#000;border-color:#777}body[data-qw-monochrome=true] .qw-callout :is(.qw-callout-title,.qw-callout-icon){color:#000}.qw-print-document[data-qw-numbering=none] .qw-paper-task > header:not(.qw-print-header){display:none}.qw-print-document[data-qw-numbering=none] .qw-paper-task.qw-standard-task{grid-template-columns:minmax(0,1fr)}.qw-print-document[data-qw-numbering=none] .qw-paper-task.qw-standard-task > *{grid-column:1}
 @media (forced-colors:none){
  @supports (clip-path:polygon(0 0,100% 0,100% 100%)){
@@ -31029,7 +31047,7 @@ function materialInsert(items,split=true){
 }
 function materialObjectOps(item){
  const wrap=document.createElement('details');wrap.className='ms-object-menu';
- const summary=document.createElement('summary');summary.textContent='Действия';wrap.append(summary);
+ const summary=document.createElement('summary');summary.textContent='⋯';summary.title='Действия с объектом';summary.setAttribute('aria-label',summary.title);wrap.append(summary);
  const panel=document.createElement('div');wrap.append(panel);
  const loc=materialObjectLocation(item.id);
  if(['text','quote','note'].includes(item.kind)){
@@ -31082,17 +31100,19 @@ async function materialImageFiles(files){
 }
 function materialImageView(entry,wrap){
  const fig=document.createElement('figure'),img=document.createElement('img');
- const sizing=()=>{fig.style.width=entry.width+'%';fig.dataset.align=entry.align;};
- sizing();img.src=entry.data;img.alt=entry.caption||'Иллюстрация';fig.append(img);
+ fig.style.width=entry.width+'%';fig.dataset.align=entry.align;
+ img.src=entry.data;img.alt=entry.caption||'Иллюстрация';fig.append(img);
  if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;fig.append(caption);}
- wrap.append(fig);
- const settings=document.createElement('details');settings.className='ms-image-settings';
- settings.innerHTML='<summary>Параметры изображения</summary><div><label>Подпись <input data-img="caption" maxlength="500"></label><label>Ширина, % <input data-img="width" type="number" min="10" max="100"></label><select data-img="align" aria-label="Выравнивание изображения"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select><button data-img="export">Скачать оригинал</button></div>';
+ wrap.append(fig);materialSelectFigure(entry,fig);
+}
+function materialImageSettings(entry,fig,host){
+ const img=fig.querySelector('img'),settings=document.createElement('div');settings.className='ms-image-settings';
+ settings.innerHTML='<div><label>Подпись <input data-img="caption" maxlength="500"></label><label>Ширина, % <input data-img="width" type="number" min="10" max="100"></label><select data-img="align" aria-label="Выравнивание изображения"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select><button data-img="export">Скачать оригинал</button></div>';
  for(const key of ['caption','width','align']){
   const field=settings.querySelector('[data-img="'+key+'"]');field.value=entry[key];
   field.onchange=()=>{if(key==='width'&&(!field.checkValidity()||!field.value)){field.value=entry.width;return;}
    entry[key]=key==='width'?Number(field.value):field.value;
-   sizing();if(key==='caption'){const c=fig.querySelector('figcaption')||document.createElement('figcaption');c.textContent=entry.caption;fig.append(c);img.alt=entry.caption||'Иллюстрация';}
+   fig.style.width=entry.width+'%';fig.dataset.align=entry.align;if(key==='caption'){const c=fig.querySelector('figcaption')||document.createElement('figcaption');c.textContent=entry.caption;fig.append(c);img.alt=entry.caption||'Иллюстрация';}
    materialChanged();};
  }
  settings.querySelector('button').onclick=async()=>{
@@ -31100,7 +31120,7 @@ function materialImageView(entry,wrap){
   const bytes=Uint8Array.from(atob(entry.data.slice(offset)),c=>c.charCodeAt(0));
   await download(safeFile(entry.caption||'Иллюстрация')+'.'+mime.split('/')[1],bytes,mime);
  };
- wrap.append(settings);
+ host.append(settings);
 }
 function materialInsertionTools(){
  const select='<select data-ms="insert-kind" aria-label="Объект для вставки">'+[['text','Текст'],['image','Изображение'],['quote','Цитата'],['note','Заметка'],['section','Раздел'],['formula','Формула'],['table','Таблица'],['callout','Определение'],['graph','График'],['diagram','Схема или чертёж']].map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select>';
@@ -31144,6 +31164,7 @@ function materialScienceSVG(item){
 }
 function materialOpenScience(kind,item=null){
  const root=materialRoot(),s=materialSession;
+ materialCloseMenu();
  const model=item?item.model:kind==='graph'?qwGraphDefault():[];
  // The shared editor owns a working copy. Only its Apply action reaches this callback.
  qwVisualEditor(kind,{[kind]:model},(_,validated)=>{
@@ -31175,12 +31196,14 @@ async function materialScienceExport(item,format){
  }finally{URL.revokeObjectURL(url);}
 }
 function materialScienceView(entry,wrap){
- const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);wrap.append(figure);
+ const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);wrap.append(figure);materialSelectFigure(entry,figure);
+}
+function materialScienceSettings(entry,host){
  const actions=document.createElement('div');actions.className='ms-science-actions';
  actions.innerHTML='<button data-science="edit">'+(entry.kind==='graph'?'Изменить график':'Изменить схему')+'</button><select aria-label="Формат иллюстрации"><option value="svg">SVG</option><option value="png">PNG</option><option value="transparent">Прозрачный PNG</option></select><button data-science="export">Скачать рисунок</button>';
  actions.querySelector('[data-science=edit]').onclick=()=>materialOpenScience(entry.kind,entry);
  actions.querySelector('[data-science=export]').onclick=()=>materialScienceExport(entry,actions.querySelector('select').value).catch(e=>status(e.message,true));
- wrap.append(actions);
+ host.append(actions);
 }
 function materialFormula(el,atom=null){
  const s=materialSession,mark=s.bookmark;
@@ -31283,7 +31306,7 @@ function materialRead(){
  const doc=materialSession.doc,root=materialRoot(),r=materialReader;
  if(!doc||!root)return;
  r.index=Math.max(0,Math.min(r.index,doc.blocks.length-1));
- root.className='material-studio ms-reading';
+ materialCloseMenu();root.className='material-studio ms-reading';
  const block=doc.blocks[r.index];
  root.innerHTML='<div class="ms-bar">'+materialButton('back','К редактору')+materialButton('previous','←','aria-label="Предыдущий раздел"')+
  '<select data-ms="chapter" aria-label="Раздел для чтения">'+doc.blocks.map((b,i)=>'<option value="'+i+'">'+esc(b.title||'Раздел '+(i+1))+'</option>').join('')+'</select>'+
@@ -31393,7 +31416,7 @@ function materialEditSource(item){
 
 
 const materialSession={doc:null,revision:0,rows:[],ready:false,dirty:false,pending:null,error:'',timer:0,
- undo:[],redo:[],baseline:null,group:null,lastEdit:0,busy:false,left:true,right:false,hideNotes:false,query:'',filter:'',active:null,bookmark:null};
+ undo:[],redo:[],baseline:null,group:null,lastEdit:0,busy:false,left:true,right:false,objectPanel:null,hideNotes:false,query:'',filter:'',active:null,bookmark:null};
 const materialRoot=()=>document.getElementById('material-studio');
 const materialControl=name=>materialRoot()?.querySelector('[data-ms="'+name+'"]');
 const materialButton=(key,label,extra='')=>'<button type="button" data-ms="'+key+'" '+extra+'>'+label+'</button>';
@@ -31479,7 +31502,7 @@ function materialCatalog(){
 function materialSelect(doc,revision){
  const s=materialSession;
  s.undo=[];s.redo=[];s.group=null;s.baseline=doc?materialSnapshot(doc):null;
- s.doc=doc;s.revision=revision;s.active=doc?.blocks[0]?.items[0]?.id;s.bookmark=null;s.error='';s.dirty=false;
+ s.objectPanel=null;s.doc=doc;s.revision=revision;s.active=doc?.blocks[0]?.items[0]?.id;s.bookmark=null;s.error='';s.dirty=false;
 }
 async function materialOpen(id){
  const record=await materialStore('get',{id});
@@ -31517,9 +31540,10 @@ async function materialMount(){
 }
 function materialDraw(){
  const root=materialRoot(),s=materialSession,doc=s.doc;if(!root)return;
+ materialCloseMenu();
  const opts=Object.entries(MATERIAL_TYPES).map(([key,name])=>'<option value="'+key+'">'+name+'</option>').join('');
  const button=materialButton;
- root.className='material-studio'+(s.left?' ms-left':'')+(s.right&&doc?' ms-right':'');
+ root.className='material-studio'+(s.left?' ms-left':'')+((s.right||s.objectPanel)&&doc?' ms-right':'');
  root.innerHTML='<div class="ms-bar">'+button('left','Каталог','aria-expanded="'+s.left+'"')+
  '<form class="ms-create"><select aria-label="Тип нового материала" data-ms="newtype">'+opts+'</select><input data-ms="new-title" aria-label="Название нового материала" maxlength="240"><button type="submit" data-ms="new">Создать</button></form>'+
  button('open','Открыть файл')+(doc?button('export','Сохранить в файл')+button('read','Читать')+materialExportMenu(doc)+button('right','Свойства','aria-expanded="'+s.right+'"'):'')+
@@ -31531,7 +31555,7 @@ function materialDraw(){
  '<label>Кегль <input data-ms="size" aria-label="Кегль в пунктах" inputmode="decimal"></label>'+
  '<input data-ms="color" type="color" aria-label="Цвет текста">'+materialParagraphTools()+qwLibraryMarkup(false).replace('Текущему заданию','Текущему фрагменту')+materialInsertionTools()+'</div><article data-ms="body"></article><div class="ms-section-footer">'+button('add-section','+ Добавить раздел')+'</div>':
  '<div class="ms-empty"><h1>Студия</h1><p>Выберите тип материала и нажмите «Создать» или откройте готовый файл.</p></div>')+'</section>'+
- (doc?'<aside class="ms-properties"><h2>Свойства</h2><label>Предмет<input data-ms="subject" maxlength="120"></label><label>Класс<input data-ms="grade" maxlength="40"></label><label>Тема<input data-ms="topic" maxlength="240"></label><label>Тематические теги<input data-ms="tags" placeholder="Через запятую"></label><label class="ms-notes-toggle"><input type="checkbox" data-ms="show-notes"> Показывать заметки</label>'+button('duplicate','Создать копию')+button('delete','Удалить материал')+'</aside>':'')+'</div><div data-ms="status" role="alert"></div>';
+ (doc?'<aside class="ms-properties"><div data-ms="object-properties"></div><div data-ms="doc-properties"><h2>Свойства материала</h2><label>Предмет<input data-ms="subject" maxlength="120"></label><label>Класс<input data-ms="grade" maxlength="40"></label><label>Тема<input data-ms="topic" maxlength="240"></label><label>Тематические теги<input data-ms="tags" placeholder="Через запятую"></label><label class="ms-notes-toggle"><input type="checkbox" data-ms="show-notes"> Показывать заметки</label>'+button('duplicate','Создать копию')+button('delete','Удалить материал')+'</div></aside>':'')+'</div><div data-ms="status" role="alert"></div>';
  const control=materialControl;
  control('search').value=s.query;control('filter').value=s.filter;
  control('search').oninput=e=>{s.query=e.target.value;materialCatalog();};
@@ -31556,7 +31580,7 @@ function materialDraw(){
  materialCatalog();materialNotify();
  if(!doc)return;
  control('add-section').onclick=()=>materialBlockOperation(doc.blocks.at(-1),'add');
- control('right').onclick=()=>{s.right=!s.right;root.classList.toggle('ms-right',s.right);control('right').setAttribute('aria-expanded',s.right);};
+ control('right').onclick=()=>{s.right=!root.classList.contains('ms-right');s.objectPanel=null;materialProperties();};
  control('read').onclick=()=>{const loc=materialObjectLocation(s.active);materialReader.index=loc?doc.blocks.indexOf(loc.block):0;materialRead();};
  control('export').onclick=()=>materialExport().catch(e=>{s.error=e.message;materialNotify();});
  control('duplicate').onclick=()=>materialAction(async()=>{const copy=materialCopy(doc);copy.title=copy.title.slice(0,230)+' — копия';await materialAdd(copy);});
@@ -31583,7 +31607,32 @@ function materialDraw(){
  control('tags').value=doc.tags.join(', ');
  control('tags').onchange=e=>{const tags=[...new Set(e.target.value.split(',').map(v=>v.trim()).filter(Boolean))];
   if(tags.length>32||tags.some(t=>t.length>64)){e.target.value=doc.tags.join(', ');status('До 32 тегов по 64 символа',true);return;}doc.tags=tags;materialChanged();};
- materialContent(root,doc);
+ materialContent(root,doc);materialProperties();
+}
+function materialProperties(){
+ const s=materialSession,root=materialRoot(),host=materialControl('object-properties');if(!host)return;
+ const loc=materialObjectLocation(s.objectPanel);
+ const figure=loc&&root.querySelector('[data-ms-object="'+loc.item.id+'"] figure');
+ if(!figure)s.objectPanel=null;
+ root.classList.toggle('ms-right',Boolean(s.right||s.objectPanel));
+ materialControl('right').setAttribute('aria-expanded',String(Boolean(s.right||s.objectPanel)));
+ materialControl('doc-properties').hidden=Boolean(s.objectPanel);
+ host.replaceChildren();
+ for(const obj of root.querySelectorAll('[data-ms-object][aria-current]'))obj.removeAttribute('aria-current');
+ if(!figure)return;
+ figure.parentElement.setAttribute('aria-current','true');
+ const heading=document.createElement('h2');heading.textContent={image:'Изображение',graph:'График',diagram:'Схема'}[loc.item.kind];host.append(heading);
+ if(loc.item.kind==='image')materialImageSettings(loc.item,figure,host);else materialScienceSettings(loc.item,host);
+}
+function materialSelectFigure(entry,figure){
+ figure.tabIndex=0;figure.setAttribute('role','button');figure.setAttribute('aria-label','Свойства: '+(entry.caption||{image:'иллюстрация',graph:'график',diagram:'схема'}[entry.kind]));
+ const select=()=>{const s=materialSession;s.active=entry.id;s.bookmark=null;s.objectPanel=entry.id;materialProperties();materialTextTools(false);};
+ figure.onclick=select;figure.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}};
+}
+function materialTextTools(enabled){
+ const tools=materialRoot()?.querySelector('.ms-tools');if(!tools)return;
+ for(const key of ['font','size','bold','italic','color','underline','align','line','before','after','indent'])materialControl(key).disabled=!enabled;
+ for(const menu of tools.querySelectorAll('.ms-paragraph,.qw-author-library'))menu.firstElementChild.setAttribute('aria-disabled',String(!enabled));
 }
 function materialContent(root,doc){
  const s=materialSession,body=materialControl('body');
@@ -31601,7 +31650,7 @@ function materialContent(root,doc){
  let typing=null;
  const surface=()=>body.querySelector('[data-ms-text="'+s.active+'"]');
  const item=()=>items.find(v=>v.id===s.active);
- function remember(el){if(!el)return;const mark=qwLiveBookmark(el);if(mark){s.active=el.dataset.msText;s.bookmark=mark;refresh(el);}}
+ function remember(el){if(!el)return;if(s.objectPanel){s.objectPanel=null;materialProperties();}materialTextTools(true);const mark=qwLiveBookmark(el);if(mark){s.active=el.dataset.msText;s.bookmark=mark;refresh(el);}}
  function refresh(el){
   const {style}=qwSelectionAppearance(el,qwLiveRange(el));
   if(typing?.el===el&&JSON.stringify(qwLiveBookmark(el))===typing.mark)Object.assign(style,typing.style);
@@ -31671,8 +31720,52 @@ function materialContent(root,doc){
  },value=>{const entry=item(),el=surface();if(!el)throw Error('Выберите текстовый фрагмент');if(value)entry.style=structuredClone(value);else delete entry.style;
   qwLiveApplyStyle(el,value||{version:1},true);materialChanged();refresh(el);});
  materialOutline();
- if(surface())refresh(surface());
+ materialTextTools(Boolean(surface()));if(surface())refresh(surface());
 }
+
+// All Studio disclosures share a single top-layer panel; their controls remain
+// inside the original details element for keyboard navigation and event handlers.
+let materialMenu=null;
+function materialCloseMenu(restore=false){
+ if(!materialMenu)return;
+ const {menu,panel}=materialMenu;materialMenu=null;
+ if(panel.matches(':popover-open'))panel.hidePopover();
+ menu.open=false;
+ if(restore&&menu.isConnected){
+  const el=menu.closest('.ms-tools')&&materialRoot()?.querySelector('[data-ms-text="'+materialSession.active+'"]');
+  if(el&&materialSession.bookmark)qwLiveRestore(el,materialSession.bookmark);else menu.firstElementChild.focus({preventScroll:true});
+ }
+}
+function materialPositionMenu(){
+ if(!materialMenu)return;
+ const {menu,panel}=materialMenu,anchor=menu.firstElementChild.getBoundingClientRect();
+ if(!menu.isConnected||anchor.width===0){materialCloseMenu();return;}
+ const gap=6,edge=8,below=innerHeight-anchor.bottom-gap-edge,above=anchor.top-gap-edge;
+ panel.style.maxHeight=Math.max(36,Math.max(below,above))+'px';
+ const box=panel.getBoundingClientRect();
+ panel.style.left=Math.max(edge,Math.min(anchor.left,innerWidth-box.width-edge))+'px';
+ panel.style.top=Math.max(edge,below>=box.height||below>=above?anchor.bottom+gap:anchor.top-gap-box.height)+'px';
+}
+document.addEventListener('pointerdown',e=>{
+ if(materialMenu&&!materialMenu.menu.contains(e.target))materialCloseMenu();
+},true);
+document.addEventListener('click',e=>{
+ const summary=e.target.closest('#material-studio summary');
+ if(!summary||!summary.closest('.ms-tools,.ms-bar,.ms-section-head,.ms-object-menu'))return;
+ const menu=summary.parentElement,panel=menu.querySelector(':scope > div');if(!panel)return;
+ e.preventDefault();if(summary.getAttribute('aria-disabled')==='true')return;
+ if(materialMenu?.menu===menu){materialCloseMenu(true);return;}
+ materialCloseMenu();menu.open=true;panel.popover='manual';panel.classList.add('ms-flyout');panel.showPopover();
+ materialMenu={menu,panel};materialPositionMenu();
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&materialMenu){e.preventDefault();materialCloseMenu(true);}
+});
+document.addEventListener('focusin',e=>{
+ if(materialMenu&&!materialMenu.menu.contains(e.target)&&!e.target.closest('[data-ms-text]'))materialCloseMenu();
+});
+window.addEventListener('resize',materialPositionMenu);
+document.addEventListener('scroll',materialPositionMenu,true);
 
 
 

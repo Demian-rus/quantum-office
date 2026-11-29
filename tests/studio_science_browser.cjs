@@ -34,20 +34,20 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   const body=ms('body'),graph=body.locator('.ms-graph-object'),diagram=body.locator('.ms-diagram-object');
   await body.locator('math').first().waitFor();await p.screenshot({path:path.join(out,'lecture.png')});
   const prior=await p.evaluate(()=>JSON.stringify(qwDoc));
-  await graph.locator('[data-science=edit]').click();
+  await graph.locator('figure').click();const props=ms('object-properties');await props.locator('[data-science=edit]').click();
   const field=p.locator('[data-graph-field=xmax]');await field.fill('11');await field.dispatchEvent('change');
   assert.equal(await p.locator('#material-studio #qw-visual-stage svg').count(),1);
   const actions=p.locator('.qw-visual-actions');
   assert.ok(await actions.evaluate(el=>[...el.children].every(b=>b.getBoundingClientRect().right<=el.getBoundingClientRect().right+1&&b.scrollWidth<=b.clientWidth+1)));
   await p.screenshot({path:path.join(out,'science.png')});await p.locator('[data-qw-action=visual-apply]').click();
   const savedGraph=await p.evaluate(()=>materialSession.doc.blocks[1].items[1]);assert.equal(savedGraph.model.xmax,11);
-  await diagram.locator('[data-science=edit]').click();await p.locator('[data-object-select="4"]').click();
+  await diagram.locator('figure').click();await props.locator('[data-science=edit]').click();await p.locator('[data-object-select="4"]').click();
   await p.locator('#qw-object-label').fill('падающий свет');await p.locator('#qw-object-label').dispatchEvent('change');
   await p.locator('[data-qw-action=visual-apply]').click();
   assert.deepEqual(await p.evaluate(()=>materialSession.doc.blocks[1].items[1]),savedGraph);
   assert.equal(await p.evaluate(()=>JSON.stringify(qwDoc)),prior);
   for(const [obj,format,name] of [[graph,'svg','photoeffect.svg'],[diagram,'png','opaque.png'],[diagram,'transparent','photoeffect.png']]){
-   await obj.locator('select').selectOption(format);const event=p.waitForEvent('download');await obj.locator('[data-science=export]').click();await(await event).saveAs(path.join(out,name));
+   await obj.locator('figure').click();await props.locator('select').selectOption(format);const event=p.waitForEvent('download');await props.locator('[data-science=export]').click();await(await event).saveAs(path.join(out,name));
   }
   const svg=await fs.readFile(path.join(out,'photoeffect.svg'),'utf8');assert.match(svg,/<svg/);assert.doesNotMatch(svg,/data-qw-(?:element|object)=/);
   const opaque=await fs.readFile(path.join(out,'opaque.png'));

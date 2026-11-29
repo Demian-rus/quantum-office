@@ -63,7 +63,7 @@ function materialRead(){
  const doc=materialSession.doc,root=materialRoot(),r=materialReader;
  if(!doc||!root)return;
  r.index=Math.max(0,Math.min(r.index,doc.blocks.length-1));
- root.className='material-studio ms-reading';
+ materialCloseMenu();root.className='material-studio ms-reading';
  const block=doc.blocks[r.index];
  root.innerHTML='<div class="ms-bar">'+materialButton('back','К редактору')+materialButton('previous','←','aria-label="Предыдущий раздел"')+
  '<select data-ms="chapter" aria-label="Раздел для чтения">'+doc.blocks.map((b,i)=>'<option value="'+i+'">'+esc(b.title||'Раздел '+(i+1))+'</option>').join('')+'</select>'+

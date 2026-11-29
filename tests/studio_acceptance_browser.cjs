@@ -45,7 +45,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   await ms('copy').click();assert.match(await p.evaluate(()=>navigator.clipboard.readText()),/паузу/);
   await ms('read').click();await ms('next').click();await ms('zoom').selectOption('150');await capture('reading');await ms('back').click();
   await open(library.lecture);await p.setViewportSize({width:1920,height:1080});await capture('lecture');
-  await p.locator('.ms-graph-object [data-science=edit]').click();await capture('science');await p.locator('[data-qw-action=visual-cancel]').click();
+  await p.locator('.ms-graph-object figure').click();await ms('object-properties').locator('[data-science=edit]').click();await capture('science');await p.locator('[data-qw-action=visual-cancel]').click();
   await p.locator('.ms-export summary').click();await ms('print').click();
   const frame=p.frames().find(f=>f.parentFrame()===p.mainFrame());await frame.waitForFunction(()=>window.__printInvoked===true);
   assert.equal(await frame.locator('svg').count(),2);assert.ok(await frame.locator('math').count()>=3);

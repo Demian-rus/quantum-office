@@ -9,6 +9,7 @@ function materialScienceSVG(item){
 }
 function materialOpenScience(kind,item=null){
  const root=materialRoot(),s=materialSession;
+ materialCloseMenu();
  const model=item?item.model:kind==='graph'?qwGraphDefault():[];
  // The shared editor owns a working copy. Only its Apply action reaches this callback.
  qwVisualEditor(kind,{[kind]:model},(_,validated)=>{
@@ -40,12 +41,14 @@ async function materialScienceExport(item,format){
  }finally{URL.revokeObjectURL(url);}
 }
 function materialScienceView(entry,wrap){
- const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);wrap.append(figure);
+ const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);wrap.append(figure);materialSelectFigure(entry,figure);
+}
+function materialScienceSettings(entry,host){
  const actions=document.createElement('div');actions.className='ms-science-actions';
  actions.innerHTML='<button data-science="edit">'+(entry.kind==='graph'?'Изменить график':'Изменить схему')+'</button><select aria-label="Формат иллюстрации"><option value="svg">SVG</option><option value="png">PNG</option><option value="transparent">Прозрачный PNG</option></select><button data-science="export">Скачать рисунок</button>';
  actions.querySelector('[data-science=edit]').onclick=()=>materialOpenScience(entry.kind,entry);
  actions.querySelector('[data-science=export]').onclick=()=>materialScienceExport(entry,actions.querySelector('select').value).catch(e=>status(e.message,true));
- wrap.append(actions);
+ host.append(actions);
 }
 function materialFormula(el,atom=null){
  const s=materialSession,mark=s.bookmark;

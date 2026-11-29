@@ -57,7 +57,7 @@ function materialInsert(items,split=true){
 }
 function materialObjectOps(item){
  const wrap=document.createElement('details');wrap.className='ms-object-menu';
- const summary=document.createElement('summary');summary.textContent='Действия';wrap.append(summary);
+ const summary=document.createElement('summary');summary.textContent='⋯';summary.title='Действия с объектом';summary.setAttribute('aria-label',summary.title);wrap.append(summary);
  const panel=document.createElement('div');wrap.append(panel);
  const loc=materialObjectLocation(item.id);
  if(['text','quote','note'].includes(item.kind)){
@@ -110,17 +110,19 @@ async function materialImageFiles(files){
 }
 function materialImageView(entry,wrap){
  const fig=document.createElement('figure'),img=document.createElement('img');
- const sizing=()=>{fig.style.width=entry.width+'%';fig.dataset.align=entry.align;};
- sizing();img.src=entry.data;img.alt=entry.caption||'Иллюстрация';fig.append(img);
+ fig.style.width=entry.width+'%';fig.dataset.align=entry.align;
+ img.src=entry.data;img.alt=entry.caption||'Иллюстрация';fig.append(img);
  if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;fig.append(caption);}
- wrap.append(fig);
- const settings=document.createElement('details');settings.className='ms-image-settings';
- settings.innerHTML='<summary>Параметры изображения</summary><div><label>Подпись <input data-img="caption" maxlength="500"></label><label>Ширина, % <input data-img="width" type="number" min="10" max="100"></label><select data-img="align" aria-label="Выравнивание изображения"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select><button data-img="export">Скачать оригинал</button></div>';
+ wrap.append(fig);materialSelectFigure(entry,fig);
+}
+function materialImageSettings(entry,fig,host){
+ const img=fig.querySelector('img'),settings=document.createElement('div');settings.className='ms-image-settings';
+ settings.innerHTML='<div><label>Подпись <input data-img="caption" maxlength="500"></label><label>Ширина, % <input data-img="width" type="number" min="10" max="100"></label><select data-img="align" aria-label="Выравнивание изображения"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select><button data-img="export">Скачать оригинал</button></div>';
  for(const key of ['caption','width','align']){
   const field=settings.querySelector('[data-img="'+key+'"]');field.value=entry[key];
   field.onchange=()=>{if(key==='width'&&(!field.checkValidity()||!field.value)){field.value=entry.width;return;}
    entry[key]=key==='width'?Number(field.value):field.value;
-   sizing();if(key==='caption'){const c=fig.querySelector('figcaption')||document.createElement('figcaption');c.textContent=entry.caption;fig.append(c);img.alt=entry.caption||'Иллюстрация';}
+   fig.style.width=entry.width+'%';fig.dataset.align=entry.align;if(key==='caption'){const c=fig.querySelector('figcaption')||document.createElement('figcaption');c.textContent=entry.caption;fig.append(c);img.alt=entry.caption||'Иллюстрация';}
    materialChanged();};
  }
  settings.querySelector('button').onclick=async()=>{
@@ -128,7 +130,7 @@ function materialImageView(entry,wrap){
   const bytes=Uint8Array.from(atob(entry.data.slice(offset)),c=>c.charCodeAt(0));
   await download(safeFile(entry.caption||'Иллюстрация')+'.'+mime.split('/')[1],bytes,mime);
  };
- wrap.append(settings);
+ host.append(settings);
 }
 function materialInsertionTools(){
  const select='<select data-ms="insert-kind" aria-label="Объект для вставки">'+[['text','Текст'],['image','Изображение'],['quote','Цитата'],['note','Заметка'],['section','Раздел'],['formula','Формула'],['table','Таблица'],['callout','Определение'],['graph','График'],['diagram','Схема или чертёж']].map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select>';

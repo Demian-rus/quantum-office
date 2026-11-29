@@ -81,3 +81,21 @@
 .ms-paragraph{position:relative}.ms-paragraph summary{cursor:pointer}.ms-paragraph[open]>div{position:absolute;z-index:5;top:100%;background:var(--panel,#fff);padding:10px;display:grid;gap:5px;border:1px solid var(--border,#c9d6ce);border-radius:6px;min-width:220px}.ms-paragraph input{width:65px}
 .material-studio .qw-visual-inspector .qw-visual-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .material-studio .qw-visual-actions button{justify-content:center;padding:4px;min-width:0}
+
+.ms-object{padding-inline-end:38px}
+.ms-object>.ms-object-menu{position:absolute;inset:2px 0 auto auto;margin:0;z-index:1}
+.ms-object>.ms-object-menu:not([open]):not(:focus-within){opacity:0}
+.ms-object:is(:hover,:focus-within,[aria-current=true])>.ms-object-menu:not([open]),.ms-object>.ms-object-menu[open]{opacity:1}
+.ms-object-menu summary,.ms-section-head summary{list-style:none;cursor:pointer}
+.ms-object-menu summary{width:30px;height:28px;text-align:center;font:bold 20px/24px system-ui;border-radius:5px}
+.ms-object-menu summary:hover,.ms-object-menu[open] summary{background:var(--qo-surface-hover,#eaf1ed)}
+@media(hover:none){.ms-object>.ms-object-menu:not([open]):not(:focus-within){opacity:.8}}
+.material-studio details[open]>.ms-flyout:popover-open{position:fixed;inset:auto;margin:0;box-sizing:border-box;min-width:0;max-width:calc(100vw - 16px);overflow:auto;overscroll-behavior:contain;padding:10px;border:1px solid var(--qo-border,#c5d1c9);border-radius:8px;background:var(--qo-surface,#fff);color:var(--qo-text,#26382f);box-shadow:0 8px 24px #162a2324}
+.material-studio :is(.ms-section-head,.ms-object-menu) .ms-flyout:popover-open{display:grid;width:198px;gap:3px}
+.material-studio :is(.ms-section-head,.ms-object-menu) .ms-flyout button{text-align:left}
+.ms-properties .ms-image-settings>div,.ms-properties .ms-science-actions{display:grid;gap:8px;font:inherit}
+.ms-properties .ms-image-settings{font:inherit;color:inherit}
+.ms-properties .ms-image-settings input{width:100%}
+.ms-object figure[role=button]{cursor:pointer}
+.ms-object[aria-current=true] figure,.ms-object figure:focus-visible{outline:2px solid var(--qo-primary,#256956);outline-offset:3px}
+.ms-tools summary[aria-disabled=true]{opacity:.45;cursor:default}
