@@ -90,7 +90,7 @@ function materialObjectOps(item){
      }else block.items.splice(next,0,item);
      break;
     }
-    case 'copy':{const copy={...structuredClone(item),id:materialId()};block.items.splice(index+1,0,copy);active=copy.id;break;}
+    case 'copy':{const copy=materialCopyItem(item);block.items.splice(index+1,0,copy);active=copy.id;break;}
     case 'remove':if(!confirm('Удалить объект из материала?'))return;
      block.items.splice(index,1);if(!block.items.length)block.items.push(materialText());active=block.items[Math.min(index,block.items.length-1)].id;break;
    }

@@ -13092,6 +13092,8 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 .ie-layers summary{cursor:pointer;font-weight:600}.ie-layers small{color:#596e64}.ie-layer-actions{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .ms-illustration button:disabled{opacity:.5;cursor:default}
 
+.ie-export{position:relative}.ie-export summary{cursor:pointer;border:1px solid #afc2b9;border-radius:6px;padding:6px 9px}.ie-export>div{position:absolute;right:0;top:100%;z-index:3;display:grid;gap:4px;width:205px;padding:6px;background:white;border:1px solid #becfc6;border-radius:6px;box-shadow:0 4px 16px #12202d26}
+
 [data-qw-text-style*="headingsize="] :is(h3,h4,h5,h6):not([data-qw-text-style]){font-size:var(--qw-author-heading-size)}[data-qw-text-style*="headingcolor="] :is(h3,h4,h5,h6):not([data-qw-text-style]){color:var(--qw-author-heading-color)}.qw-callout{margin:.65em 0;padding:var(--qw-callout-pad);background:var(--qw-callout-fill);color:#151d2a;border:1px solid var(--qw-callout-border);border-inline-start-width:3px;border-radius:4px;overflow-wrap:anywhere;print-color-adjust:exact}.qw-callout-title{display:flex;align-items:baseline;gap:.55em;font-weight:700;color:#172333;margin:0 0 .35em}.qw-callout-icon{color:var(--qw-callout-color);user-select:none;flex:none}.qw-callout-body>:first-child{margin-block-start:0!important}.qw-callout-body>:last-child{margin-block-end:0!important}.qw-format-block{display:flow-root}.qw-format-block>:first-child{margin-block-start:0}.qw-format-block>:last-child{margin-block-end:0}.qw-format-block :is(p,ul,ol,blockquote,h3,h4,h5,h6){line-height:inherit}[data-qw-default-spacing~=before] :is(p,ul,ol,blockquote,h3,h4,h5,h6,.qw-rich-equation):not([data-qw-text-style],.qw-local-format *){margin-block-start:var(--qw-default-before)}[data-qw-default-spacing~=after] :is(p,ul,ol,blockquote,h3,h4,h5,h6,.qw-rich-equation):not([data-qw-text-style],.qw-local-format *){margin-block-end:var(--qw-default-after)}body[data-qw-profile=practice] .qw-topic-title{margin:2mm 0 1mm;font-weight:700}body[data-qw-profile=notes] .qw-task-text{line-height:1.45}body[data-qw-profile=notes] .qw-task-text :is(h3,h4,h5,h6){font-size:revert;margin-block-start:.6em}body[data-qw-monochrome=true] :is(.qw-format-block,[data-qw-text-style]){color:#000!important;background-color:transparent!important}body[data-qw-monochrome=true] .qw-callout{background:#fff;color:#000;border-color:#777}body[data-qw-monochrome=true] .qw-callout :is(.qw-callout-title,.qw-callout-icon){color:#000}.qw-print-document[data-qw-numbering=none] .qw-paper-task > header:not(.qw-print-header){display:none}.qw-print-document[data-qw-numbering=none] .qw-paper-task.qw-standard-task{grid-template-columns:minmax(0,1fr)}.qw-print-document[data-qw-numbering=none] .qw-paper-task.qw-standard-task > *{grid-column:1}
 @media (forced-colors:none){
  @supports (clip-path:polygon(0 0,100% 0,100% 100%)){
@@ -31090,10 +31092,15 @@ function materialValidate(doc) {
  if(new TextEncoder().encode(JSON.stringify(doc)).length>MATERIAL_LIMIT)invalid('Размер больше 64 МБ.');
  return doc;
 }
+function materialCopyItem(item){
+ const copy=structuredClone(item);copy.id=materialId();
+ for(const layer of copy.illustration?.layers||[])layer.id=materialId();
+ return copy;
+}
 function materialCopy(original) {
  const copy=structuredClone(materialValidate(original));
  copy.id=materialId();
- for(const block of copy.blocks){block.id=materialId();for(const item of block.items)item.id=materialId();}
+ for(const block of copy.blocks){block.id=materialId();block.items=block.items.map(materialCopyItem);}
  return copy;
 }
 function materialMeta({id,type,title,tags,updatedAt}) {return {id,type,title,tags,updatedAt};}
@@ -31226,7 +31233,7 @@ function materialObjectOps(item){
      }else block.items.splice(next,0,item);
      break;
     }
-    case 'copy':{const copy={...structuredClone(item),id:materialId()};block.items.splice(index+1,0,copy);active=copy.id;break;}
+    case 'copy':{const copy=materialCopyItem(item);block.items.splice(index+1,0,copy);active=copy.id;break;}
     case 'remove':if(!confirm('Удалить объект из материала?'))return;
      block.items.splice(index,1);if(!block.items.length)block.items.push(materialText());active=block.items[Math.min(index,block.items.length-1)].id;break;
    }
@@ -31593,6 +31600,24 @@ function illustrationCanvas(image,model,crop=model.crop){
  for(const o of model.layers)illustrationLayerPaint(ctx,o);
  return canvas;
 }
+async function illustrationExport(kind,image,entry,model){
+ const name=safeFile(entry.caption||'Иллюстрация');
+ if(kind==='original'){
+  const {mime,offset}=materialRasterParts(model.original),bytes=Uint8Array.from(atob(model.original.slice(offset)),s=>s.charCodeAt(0));
+  await download(name+'-оригинал.'+mime.split('/')[1],bytes,mime);return;
+ }
+ const canvas=illustrationCanvas(image,model);
+ if(kind==='project'){
+  const doc=materialNew('mini');doc.title=(entry.caption||'Иллюстрация').slice(0,240);
+  doc.blocks[0].items=[{...structuredClone(entry),id:materialId(),data:canvas.toDataURL('image/png'),illustration:structuredClone(model)}];
+  materialValidate(doc);await download(name+'.qmaterial',JSON.stringify(doc),'application/json');return;
+ }
+ if(kind==='jpeg'){const ctx=canvas.getContext('2d');ctx.save();ctx.resetTransform();ctx.globalCompositeOperation='destination-over';ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();}
+ const mime=kind==='jpeg'?'image/jpeg':'image/png';
+ const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Не удалось создать изображение')),mime,.95));
+ if(kind==='clipboard'){await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);return;}
+ await download(name+'-обработано.'+(kind==='jpeg'?'jpg':'png'),blob,mime);
+}
 async function materialEditImage(entry){
  if(document.querySelector('.ms-illustration'))return;
  materialCloseMenu();
@@ -31600,7 +31625,7 @@ async function materialEditImage(entry){
  const model=structuredClone(initial),image=new Image();
  image.src=model.original;
  const dialog=document.createElement('dialog');dialog.className='ms-illustration';dialog.setAttribute('aria-label','Редактор иллюстрации');
- dialog.innerHTML='<header><strong>Редактор иллюстрации</strong><button data-ie="undo" title="Отменить (Ctrl+Z)">↶</button><button data-ie="redo" title="Повторить (Ctrl+Y)">↷</button><button data-ie="zoom-out" title="Уменьшить">−</button><output data-ie="zoom"></output><button data-ie="zoom-in" title="Увеличить">+</button><button data-ie="cancel">Отмена</button><button data-ie="apply">Применить</button></header>'+
+ dialog.innerHTML='<header><strong>Редактор иллюстрации</strong><button data-ie="undo" title="Отменить (Ctrl+Z)">↶</button><button data-ie="redo" title="Повторить (Ctrl+Y)">↷</button><button data-ie="zoom-out" title="Уменьшить">−</button><output data-ie="zoom"></output><button data-ie="zoom-in" title="Увеличить">+</button><details class="ie-export"><summary>Экспорт</summary><div><button data-save="png">Скачать PNG</button><button data-save="jpeg">Скачать JPEG</button><button data-save="clipboard">Копировать PNG</button><button data-save="original">Скачать оригинал</button><button data-save="project">Редактируемый QMATERIAL с оригиналом</button></div></details><button data-ie="cancel">Отмена</button><button data-ie="apply">Применить</button></header>'+
  '<div class="ie-work"><aside class="ie-tools"><button data-ie="crop">Обрезка</button><button data-ie="preview">Предпросмотр</button></aside>'+
  '<div class="ie-stage"><div class="ie-surface"><canvas></canvas><div class="ie-crop"></div></div></div>'+
  '<aside class="ie-properties"><strong>Обрезка</strong><label>Пропорции<select data-ie="ratio"><option value="0">Свободные</option><option value="1">1:1</option><option value="1.3333333333333333">4:3</option><option value="1.7777777777777777">16:9</option><option value="0.5625">9:16</option></select></label><button data-ie="reset">Сбросить обрезку</button><output data-ie="size"></output></aside></div><output class="ie-status" role="status"></output>';
@@ -31666,6 +31691,15 @@ async function materialEditImage(entry){
  el('reset').onclick=()=>{model.crop=illustrationFullCrop();ratio=0;el('ratio').value='0';saveHistory();paint();};
  el('preview').onclick=()=>setMode('preview');el('crop').onclick=()=>setMode('crop');
  el('zoom-in').onclick=()=>{scale=Math.min(8,scale*1.25);geometry();};el('zoom-out').onclick=()=>{scale=Math.max(.25,scale/1.25);geometry();};
+ const exportMenu=dialog.querySelector('.ie-export');
+ dialog.addEventListener('pointerdown',e=>{if(!exportMenu.contains(e.target))exportMenu.open=false;});
+ for(const button of exportMenu.querySelectorAll('[data-save]')){
+  button.onclick=async()=>{
+   if(!loaded)return;exportMenu.open=false;
+   try{await illustrationExport(button.dataset.save,image,entry,model);if(button.dataset.save==='clipboard')statusLine.textContent='PNG скопирован';}
+   catch(e){statusLine.textContent=e.message;}
+  };
+ }
  el('cancel').onclick=close;dialog.oncancel=e=>{e.preventDefault();close();};
  dialog.onkeydown=e=>{
   e.stopPropagation();if(e.target.matches('input,textarea,select,[contenteditable]'))return;
@@ -31674,7 +31708,7 @@ async function materialEditImage(entry){
   else if(ctrl&&key==='y')restore(1);
   else if(ctrl&&key==='d')annotations.objectAction('copy');
   else if(key==='delete')annotations.objectAction('delete');
-  else if(key==='escape'){if(annotations.cancel()){}else if(drag){model.crop=drag.crop;drag=null;geometry();}else if(annotations.current())annotations.clear();else close();}
+  else if(key==='escape'){if(exportMenu.open)exportMenu.open=false;else if(annotations.cancel()){e.preventDefault();return;}else if(drag){model.crop=drag.crop;drag=null;geometry();}else if(annotations.current())annotations.clear();else close();}
   else return;
   e.preventDefault();
  };

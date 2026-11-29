@@ -54,6 +54,26 @@ async function main(){
   await editor.locator('.ie-layer button[data-layer-id]').first().click();await page.screenshot({path:path.join(out,'layers.png')});
   await ie('crop').click();const h=await editor.locator('[data-handle=se]').boundingBox();
   await page.mouse.move(h.x+4,h.y+4);await page.mouse.down();await page.mouse.move(h.x-14,h.y-10,{steps:4});await page.mouse.up();
+  async function exported(key,file){
+   await editor.locator('.ie-export summary').click();const wait=page.waitForEvent('download');await editor.locator('[data-save="'+key+'"]').click();
+   const result=await wait;return fs.readFileSync(await result.path());
+  }
+  const raw=await exported('original');assert.deepEqual(raw,Buffer.from(original.split(',')[1],'base64'));
+  const png=await exported('png'),jpg=await exported('jpeg');
+  fs.writeFileSync(path.join(out,'pendulum-annotated.png'),png);
+  let offset=8;while(offset<png.length){const n=png.readUInt32BE(offset),kind=png.toString('ascii',offset+4,offset+8);
+   assert.ok(['IHDR','IDAT','IEND','sRGB','iCCP','pHYs','cHRM','gAMA','sBIT'].includes(kind),kind);
+   offset+=12+n;if(kind==='IEND')break;
+  }assert.equal(offset,png.length);
+  const sizes=[];
+  for(const [mime,bytes] of [['image/png',png],['image/jpeg',jpg]]){
+   const result=await page.evaluate(async({mime,data})=>{const img=new Image();img.src='data:'+mime+';base64,'+data;await img.decode();
+    const canvas=document.createElement('canvas');canvas.width=img.width;canvas.height=img.height;const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+    return {w:img.width,h:img.height,pixel:[...ctx.getImageData(100,88,1,1).data]};
+   },{mime,data:bytes.toString('base64')});sizes.push([result.w,result.h]);
+   assert.ok(result.w>900&&result.w<960&&result.h<540);assert.ok(result.pixel.every((v,i)=>Math.abs(v-[37,49,59,255][i])<3));
+  }assert.deepEqual(sizes[0],sizes[1]);
+  const project=JSON.parse(await exported('project'));assert.equal(project.blocks[0].items[0].illustration.original,original);
   await ie('apply').click();await page.evaluate(()=>materialFlush());
   const saved=await page.evaluate(()=>structuredClone(materialSession.doc));
   const entry=saved.blocks[0].items[1];assert.deepEqual(entry.illustration.layers.map(o=>o.effect||o.tool),['marker','arrow','both','text','number','blur','pixel','cover']);
@@ -65,6 +85,17 @@ async function main(){
   assert.deepEqual(await page.evaluate(()=>structuredClone(materialSession.doc)),saved);
   await page.screenshot({path:path.join(out,'material.png')});
   fs.writeFileSync(path.join(out,'publication.qmaterial'),JSON.stringify(saved,null,2));
+  const lecture=await page.evaluate(saved=>{
+   const d=materialNew('lecture');d.title='Время серии и период колебания';const sec=d.blocks[0];sec.title='Метод измерения';
+   sec.items[0].source='Сравним исходную постановку опыта и вычисление периода. Первая иллюстрация выделяет измеряемые величины, вторая показывает строку результата.';
+   const item=saved.blocks[0].items.find(i=>i.kind==='image');const first=materialCopyItem(item),second=materialCopyItem(item);
+   second.caption='Время одного полного колебания';sec.items.push(first,second);return d;
+  },saved);
+  await open(lecture);const second=page.locator('.ms-image-object figure').nth(1);await second.dblclick();
+  await ie('size').filter({hasText:'px'}).waitFor();await ie('ratio').selectOption('1');await ie('apply').click();
+  await page.evaluate(()=>materialFlush());const updated=await page.evaluate(()=>structuredClone(materialSession.doc));
+  assert.deepEqual(updated.blocks[0].items[1],lecture.blocks[0].items[1]);assert.notDeepEqual(updated.blocks[0].items[1].data,updated.blocks[0].items[2].data);
+  fs.writeFileSync(path.join(out,'lecture.qmaterial'),JSON.stringify(updated,null,2));
   assert.deepEqual(errors,[]);console.log('PASS editable objects, original pixels, properties, undo/redo, cancel');
  }finally{await browser.close();}
 }

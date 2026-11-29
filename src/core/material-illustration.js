@@ -19,6 +19,24 @@ function illustrationCanvas(image,model,crop=model.crop){
  for(const o of model.layers)illustrationLayerPaint(ctx,o);
  return canvas;
 }
+async function illustrationExport(kind,image,entry,model){
+ const name=safeFile(entry.caption||'Иллюстрация');
+ if(kind==='original'){
+  const {mime,offset}=materialRasterParts(model.original),bytes=Uint8Array.from(atob(model.original.slice(offset)),s=>s.charCodeAt(0));
+  await download(name+'-оригинал.'+mime.split('/')[1],bytes,mime);return;
+ }
+ const canvas=illustrationCanvas(image,model);
+ if(kind==='project'){
+  const doc=materialNew('mini');doc.title=(entry.caption||'Иллюстрация').slice(0,240);
+  doc.blocks[0].items=[{...structuredClone(entry),id:materialId(),data:canvas.toDataURL('image/png'),illustration:structuredClone(model)}];
+  materialValidate(doc);await download(name+'.qmaterial',JSON.stringify(doc),'application/json');return;
+ }
+ if(kind==='jpeg'){const ctx=canvas.getContext('2d');ctx.save();ctx.resetTransform();ctx.globalCompositeOperation='destination-over';ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();}
+ const mime=kind==='jpeg'?'image/jpeg':'image/png';
+ const blob=await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Не удалось создать изображение')),mime,.95));
+ if(kind==='clipboard'){await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);return;}
+ await download(name+'-обработано.'+(kind==='jpeg'?'jpg':'png'),blob,mime);
+}
 async function materialEditImage(entry){
  if(document.querySelector('.ms-illustration'))return;
  materialCloseMenu();
@@ -26,7 +44,7 @@ async function materialEditImage(entry){
  const model=structuredClone(initial),image=new Image();
  image.src=model.original;
  const dialog=document.createElement('dialog');dialog.className='ms-illustration';dialog.setAttribute('aria-label','Редактор иллюстрации');
- dialog.innerHTML='<header><strong>Редактор иллюстрации</strong><button data-ie="undo" title="Отменить (Ctrl+Z)">↶</button><button data-ie="redo" title="Повторить (Ctrl+Y)">↷</button><button data-ie="zoom-out" title="Уменьшить">−</button><output data-ie="zoom"></output><button data-ie="zoom-in" title="Увеличить">+</button><button data-ie="cancel">Отмена</button><button data-ie="apply">Применить</button></header>'+
+ dialog.innerHTML='<header><strong>Редактор иллюстрации</strong><button data-ie="undo" title="Отменить (Ctrl+Z)">↶</button><button data-ie="redo" title="Повторить (Ctrl+Y)">↷</button><button data-ie="zoom-out" title="Уменьшить">−</button><output data-ie="zoom"></output><button data-ie="zoom-in" title="Увеличить">+</button><details class="ie-export"><summary>Экспорт</summary><div><button data-save="png">Скачать PNG</button><button data-save="jpeg">Скачать JPEG</button><button data-save="clipboard">Копировать PNG</button><button data-save="original">Скачать оригинал</button><button data-save="project">Редактируемый QMATERIAL с оригиналом</button></div></details><button data-ie="cancel">Отмена</button><button data-ie="apply">Применить</button></header>'+
  '<div class="ie-work"><aside class="ie-tools"><button data-ie="crop">Обрезка</button><button data-ie="preview">Предпросмотр</button></aside>'+
  '<div class="ie-stage"><div class="ie-surface"><canvas></canvas><div class="ie-crop"></div></div></div>'+
  '<aside class="ie-properties"><strong>Обрезка</strong><label>Пропорции<select data-ie="ratio"><option value="0">Свободные</option><option value="1">1:1</option><option value="1.3333333333333333">4:3</option><option value="1.7777777777777777">16:9</option><option value="0.5625">9:16</option></select></label><button data-ie="reset">Сбросить обрезку</button><output data-ie="size"></output></aside></div><output class="ie-status" role="status"></output>';
@@ -92,6 +110,15 @@ async function materialEditImage(entry){
  el('reset').onclick=()=>{model.crop=illustrationFullCrop();ratio=0;el('ratio').value='0';saveHistory();paint();};
  el('preview').onclick=()=>setMode('preview');el('crop').onclick=()=>setMode('crop');
  el('zoom-in').onclick=()=>{scale=Math.min(8,scale*1.25);geometry();};el('zoom-out').onclick=()=>{scale=Math.max(.25,scale/1.25);geometry();};
+ const exportMenu=dialog.querySelector('.ie-export');
+ dialog.addEventListener('pointerdown',e=>{if(!exportMenu.contains(e.target))exportMenu.open=false;});
+ for(const button of exportMenu.querySelectorAll('[data-save]')){
+  button.onclick=async()=>{
+   if(!loaded)return;exportMenu.open=false;
+   try{await illustrationExport(button.dataset.save,image,entry,model);if(button.dataset.save==='clipboard')statusLine.textContent='PNG скопирован';}
+   catch(e){statusLine.textContent=e.message;}
+  };
+ }
  el('cancel').onclick=close;dialog.oncancel=e=>{e.preventDefault();close();};
  dialog.onkeydown=e=>{
   e.stopPropagation();if(e.target.matches('input,textarea,select,[contenteditable]'))return;
@@ -100,7 +127,7 @@ async function materialEditImage(entry){
   else if(ctrl&&key==='y')restore(1);
   else if(ctrl&&key==='d')annotations.objectAction('copy');
   else if(key==='delete')annotations.objectAction('delete');
-  else if(key==='escape'){if(annotations.cancel()){}else if(drag){model.crop=drag.crop;drag=null;geometry();}else if(annotations.current())annotations.clear();else close();}
+  else if(key==='escape'){if(exportMenu.open)exportMenu.open=false;else if(annotations.cancel()){e.preventDefault();return;}else if(drag){model.crop=drag.crop;drag=null;geometry();}else if(annotations.current())annotations.clear();else close();}
   else return;
   e.preventDefault();
  };

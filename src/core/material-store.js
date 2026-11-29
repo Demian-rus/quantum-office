@@ -44,10 +44,15 @@ function materialValidate(doc) {
  if(new TextEncoder().encode(JSON.stringify(doc)).length>MATERIAL_LIMIT)invalid('Размер больше 64 МБ.');
  return doc;
 }
+function materialCopyItem(item){
+ const copy=structuredClone(item);copy.id=materialId();
+ for(const layer of copy.illustration?.layers||[])layer.id=materialId();
+ return copy;
+}
 function materialCopy(original) {
  const copy=structuredClone(materialValidate(original));
  copy.id=materialId();
- for(const block of copy.blocks){block.id=materialId();for(const item of block.items)item.id=materialId();}
+ for(const block of copy.blocks){block.id=materialId();block.items=block.items.map(materialCopyItem);}
  return copy;
 }
 function materialMeta({id,type,title,tags,updatedAt}) {return {id,type,title,tags,updatedAt};}

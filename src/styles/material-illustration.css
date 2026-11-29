@@ -27,3 +27,5 @@
 .ms-illustration .ie-layer button{min-height:27px;padding:2px 4px}.ie-layer button:first-child{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left}
 .ie-layers summary{cursor:pointer;font-weight:600}.ie-layers small{color:#596e64}.ie-layer-actions{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .ms-illustration button:disabled{opacity:.5;cursor:default}
+
+.ie-export{position:relative}.ie-export summary{cursor:pointer;border:1px solid #afc2b9;border-radius:6px;padding:6px 9px}.ie-export>div{position:absolute;right:0;top:100%;z-index:3;display:grid;gap:4px;width:205px;padding:6px;background:white;border:1px solid #becfc6;border-radius:6px;box-shadow:0 4px 16px #12202d26}
