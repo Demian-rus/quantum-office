@@ -44,7 +44,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   const third=p.locator('[data-section]').nth(2);await third.locator('[data-block=collapse]').click();
   assert.equal(await third.locator('[contenteditable]').count(),0);
   await ms('outline').getByRole('button',{name:/Вступление/}).click();
-  await p.locator('.ms-editor').evaluate(el=>el.scrollTop=0);
+  await p.locator('.ms-scroll').evaluate(el=>el.scrollTop=0);
   await p.screenshot({path:path.join(out,'script.png')});
   await p.evaluate(()=>materialFlush());const before=await doc();
   await ms('read').click();assert.equal(await p.locator('.ms-reading-page aside').count(),0);

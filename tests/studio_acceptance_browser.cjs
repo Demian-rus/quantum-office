@@ -53,6 +53,13 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   await print.pdf({path:path.join(out,'lecture.pdf'),preferCSSPageSize:true,printBackground:true});await print.close();
   await open(library.mini);await ms('right').click();const available=()=>ms('body').evaluate(el=>el.parentElement.clientWidth);
   const narrow=await available();await ms('left').click();await ms('right').click();assert.ok(await available()>narrow+150);
+  const view=p.locator('.ms-view summary'),beforeView=await doc(),wide=await ms('body').boundingBox();
+  await view.click();await ms('page-width').selectOption('compact');assert.ok((await ms('body').boundingBox()).width<wide.width-100);
+  await ms('editor-zoom').selectOption('125');await ms('page-width').selectOption('wide');await ms('editor-zoom').selectOption('100');
+  await view.click();assert.deepEqual(await doc(),beforeView);
+  const toolbar=p.locator('.ms-tools'),position=await toolbar.boundingBox();
+  await p.locator('.ms-scroll').evaluate(el=>el.scrollTop=el.scrollHeight);
+  assert.deepEqual(await toolbar.boundingBox(),position);
   await p.setViewportSize({width:950,height:760});await ms('title').fill('Как вывести формулу скорости и установить условия её применимости — подробное объяснение для обсуждения на занятии '.repeat(2).trim());
   assert.ok(await ms('title').evaluate(el=>el.scrollHeight<=el.clientHeight+2&&el.scrollWidth<=el.clientWidth+1));
   for(const width of [950,640]){await p.setViewportSize({width,height:760});assert.ok(await ms('body').evaluate(el=>el.scrollWidth<=el.clientWidth+1));}

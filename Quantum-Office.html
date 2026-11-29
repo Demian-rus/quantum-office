@@ -12949,6 +12949,44 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 .ms-object[aria-current=true] figure,.ms-object figure:focus-visible{outline:2px solid var(--qo-primary,#256956);outline-offset:3px}
 .ms-tools summary[aria-disabled=true]{opacity:.45;cursor:default}
 
+/* The toolbar and the paper scroll in separate layout tracks. */
+.material-studio{--bg:var(--qo-bg);--panel:var(--qo-surface);--text:var(--qo-text);--border:var(--qo-border);--hover:var(--qo-hover);--ms-page:1380px;font-family:"Segoe UI",system-ui,sans-serif}
+.material-studio[data-page-width=compact]{--ms-page:850px}
+.ms-bar{gap:8px}.ms-bar .ms-create{margin:0}
+.ms-create [data-ms=new]{background:var(--qo-accent-fill);border-color:var(--qo-accent-fill);color:var(--qo-on-accent)}
+.material-studio .ms-catalog button[aria-current=true]{background:var(--qo-accent-soft);border-color:var(--qo-accent-border);color:var(--qo-text)}
+.ms-catalog small,.ms-head>span{color:var(--qo-muted)}
+.ms-catalog [data-ms=outline]{border-top:1px solid var(--qo-border);margin-top:18px}
+.ms-catalog [data-ms=outline] button:last-child{color:var(--qo-accent);font-weight:600}
+.ms-editor{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.ms-scroll{flex:1;min-height:0;overflow:auto;padding:clamp(14px,2vw,36px);scroll-padding:16px}
+.ms-head,.ms-section-footer,.ms-editor article{max-width:var(--ms-page);margin-inline:auto}
+.ms-editor article{padding:clamp(22px,3vw,64px);min-height:63vh}
+.ms-editor article>section{max-width:104ch;margin-inline:auto}
+.ms-tools{flex:none;align-self:stretch;max-width:none;margin:0;padding:8px clamp(8px,1.3vw,24px);gap:6px 0;background:var(--qo-surface-alt);border-bottom:1px solid var(--qo-border)}
+.ms-tool-group{display:flex;align-items:center;gap:4px;padding:0 9px;border-inline-end:1px solid var(--qo-border)}
+.ms-tool-group:first-child{padding-left:0}.ms-tool-group:last-child{border:0}
+.ms-tool-group>button,.ms-tool-group>input,.ms-tool-group>select,.ms-insert :is(select,button),.ms-tools summary,.ms-export summary{height:32px;line-height:1.2;border-radius:var(--qo-radius)}
+.ms-tools summary,.ms-export summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;border:1px solid var(--qo-border);padding:0 9px;background:var(--qo-surface);font:inherit;color:var(--qo-text)}
+.ms-tools summary::after,.ms-export summary::after{content:'▾';font-size:10px;color:var(--qo-muted)}
+.ms-tools .qw-author-library{font:inherit}
+.ms-tools button:disabled,.ms-tools input:disabled,.ms-tools select:disabled{opacity:.45;cursor:default}
+.ms-tools [aria-pressed=true],.ms-tools details[open]>summary{background:var(--qo-accent-soft);border-color:var(--qo-accent-border)}
+.ms-tools [data-ms=font]{width:145px}.ms-tools [data-ms=size]{width:48px}
+.material-studio .ms-tools .ms-flyout:popover-open{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:min(350px,calc(100vw - 16px));padding:14px;font:14px/1.4 "Segoe UI",sans-serif;white-space:normal}
+.ms-tools .ms-flyout label{display:grid;align-items:center;grid-template-columns:minmax(90px,1fr) minmax(0,1.2fr);gap:8px}
+.ms-tools .ms-flyout :is(input,select){width:100%;min-width:0;max-width:100%}
+.ms-tools .qw-author-actions{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.ms-tools .qw-author-actions button{white-space:normal}
+.ms-head textarea{color:var(--qo-text)}.ms-head{gap:3px}
+.ms-empty{align-self:center;width:min(90%,740px);margin-block:32px;min-height:0}
+.ms-properties [hidden]{display:none}
+@media(max-width:850px){
+ .ms-tools{padding-inline:6px}.ms-tool-group{padding-inline:5px}
+ .ms-scroll{padding:12px}.ms-editor article{padding:20px}
+}
+@media(max-width:700px){.ms-tools{padding:6px}.ms-catalog h2,.ms-properties h2{margin-bottom:6px}.ms-head{margin-bottom:8px}}
+
 [data-qw-text-style*="headingsize="] :is(h3,h4,h5,h6):not([data-qw-text-style]){font-size:var(--qw-author-heading-size)}[data-qw-text-style*="headingcolor="] :is(h3,h4,h5,h6):not([data-qw-text-style]){color:var(--qw-author-heading-color)}.qw-callout{margin:.65em 0;padding:var(--qw-callout-pad);background:var(--qw-callout-fill);color:#151d2a;border:1px solid var(--qw-callout-border);border-inline-start-width:3px;border-radius:4px;overflow-wrap:anywhere;print-color-adjust:exact}.qw-callout-title{display:flex;align-items:baseline;gap:.55em;font-weight:700;color:#172333;margin:0 0 .35em}.qw-callout-icon{color:var(--qw-callout-color);user-select:none;flex:none}.qw-callout-body>:first-child{margin-block-start:0!important}.qw-callout-body>:last-child{margin-block-end:0!important}.qw-format-block{display:flow-root}.qw-format-block>:first-child{margin-block-start:0}.qw-format-block>:last-child{margin-block-end:0}.qw-format-block :is(p,ul,ol,blockquote,h3,h4,h5,h6){line-height:inherit}[data-qw-default-spacing~=before] :is(p,ul,ol,blockquote,h3,h4,h5,h6,.qw-rich-equation):not([data-qw-text-style],.qw-local-format *){margin-block-start:var(--qw-default-before)}[data-qw-default-spacing~=after] :is(p,ul,ol,blockquote,h3,h4,h5,h6,.qw-rich-equation):not([data-qw-text-style],.qw-local-format *){margin-block-end:var(--qw-default-after)}body[data-qw-profile=practice] .qw-topic-title{margin:2mm 0 1mm;font-weight:700}body[data-qw-profile=notes] .qw-task-text{line-height:1.45}body[data-qw-profile=notes] .qw-task-text :is(h3,h4,h5,h6){font-size:revert;margin-block-start:.6em}body[data-qw-monochrome=true] :is(.qw-format-block,[data-qw-text-style]){color:#000!important;background-color:transparent!important}body[data-qw-monochrome=true] .qw-callout{background:#fff;color:#000;border-color:#777}body[data-qw-monochrome=true] .qw-callout :is(.qw-callout-title,.qw-callout-icon){color:#000}.qw-print-document[data-qw-numbering=none] .qw-paper-task > header:not(.qw-print-header){display:none}.qw-print-document[data-qw-numbering=none] .qw-paper-task.qw-standard-task{grid-template-columns:minmax(0,1fr)}.qw-print-document[data-qw-numbering=none] .qw-paper-task.qw-standard-task > *{grid-column:1}
 @media (forced-colors:none){
  @supports (clip-path:polygon(0 0,100% 0,100% 100%)){
@@ -31155,7 +31193,7 @@ function materialBindInsertion(body){
 
 function materialParagraphTools(){
  const numeric=(key,label,min,max,step)=>'<label>'+label+' <input data-ms="'+key+'" aria-label="'+label+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label>';
- return '<details class="ms-paragraph"><summary>Абзац и текст</summary><div>'+materialButton('underline','Подчёркивание')+
+ return '<details class="ms-paragraph"><summary>Абзац</summary><div>'+materialButton('underline','Подчёркивание')+
  '<label>Выравнивание <select data-ms="align"><option value="">—</option>'+[['left','Слева'],['right','Справа'],['center','По центру'],['justify','По ширине']].map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label>'+
  numeric('line','Межстрочный интервал',1,3,.05)+numeric('before','Перед абзацем, пт',0,48,.5)+numeric('after','После абзаца, пт',0,48,.5)+numeric('indent','Отступ, пт',0,72,.5)+'</div></details>';
 }
@@ -31416,7 +31454,7 @@ function materialEditSource(item){
 
 
 const materialSession={doc:null,revision:0,rows:[],ready:false,dirty:false,pending:null,error:'',timer:0,
- undo:[],redo:[],baseline:null,group:null,lastEdit:0,busy:false,left:true,right:false,objectPanel:null,hideNotes:false,query:'',filter:'',active:null,bookmark:null};
+ undo:[],redo:[],baseline:null,group:null,lastEdit:0,busy:false,left:true,right:false,objectPanel:null,pageWidth:'wide',editorZoom:100,hideNotes:false,query:'',filter:'',active:null,bookmark:null};
 const materialRoot=()=>document.getElementById('material-studio');
 const materialControl=name=>materialRoot()?.querySelector('[data-ms="'+name+'"]');
 const materialButton=(key,label,extra='')=>'<button type="button" data-ms="'+key+'" '+extra+'>'+label+'</button>';
@@ -31538,6 +31576,18 @@ async function materialMount(){
   s.ready=true;materialDraw();
  }catch(e){if(root.isConnected){root.textContent='Не удалось открыть каталог. '+String(e.message||e);}}
 }
+function materialToolbar(){
+ const button=materialButton;
+ const group=(label,controls)=>'<div class="ms-tool-group" role="group" aria-label="'+label+'">'+controls+'</div>';
+ const fonts=Object.entries(QW_TEXT_FONTS).map(entry=>{const [id,name]=qwFontChoice(entry);return '<option value="'+id+'">'+esc(name)+'</option>';}).join('');
+ const view='<details class="ms-view"><summary>Вид</summary><div><label>Ширина листа<select data-ms="page-width"><option value="compact">Компактная</option><option value="wide">Широкая</option></select></label><label>Масштаб<select data-ms="editor-zoom">'+[75,90,100,110,125,150].map(v=>'<option value="'+v+'">'+v+'%</option>').join('')+'</select></label></div></details>';
+ return '<div class="ms-tools" role="toolbar" aria-label="Редактирование материала">'+
+ group('История',button('undo','↶','title="Отменить" aria-label="Отменить"')+button('redo','↷','title="Повторить" aria-label="Повторить"'))+
+ group('Шрифт и размер','<select data-ms="font" aria-label="Гарнитура"><option value="">—</option>'+fonts+'</select><input data-ms="size" title="Кегль, пт" aria-label="Кегль в пунктах" inputmode="decimal">')+
+ group('Начертание и цвет',button('bold','<b>Ж</b>','title="Полужирный" aria-label="Полужирный"')+button('italic','<i>К</i>','title="Курсив" aria-label="Курсив"')+'<input data-ms="color" type="color" title="Цвет текста" aria-label="Цвет текста">')+
+ group('Форматирование',materialParagraphTools()+qwLibraryMarkup(false).replace('Текущему заданию','Текущему фрагменту'))+
+ group('Вставка',materialInsertionTools())+group('Представление',view)+'</div>';
+}
 function materialDraw(){
  const root=materialRoot(),s=materialSession,doc=s.doc;if(!root)return;
  materialCloseMenu();
@@ -31549,11 +31599,7 @@ function materialDraw(){
  button('open','Открыть файл')+(doc?button('export','Сохранить в файл')+button('read','Читать')+materialExportMenu(doc)+button('right','Свойства','aria-expanded="'+s.right+'"'):'')+
  '<input hidden type="file" id="material-file" accept=".qmaterial"></div><div class="ms-layout">'+
  '<aside class="ms-catalog"><h2>Материалы</h2><input data-ms="search" type="search" aria-label="Поиск материалов" placeholder="Поиск по названию или тегу"><select aria-label="Фильтр по типу" data-ms="filter"><option value="">Все типы</option>'+opts+'</select><div data-ms="list"></div><div data-ms="outline"></div></aside>'+
- '<section class="ms-editor">'+(doc?'<div class="ms-head"><span>'+MATERIAL_TYPES[doc.type]+'</span><textarea data-ms="title" aria-label="Название материала" title="Переименовать материал" maxlength="240" rows="1"></textarea></div><div class="ms-tools">'+
- button('undo','↶','title="Отменить" aria-label="Отменить"')+button('redo','↷','title="Повторить" aria-label="Повторить"')+button('bold','<b>Ж</b>','title="Полужирный" aria-label="Полужирный"')+button('italic','<i>К</i>','title="Курсив" aria-label="Курсив"')+
- '<select data-ms="font" aria-label="Гарнитура"><option value="">—</option>'+Object.entries(QW_TEXT_FONTS).map(entry=>{const [id,name]=qwFontChoice(entry);return '<option value="'+id+'">'+esc(name)+'</option>';}).join('')+'</select>'+
- '<label>Кегль <input data-ms="size" aria-label="Кегль в пунктах" inputmode="decimal"></label>'+
- '<input data-ms="color" type="color" aria-label="Цвет текста">'+materialParagraphTools()+qwLibraryMarkup(false).replace('Текущему заданию','Текущему фрагменту')+materialInsertionTools()+'</div><article data-ms="body"></article><div class="ms-section-footer">'+button('add-section','+ Добавить раздел')+'</div>':
+ '<section class="ms-editor">'+(doc?materialToolbar()+'<div class="ms-scroll"><div class="ms-head"><span>'+MATERIAL_TYPES[doc.type]+'</span><textarea data-ms="title" aria-label="Название материала" title="Переименовать материал" maxlength="240" rows="1"></textarea></div><article data-ms="body"></article><div class="ms-section-footer">'+button('add-section','+ Добавить раздел')+'</div></div>':
  '<div class="ms-empty"><h1>Студия</h1><p>Выберите тип материала и нажмите «Создать» или откройте готовый файл.</p></div>')+'</section>'+
  (doc?'<aside class="ms-properties"><div data-ms="object-properties"></div><div data-ms="doc-properties"><h2>Свойства материала</h2><label>Предмет<input data-ms="subject" maxlength="120"></label><label>Класс<input data-ms="grade" maxlength="40"></label><label>Тема<input data-ms="topic" maxlength="240"></label><label>Тематические теги<input data-ms="tags" placeholder="Через запятую"></label><label class="ms-notes-toggle"><input type="checkbox" data-ms="show-notes"> Показывать заметки</label>'+button('duplicate','Создать копию')+button('delete','Удалить материал')+'</div></aside>':'')+'</div><div data-ms="status" role="alert"></div>';
  const control=materialControl;
@@ -31579,6 +31625,12 @@ function materialDraw(){
  });};
  materialCatalog();materialNotify();
  if(!doc)return;
+ const view=()=>{
+  root.dataset.pageWidth=s.pageWidth;control('body').style.zoom=s.editorZoom/100;
+  control('page-width').value=s.pageWidth;control('editor-zoom').value=String(s.editorZoom);
+ };
+ control('page-width').onchange=e=>{s.pageWidth=e.target.value;view();};
+ control('editor-zoom').onchange=e=>{s.editorZoom=Number(e.target.value);view();};view();
  control('add-section').onclick=()=>materialBlockOperation(doc.blocks.at(-1),'add');
  control('right').onclick=()=>{s.right=!root.classList.contains('ms-right');s.objectPanel=null;materialProperties();};
  control('read').onclick=()=>{const loc=materialObjectLocation(s.active);materialReader.index=loc?doc.blocks.indexOf(loc.block):0;materialRead();};
@@ -31741,10 +31793,11 @@ function materialPositionMenu(){
  const {menu,panel}=materialMenu,anchor=menu.firstElementChild.getBoundingClientRect();
  if(!menu.isConnected||anchor.width===0){materialCloseMenu();return;}
  const gap=6,edge=8,below=innerHeight-anchor.bottom-gap-edge,above=anchor.top-gap-edge;
- panel.style.maxHeight=Math.max(36,Math.max(below,above))+'px';
+ const zoom=panel.currentCSSZoom||1;
+ panel.style.maxHeight=Math.max(36,Math.max(below,above))/zoom+'px';
  const box=panel.getBoundingClientRect();
- panel.style.left=Math.max(edge,Math.min(anchor.left,innerWidth-box.width-edge))+'px';
- panel.style.top=Math.max(edge,below>=box.height||below>=above?anchor.bottom+gap:anchor.top-gap-box.height)+'px';
+ panel.style.left=Math.max(edge,Math.min(anchor.left,innerWidth-box.width-edge))/zoom+'px';
+ panel.style.top=Math.max(edge,below>=box.height||below>=above?anchor.bottom+gap:anchor.top-gap-box.height)/zoom+'px';
 }
 document.addEventListener('pointerdown',e=>{
  if(materialMenu&&!materialMenu.menu.contains(e.target))materialCloseMenu();

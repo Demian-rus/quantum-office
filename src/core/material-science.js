@@ -1,6 +1,6 @@
 function materialParagraphTools(){
  const numeric=(key,label,min,max,step)=>'<label>'+label+' <input data-ms="'+key+'" aria-label="'+label+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'"></label>';
- return '<details class="ms-paragraph"><summary>Абзац и текст</summary><div>'+materialButton('underline','Подчёркивание')+
+ return '<details class="ms-paragraph"><summary>Абзац</summary><div>'+materialButton('underline','Подчёркивание')+
  '<label>Выравнивание <select data-ms="align"><option value="">—</option>'+[['left','Слева'],['right','Справа'],['center','По центру'],['justify','По ширине']].map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('')+'</select></label>'+
  numeric('line','Межстрочный интервал',1,3,.05)+numeric('before','Перед абзацем, пт',0,48,.5)+numeric('after','После абзаца, пт',0,48,.5)+numeric('indent','Отступ, пт',0,72,.5)+'</div></details>';
 }

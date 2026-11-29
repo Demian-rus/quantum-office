@@ -99,3 +99,41 @@
 .ms-object figure[role=button]{cursor:pointer}
 .ms-object[aria-current=true] figure,.ms-object figure:focus-visible{outline:2px solid var(--qo-primary,#256956);outline-offset:3px}
 .ms-tools summary[aria-disabled=true]{opacity:.45;cursor:default}
+
+/* The toolbar and the paper scroll in separate layout tracks. */
+.material-studio{--bg:var(--qo-bg);--panel:var(--qo-surface);--text:var(--qo-text);--border:var(--qo-border);--hover:var(--qo-hover);--ms-page:1380px;font-family:"Segoe UI",system-ui,sans-serif}
+.material-studio[data-page-width=compact]{--ms-page:850px}
+.ms-bar{gap:8px}.ms-bar .ms-create{margin:0}
+.ms-create [data-ms=new]{background:var(--qo-accent-fill);border-color:var(--qo-accent-fill);color:var(--qo-on-accent)}
+.material-studio .ms-catalog button[aria-current=true]{background:var(--qo-accent-soft);border-color:var(--qo-accent-border);color:var(--qo-text)}
+.ms-catalog small,.ms-head>span{color:var(--qo-muted)}
+.ms-catalog [data-ms=outline]{border-top:1px solid var(--qo-border);margin-top:18px}
+.ms-catalog [data-ms=outline] button:last-child{color:var(--qo-accent);font-weight:600}
+.ms-editor{display:flex;flex-direction:column;padding:0;overflow:hidden}
+.ms-scroll{flex:1;min-height:0;overflow:auto;padding:clamp(14px,2vw,36px);scroll-padding:16px}
+.ms-head,.ms-section-footer,.ms-editor article{max-width:var(--ms-page);margin-inline:auto}
+.ms-editor article{padding:clamp(22px,3vw,64px);min-height:63vh}
+.ms-editor article>section{max-width:104ch;margin-inline:auto}
+.ms-tools{flex:none;align-self:stretch;max-width:none;margin:0;padding:8px clamp(8px,1.3vw,24px);gap:6px 0;background:var(--qo-surface-alt);border-bottom:1px solid var(--qo-border)}
+.ms-tool-group{display:flex;align-items:center;gap:4px;padding:0 9px;border-inline-end:1px solid var(--qo-border)}
+.ms-tool-group:first-child{padding-left:0}.ms-tool-group:last-child{border:0}
+.ms-tool-group>button,.ms-tool-group>input,.ms-tool-group>select,.ms-insert :is(select,button),.ms-tools summary,.ms-export summary{height:32px;line-height:1.2;border-radius:var(--qo-radius)}
+.ms-tools summary,.ms-export summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;border:1px solid var(--qo-border);padding:0 9px;background:var(--qo-surface);font:inherit;color:var(--qo-text)}
+.ms-tools summary::after,.ms-export summary::after{content:'▾';font-size:10px;color:var(--qo-muted)}
+.ms-tools .qw-author-library{font:inherit}
+.ms-tools button:disabled,.ms-tools input:disabled,.ms-tools select:disabled{opacity:.45;cursor:default}
+.ms-tools [aria-pressed=true],.ms-tools details[open]>summary{background:var(--qo-accent-soft);border-color:var(--qo-accent-border)}
+.ms-tools [data-ms=font]{width:145px}.ms-tools [data-ms=size]{width:48px}
+.material-studio .ms-tools .ms-flyout:popover-open{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:min(350px,calc(100vw - 16px));padding:14px;font:14px/1.4 "Segoe UI",sans-serif;white-space:normal}
+.ms-tools .ms-flyout label{display:grid;align-items:center;grid-template-columns:minmax(90px,1fr) minmax(0,1.2fr);gap:8px}
+.ms-tools .ms-flyout :is(input,select){width:100%;min-width:0;max-width:100%}
+.ms-tools .qw-author-actions{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.ms-tools .qw-author-actions button{white-space:normal}
+.ms-head textarea{color:var(--qo-text)}.ms-head{gap:3px}
+.ms-empty{align-self:center;width:min(90%,740px);margin-block:32px;min-height:0}
+.ms-properties [hidden]{display:none}
+@media(max-width:850px){
+ .ms-tools{padding-inline:6px}.ms-tool-group{padding-inline:5px}
+ .ms-scroll{padding:12px}.ms-editor article{padding:20px}
+}
+@media(max-width:700px){.ms-tools{padding:6px}.ms-catalog h2,.ms-properties h2{margin-bottom:6px}.ms-head{margin-bottom:8px}}

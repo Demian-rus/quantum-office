@@ -42,7 +42,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   await settle();
   const snap=await doc();assert.ok(snap.blocks[0].items.some(i=>i.kind==='quote'&&i.source.includes('числители')));
   await fs.writeFile(path.join(out,'publication.qmaterial'),JSON.stringify(snap,null,2));
-  await p.locator('.ms-editor').evaluate(el=>el.scrollTop=0);
+  await p.locator('.ms-scroll').evaluate(el=>el.scrollTop=0);
   await p.screenshot({path:path.join(out,'post.png')});
   await ctx.close();await open();assert.deepEqual(await doc(),snap);
   const bad=structuredClone(snap);bad.blocks[0].items.find(i=>i.kind==='image').data='data:image/png;base64,AAAA';
