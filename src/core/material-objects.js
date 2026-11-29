@@ -6,10 +6,12 @@ function materialRasterParts(value){
 async function materialCheckImages(doc){
  for(const block of doc.blocks)for(const item of block.items){
   if(item.kind!=='image')continue;
-  const {mime,offset}=materialRasterParts(item.data);
-  const raw=atob(item.data.slice(offset));
+  for(const source of new Set([item.data,item.illustration?.original].filter(Boolean))){
+  const {mime,offset}=materialRasterParts(source);
+  const raw=atob(source.slice(offset));
   const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
   await bankAssetValidateRaster({mime,bytes:bytes.buffer});
+  }
  }
  return doc;
 }
@@ -66,6 +68,7 @@ function materialObjectOps(item){
  const summary=document.createElement('summary');summary.textContent='⋯';summary.title='Действия с объектом';summary.setAttribute('aria-label',summary.title);wrap.append(summary);
  const panel=document.createElement('div');wrap.append(panel);
  const loc=materialObjectLocation(item.id);
+ if(item.kind==='image'){const edit=document.createElement('button');edit.textContent='Редактировать изображение';edit.dataset.img='edit';edit.onclick=()=>materialEditImage(item);panel.append(edit);}
  if(['text','quote','note'].includes(item.kind)){
   const source=document.createElement('button');source.textContent='Разметка';source.onclick=()=>materialEditSource(item);panel.append(source);
  }
@@ -119,11 +122,12 @@ function materialImageView(entry,wrap){
  fig.style.width=entry.width+'%';fig.dataset.align=entry.align;
  img.src=entry.data;img.alt=entry.caption||'Иллюстрация';fig.append(img);
  if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;fig.append(caption);}
+ fig.ondblclick=()=>materialEditImage(entry);fig.oncontextmenu=e=>{e.preventDefault();materialCloseMenu();wrap.querySelector('.ms-object-menu summary').click();};
  wrap.append(fig);materialSelectFigure(entry,fig);materialResizeHandles(entry,fig,img);
 }
 function materialImageSettings(entry,fig,host){
  const img=fig.querySelector('img'),settings=document.createElement('div');settings.className='ms-image-settings';
- settings.innerHTML='<div><label>Подпись <input data-img="caption" maxlength="500"></label><label>Ширина, % <input data-img="width" type="number" min="10" max="100"></label><select data-img="align" aria-label="Выравнивание изображения"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select><button data-img="export">Скачать оригинал</button></div>';
+ settings.innerHTML='<div><label>Подпись <input data-img="caption" maxlength="500"></label><label>Ширина, % <input data-img="width" type="number" min="10" max="100"></label><select data-img="align" aria-label="Выравнивание изображения"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select><button data-img="edit">Редактировать изображение</button><button data-img="export">Скачать оригинал</button></div>';
  for(const key of ['caption','width','align']){
   const field=settings.querySelector('[data-img="'+key+'"]');field.value=entry[key];
   field.onchange=()=>{if(key==='width'&&(!field.checkValidity()||!field.value)){field.value=entry.width;return;}
@@ -131,9 +135,11 @@ function materialImageSettings(entry,fig,host){
    fig.style.width=entry.width+'%';fig.dataset.align=entry.align;if(key==='caption'){const c=fig.querySelector('figcaption')||document.createElement('figcaption');c.textContent=entry.caption;fig.append(c);img.alt=entry.caption||'Иллюстрация';}
    materialChanged();};
  }
- settings.querySelector('button').onclick=async()=>{
-  const {mime,offset}=materialRasterParts(entry.data);
-  const bytes=Uint8Array.from(atob(entry.data.slice(offset)),c=>c.charCodeAt(0));
+ settings.querySelector('[data-img=edit]').onclick=()=>materialEditImage(entry);
+ settings.querySelector('[data-img=export]').onclick=async()=>{
+  const original=entry.illustration?.original||entry.data;
+  const {mime,offset}=materialRasterParts(original);
+  const bytes=Uint8Array.from(atob(original.slice(offset)),c=>c.charCodeAt(0));
   await download(safeFile(entry.caption||'Иллюстрация')+'.'+mime.split('/')[1],bytes,mime);
  };
  host.append(settings);

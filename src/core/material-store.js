@@ -33,7 +33,7 @@ function materialValidate(doc) {
     if(item.width!==undefined&&(!Number.isFinite(item.width)||item.width<10||item.width>100))invalid('Повреждена ширина рисунка.');
     if(item.kind==='graph')qwValidateGraph(item.model);else qwValidateDiagram(item.model);
    }else if(item.kind==='image'){
-    materialRasterParts(item.data);
+    materialRasterParts(item.data);if(item.illustration!==undefined)illustrationValidate(item.illustration);
     if(!Number.isFinite(item.width)||item.width<10||item.width>100||!['left','center','right'].includes(item.align)||typeof item.caption!=='string'||item.caption.length>500)invalid('Повреждены параметры изображения.');
    }else{
     if(!['text','note','quote'].includes(item.kind)||typeof item.source!=='string')invalid('Неизвестный объект.');
