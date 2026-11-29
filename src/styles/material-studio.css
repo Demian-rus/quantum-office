@@ -34,3 +34,16 @@
 @media(max-width:850px){.ms-layout{position:relative}.ms-catalog,.ms-properties{flex-basis:170px;padding:10px}.ms-right .ms-properties{position:absolute;right:0;top:0;bottom:0;z-index:4;width:200px;box-shadow:-3px 0 12px #0001}.ms-editor{padding:12px}}
 @media(max-width:580px){.ms-left .ms-catalog{position:absolute;inset:0 auto 0 0;z-index:3;width:185px}.ms-bar{padding:6px}.ms-editor article{padding:14px}}
 
+.ms-insert,.ms-image-settings>div,.ms-object-menu>div{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.ms-object{position:relative;min-width:0;padding-block:7px}
+.ms-object .ms-text{min-height:1.75em}
+.ms-object-menu{width:fit-content;margin-left:auto;color:#50675d;font:12px/1.4 system-ui,sans-serif}
+.ms-object-menu>summary,.ms-image-settings>summary{cursor:pointer}
+.ms-object-menu:not([open]):not(:focus-within){opacity:.35}
+.ms-object:hover>.ms-object-menu,.ms-object:focus-within>.ms-object-menu{opacity:1}
+.ms-object-menu>div{position:absolute;right:0;z-index:2;background:white;padding:5px;border:1px solid #ccd7d0;border-radius:5px}
+.ms-object figure{max-width:100%;margin:0}.ms-object figure[data-align=center]{margin-inline:auto}.ms-object figure[data-align=right]{margin-left:auto}
+.ms-object figure img{display:block;max-width:100%;width:100%;height:auto}.ms-object figcaption{color:#42564d;font-size:13px;padding-top:4px}
+.ms-image-settings{font-size:12px;color:#476154;margin:6px 0}.ms-image-settings input[type=number]{width:65px}
+.ms-quote-object,.ms-note-object{border-left:3px solid #73978b;padding:8px 13px;margin-block:8px;background:#f2f7f5}
+.ms-note-object{background:#fbf6e8;border-color:#c2a252}.ms-object>small{display:block;margin-bottom:4px;font:600 12px system-ui,sans-serif;color:#526459}

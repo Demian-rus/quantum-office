@@ -27,8 +27,13 @@ function materialValidate(doc) {
   if(typeof block.title!=='string'||!Array.isArray(block.items)||!block.items.length)invalid('Повреждён раздел.');
   for(const item of block.items) {
    identify(item);
-   if(item.kind!=='text'||typeof item.source!=='string')invalid('Неизвестный объект.');
-   if(item.style)qwTextStyle(item.style);
+   if(item.kind==='image'){
+    materialRasterParts(item.data);
+    if(!Number.isFinite(item.width)||item.width<10||item.width>100||!['left','center','right'].includes(item.align)||typeof item.caption!=='string'||item.caption.length>500)invalid('Повреждены параметры изображения.');
+   }else{
+    if(!['text','note','quote'].includes(item.kind)||typeof item.source!=='string')invalid('Неизвестный объект.');
+    if(item.style)qwTextStyle(item.style);
+   }
   }
  }
  if(new TextEncoder().encode(JSON.stringify(doc)).length>MATERIAL_LIMIT)invalid('Размер больше 64 МБ.');

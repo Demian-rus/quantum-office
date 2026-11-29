@@ -64,7 +64,7 @@ function materialSelect(doc,revision){
 async function materialOpen(id){
  const record=await materialStore('get',{id});
  if(!record)throw Error('Материал уже удалён');
- materialSelect(materialValidate(record.doc),record.revision);
+ materialSelect(await materialCheckImages(materialValidate(record.doc)),record.revision);
 }
 async function materialAdd(doc){
  doc.updatedAt=new Date().toISOString();
@@ -109,7 +109,7 @@ function materialDraw(){
  button('bold','<b>Ж</b>','title="Полужирный" aria-label="Полужирный"')+button('italic','<i>К</i>','title="Курсив" aria-label="Курсив"')+
  '<select data-ms="font" aria-label="Гарнитура"><option value="">—</option>'+Object.entries(QW_TEXT_FONTS).map(entry=>{const [id,name]=qwFontChoice(entry);return '<option value="'+id+'">'+esc(name)+'</option>';}).join('')+'</select>'+
  '<label>Кегль <input data-ms="size" aria-label="Кегль в пунктах" inputmode="decimal"></label>'+
- '<input data-ms="color" type="color" aria-label="Цвет текста">'+qwLibraryMarkup(false).replace('Текущему заданию','Текущему фрагменту')+'</div><article data-ms="body"></article>':
+ '<input data-ms="color" type="color" aria-label="Цвет текста">'+qwLibraryMarkup(false).replace('Текущему заданию','Текущему фрагменту')+materialInsertionTools()+'</div><article data-ms="body"></article>':
  '<div class="ms-empty"><h1>Студия</h1><p>Выберите тип материала и нажмите «Создать» или откройте готовый файл.</p></div>')+'</section>'+
  (doc?'<aside class="ms-properties"><h2>Свойства</h2><label>Тематические теги<input data-ms="tags" placeholder="Через запятую"></label>'+button('duplicate','Создать копию')+button('delete','Удалить материал')+'</aside>':'')+'</div><div data-ms="status" role="alert"></div>';
  const control=materialControl;
@@ -123,7 +123,7 @@ function materialDraw(){
  control('open').onclick=()=>file.click();
  file.onchange=()=>{const selected=file.files[0];file.value='';if(selected)void materialAction(async()=>{
   if(selected.size>MATERIAL_LIMIT)throw Error('Файл больше 64 МБ');
-  const imported=materialValidate(JSON.parse(await selected.text()));
+  const imported=await materialCheckImages(materialValidate(JSON.parse(await selected.text())));
   const existing=await materialStore('get',{id:imported.id});
   if(existing && JSON.stringify(existing.doc)===JSON.stringify(imported)){materialSelect(imported,existing.revision);return;}
   await materialAdd(existing?materialCopy(imported):imported);
@@ -147,6 +147,7 @@ function materialDraw(){
 }
 function materialContent(root,doc){
  const s=materialSession,body=materialControl('body');
+ materialBindInsertion(body);
  const items=doc.blocks.flatMap(block=>block.items);
  const surface=()=>body.querySelector('[data-ms-text="'+s.active+'"]');
  const item=()=>items.find(v=>v.id===s.active);
@@ -163,12 +164,18 @@ function materialContent(root,doc){
   const section=document.createElement('section');body.append(section);
   if(block.title){const heading=document.createElement('h2');heading.textContent=block.title;section.append(heading);}
   for(const entry of block.items){
+   const wrap=document.createElement('div');wrap.dataset.msObject=entry.id;wrap.className='ms-object ms-'+entry.kind+'-object';section.append(wrap);
+   wrap.onpointerdown=e=>{if(!e.target.closest('[data-ms-text]')&&s.active!==entry.id){s.active=entry.id;s.bookmark=null;}};
+   wrap.append(materialObjectOps(entry));
+   if(entry.kind==='image'){materialImageView(entry,wrap);continue;}
+   if(entry.kind!=='text'){const label=document.createElement('small');label.textContent=entry.kind==='note'?'Личная заметка':'Цитата';wrap.append(label);}
    const el=document.createElement('div');el.className='ms-text qw-rich';el.contentEditable='true';el.dataset.msText=entry.id;
-   el.setAttribute('role','textbox');el.setAttribute('aria-multiline','true');el.setAttribute('aria-label','Текст материала');section.append(el);
+   el.setAttribute('role','textbox');el.setAttribute('aria-multiline','true');el.setAttribute('aria-label','Текст материала');wrap.append(el);
    if(entry.style)qwLiveApplyStyle(el,entry.style,true);
    qwLiveMount(el,entry.source);
-   el.oninput=()=>save(el);el.onkeyup=el.onmouseup=el.onfocus=()=>remember(el);
-   el.onpaste=e=>{e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));};
+   el.oninput=()=>{save(el);remember(el);};el.onkeyup=el.onmouseup=el.onfocus=()=>remember(el);
+   el.onpaste=e=>{if([...e.clipboardData.items].some(i=>i.kind==='file')){s.active=entry.id;s.bookmark=qwLiveBookmark(el);return;}
+    e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));};
    el.ondrop=e=>e.preventDefault();
   }
  }
@@ -188,10 +195,10 @@ function materialContent(root,doc){
  }
  const library=root.querySelector('.qw-author-library');
  qwBindLibrary(library,qwReadAuthorStyles,qwWriteAuthorStyles,()=>{
-  const el=surface();qwLiveRestore(el,s.bookmark);
+  const el=surface();if(!el)throw Error('Выберите текстовый фрагмент');qwLiveRestore(el,s.bookmark);
   const {style}=qwSelectionAppearance(el,qwLiveRange(el));
   return qwTextStyle(Object.assign({version:1},Object.fromEntries(Object.entries(style).filter(([k,v])=>Object.hasOwn(QW_TEXT_RULES,k)&&v!==undefined))));
- },value=>{const entry=item(),el=surface();if(value)entry.style=structuredClone(value);else delete entry.style;
+ },value=>{const entry=item(),el=surface();if(!el)throw Error('Выберите текстовый фрагмент');if(value)entry.style=structuredClone(value);else delete entry.style;
   qwLiveApplyStyle(el,value||{version:1},true);materialChanged();refresh(el);});
  if(surface())refresh(surface());
 }

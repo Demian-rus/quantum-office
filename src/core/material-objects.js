@@ -1,0 +1,131 @@
+function materialRasterParts(value){
+ const prefix=typeof value==='string'&&value.slice(0,30).match(/^data:(image\/(?:png|jpeg|webp));base64,/);
+ if(!prefix||value.length<=prefix[0].length)throw Error('Некорректное вложенное изображение');
+ return {mime:prefix[1],offset:prefix[0].length};
+}
+async function materialCheckImages(doc){
+ for(const block of doc.blocks)for(const item of block.items){
+  if(item.kind!=='image')continue;
+  const {mime,offset}=materialRasterParts(item.data);
+  const raw=atob(item.data.slice(offset));
+  const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+  await bankAssetValidateRaster({mime,bytes:bytes.buffer});
+ }
+ return doc;
+}
+function materialObjectLocation(id){
+ const block=materialSession.doc?.blocks.find(b=>b.items.some(i=>i.id===id));
+ if(!block)return null;
+ const index=block.items.findIndex(i=>i.id===id);
+ return {block,index,item:block.items[index]};
+}
+function materialInsert(items,split=true){
+ const s=materialSession,loc=materialObjectLocation(s.active);
+ if(!loc)return;
+ const {block,index,item}=loc,added=[...items];
+ const el=materialRoot().querySelector('[data-ms-text="'+item.id+'"]');
+ if(el&&split&&s.bookmark){
+  qwLiveRestore(el,s.bookmark);
+  const selection=qwLiveRange(el);
+  // Insertion preserves the selected text on the right side of the insertion.
+  selection.collapse(true);
+  const cut=end=>{const r=document.createRange();r.selectNodeContents(el);
+   if(end)r.setEnd(selection.startContainer,selection.startOffset);else r.setStart(selection.startContainer,selection.startOffset);
+   const box=document.createElement('div');box.append(r.cloneContents());return qwLiveSource(box);};
+  const left=cut(true),right=cut(false);
+  if(right)added.push({...structuredClone(item),id:materialId(),source:right});
+  item.source=left;
+ }
+ if(!added.at(-1).source&&added.at(-1).kind==='image'&&index===block.items.length-1)added.push(materialText());
+ block.items.splice(index+1,0,...added);
+ s.active=items[0].id;s.bookmark=null;materialChanged();materialDraw();
+ materialRoot()?.querySelector('[data-ms-object="'+s.active+'"]')?.scrollIntoView({block:'nearest'});
+}
+function materialObjectOps(item){
+ const wrap=document.createElement('details');wrap.className='ms-object-menu';
+ const summary=document.createElement('summary');summary.textContent='Действия';wrap.append(summary);
+ const panel=document.createElement('div');wrap.append(panel);
+ const loc=materialObjectLocation(item.id);
+ for(const [key,label] of [['up','Выше'],['down','Ниже'],['copy','Дублировать'],['remove','Удалить']]){
+  const btn=document.createElement('button');btn.type='button';btn.dataset.msObjectAction=key;btn.textContent=label;panel.append(btn);
+  btn.disabled=key==='up'&&loc.index===0||key==='down'&&loc.index===loc.block.items.length-1;
+  btn.onclick=()=>{
+   const {block,index}=materialObjectLocation(item.id);
+   let active=item.id;
+   switch(key){
+    case 'up':case 'down':block.items.splice(index,1);block.items.splice(index+(key==='up'?-1:1),0,item);break;
+    case 'copy':{const copy={...structuredClone(item),id:materialId()};block.items.splice(index+1,0,copy);active=copy.id;break;}
+    case 'remove':if(!confirm('Удалить объект из материала?'))return;
+     block.items.splice(index,1);if(!block.items.length)block.items.push(materialText());active=block.items[Math.min(index,block.items.length-1)].id;break;
+   }
+   materialSession.active=active;materialSession.bookmark=null;materialChanged();materialDraw();
+  };
+ }
+ return wrap;
+}
+async function materialImageFiles(files){
+ const s=materialSession;
+ if(s.busy||!files.length)return;
+ const root=materialRoot();s.busy=true;root.inert=true;
+ try{
+  const pics=[];
+  let estimate=new TextEncoder().encode(JSON.stringify(s.doc)).length;
+  for(const file of files){
+   estimate+=Math.ceil(file.size/3)*4+300;
+   if(estimate>MATERIAL_LIMIT)throw Error('Изображения превышают размер материала 64 МБ');
+   const bytes=await file.arrayBuffer();
+   await bankAssetValidateRaster({mime:file.type,bytes});
+   pics.push({id:materialId(),kind:'image',data:'data:'+file.type+';base64,'+bankAssetB64(new Uint8Array(bytes)),caption:'',width:75,align:'center'});
+  }
+  if(root.isConnected)materialInsert(pics);
+ }catch(e){s.error=String(e.message||e);materialNotify();}
+ finally{s.busy=false;root.inert=false;}
+}
+function materialImageView(entry,wrap){
+ const fig=document.createElement('figure'),img=document.createElement('img');
+ const sizing=()=>{fig.style.width=entry.width+'%';fig.dataset.align=entry.align;};
+ sizing();img.src=entry.data;img.alt=entry.caption||'Иллюстрация';fig.append(img);
+ if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;fig.append(caption);}
+ wrap.append(fig);
+ const settings=document.createElement('details');settings.className='ms-image-settings';
+ settings.innerHTML='<summary>Параметры изображения</summary><div><label>Подпись <input data-img="caption" maxlength="500"></label><label>Ширина, % <input data-img="width" type="number" min="10" max="100"></label><select data-img="align" aria-label="Выравнивание изображения"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select><button data-img="export">Скачать оригинал</button></div>';
+ for(const key of ['caption','width','align']){
+  const field=settings.querySelector('[data-img="'+key+'"]');field.value=entry[key];
+  field.onchange=()=>{if(key==='width'&&(!field.checkValidity()||!field.value)){field.value=entry.width;return;}
+   entry[key]=key==='width'?Number(field.value):field.value;
+   sizing();if(key==='caption'){const c=fig.querySelector('figcaption')||document.createElement('figcaption');c.textContent=entry.caption;fig.append(c);img.alt=entry.caption||'Иллюстрация';}
+   materialChanged();};
+ }
+ settings.querySelector('button').onclick=async()=>{
+  const {mime,offset}=materialRasterParts(entry.data);
+  const bytes=Uint8Array.from(atob(entry.data.slice(offset)),c=>c.charCodeAt(0));
+  await download(safeFile(entry.caption||'Иллюстрация')+'.'+mime.split('/')[1],bytes,mime);
+ };
+ wrap.append(settings);
+}
+function materialInsertionTools(){
+ const select='<select data-ms="insert-kind" aria-label="Объект для вставки">'+[['text','Текст'],['image','Изображение'],['quote','Цитата'],['note','Личная заметка']].map(([k,l])=>'<option value="'+k+'">'+l+'</option>').join('')+'</select>';
+ return '<div class="ms-insert">'+select+materialButton('insert','Вставить')+'<input hidden multiple type="file" data-ms="images" accept="image/png,image/jpeg,image/webp"></div>';
+}
+function materialBindInsertion(body){
+ const field=materialControl('images');
+ field.onchange=()=>{const files=[...field.files];field.value='';void materialImageFiles(files);};
+ materialControl('insert').onclick=()=>{
+  const kind=materialControl('insert-kind').value;
+  if(kind==='image')field.click();else materialInsert([{...materialText(),kind}]);
+ };
+ body.ondragover=e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();};
+ body.ondrop=e=>{
+  if(!e.dataTransfer.files.length)return;e.preventDefault();
+  const target=e.target.closest('[data-ms-object]');if(target){materialSession.active=target.dataset.msObject;materialSession.bookmark=null;}
+  if(e.target.closest('[data-ms-text]')&&document.caretRangeFromPoint){
+   const el=e.target.closest('[data-ms-text]'),range=document.caretRangeFromPoint(e.clientX,e.clientY);
+   if(range&&el.contains(range.startContainer)){const sel=getSelection();sel.removeAllRanges();sel.addRange(range);materialSession.bookmark=qwLiveBookmark(el);}
+  }
+  void materialImageFiles([...e.dataTransfer.files]);
+ };
+ body.onpaste=e=>{
+  const files=[...e.clipboardData.items].filter(i=>i.kind==='file').map(i=>i.getAsFile()).filter(Boolean);
+  if(files.length){e.preventDefault();void materialImageFiles(files);}
+ };
+}
