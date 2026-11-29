@@ -46,7 +46,11 @@ async function check(page, stage, snapshot, native) {
     await page.locator('#qw-bank-count').waitFor();
     if (native) assert.match(await page.evaluate(()=>qwBankRepository.constructor.name), /SQLite/i);
     await page.locator('.global-bar [data-target=work]').click();
-    await page.locator('[data-qw-action=quick-add]').first().waitFor();
+    const workFile=path.resolve('evidence/editor-02-1/exam.qwork');
+    const expected=JSON.parse(fs.readFileSync(workFile,'utf8'));
+    await page.locator('#qw-file').setInputFiles(workFile);
+    await page.waitForFunction(id=>qwDoc.id===id,expected.id);
+    assert.deepEqual(await page.evaluate(()=>qwDoc.tasks.map(q=>q.prompt)),expected.tasks.map(q=>q.prompt));
   }
   console.log('PASS', native?'WebView2':'Chromium', stage);
 }
