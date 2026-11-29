@@ -1,0 +1,53 @@
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
+async function main(){
+ const profile=await fs.mkdtemp(path.join(os.tmpdir(),'qo-studio017-'));
+ const out=path.resolve(process.env.QO_STUDIO_EVIDENCE||'evidence/studio-checks/017');await fs.mkdir(out,{recursive:true});
+ let ctx,p;const errors=[];
+ const ms=name=>p.locator('[data-ms="'+name+'"]'),documentCopy=()=>p.evaluate(()=>structuredClone(materialSession.doc));
+ const idle=()=>p.waitForFunction(()=>!materialSession.busy&&!materialSession.pending&&!materialSession.dirty&&!materialSession.error);
+ const shot=name=>p.screenshot({path:path.join(out,name+'.png'),caret:'initial',animations:'disabled'});
+ async function open(){
+  ctx=await chromium.launchPersistentContext(profile,{offline:true,viewport:{width:1600,height:900}});
+  p=ctx.pages()[0];p.setDefaultTimeout(6000);p.on('pageerror',e=>errors.push(e.message));
+  await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);await p.locator('.global-bar [data-target=studio]').click();await ms('new').waitFor();
+ }
+ async function create(title){
+  await ms('new').click();await ms('new-title').fill(title);await ms('new-title').press('Enter');
+  await p.waitForFunction(t=>materialSession.doc?.title===t&&document.activeElement?.matches('[data-ms-text]'),title);
+  return (await documentCopy()).id;
+ }
+ const row=id=>p.locator('.ms-catalog-row').filter({has:p.locator('[data-material-id="'+id+'"]')});
+ async function command(id,key,right=false){
+  if(right)await row(id).click({button:'right'});else await row(id).locator('summary').click();
+  await row(id).locator('[data-row-action="'+key+'"]').click();await idle();
+ }
+ async function deleteRow(id,title){p.once('dialog',d=>{assert.ok(d.message().includes(title));return d.accept();});await command(id,'delete');}
+ try{
+  await open();const a=await create('От наблюдения к закону');await shot('01-empty');
+  await p.keyboard.insertText('Измерим период колебаний маятника.');await idle();
+  const geometry=()=>ms('body').evaluate(body=>{const b=body.getBoundingClientRect(),t=body.querySelector('[data-ms-text]').getBoundingClientRect();
+   return {inset:t.left-b.left,width:t.width,page:b.width,overflow:body.scrollWidth-body.clientWidth};});
+  for(const [width,height] of [[1600,900],[1920,1080],[2048,864],[760,740]]){
+   await p.setViewportSize({width,height});
+   for(const mode of ['compact','wide']){
+    await p.locator('.ms-view summary').click();await ms('page-width').selectOption(mode);await p.keyboard.press('Escape');
+    const g=await geometry();assert.ok(g.inset>=20&&g.inset<=42&&g.page-g.width<=84&&g.overflow<=1,JSON.stringify(g));
+   }
+  }
+  const w=(await geometry()).width;await ms('left').click();assert.ok((await geometry()).width>w);await ms('left').click();
+  await p.setViewportSize({width:1600,height:900});const b=await create('Опыт с пружиной'),c=await create('Черновик');
+  p.once('dialog',d=>d.accept('Колебания пружины'));await command(b,'rename',true);assert.equal((await documentCopy()).id,c);
+  await row(a).locator('summary').click();await shot('03-catalog');await p.keyboard.press('Escape');
+  await command(a,'duplicate');const copy=await documentCopy();assert.notEqual(copy.id,a);
+  const dl=p.waitForEvent('download');await command(b,'export');const backup=path.join(profile,'saved.qmaterial');await(await dl).saveAs(backup);
+  await deleteRow(b,'Колебания пружины');assert.equal((await documentCopy()).id,copy.id);
+  await p.locator('[data-ms-text]').first().fill('Правка перед удалением');await deleteRow(copy.id,copy.title);
+  await ctx.close();await open();assert.equal(await p.locator('[data-material-id]').count(),2);
+  for(const id of [b,copy.id])assert.equal(await p.evaluate(id=>materialStore('get',{id}),id),null);
+  assert.equal(JSON.parse(await fs.readFile(backup,'utf8')).title,'Колебания пружины');
+  await command(a,'open');assert.match((await documentCopy()).blocks[0].items[0].source,/период/);
+  assert.deepEqual(errors,[]);console.log('PASS geometry and catalogue actions, deletion and restart');
+ }finally{await ctx?.close();await fs.rm(profile,{recursive:true,force:true});}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});

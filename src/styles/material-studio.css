@@ -101,7 +101,7 @@
 .ms-tools summary[aria-disabled=true]{opacity:.45;cursor:default}
 
 /* The toolbar and the paper scroll in separate layout tracks. */
-.material-studio{--bg:var(--qo-bg);--panel:var(--qo-surface);--text:var(--qo-text);--border:var(--qo-border);--hover:var(--qo-hover);--ms-page:1380px;font-family:"Segoe UI",system-ui,sans-serif}
+.material-studio{--bg:var(--qo-bg);--panel:var(--qo-surface);--text:var(--qo-text);--border:var(--qo-border);--hover:var(--qo-hover);--ms-page:100%;font-family:"Segoe UI",system-ui,sans-serif}
 .material-studio[data-page-width=compact]{--ms-page:850px}
 .ms-bar{gap:8px}.ms-bar .ms-create{margin:0}
 .ms-create [data-ms=new]{background:var(--qo-accent-fill);border-color:var(--qo-accent-fill);color:var(--qo-on-accent)}
@@ -111,9 +111,23 @@
 .ms-catalog [data-ms=outline] button:last-child{color:var(--qo-accent);font-weight:600}
 .ms-editor{display:flex;flex-direction:column;padding:0;overflow:hidden}
 .ms-scroll{flex:1;min-height:0;overflow:auto;padding:clamp(14px,2vw,36px);scroll-padding:16px}
-.ms-head,.ms-section-footer,.ms-editor article{max-width:var(--ms-page);margin-inline:auto}
-.ms-editor article{padding:clamp(22px,3vw,64px);min-height:63vh}
-.ms-editor article>section{max-width:104ch;margin-inline:auto}
+.ms-page{--ms-inset:clamp(24px,2vw,40px);max-width:var(--ms-page);margin-inline:auto}
+.ms-page .ms-head,.ms-page .ms-section-footer{max-width:none;padding-inline:var(--ms-inset)}
+.ms-page article{max-width:none;padding:20px var(--ms-inset);min-height:96px}
+.ms-page .ms-object{padding-inline-end:0}
+.ms-page .ms-object-menu{right:calc(2px - var(--ms-inset))}
+.ms-page .ms-object-menu summary{width:min(30px,calc(var(--ms-inset) - 3px))}
+.ms-page .ms-section-head{position:relative}
+.ms-page .ms-section-head [data-block=collapse]{position:absolute;right:100%;padding:2px;width:22px;border:0;background:transparent;color:#455b52}
+.ms-page .ms-section-head input[data-block=title]{padding-inline:0}
+.ms-page table{display:block;overflow:auto}
+.ms-catalog-row{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 30px}
+.ms-catalog-menu summary{list-style:none;text-align:center;font-size:20px;cursor:pointer;border-radius:4px}
+.ms-catalog-row:not(:hover,:focus-within,:has([aria-current=true]),:has([open])) summary{opacity:0}
+@media(hover:none){.ms-catalog-row:not(:hover,:focus-within,:has([aria-current=true]),:has([open])) summary{opacity:1}}
+.ms-catalog-menu .ms-flyout:popover-open{display:grid;gap:4px;width:180px}
+.ms-catalog-menu .ms-flyout button{text-align:left}
+
 .ms-tools{flex:none;align-self:stretch;max-width:none;margin:0;padding:8px clamp(8px,1.3vw,24px);gap:6px 0;background:var(--qo-surface-alt);border-bottom:1px solid var(--qo-border)}
 .ms-tool-group{display:flex;align-items:center;gap:4px;padding:0 9px;border-inline-end:1px solid var(--qo-border)}
 .ms-tool-group:first-child{padding-left:0}.ms-tool-group:last-child{border:0}
@@ -134,7 +148,7 @@
 .ms-properties [hidden]{display:none}
 @media(max-width:850px){
  .ms-tools{padding-inline:6px}.ms-tool-group{padding-inline:5px}
- .ms-scroll{padding:12px}.ms-editor article{padding:20px}
+ .ms-scroll{padding:12px}
 }
 @media(max-width:700px){.ms-tools{padding:6px}.ms-catalog h2,.ms-properties h2{margin-bottom:6px}.ms-head{margin-bottom:8px}}
 
