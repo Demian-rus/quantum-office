@@ -1,0 +1,66 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "f6a9e26c-7fee-4ac3-be41-33f94c13ee78",
+  "type": "script",
+  "title": "Почему нельзя складывать знаменатели дробей",
+  "tags": [],
+  "updatedAt": "2026-11-29T15:51:22.085Z",
+  "blocks": [
+    {
+      "id": "456d7fa7-6c8a-4d7b-80e9-0c05986d8091",
+      "title": "Вступление",
+      "items": [
+        {
+          "id": "eb1064de-9249-4417-9233-19d7dcf1a012",
+          "kind": "text",
+          "source": "Две половины дают целое. Если сложить знаменатели, получится две четверти — всего половина. Что пошло не так?"
+        },
+        {
+          "id": "4403d249-dff4-4897-bf73-5cb2f28fcdd8",
+          "kind": "note",
+          "source": "Показать половины круга и сделать паузу."
+        }
+      ],
+      "time": "00:00–00:30"
+    },
+    {
+      "id": "4efbf7c2-bd6f-408d-a032-6dbf913998c2",
+      "title": "Общая единица",
+      "items": [
+        {
+          "id": "a27be228-71c7-4e73-a095-61fa0b4806e1",
+          "kind": "text",
+          "source": "Знаменатель показывает, на сколько равных частей разделено целое. Одну вторую и одну треть удобно выразить в шестых долях."
+        },
+        {
+          "id": "9210a53f-ae6e-45d4-9d35-cbfb721b8372",
+          "kind": "image",
+          "data": "data:image/png;base64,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",
+          "caption": "",
+          "width": 75,
+          "align": "center"
+        },
+        {
+          "id": "1ea8e63e-b71b-404b-b43b-c1bfd4b9ae48",
+          "kind": "text",
+          "source": ""
+        }
+      ],
+      "time": "00:30–01:30"
+    },
+    {
+      "id": "a6f243fb-e598-4381-a4e2-dab31589790e",
+      "title": "Проверка ответа",
+      "items": [
+        {
+          "id": "796c6ebf-ca7d-4810-b32e-d2a7c5aa27cd",
+          "kind": "text",
+          "source": "Три шестых и две шестых дают пять шестых. Новый результат больше каждой из исходных положительных дробей."
+        }
+      ],
+      "time": "01:30–02:00",
+      "collapsed": true
+    }
+  ]
+}

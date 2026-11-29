@@ -1,0 +1,82 @@
+const materialReader={index:0,zoom:125,notes:false,images:true};
+function materialBlockOperation(block,key){
+ const s=materialSession,blocks=s.doc.blocks,index=blocks.indexOf(block);
+ let target=block;
+ switch(key){
+  case 'add':target=materialBlock();blocks.splice(index+1,0,target);break;
+  case 'duplicate':target=structuredClone(block);target.id=materialId();target.title=(block.title||'Раздел').slice(0,225)+' — копия';
+   for(const item of target.items)item.id=materialId();blocks.splice(index+1,0,target);break;
+  case 'up':case 'down':blocks.splice(index,1);blocks.splice(index+(key==='up'?-1:1),0,block);break;
+  case 'delete':if(!confirm('Удалить раздел со всем содержимым?'))return;
+   blocks.splice(index,1);if(!blocks.length)blocks.push(materialBlock());target=blocks[Math.min(index,blocks.length-1)];break;
+  case 'collapse':block.collapsed=!block.collapsed;break;
+ }
+ s.active=target.items[0].id;s.bookmark=null;materialChanged();materialDraw();
+ materialRoot()?.querySelector('[data-section="'+target.id+'"]')?.scrollIntoView({block:'nearest'});
+}
+function materialSectionHeader(section,doc,block,index){
+ section.dataset.section=block.id;
+ const head=document.createElement('header');head.className='ms-section-head';section.append(head);
+ const script=doc.type==='script';
+ if(!script&&doc.blocks.length===1&&!block.title&&!block.collapsed)return;
+ head.innerHTML='<button data-block="collapse" aria-expanded="'+(!block.collapsed)+'" title="Свернуть или раскрыть раздел">'+(block.collapsed?'▸':'▾')+'</button>'+
+ '<input data-block="title" aria-label="Заголовок раздела" maxlength="240" placeholder="Название раздела">'+
+ '<details><summary>Раздел</summary><div>'+[['up','Выше'],['down','Ниже'],['duplicate','Создать копию'],['delete','Удалить']].map(([k,l])=>'<button data-block="'+k+'">'+l+'</button>').join('')+'</div></details>';
+ const title=head.querySelector('input');title.value=block.title;
+ title.oninput=()=>{block.title=title.value;materialChanged();materialOutline();};
+ const before=head.querySelector('[data-block=up]'),after=head.querySelector('[data-block=down]');
+ before.disabled=index===0;after.disabled=index===doc.blocks.length-1;
+ head.onclick=e=>{const k=e.target.closest('button[data-block]')?.dataset.block;if(k)materialBlockOperation(block,k);};
+ if(script&&!block.collapsed){
+  const timing=document.createElement('label');timing.className='ms-timing';
+  timing.innerHTML='Таймкод <input aria-label="Интервал блока" maxlength="40" placeholder="00:00–00:30">';
+  const input=timing.querySelector('input');input.value=block.time||'';
+  input.oninput=()=>{block.time=input.value;materialChanged();materialOutline();};
+  section.append(timing);
+ }
+}
+function materialOutline(){
+ const doc=materialSession.doc,host=materialControl('outline');if(!host||!doc)return;
+ host.replaceChildren();
+ if(doc.type!=='script'&&doc.blocks.length<2)return;
+ const title=document.createElement('h2');title.textContent='Содержание';host.append(title);
+ for(const [index,block] of doc.blocks.entries()){
+  const b=document.createElement('button');b.type='button';b.textContent=(block.time?block.time+' · ':'')+(block.title||'Раздел '+(index+1));host.append(b);
+  b.onclick=()=>{materialSession.active=block.items[0].id;materialSession.bookmark=null;
+   if(block.collapsed)materialBlockOperation(block,'collapse');
+   materialRoot()?.querySelector('[data-section="'+block.id+'"]')?.scrollIntoView({block:'start'});
+  };
+ }
+}
+function materialStaticItem(item,images=true,notes=false){
+ if(item.kind==='note'&&!notes)return '';
+ if(item.kind==='image')return images?'<figure data-align="'+item.align+'" style="width:'+item.width+'%"><img alt="'+esc(item.caption)+'" src="'+item.data+'"><figcaption>'+esc(item.caption)+'</figcaption></figure>':'';
+ const html=qwRichMarkdownHTML(item.source);
+ const tag=item.kind==='quote'?'blockquote':item.kind==='note'?'aside':'div';
+ return '<'+tag+' class="ms-static-text"'+(item.style?' style="'+qwTextStyleCSS(item.style,true)+'"':'')+'>'+html+'</'+tag+'>';
+}
+function materialRead(){
+ const doc=materialSession.doc,root=materialRoot(),r=materialReader;
+ if(!doc||!root)return;
+ r.index=Math.max(0,Math.min(r.index,doc.blocks.length-1));
+ root.className='material-studio ms-reading';
+ const block=doc.blocks[r.index];
+ root.innerHTML='<div class="ms-bar">'+materialButton('back','К редактору')+materialButton('previous','←','aria-label="Предыдущий раздел"')+
+ '<select data-ms="chapter" aria-label="Раздел для чтения">'+doc.blocks.map((b,i)=>'<option value="'+i+'">'+esc(b.title||'Раздел '+(i+1))+'</option>').join('')+'</select>'+
+ materialButton('next','→','aria-label="Следующий раздел"')+'<label>Масштаб <select data-ms="zoom">'+[100,125,150,175,200].map(v=>'<option value="'+v+'">'+v+'%</option>').join('')+'</select></label>'+
+ '<label><input data-ms="notes" type="checkbox"> Заметки</label><label><input data-ms="pictures" type="checkbox"> Иллюстрации</label>'+
+ (document.fullscreenEnabled?materialButton('full',document.fullscreenElement?'Выйти из полного экрана':'Полный экран'):'')+'</div><div class="ms-reading-scroll"><article class="ms-reading-page"><small>'+esc(doc.title)+'</small><h1>'+esc(block.title||doc.title)+'</h1>'+
+ (block.time?'<p>'+esc(block.time)+'</p>':'')+block.items.map(i=>materialStaticItem(i,r.images,r.notes)).join('')+'</article></div>';
+ const control=materialControl;
+ root.querySelector('article').style.zoom=r.zoom/100;
+ control('chapter').value=String(r.index);control('zoom').value=String(r.zoom);
+ control('notes').checked=r.notes;control('pictures').checked=r.images;
+ control('back').onclick=async()=>{if(document.fullscreenElement===root)await document.exitFullscreen();materialDraw();};
+ control('chapter').onchange=e=>{r.index=Number(e.target.value);materialRead();};
+ control('zoom').onchange=e=>{r.zoom=Number(e.target.value);materialRead();};
+ control('notes').onchange=e=>{r.notes=e.target.checked;materialRead();};
+ control('pictures').onchange=e=>{r.images=e.target.checked;materialRead();};
+ control('previous').disabled=r.index===0;control('next').disabled=r.index===doc.blocks.length-1;
+ control('previous').onclick=()=>{r.index--;materialRead();};control('next').onclick=()=>{r.index++;materialRead();};
+ if(control('full'))control('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen();materialRead();}catch(e){status(e.message,true);}};
+}

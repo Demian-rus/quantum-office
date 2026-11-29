@@ -24,7 +24,8 @@ function materialValidate(doc) {
  if(!Array.isArray(doc.blocks)||!doc.blocks.length)invalid('Отсутствуют разделы.');
  for(const block of doc.blocks) {
   identify(block);
-  if(typeof block.title!=='string'||!Array.isArray(block.items)||!block.items.length)invalid('Повреждён раздел.');
+  if((block.time!==undefined&&(typeof block.time!=='string'||block.time.length>40))||(block.collapsed!==undefined&&typeof block.collapsed!=='boolean'))invalid('Повреждены параметры раздела.');
+  if(typeof block.title!=='string'||block.title.length>240||!Array.isArray(block.items)||!block.items.length)invalid('Повреждён раздел.');
   for(const item of block.items) {
    identify(item);
    if(item.kind==='image'){

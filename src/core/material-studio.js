@@ -102,9 +102,9 @@ function materialDraw(){
  root.className='material-studio'+(s.left?' ms-left':'')+(s.right&&doc?' ms-right':'');
  root.innerHTML='<div class="ms-bar">'+button('left','Каталог','aria-expanded="'+s.left+'"')+
  '<div class="ms-create"><select aria-label="Тип нового материала" data-ms="newtype">'+opts+'</select>'+button('new','Создать')+'</div>'+
- button('open','Открыть файл')+(doc?button('export','Сохранить в файл')+button('right','Свойства','aria-expanded="'+s.right+'"'):'')+
+ button('open','Открыть файл')+(doc?button('export','Сохранить в файл')+button('read','Читать')+button('right','Свойства','aria-expanded="'+s.right+'"'):'')+
  '<input hidden type="file" id="material-file" accept=".qmaterial"></div><div class="ms-layout">'+
- '<aside class="ms-catalog"><h2>Материалы</h2><input data-ms="search" type="search" aria-label="Поиск материалов" placeholder="Поиск по названию или тегу"><select aria-label="Фильтр по типу" data-ms="filter"><option value="">Все типы</option>'+opts+'</select><div data-ms="list"></div></aside>'+
+ '<aside class="ms-catalog"><h2>Материалы</h2><input data-ms="search" type="search" aria-label="Поиск материалов" placeholder="Поиск по названию или тегу"><select aria-label="Фильтр по типу" data-ms="filter"><option value="">Все типы</option>'+opts+'</select><div data-ms="list"></div><div data-ms="outline"></div></aside>'+
  '<section class="ms-editor">'+(doc?'<div class="ms-head"><span>'+MATERIAL_TYPES[doc.type]+'</span><input data-ms="title" aria-label="Название материала" maxlength="240"></div><div class="ms-tools">'+
  button('bold','<b>Ж</b>','title="Полужирный" aria-label="Полужирный"')+button('italic','<i>К</i>','title="Курсив" aria-label="Курсив"')+
  '<select data-ms="font" aria-label="Гарнитура"><option value="">—</option>'+Object.entries(QW_TEXT_FONTS).map(entry=>{const [id,name]=qwFontChoice(entry);return '<option value="'+id+'">'+esc(name)+'</option>';}).join('')+'</select>'+
@@ -131,6 +131,7 @@ function materialDraw(){
  materialCatalog();materialNotify();
  if(!doc)return;
  control('right').onclick=()=>{s.right=!s.right;root.classList.toggle('ms-right',s.right);control('right').setAttribute('aria-expanded',s.right);};
+ control('read').onclick=()=>{const loc=materialObjectLocation(s.active);materialReader.index=loc?doc.blocks.indexOf(loc.block):0;materialRead();};
  control('export').onclick=()=>materialExport().catch(e=>{s.error=e.message;materialNotify();});
  control('duplicate').onclick=()=>materialAction(async()=>{const copy=materialCopy(doc);copy.title=copy.title.slice(0,230)+' — копия';await materialAdd(copy);});
  control('delete').onclick=()=>{if(confirm('Удалить «'+doc.title+'» из каталога?'))void materialAction(async()=>{
@@ -138,7 +139,7 @@ function materialDraw(){
   materialSelect(null,0);if(s.rows.length)await materialOpen(s.rows[0].id);
  });};
  control('title').value=doc.title;
- control('title').oninput=e=>{const title=e.target.value.trim();if(title){doc.title=title;materialChanged();}};
+ control('title').oninput=e=>{const title=e.target.value.trim();if(title){doc.title=title;const row=s.rows.find(r=>r.id===doc.id);if(row)row.title=title;materialCatalog();materialChanged();}};
  control('title').onblur=e=>{e.target.value=doc.title;};
  control('tags').value=doc.tags.join(', ');
  control('tags').onchange=e=>{const tags=[...new Set(e.target.value.split(',').map(v=>v.trim()).filter(Boolean))];
@@ -160,15 +161,16 @@ function materialContent(root,doc){
   materialControl('italic').setAttribute('aria-pressed',style.slant==='italic');
  }
  function save(el){const entry=items.find(v=>v.id===el.dataset.msText);entry.source=qwLiveSource(el);materialChanged();}
- for(const block of doc.blocks){
+ for(const [index,block] of doc.blocks.entries()){
   const section=document.createElement('section');body.append(section);
-  if(block.title){const heading=document.createElement('h2');heading.textContent=block.title;section.append(heading);}
+  materialSectionHeader(section,doc,block,index);
+  if(block.collapsed)continue;
   for(const entry of block.items){
    const wrap=document.createElement('div');wrap.dataset.msObject=entry.id;wrap.className='ms-object ms-'+entry.kind+'-object';section.append(wrap);
    wrap.onpointerdown=e=>{if(!e.target.closest('[data-ms-text]')&&s.active!==entry.id){s.active=entry.id;s.bookmark=null;}};
    wrap.append(materialObjectOps(entry));
    if(entry.kind==='image'){materialImageView(entry,wrap);continue;}
-   if(entry.kind!=='text'){const label=document.createElement('small');label.textContent=entry.kind==='note'?'Личная заметка':'Цитата';wrap.append(label);}
+   if(entry.kind!=='text'){const label=document.createElement('small');label.textContent=entry.kind==='note'?(doc.type==='script'?'Режиссёрская заметка':'Личная заметка'):'Цитата';wrap.append(label);}
    const el=document.createElement('div');el.className='ms-text qw-rich';el.contentEditable='true';el.dataset.msText=entry.id;
    el.setAttribute('role','textbox');el.setAttribute('aria-multiline','true');el.setAttribute('aria-label','Текст материала');wrap.append(el);
    if(entry.style)qwLiveApplyStyle(el,entry.style,true);
@@ -200,5 +202,6 @@ function materialContent(root,doc){
   return qwTextStyle(Object.assign({version:1},Object.fromEntries(Object.entries(style).filter(([k,v])=>Object.hasOwn(QW_TEXT_RULES,k)&&v!==undefined))));
  },value=>{const entry=item(),el=surface();if(!el)throw Error('Выберите текстовый фрагмент');if(value)entry.style=structuredClone(value);else delete entry.style;
   qwLiveApplyStyle(el,value||{version:1},true);materialChanged();refresh(el);});
+ materialOutline();
  if(surface())refresh(surface());
 }
