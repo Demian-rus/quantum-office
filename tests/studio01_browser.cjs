@@ -25,7 +25,7 @@ async function run(){
  try{
   await open();
   for(const [i,type] of ['lecture','mini','script','post'].entries()){
-   await ms('newtype').selectOption(type);await ms('new').click();
+   await ms('new').click();await ms('newtype').selectOption(type);await ms('create').click();
    await page.waitForFunction(t=>materialSession.doc?.type===t,type);
    await ms('title').fill(titles[i]);
    await page.locator('[data-ms-text]').first().fill(texts[i]);

@@ -58,12 +58,16 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   await fs.writeFile(path.join(out,'lecture.qmaterial'),JSON.stringify(final,null,2));
   await p.reload();await p.locator('.global-bar [data-target=studio]').click();await p.locator('.ms-graph-object').waitFor();
   assert.deepEqual(await p.evaluate(()=>materialSession.doc),final);
-  await ms('new').click();await p.locator('[data-ms-text]').first().fill('Проверка инструментов.');
+  await ms('new').click();await ms('create').click();await p.locator('[data-ms-text]').first().fill('Проверка инструментов.');
   const el=p.locator('[data-ms-text]').first();await el.focus();await el.press('Control+End');await insert('formula');
   await p.locator('[data-ms-formula]').fill('E=mc^{2}');await p.locator('[data-ms-apply]').click();await el.locator('math').waitFor();
   await el.locator('[data-qw-live-atom]').click();await p.locator('[data-ms-formula]').fill('W=Fs');await p.locator('[data-ms-apply]').click();
   await insert('table');await el.locator('td').first().fill('Масса');await insert('callout');await el.locator('[data-qw-callout]').waitFor();
-  await insert('graph');await p.locator('[data-qw-action=visual-apply]').click();await insert('diagram');await p.locator('#qw-diagram-preset').selectOption('movable');await p.locator('[data-qw-action=visual-apply]').click();
+  await insert('graph');await p.locator('[data-qw-action=visual-apply]').click();
+  await p.waitForFunction(()=>document.activeElement?.closest('.ms-graph-object + .ms-text-object'));
+  await p.keyboard.insertText('После графика.');await insert('diagram');await p.locator('#qw-diagram-preset').selectOption('movable');await p.locator('[data-qw-action=visual-apply]').click();
+  await p.waitForFunction(()=>document.activeElement?.closest('.ms-diagram-object + .ms-text-object'));
+  await p.keyboard.insertText('После схемы.');assert.match(await body.innerText(),/После схемы/);
   assert.equal(await body.locator('.ms-scientific').count(),2);assert.deepEqual(errors,[]);
   console.log('PASS lecture and mini, shared graph and diagram editors, independent models, QWORK unchanged, SVG, transparent PNG, reopen, formula editing, table and definition');
  }finally{await browser.close();}

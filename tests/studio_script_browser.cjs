@@ -9,7 +9,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);await p.locator('.global-bar [data-target=studio]').click();
   const ms=k=>p.locator('[data-ms="'+k+'"]'),doc=()=>p.evaluate(()=>structuredClone(materialSession.doc));
   const insert=async kind=>{await ms('insert-kind').selectOption(kind);await ms('insert').click();};
-  await ms('newtype').selectOption('script');await ms('new-title').fill('Почему нельзя складывать знаменатели дробей');await ms('new-title').press('Enter');
+  await ms('new').click();await ms('newtype').selectOption('script');await ms('new-title').fill('Почему нельзя складывать знаменатели дробей');await ms('new-title').press('Enter');
   await p.waitForFunction(()=>document.activeElement?.matches('[data-ms-text]'));
   assert.equal(await ms('title').inputValue(),'Почему нельзя складывать знаменатели дробей');
   for(const [i,[name,time,voice]] of [

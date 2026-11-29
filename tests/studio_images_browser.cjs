@@ -18,7 +18,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
    await fixture.setContent('<div style="width:520px;background:#eef5ef;color:#173c31;padding:18px 24px;font:18px Georgia"><div>'+title+'</div><strong style="font-size:34px">'+formula+'</strong></div>');
    shots.push(await fixture.locator('div').first().screenshot());
   }
-  await fixture.close();await ms('newtype').selectOption('post');await ms('new').click();
+  await fixture.close();await ms('new').click();await ms('newtype').selectOption('post');await ms('create').click();
   await ms('title').fill('Можно ли складывать знаменатели дробей?');
   const el=p.locator('[data-ms-text]').first();
   await el.fill('Проверим утверждение на конкретном примере. Размер доли зависит от знаменателя.');await el.focus();await el.press('Home');
