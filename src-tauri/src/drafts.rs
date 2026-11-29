@@ -112,6 +112,14 @@ pub fn write(path:&Path,changes:&Value)->Result<Value>{
   let c=open(&p)?;let version:i64=c.pragma_query_value(None,"user_version",|r|r.get(0))?;assert_eq!(version,2);
   let original:String=c.query_row("SELECT value FROM legacy_sources WHERE key=?1",[k],|r|r.get(0))?;assert_eq!(original,legacy);Ok(())
  }
+ #[test]fn material_workspace_preferences_reopen_independently()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("drafts.sqlite3");
+  let key="quantum-office.material-view.v1";
+  let settings=r#"{"editorZoom":125,"readerZoom":175,"pageWidth":"compact","left":false,"right":true}"#;
+  write(&path,&json!([{"key":key,"value":settings,"revision":0}]))?;
+  let saved=load(&path)?;assert_eq!(saved[key]["value"],settings);assert_eq!(saved[key]["revision"],1);
+  Ok(())
+ }
  #[test]fn concurrent_draft_open_and_cas()->Result<()>{
   let d=tempfile::tempdir()?;let p=d.path().join("drafts.sqlite3");let gate=std::sync::Arc::new(std::sync::Barrier::new(4));let mut jobs=vec![];
   for _ in 0..4{let p=p.clone();let gate=gate.clone();jobs.push(std::thread::spawn(move||->Result<bool>{gate.wait();load(&p)?;Ok(write(&p,&json!([{"key":KEYS[0],"revision":0,"value":"one"}])).is_ok())}));}

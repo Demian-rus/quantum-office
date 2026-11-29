@@ -32,7 +32,7 @@ async function main(){
    await p.setViewportSize({width,height});
    for(const mode of ['compact','wide']){
     await p.locator('.ms-view summary').click();await ms('page-width').selectOption(mode);await p.keyboard.press('Escape');
-    const g=await geometry();assert.ok(g.inset>=20&&g.inset<=42&&g.page-g.width<=84&&g.overflow<=1,JSON.stringify(g));
+    const g=await geometry();console.log(width,mode,'inset',g.inset,'content',g.width);assert.ok(g.inset>=20&&g.inset<=42&&g.page-g.width<=84&&g.overflow<=1,JSON.stringify(g));
    }
   }
   const w=(await geometry()).width;await ms('left').click();assert.ok((await geometry()).width>w);await ms('left').click();
@@ -75,14 +75,39 @@ async function main(){
   await ms('undo').click();assert.deepEqual((await documentCopy()).blocks,preDrag.blocks);await ms('redo').click();assert.deepEqual((await documentCopy()).blocks,afterDrag.blocks);
   const original=p.waitForEvent('download');await p.locator('[data-img=export]').click();const file=path.join(profile,'original.png');await(await original).saveAs(file);assert.ok(png.equals(await fs.readFile(file)));
   await ms('right').click();await ms('left').click();await ms('right').click();await idle();
-  const stable=await documentCopy(),viewDepth=await history();await p.locator('.ms-view summary').click();await ms('page-width').selectOption('compact');await ms('editor-zoom').selectOption('125');await p.keyboard.press('Escape');
+  const printSource=()=>p.evaluate(()=>materialPrintHTML(materialSession.doc,false));
+  const stable=await documentCopy(),viewDepth=await history(),printBefore=await printSource();await p.locator('.ms-view summary').click();await ms('page-width').selectOption('compact');await ms('editor-zoom').selectOption('125');await p.keyboard.press('Escape');
   await ms('read').click();await ms('zoom').selectOption('175');await ms('back').click();
-  assert.equal(await history(),viewDepth);assert.deepEqual(await documentCopy(),stable);
+  assert.equal(await history(),viewDepth);assert.deepEqual(await documentCopy(),stable);assert.equal(await printSource(),printBefore);
   await ctx.close();await open();assert.deepEqual(await documentCopy(),stable);
   assert.equal(await ms('left').getAttribute('aria-expanded'),'false');assert.equal(await ms('right').getAttribute('aria-expanded'),'true');
   assert.equal(await ms('page-width').inputValue(),'compact');assert.equal(await ms('editor-zoom').inputValue(),'125');
   await ms('read').click();assert.equal(await ms('zoom').inputValue(),'175');await ms('back').click();
-  assert.deepEqual(errors,[]);console.log('PASS geometry, catalogue, anchored insertion, lists, image drag/undo/redo/original and preference restart');
+  await ms('right').click();await p.setViewportSize({width:2048,height:864});
+  await p.locator('.ms-view summary').click();await ms('page-width').selectOption('wide');await ms('editor-zoom').selectOption('100');await p.keyboard.press('Escape');
+  await ms('left').click();await ms('add-section').click();
+  const second=p.locator('[data-section]').nth(1);await second.locator('[data-block=title]').fill('Проверка результата');
+  await second.locator('[contenteditable]').fill('Секундомер показал 14,2 секунды для десяти полных колебаний. Чтобы найти период, разделим общее время на число колебаний. Получаем 1,42 секунды. Повторим опыт при той же длине нити и сравним результаты двух измерений.');
+  await p.locator('[data-block=title]').first().fill('Измерение периода');await second.locator('[contenteditable]').focus();
+  assert.equal(await ms('outline').locator('[aria-current=location]').innerText(),'Проверка результата');
+  await shot('02-wide');
+  const legacy=JSON.parse(await fs.readFile('evidence/studio-01/lecture.qmaterial','utf8'));
+  await p.locator('#material-file').setInputFiles(path.resolve('evidence/studio-01/lecture.qmaterial'));await p.waitForFunction(id=>materialSession.doc?.id===id&&!materialSession.busy,legacy.id);
+  assert.deepEqual(await documentCopy(),legacy);
+  const graph=p.locator('.ms-graph-object figure');await graph.click();
+  const modelBefore=(await documentCopy()).blocks.flatMap(b=>b.items).find(i=>i.kind==='graph').model;
+  const corner=await graph.locator('[data-corner=ne]').boundingBox();await p.mouse.move(corner.x+6,corner.y+6);await p.mouse.down();await p.mouse.move(corner.x+80,corner.y-30,{steps:8});await p.mouse.up();
+  const changed=(await documentCopy()).blocks.flatMap(b=>b.items).find(i=>i.kind==='graph');assert.ok(changed.width>=10&&changed.width<=100);assert.deepEqual(changed.model,modelBefore);
+  const exported=p.waitForEvent('download');await ms('export').click();const portable=path.join(profile,'edited.qmaterial');await(await exported).saveAs(portable);assert.deepEqual(JSON.parse(await fs.readFile(portable,'utf8')),await documentCopy());
+  const corrupted=await documentCopy();corrupted.blocks.flatMap(b=>b.items).find(i=>i.kind==='graph').width=-1;
+  await p.locator('#material-file').setInputFiles({name:'invalid.qmaterial',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(corrupted))});await ms('status').filter({hasText:'ширина'}).waitFor();
+  assert.deepEqual((await documentCopy()).blocks.flatMap(b=>b.items).find(i=>i.kind==='graph'),changed);
+  await p.locator('#material-file').setInputFiles(portable);await idle();
+  const current=await documentCopy();p.once('dialog',d=>d.dismiss());await command(current.id,'delete');assert.deepEqual(await documentCopy(),current);
+  // These records exist only in the disposable browser profile.
+  for(const item of await p.evaluate(()=>materialSession.rows.map(({id,title})=>({id,title}))))await deleteRow(item.id,item.title);
+  await p.locator('.ms-empty').waitFor();await ctx.close();await open();await p.locator('.ms-empty').waitFor();assert.equal(await p.locator('[data-material-id]').count(),0);
+  assert.deepEqual(errors,[]);console.log('PASS A–F: layout, catalogue, anchored insertion, resize/original, preferences, print source and QMaterial compatibility');
  }finally{await ctx?.close();await fs.rm(profile,{recursive:true,force:true});}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

@@ -193,7 +193,8 @@ function materialResizeHandles(entry,figure,art){
    const dx=corner.endsWith('e')?1:-1,dy=corner.startsWith('s')?1:-1;
    let percent=null;
    const move=event=>{
-    const delta=((event.clientX-x)*dx+(event.clientY-y)*dy*ratio)/(1+ratio*ratio);
+    const horizontal=dx*((entry.align==='center'||entry.kind!=='image') ? 0.5 : 1);
+    const delta=((event.clientX-x)*horizontal+(event.clientY-y)*dy*ratio)/(horizontal*horizontal+ratio*ratio);
     percent=Math.min(100,Math.max(10,Math.round(100*(box.width+delta)/available)));
     field.value=percent;figure.style.width=percent+'%';
    };

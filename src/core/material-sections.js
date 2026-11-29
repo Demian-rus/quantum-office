@@ -20,7 +20,7 @@ function materialSectionHeader(section,doc,block,index){
  const head=document.createElement('header');head.className='ms-section-head';section.append(head);
  const script=doc.type==='script';
  if(!script&&doc.blocks.length===1&&!block.title&&!block.collapsed)return;
- head.innerHTML='<button data-block="collapse" aria-expanded="'+(!block.collapsed)+'" title="Свернуть или раскрыть раздел">'+(block.collapsed?'▸':'▾')+'</button>'+
+ head.innerHTML='<button data-block="collapse" aria-expanded="'+(!block.collapsed)+'" aria-label="'+(block.collapsed?'Раскрыть раздел':'Свернуть раздел')+'" title="'+(block.collapsed?'Раскрыть раздел':'Свернуть раздел')+'">'+(block.collapsed?'▸':'▾')+'</button>'+
  '<input data-block="title" aria-label="Заголовок раздела" maxlength="240" placeholder="Название раздела">'+
  '<details><summary>Раздел</summary><div>'+[['above','Вставить раздел выше'],['add','Вставить раздел ниже'],['up','Переместить выше'],['down','Переместить ниже'],['duplicate','Создать копию'],['delete','Удалить']].map(([k,l])=>'<button data-block="'+k+'">'+l+'</button>').join('')+'</div></details>';
  const title=head.querySelector('input');title.value=block.title;
@@ -33,8 +33,14 @@ function materialSectionHeader(section,doc,block,index){
   timing.innerHTML='Таймкод <input aria-label="Интервал блока" maxlength="40" placeholder="00:00–00:30">';
   const input=timing.querySelector('input');input.value=block.time||'';
   input.oninput=()=>{block.time=input.value;materialChanged();materialOutline();};
-  section.append(timing);
+  head.insertBefore(timing,head.querySelector('details'));
  }
+}
+function materialMarkSection(id){
+ const outline=materialControl('outline');if(!outline||!id)return;
+ const previous=outline.querySelector('[aria-current="location"]');
+ if(previous?.dataset.outlineId===id)return;
+ previous?.removeAttribute('aria-current');outline.querySelector('[data-outline-id="'+id+'"]')?.setAttribute('aria-current','location');
 }
 function materialOutline(){
  const doc=materialSession.doc,host=materialControl('outline');if(!host||!doc)return;
@@ -43,12 +49,14 @@ function materialOutline(){
  const title=document.createElement('h2');title.textContent='Содержание';host.append(title);
  for(const [index,block] of doc.blocks.entries()){
   if(doc.type!=='script'&&doc.blocks.length===1&&!block.title)break;
-  const b=document.createElement('button');b.type='button';b.textContent=(block.time?block.time+' · ':'')+(block.title||'Раздел '+(index+1));host.append(b);
+  const b=document.createElement('button');b.type='button';b.dataset.outlineId=block.id;b.textContent=(block.time?block.time+' · ':'')+(block.title||'Раздел '+(index+1));host.append(b);
   b.onclick=()=>{materialSession.active=block.items[0].id;materialSession.bookmark=null;
    if(block.collapsed)materialBlockOperation(block,'collapse');
+   materialMarkSection(block.id);
    materialRoot()?.querySelector('[data-section="'+block.id+'"]')?.scrollIntoView({block:'start'});
   };
  }
+ materialMarkSection(materialObjectLocation(materialSession.active)?.block.id);
  const add=document.createElement('button');add.textContent='+ Добавить раздел';add.onclick=()=>materialBlockOperation(doc.blocks.at(-1),'add');host.append(add);
 }
 function materialStaticItem(item,images=true,notes=false){
