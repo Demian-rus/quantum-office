@@ -72,8 +72,10 @@ function materialIDB() {
 }
 async function materialStore(op,p={}) {
  if(op==='put') {materialValidate(p.doc);p={...p,meta:materialMeta(p.doc)};}
+ if(op==='restore')materialArchiveSize(p.documents);
  if(qoNativeDesktop)return globalThis.__TAURI__.core.invoke('material_command',{operation:op,payload:p});
  const db=await materialIDB();
+ if(op==='snapshot'||op==='restore')return materialArchiveIDB(db,op,p.documents);
  const write=op==='put'||op==='delete';
  return new Promise((resolve,reject)=>{
   const tx=db.transaction(['documents','catalog'],write?'readwrite':'readonly');

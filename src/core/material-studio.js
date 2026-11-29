@@ -207,7 +207,7 @@ function materialDraw(){
  root.className='material-studio'+(s.left?' ms-left':'')+((s.right||s.objectPanel)&&doc?' ms-right':'');
  root.innerHTML='<div class="ms-bar">'+button('left','Каталог','aria-expanded="'+s.left+'"')+
  button('new','+ Новый материал')+
- button('open','Открыть файл')+(doc?button('export','Сохранить в файл')+button('read','Читать')+materialExportMenu(doc)+button('right','Свойства','aria-expanded="'+s.right+'"'):'')+
+ button('open','Открыть файл')+materialArchiveControls()+(doc?button('export','Сохранить в файл')+button('read','Читать')+materialExportMenu(doc)+button('right','Свойства','aria-expanded="'+s.right+'"'):'')+
  '<input hidden type="file" id="material-file" accept=".qmaterial"></div><div class="ms-layout">'+
  '<aside class="ms-catalog"><h2>Материалы</h2><input data-ms="search" type="search" aria-label="Поиск материалов по названию или тегу" title="Поиск по названию или тегу" placeholder="Поиск материалов"><select aria-label="Фильтр по типу" data-ms="filter"><option value="">Все типы</option>'+opts+'</select><div data-ms="list"></div><div data-ms="outline"></div></aside>'+
  '<section class="ms-editor">'+(doc?materialToolbar()+'<div class="ms-scroll"><div class="ms-page"><div class="ms-head"><span>'+MATERIAL_TYPES[doc.type]+'</span><textarea data-ms="title" aria-label="Название материала" title="Переименовать материал" maxlength="240" rows="1"></textarea></div><article data-ms="body"></article><div class="ms-section-footer">'+button('add-section','+ Добавить раздел')+'</div></div></div>':
@@ -218,6 +218,7 @@ function materialDraw(){
  control('search').oninput=e=>{s.query=e.target.value;materialCatalog();};
  control('filter').onchange=e=>{s.filter=e.target.value;materialCatalog();};
 
+ materialArchiveBind();
  control('new').onclick=()=>materialCreateDialog(opts);
  control('left').onclick=()=>{s.left=!s.left;root.classList.toggle('ms-left',s.left);control('left').setAttribute('aria-expanded',s.left);materialSaveView();};
  const file=root.querySelector('#material-file');

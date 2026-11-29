@@ -52,7 +52,7 @@ async function materialEditImage(entry){
  const el=k=>dialog.querySelector('[data-ie="'+k+'"]');
  const stage=dialog.querySelector('.ie-stage'),surface=dialog.querySelector('.ie-surface'),frame=dialog.querySelector('.ie-crop'),statusLine=dialog.querySelector('.ie-status');
  let mode='crop',annotations,preview=false,scale=1,ratio=0,drag=null,loaded=false;
- const viewport=materialRoot()?.querySelector('.ms-editor');
+ const viewport=materialRoot()?.querySelector('.ms-scroll');
  const scroll=viewport?.scrollTop;
  function close(){
   dialog.close();dialog.remove();observer.disconnect();
@@ -141,7 +141,7 @@ async function materialEditImage(entry){
    const candidate=materialSnapshot(materialSession.doc);
    for(const b of candidate.blocks)b.items=b.items.map(i=>i.id===next.id?next:i);
    materialValidate(candidate);
-   const loc=materialObjectLocation(entry.id);loc.block.items[loc.index]=next;materialChanged();close();materialDraw();const nextViewport=materialRoot()?.querySelector('.ms-editor');if(nextViewport)nextViewport.scrollTop=scroll||0;
+   const loc=materialObjectLocation(entry.id);loc.block.items[loc.index]=next;materialChanged();close();materialDraw();const nextViewport=materialRoot()?.querySelector('.ms-scroll');if(nextViewport)nextViewport.scrollTop=scroll||0;
   }catch(e){statusLine.textContent=e.message;}
  };
  try{
