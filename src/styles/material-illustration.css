@@ -17,3 +17,8 @@
 .ie-status:not(:empty){padding:6px 12px;color:#843526}
 @media(max-width:840px){.ie-work{grid-template-columns:112px minmax(0,1fr) 152px}.ie-tools,.ie-properties{padding:6px}.ms-illustration header{padding:6px}}
 @media(max-width:600px){.ie-work{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}.ie-tools,.ie-properties{flex-direction:row;flex-wrap:wrap;max-height:22vh}.ms-illustration header strong{width:100%}}
+
+.ie-selection{position:absolute;pointer-events:none;border:1px dashed #14765b;box-sizing:border-box;min-width:2px;min-height:2px}
+.ie-selection span{position:absolute;bottom:-3px;right:-3px;width:11px;height:11px;border:2px solid #167d60;background:#fff;pointer-events:auto;cursor:nwse-resize}
+.ie-fields{display:grid;gap:8px}.ie-fields input{width:100%;min-width:0;box-sizing:border-box}.ie-fields input[type=checkbox]{width:18px;min-height:18px}
+.ms-illustration:not([data-mode=crop]) .ie-properties>label,.ms-illustration:not([data-mode=crop]) [data-ie=reset],.ms-illustration:not([data-mode=crop]) .ie-properties>strong{display:none}

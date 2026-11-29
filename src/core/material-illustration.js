@@ -5,7 +5,7 @@ function illustrationValidate(edit){
  materialRasterParts(edit.original);
  const c=edit.crop;
  if(!c||!['x','y','w','h'].every(k=>Number.isFinite(c[k]))||c.x<0||c.y<0||c.w<.0499999||c.h<.0499999||c.x+c.w>1.000001||c.y+c.h>1.000001)throw Error('Повреждены границы обрезки');
- if(!Array.isArray(edit.layers)||edit.layers.length)throw Error('Неизвестные слои иллюстрации');
+ illustrationCheckLayers(edit.layers);
 }
 function illustrationPixels(image,c){
  const w=image.naturalWidth,h=image.naturalHeight;
@@ -16,6 +16,7 @@ function illustrationCanvas(image,model,crop=model.crop){
  const r=illustrationPixels(image,crop);
  const canvas=document.createElement('canvas');canvas.width=r.width;canvas.height=r.height;
  const ctx=canvas.getContext('2d');ctx.translate(-r.left,-r.top);ctx.drawImage(image,0,0);
+ for(const o of model.layers)illustrationLayerPaint(ctx,o);
  return canvas;
 }
 async function materialEditImage(entry){
@@ -25,14 +26,14 @@ async function materialEditImage(entry){
  const model=structuredClone(initial),image=new Image();
  image.src=model.original;
  const dialog=document.createElement('dialog');dialog.className='ms-illustration';dialog.setAttribute('aria-label','Редактор иллюстрации');
- dialog.innerHTML='<header><strong>Редактор иллюстрации</strong><button data-ie="zoom-out" title="Уменьшить">−</button><output data-ie="zoom"></output><button data-ie="zoom-in" title="Увеличить">+</button><button data-ie="cancel">Отмена</button><button data-ie="apply">Применить</button></header>'+
+ dialog.innerHTML='<header><strong>Редактор иллюстрации</strong><button data-ie="undo" title="Отменить (Ctrl+Z)">↶</button><button data-ie="redo" title="Повторить (Ctrl+Y)">↷</button><button data-ie="zoom-out" title="Уменьшить">−</button><output data-ie="zoom"></output><button data-ie="zoom-in" title="Увеличить">+</button><button data-ie="cancel">Отмена</button><button data-ie="apply">Применить</button></header>'+
  '<div class="ie-work"><aside class="ie-tools"><button data-ie="crop">Обрезка</button><button data-ie="preview">Предпросмотр</button></aside>'+
  '<div class="ie-stage"><div class="ie-surface"><canvas></canvas><div class="ie-crop"></div></div></div>'+
  '<aside class="ie-properties"><strong>Обрезка</strong><label>Пропорции<select data-ie="ratio"><option value="0">Свободные</option><option value="1">1:1</option><option value="1.3333333333333333">4:3</option><option value="1.7777777777777777">16:9</option><option value="0.5625">9:16</option></select></label><button data-ie="reset">Сбросить обрезку</button><output data-ie="size"></output></aside></div><output class="ie-status" role="status"></output>';
  document.body.append(dialog);dialog.showModal();
  const el=k=>dialog.querySelector('[data-ie="'+k+'"]');
  const stage=dialog.querySelector('.ie-stage'),surface=dialog.querySelector('.ie-surface'),frame=dialog.querySelector('.ie-crop'),statusLine=dialog.querySelector('.ie-status');
- let preview=false,scale=1,ratio=0,drag=null,loaded=false;
+ let mode='crop',annotations,preview=false,scale=1,ratio=0,drag=null,loaded=false;
  const viewport=materialRoot()?.querySelector('.ms-editor');
  const scroll=viewport?.scrollTop;
  function close(){
@@ -46,14 +47,28 @@ async function materialEditImage(entry){
   const zoom=Math.max(.01,fit)*scale;
   surface.style.width=Math.max(1,r.width*zoom)+'px';surface.style.height=Math.max(1,r.height*zoom)+'px';
   el('zoom').textContent=Math.round(zoom*100)+'%';
-  frame.hidden=preview;
+  frame.hidden=preview;annotations?.frame();
   const c=model.crop;Object.assign(frame.style,{left:c.x*100+'%',top:c.y*100+'%',width:c.w*100+'%',height:c.h*100+'%'});
   const size=illustrationPixels(image,c);el('size').textContent=size.width+' × '+size.height+' px';
  }
  function paint(){
   const canvas=illustrationCanvas(image,model,preview?model.crop:illustrationFullCrop());surface.querySelector('canvas').replaceWith(canvas);
-  el('crop').setAttribute('aria-pressed',String(!preview));el('preview').setAttribute('aria-pressed',String(preview));geometry();
+  el('crop').setAttribute('aria-pressed',String(!preview));el('preview').setAttribute('aria-pressed',String(mode==='preview'));geometry();
  }
+ function state(){return JSON.stringify({crop:model.crop,layers:model.layers});}
+ const history=[state()];let cursor=0;
+ function historyButtons(){el('undo').disabled=cursor===0;el('redo').disabled=cursor===history.length-1;}
+ function saveHistory(){const value=state();if(value===history[cursor])return;history.splice(cursor+1);history.push(value);if(history.length>40)history.shift();cursor=history.length-1;historyButtons();}
+ function restore(step){if(!history[cursor+step])return;Object.assign(model,JSON.parse(history[cursor+=step]));historyButtons();paint();annotations.refresh();}
+ function setMode(next){mode=next;preview=next!=='crop';surface.style.cursor=next==='crop'?'move':'default';
+  dialog.dataset.mode=next;
+  for(const b of dialog.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed','false');
+  if(loaded)paint();
+  annotations?.refresh();
+ }
+ el('undo').onclick=()=>restore(-1);el('redo').onclick=()=>restore(1);historyButtons();
+ annotations=illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode,isEditing:()=>mode==='edit',saveHistory});
+ dialog.dataset.mode='crop';
  const observer=new ResizeObserver(geometry);observer.observe(stage);
  for(const side of ['nw','n','ne','e','se','s','sw','w']){
   const h=document.createElement('span');h.dataset.handle=side;frame.append(h);
@@ -68,22 +83,32 @@ async function materialEditImage(entry){
   if(!drag||drag.id!==e.pointerId)return;
   const p=point(e);model.crop=drag.handle?resizePhotoCrop(drag.crop,drag.handle,p,ratio):movePhotoCrop(drag.crop,p[0]-drag.start[0],p[1]-drag.start[1]);geometry();
  };
- surface.onpointerup=()=>{drag=null;};
+ surface.onpointerup=()=>{if(drag){drag=null;saveHistory();}};
  surface.onpointercancel=()=>{if(drag){model.crop=drag.crop;drag=null;geometry();}};
  el('ratio').onchange=()=>{
   const next=Number(el('ratio').value)*image.naturalHeight/image.naturalWidth;
-  try{model.crop=fitPhotoCrop(model.crop,next);ratio=next;preview=false;paint();}catch(e){el('ratio').value='0';ratio=0;statusLine.textContent=e.message;}
+  try{model.crop=fitPhotoCrop(model.crop,next);ratio=next;setMode('crop');saveHistory();}catch(e){el('ratio').value='0';ratio=0;statusLine.textContent=e.message;}
  };
- el('reset').onclick=()=>{model.crop=illustrationFullCrop();ratio=0;el('ratio').value='0';paint();};
- el('preview').onclick=()=>{preview=true;paint();};el('crop').onclick=()=>{preview=false;paint();};
+ el('reset').onclick=()=>{model.crop=illustrationFullCrop();ratio=0;el('ratio').value='0';saveHistory();paint();};
+ el('preview').onclick=()=>setMode('preview');el('crop').onclick=()=>setMode('crop');
  el('zoom-in').onclick=()=>{scale=Math.min(8,scale*1.25);geometry();};el('zoom-out').onclick=()=>{scale=Math.max(.25,scale/1.25);geometry();};
  el('cancel').onclick=close;dialog.oncancel=e=>{e.preventDefault();close();};
- dialog.onkeydown=e=>e.stopPropagation();
+ dialog.onkeydown=e=>{
+  e.stopPropagation();if(e.target.matches('input,textarea,select,[contenteditable]'))return;
+  const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
+  if(ctrl&&key==='z')restore(e.shiftKey?1:-1);
+  else if(ctrl&&key==='y')restore(1);
+  else if(ctrl&&key==='d')annotations.objectAction('copy');
+  else if(key==='delete')annotations.objectAction('delete');
+  else if(key==='escape'){if(annotations.cancel()){}else if(drag){model.crop=drag.crop;drag=null;geometry();}else if(annotations.current())annotations.clear();else close();}
+  else return;
+  e.preventDefault();
+ };
  el('apply').onclick=()=>{
   try{
    if(JSON.stringify(model)===JSON.stringify(initial)){close();return;}
    if(materialObjectLocation(entry.id)?.item!==entry)throw Error('Исходный документ изменился');
-   const cropped=JSON.stringify(model.crop)!==JSON.stringify(illustrationFullCrop());
+   const cropped=model.layers.length>0||JSON.stringify(model.crop)!==JSON.stringify(illustrationFullCrop());
    const next={...entry,data:cropped?illustrationCanvas(image,model).toDataURL('image/png'):model.original};
    if(cropped)next.illustration=structuredClone(model);else delete next.illustration;
    const candidate=materialSnapshot(materialSession.doc);

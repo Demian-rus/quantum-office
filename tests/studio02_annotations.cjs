@@ -1,0 +1,56 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
+async function main(){
+ const browser=await chromium.launch(),out=path.resolve('evidence/studio-02');fs.mkdirSync(out,{recursive:true});
+ try{
+  const page=await browser.newPage({viewport:{width:1600,height:900},offline:true});page.setDefaultTimeout(6000);
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);
+  await page.locator('.global-bar [data-target=studio]').click();
+  const original=await page.evaluate(()=>{
+   const c=document.createElement('canvas');c.width=960;c.height=540;
+   const x=c.getContext('2d');x.fillStyle='#f3f6f8';x.fillRect(0,0,960,540);x.fillStyle='white';x.fillRect(40,30,880,480);
+   x.fillStyle='#3d637b';x.beginPath();x.arc(100,88,28,0,Math.PI*2);x.fill();
+   x.fillStyle='#19374c';x.font='bold 24px Arial';x.fillText('Учебный аккаунт',148,98);
+   x.font='bold 36px Georgia';x.fillText('Период математического маятника',76,200);
+   x.font='25px Georgia';x.fillText('Десять полных колебаний занимают 14,2 секунды.',76,268);
+   x.fillText('Как определить период одного колебания?',76,320);
+   x.fillStyle='#1d7055';x.fillRect(76,375,5,63);x.fillText('T = t / N = 1,42 с',105,417);
+   return c.toDataURL('image/png');
+  });
+  const author=await page.evaluate(data=>{
+   const d=materialNew('post');d.title='Как прочитать результат опыта с маятником';const b=d.blocks[0];b.title='Разбор учебной публикации';
+   b.items[0].source='Сначала выделим число колебаний и полное время. Деление времени серии на число полных колебаний даёт период.';
+   b.items.push({id:materialId(),kind:'image',data,align:'center',width:90,caption:'Разбор измерения периода. Исходная публикация — учебный пример.'});
+   return d;
+  },original);
+  const open=async d=>{await page.locator('#material-file').setInputFiles({name:'example.qmaterial',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});await page.waitForFunction(id=>materialSession.doc?.id===id&&!materialSession.busy,d.id);};
+  await open(author);
+  const figure=page.locator('.ms-image-object figure').first();
+  await figure.dblclick();
+  const editor=page.locator('.ms-illustration'),ie=k=>editor.locator('[data-ie="'+k+'"]'),tool=k=>editor.locator('[data-tool="'+k+'"]');
+  const prop=k=>editor.locator('[data-layer-prop="'+k+'"]');
+  await ie('size').filter({hasText:'960'}).waitFor();
+  async function draw(k,x1,y1,x2,y2){
+   await tool(k).click();const r=await editor.locator('canvas').boundingBox();
+   await page.mouse.move(r.x+x1*r.width,r.y+y1*r.height);await page.mouse.down();await page.mouse.move(r.x+x2*r.width,r.y+y2*r.height,{steps:5});await page.mouse.up();
+  }
+  await draw('marker',.09,.49,.64,.49);await draw('arrow',.79,.66,.61,.5);await draw('both',.77,.74,.41,.74);
+  await draw('text',.11,.86,.11,.86);await prop('text').fill('Период одного колебания');await prop('text').press('Tab');
+  await draw('number',.68,.81,.72,.88);
+  await editor.locator('.ie-selection').waitFor();
+  await ie('undo').click();await ie('redo').click();
+  await page.screenshot({path:path.join(out,'annotations.png')});await ie('apply').click();await page.evaluate(()=>materialFlush());
+  const saved=await page.evaluate(()=>structuredClone(materialSession.doc));
+  const entry=saved.blocks[0].items[1];assert.deepEqual(entry.illustration.layers.map(o=>o.effect||o.tool),['marker','arrow','both','text','number']);
+  assert.equal(entry.illustration.layers[3].text,'Период одного колебания');assert.equal(entry.illustration.original,original);
+  await figure.dblclick();await ie('size').filter({hasText:'px'}).waitFor();await tool('select').click();
+  const bounds=await editor.locator('canvas').boundingBox();
+  await page.mouse.click(bounds.x+bounds.width*.13,bounds.y+bounds.height*.85);
+  await page.keyboard.press('Delete');await page.keyboard.press('Control+z');await ie('cancel').click();
+  assert.deepEqual(await page.evaluate(()=>structuredClone(materialSession.doc)),saved);
+  fs.writeFileSync(path.join(out,'publication.qmaterial'),JSON.stringify(saved,null,2));
+  assert.deepEqual(errors,[]);console.log('PASS editable objects, original pixels, properties, undo/redo, cancel');
+ }finally{await browser.close();}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
