@@ -1,5 +1,6 @@
 /* TASK144: independent, portable work projects. No diagnostic/student mutations. */
 import {QW_MECHANICS,QW_ELECTRICS,QW_ELECTRIC_TERMINALS,qwDiagramPorts,qwNearestDiagramPort,qwPhysicsPortPoint} from './work-physics.js';
+import {qwGradeList,qwTags} from './work-classification.js';
 import {QW_PUBLISH_PROFILES,qwTextStyle} from './work-text-style.js';
 const QW_TYPES={short:'Краткий ответ',extended:'Развёрнутый ответ',choice:'Тест',graph:'Задание с графиком',diagram:'Рисунок / схема',blanks:'Пустые вставки',combined:'Комбинированное'};
 const QW_SUBJECTS={math:'Математика',geometry:'Геометрия',algebra:'Алгебра',physics:'Физика',mixed:'Математика и физика',other:'Авторская подборка'};
@@ -145,12 +146,13 @@ function qwValidate(raw){
    if(typeof raw.title!=='string'||raw.title.length>120)throw Error('Название задания: до 120 символов');
    if(raw.title.trim())q.title=raw.title.trim();
   }
+  if(raw.olympiad!==undefined&&typeof raw.olympiad!=='boolean')throw Error('Олимпиадная категория должна быть логическим значением');
+  if(raw.olympiad===true)q.olympiad=true;
   if(raw.tags!==undefined){
-   if(!Array.isArray(raw.tags)||raw.tags.length>10||raw.tags.some(tag=>typeof tag!=='string'||tag.length>40))throw Error('До 10 тегов длиной до 40 символов');
-   const tags=[...new Set(raw.tags.map(tag=>tag.trim()).filter(Boolean))];if(tags.length)q.tags=tags;
+   const tags=qwTags(raw.tags);if(tags.length)q.tags=tags;
   }
   if(raw.publishing!==undefined){const layout=qwPublishSettings(raw.publishing);if(Object.keys(layout).length)q.publishing=layout;}
-   for(const key of ['grade','topic','subtopic'])q[key]=qwText(raw[key],key==='grade'?24:120).trim();
+   for(const key of ['grade','topic','subtopic'])q[key]=qwText(key==='grade'?qwGradeList(raw.grade).join(','):raw[key],key==='grade'?24:120).trim();
    q.exam=['general','oge','ege'].includes(raw.exam)?raw.exam:'general';q.origin=['original','adapted','generated'].includes(raw.origin)?raw.origin:'original';
   q.points=qwNum(raw.points,0,100,2);q.answerVisible=raw.answerVisible!==false;q.solutionVisible=raw.solutionVisible===true;q.pageBreak=raw.pageBreak===true;
   q.answerStyle=['line','box','boxes'].includes(raw.answerStyle)?raw.answerStyle:'line';q.boxes=Math.round(qwNum(raw.boxes,1,30,6));q.solutionHeight=qwNum(raw.solutionHeight,24,500,110);q.solutionStyle=['lines','grid','blank'].includes(raw.solutionStyle)?raw.solutionStyle:'lines';

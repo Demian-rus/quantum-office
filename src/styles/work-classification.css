@@ -1,0 +1,27 @@
+.qw-paper-task.qw-catalogue-task {display:block}
+.qw-catalogue-number {display:block;width:auto;height:auto;margin:0 0 .3em;border:0;text-align:left;font:700 1.05em/1.2 "QO Print Serif",Georgia,serif}
+.qw-bank-edit-categories :is(label,.qw-exam-years-editor)[hidden],.qw-settings label[hidden] {display:none}
+.qw-tag-control,.qw-grade-picker {min-width:0;max-width:100%;grid-column:1/-1}
+.qw-tag-control {position:relative;display:grid;gap:4px;align-content:start}
+.qw-tag-control input {box-sizing:border-box;width:100%;min-width:0}
+.qw-tag-control small:empty,.qw-tag-list:empty {display:none}
+.qw-tag-list,.qw-tag-options {display:flex;flex-wrap:wrap;gap:4px;max-height:88px;overflow:auto;align-content:start}
+.qw-tag-list button,.qw-tag-options button {box-sizing:border-box;max-width:100%;height:24px;min-height:24px;padding:1px 6px;border:1px solid var(--qo-border);border-radius:4px;background:var(--qo-accent-soft);color:inherit;font:inherit;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qw-tag-list {max-height:calc(3 * var(--qw-tag-height,24px) + 8px)}
+.qw-tag-list button {display:inline-flex;align-items:center;gap:4px;height:var(--qw-tag-height,24px);padding:1px 5px;white-space:normal;text-align:left;line-height:15px}
+.qw-tag-name {min-width:0;overflow-wrap:anywhere}
+.qw-tag-options {position:absolute;top:100%;left:0;right:0;z-index:10;background:var(--qo-panel,#fff);display:grid;gap:0;border:1px solid var(--qo-border);border-radius:4px}
+.qw-tag-options button {border:0;border-radius:0;background:transparent;text-align:left}
+.qw-tag-options button:is(:hover,.is-active) {background:var(--qo-accent-soft)}
+.qw-grade-picker {display:flex;flex-wrap:wrap;gap:4px;margin:0;padding:0;border:0}
+.qw-grade-picker legend {padding:0;margin:0 0 3px;font-weight:600}
+.qw-grade-picker label {display:inline-flex!important;position:relative;align-items:center;cursor:pointer}
+.qw-grade-picker label input {position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.qw-grade-picker span {min-width:24px;height:24px;box-sizing:border-box;display:grid;place-items:center;font-size:12px;font-weight:500;border:1px solid var(--qo-border);border-radius:4px}
+.qw-grade-picker :checked+span {background:var(--qo-accent-soft);border-color:var(--qo-accent-border);color:var(--qo-accent)}
+.qw-grade-picker :focus-visible+span {outline:2px solid currentColor}
+.qw-class-operation>label {white-space:nowrap}
+.qw-class-operation>label select {width:auto;max-width:100%}
+.qw-class-operation .qw-tag-control {width:min(240px,100%)}
+.qw-class-operation .qw-grade-picker {max-width:330px}
+.qw-grade-picker[hidden],.qw-tag-options[hidden],.qw-tag-control[hidden] {display:none}

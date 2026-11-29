@@ -23,9 +23,26 @@ fn record_years(r:&Value)->Result<Vec<i64>>{
  ensure!(years.is_empty()||matches!(r["exam"].as_str(),Some("ege"|"oge")),"INVALID_EXAM_YEARS: Тип экзамена");
  Ok(years)
 }
+fn tag_key(s:&str)->String{s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()}
+fn clean_tags(a:&Value)->Result<Vec<String>>{
+ let mut out=Vec::new();let mut seen=std::collections::HashSet::new();
+ for v in a.as_array().context("INVALID_TAGS: требуется массив")?{
+  let tag=v.as_str().context("INVALID_TAGS: требуется строка")?.split_whitespace().collect::<Vec<_>>().join(" ");
+  ensure!(tag.encode_utf16().count()<=64,"INVALID_TAGS: до 64 символов");if !tag.is_empty()&&seen.insert(tag_key(&tag)){out.push(tag);}
+ }
+ ensure!(out.len()<=32,"INVALID_TAGS: до 32 тегов");Ok(out)
+}
 fn filter_sql(filters:&serde_json::Map<String,Value>)->Result<(String,Vec<rusqlite::types::Value>)>{
  let mut clauses=vec!["1=1".to_owned()];let mut args=Vec::new();
- for k in FILTERS{if let Some(v)=filters.get(k).and_then(Value::as_str){if !v.is_empty()&&v!="all"{clauses.push(format!("json_extract(body,'$.{}')=?",k));args.push(v.to_owned().into());}}}
+ for k in FILTERS{if let Some(v)=filters.get(k).and_then(Value::as_str){if !v.is_empty()&&v!="all"{if k=="grade"{clauses.push("qo_has_grade(json_extract(body,'$.grade'),?)".into());}else{clauses.push(format!("json_extract(body,'$.{}')=?",k));}args.push(v.to_owned().into());}}}
+ if let Some(mode)=filters.get("olympiad").and_then(Value::as_str){if matches!(mode,"yes"|"no"){
+  clauses.push("coalesce(json_extract(body,'$.task.olympiad'),0)=?".into());args.push(i64::from(mode=="yes").into());
+ }}
+ if let Some(values)=filters.get("tags"){
+  let mut terms=Vec::new();for tag in clean_tags(values)?{
+   terms.push("EXISTS(SELECT 1 FROM json_each(tasks.body,'$.task.tags') WHERE qo_tag_key(value)=?)");args.push(tag_key(&tag).into());}
+  if !terms.is_empty(){let join=if filters.get("tagMode").and_then(Value::as_str)==Some("any"){" OR "}else{" AND "};clauses.push(format!("({})",terms.join(join)));}
+ }
  if let Some(value)=filters.get("examYear").and_then(Value::as_str){match value{
   ""|"all"=>(), "none"=>clauses.push("coalesce(json_array_length(body,'$.examYears'),0)=0".into()),
   _=>{let year=value.parse::<i64>().ok().filter(|y|(1900..=2099).contains(y)).context("INVALID_EXAM_YEARS: Фильтр")?;
@@ -60,9 +77,17 @@ pub fn open(path:&Path,create:bool)->Result<Connection>{
  ensure!(fs::metadata(path)?.len()>0,"CORRUPT: Пустой файл существующей базы");
  let c=Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_WRITE)?;
  c.busy_timeout(Duration::from_secs(10))?;c.pragma_update(None,"foreign_keys",true)?;
+ c.create_scalar_function("qo_has_grade",2,rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC|rusqlite::functions::FunctionFlags::SQLITE_UTF8,|ctx|{
+  let grade=ctx.get::<String>(0)?;let wanted=ctx.get::<String>(1)?;
+  let parts=grade.split(',').map(str::trim).collect::<Vec<_>>();
+  let numeric=parts.iter().all(|s|matches!(*s,"1"|"2"|"3"|"4"|"5"|"6"|"7"|"8"|"9"|"10"|"11"));
+  Ok(if numeric{parts.contains(&wanted.as_str())}else{grade.trim()==wanted})
+ })?;
+ c.create_scalar_function("qo_tag_key",1,rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC|rusqlite::functions::FunctionFlags::SQLITE_UTF8,|ctx|Ok(tag_key(&ctx.get::<String>(0)?)))?;
  let version:i64=c.pragma_query_value(None,"user_version",|r|r.get(0))?;
  ensure!(version==1,"SCHEMA: Неподдерживаемая версия {}",version);
  if create{
+  c.execute_batch("CREATE INDEX IF NOT EXISTS idx_tasks_content_id ON tasks(json_extract(body,'$.task.id'))")?;
   let quick:String=c.query_row("PRAGMA quick_check",[],|r|r.get(0))?;
   ensure!(quick=="ok","CORRUPT: {}",quick);
   let bad:i64=c.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get(0))?;
@@ -88,6 +113,8 @@ fn pack(mut r:Value)->Result<(Value,Option<Asset>)>{
  for k in ["prompt","answer","comment","criteria","type","figure","image"]{let x=task.get(k).and_then(Value::as_str).context("INVALID_RECORD: field")?;ensure!(x.len()<=if k=="image"{6_000_000}else{64_000},"INVALID_RECORD: length");}
  for k in FILTERS{ensure!(s(&r,k)?.len()<=512,"INVALID_RECORD: metadata");}
  ensure!(r["type"]==r["task"]["type"],"INVALID_RECORD: type");
+ if let Some(tags)=task.get("tags"){clean_tags(tags)?;}
+ if let Some(flag)=task.get("olympiad"){ensure!(flag.is_boolean(),"INVALID_RECORD: олимпиадная категория");}
  let years=record_years(&r)?;
  if r.get("examYears").is_some(){r["examYears"]=json!(years);}
  let url=s(&r["task"],"image")?;
@@ -110,19 +137,38 @@ fn pack(mut r:Value)->Result<(Value,Option<Asset>)>{
  };
  r["task"]["image"]=json!("");ensure!(r.to_string().len()<=2_000_000,"INVALID_RECORD: too large");Ok((r,a))
 }
-fn signature(r:&Value,a:Option<&Asset>)->String{let mut v=r.clone();if let Some(o)=v.as_object_mut(){for k in ["id","bankNumber","revision","createdAt","updatedAt","examYears"]{o.remove(k);}}sha(json!([v,a.map(|x|(&x.key,&x.suffix))]).to_string().as_bytes())}
+fn signature(r:&Value,asset:&Value)->String{let mut v=r.clone();if let Some(o)=v.as_object_mut(){for k in ["id","bankNumber","revision","createdAt","updatedAt","examYears"]{o.remove(k);}}sha(json!([v,asset]).to_string().as_bytes())}
+fn asset_identity(c:&Connection,id:&str)->Result<Value>{
+ Ok(c.query_row("SELECT asset_key,suffix FROM task_assets WHERE task_id=? AND role='image'",[id],|r|Ok(json!([r.get::<_,String>(0)?,r.get::<_,String>(1)?]))).optional()?.unwrap_or(Value::Null))
+}
+fn content_only(record:&Value)->Value{
+ let mut value=record.clone();
+ if let Some(obj)=value.as_object_mut(){for k in ["id","bankNumber","revision","createdAt","updatedAt","examYears","subject","grade","exam","year","topic","subtopic","origin","difficulty","slot","part"]{obj.remove(k);}}
+ if let Some(t)=value["task"].as_object_mut(){for k in ["subject","grade","exam","topic","subtopic","origin","tags","olympiad","part"]{t.remove(k);}}
+ value
+}
+fn matching_content(c:&Connection,r:&Value,asset:&Value)->Result<Option<Value>>{
+ let mut st=c.prepare("SELECT body FROM tasks WHERE json_extract(body,'$.task.id')=? ORDER BY number")?;
+ let mut rows=st.query([r["task"]["id"].as_str()])?;let content=content_only(r);
+ while let Some(row)=rows.next()?{let old:Value=serde_json::from_str(&row.get::<_,String>(0)?)?;
+  if content_only(&old)==content&&asset_identity(c,s(&old,"id")?)?==*asset{return Ok(Some(old));}}
+ Ok(None)
+}
 fn store(c:&Connection,a:&Asset)->Result<()>{
  c.execute("INSERT OR IGNORE INTO assets(key,mime,sha256,size,bytes) VALUES(?1,?2,?3,?4,?5)",params![a.key,a.mime,a.hash,a.bytes.len() as i64,a.bytes])?;
  let old:(String,String,i64,Vec<u8>)=c.query_row("SELECT mime,sha256,size,bytes FROM assets WHERE key=?1",[&a.key],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)))?;
  ensure!(old.0==a.mime&&old.1==a.hash&&old.2==a.bytes.len() as i64&&old.3==a.bytes,"ASSET_COLLISION: stored bytes differ");Ok(())
 }
+fn search_text(r:&Value,number:i64)->Result<String>{
+ let fields=[format!("{number:05}"),number.to_string(),r["task"]["title"].as_str().unwrap_or_default().into(),s(&r["task"],"prompt")?.into(),s(&r["task"],"answer")?.into(),s(&r["task"],"comment")?.into(),s(&r["task"],"criteria")?.into(),s(r,"topic")?.into(),s(r,"subtopic")?.into(),s(r,"grade")?.into()];
+ let mut search=fields.join("\n");if let Some(tags)=r["task"]["tags"].as_array(){for tag in tags.iter().filter_map(Value::as_str){search.push('\n');search.push_str(tag);}}
+ Ok(search.to_lowercase())
+}
 fn write(c:&Connection,r:&Value,a:Option<&Asset>,update:bool)->Result<()>{
  let id=s(r,"id")?;let number=n(r,"bankNumber")?;let rev=n(r,"revision")?;
  ensure!((1..=99999).contains(&number)&&rev>0,"INVALID_RECORD: allocation");
  let created=s(r,"createdAt")?;let updated=s(r,"updatedAt")?;ensure!(created.len()<=80&&updated.len()<=80,"INVALID_RECORD: timestamp");
- let fields=[format!("{number:05}"),number.to_string(),r["task"]["title"].as_str().unwrap_or_default().into(),s(&r["task"],"prompt")?.into(),s(&r["task"],"answer")?.into(),s(&r["task"],"comment")?.into(),s(&r["task"],"criteria")?.into(),s(r,"topic")?.into(),s(r,"subtopic")?.into(),s(r,"grade")?.into()];
- let mut search=fields.join("\n");if let Some(tags)=r["task"]["tags"].as_array(){for tag in tags.iter().filter_map(Value::as_str){search.push('\n');search.push_str(tag);}}
- let search=search.to_lowercase();let sig=signature(r,a);if let Some(a)=a{store(c,a)?;}
+ let search=search_text(r,number)?;let sig=signature(r,&json!(a.map(|x|(&x.key,&x.suffix))));if let Some(a)=a{store(c,a)?;}
  if update{
   c.execute("UPDATE tasks SET number=?2,revision=?3,created_at=?4,updated_at=?5,body=?6,search_text=?7,signature=?8 WHERE id=?1",params![id,number,rev,created,updated,r.to_string(),search,sig])?;
   c.execute("DELETE FROM task_assets WHERE task_id=?1",[id])?;
@@ -163,7 +209,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  if op=="open"{return Ok(json!({"storage":"SQLite"}));}
  if op=="native_backup"{return Ok(json!({"path":backup(&conn,path,false)?}));}
  let protective=if op=="restore"&&p["mode"]=="replace"{ensure!(gen(&conn)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");Some(backup(&conn,path,true)?)}else{None};
- let writable=matches!(op,"create"|"update"|"delete"|"import"|"restore"|"year_update")||(op=="diagnostics"&&p["clean"]==true);
+ let writable=matches!(op,"create"|"update"|"delete"|"import"|"restore"|"year_update"|"class_update")||(op=="diagnostics"&&p["clean"]==true);
  let tx=conn.transaction_with_behavior(if writable{TransactionBehavior::Immediate}else{TransactionBehavior::Deferred})?;let c=&*tx;
  let result=match op{
   "state"=>json!({"generation":gen(c)?,"count":count(c)?}),
@@ -171,7 +217,11 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   "snapshot"=>snapshot(c,f)?,
   "metadata"=>{ensure!(count(c)?<=500,"LIMIT: metadata");json!(rows(c,"SELECT body FROM tasks ORDER BY number",&[],false,f)?)},
   "get"=>get(c,s(p,"id")?,true)?.unwrap_or(Value::Null),
-  "facets"=>{let mut result=serde_json::Map::new();for k in p["fields"].as_array().context("INVALID_REQUEST: fields")?{let k=k.as_str().context("INVALID_REQUEST: field")?;if k=="examYear"{let mut st=c.prepare("SELECT DISTINCT value FROM tasks,json_each(tasks.body,'$.examYears') ORDER BY value")?;let vals=st.query_map([],|r|r.get::<_,i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;result.insert(k.into(),json!(vals.iter().map(|v|v.to_string()).collect::<Vec<_>>()));continue;}if !FILTERS.contains(&k){continue;}let sql=format!("SELECT DISTINCT json_extract(body,'$.{}') AS val FROM tasks WHERE val IS NOT NULL AND val!='' ORDER BY val",k);let mut st=c.prepare(&sql)?;let vals=st.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;result.insert(k.into(),json!(vals));}Value::Object(result)},
+  "facets"=>{let mut result=serde_json::Map::new();for k in p["fields"].as_array().context("INVALID_REQUEST: fields")?{let k=k.as_str().context("INVALID_REQUEST: field")?;if k=="tags"{
+    let mut st=c.prepare("SELECT DISTINCT j.value FROM tasks,json_each(body,'$.task.tags') j ORDER BY j.value")?;
+    let names=st.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut seen=std::collections::HashSet::new();result.insert(k.into(),json!(names.into_iter().filter(|v|seen.insert(tag_key(v))).collect::<Vec<_>>()));continue;
+   }if k=="examYear"{let mut st=c.prepare("SELECT DISTINCT value FROM tasks,json_each(tasks.body,'$.examYears') ORDER BY value")?;let vals=st.query_map([],|r|r.get::<_,i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;result.insert(k.into(),json!(vals.iter().map(|v|v.to_string()).collect::<Vec<_>>()));continue;}if !FILTERS.contains(&k){continue;}let sql=format!("SELECT DISTINCT json_extract(body,'$.{}') AS val FROM tasks WHERE val IS NOT NULL AND val!='' ORDER BY val",k);let mut st=c.prepare(&sql)?;let vals=st.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;result.insert(k.into(),json!(vals));}Value::Object(result)},
   "list"=>{
    let (cond,mut args)=filter_sql(p["filters"].as_object().context("INVALID_REQUEST: filters")?)?;
    let total:i64=c.query_row(&format!("SELECT count(*) FROM tasks WHERE {cond}"),params_from_iter(args.iter()),|r|r.get(0))?;
@@ -184,6 +234,32 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    let mut st=c.prepare(&format!("SELECT id,revision,json_extract(body,'$.exam') FROM tasks WHERE {cond} ORDER BY number"))?;
    let items=st.query_map(params_from_iter(args.iter()),|r|Ok(json!({"id":r.get::<_,String>(0)?,"revision":r.get::<_,i64>(1)?,"exam":r.get::<_,String>(2)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
    json!(items)
+  },
+  "class_update"=>{
+   let targets=p["targets"].as_array().context("INVALID_REQUEST: targets")?;ensure!(targets.len()<=20000,"LIMIT: targets");
+   let now=s(p,"now")?;let mode=s(p,"mode")?;let mut seen=std::collections::HashSet::new();let mut changed=0;
+   for target in targets{
+    cancel(f)?;let id=s(target,"id")?;ensure!(seen.insert(id),"INVALID_REQUEST: duplicate target");
+    let mut r=get(c,id,false)?.context("REVISION_CONFLICT: Запись удалена")?;
+    let revision=n(&r,"revision")?;ensure!(revision==n(target,"revision")?,"REVISION_CONFLICT: Запись изменена");
+    let before=r.clone();let values=&p["values"];
+    match mode{
+     "grades"=>{let mut grades=Vec::new();for v in values.as_array().context("INVALID_GRADES")?{
+      grades.push(v.as_u64().filter(|n|(1..=11).contains(n)).context("INVALID_GRADES")?);}
+      grades.sort_unstable();grades.dedup();let grade=grades.iter().map(u64::to_string).collect::<Vec<_>>().join(",");
+      r["grade"]=json!(grade);r["task"]["grade"]=json!(grade);}
+     "olympiad"=>r["task"]["olympiad"]=json!(true),
+     "add"|"remove"=>{let requested=clean_tags(values)?;ensure!(!requested.is_empty(),"INVALID_TAGS: пустой список");
+      let mut old=r["task"]["tags"].as_array().cloned().unwrap_or_default();
+      if mode=="add"{old.extend(requested.into_iter().map(Value::String));old=clean_tags(&json!(old))?.into_iter().map(Value::String).collect();}
+      else{let keys=requested.iter().map(|v|tag_key(v)).collect::<std::collections::HashSet<_>>();old.retain(|v|!keys.contains(&tag_key(v.as_str().unwrap_or_default())));}
+      if old.is_empty(){r["task"].as_object_mut().context("INVALID_RECORD: task")?.remove("tags");}else{r["task"]["tags"]=json!(old);}}
+     _=>bail!("INVALID_REQUEST: операция классификации"),
+    }
+    if before==r{continue;}let rev=revision.checked_add(1).context("revision overflow")?;r["revision"]=json!(rev);r["updatedAt"]=json!(now);
+    c.execute("UPDATE tasks SET body=?,revision=?,updated_at=?,search_text=?,signature=? WHERE id=?",params![r.to_string(),rev,now,search_text(&r,n(&r,"bankNumber")?)?,signature(&r,&asset_identity(c,id)?),id])?;changed+=1;
+   }
+   json!({"changed":changed})
   },
   "year_update"=>{
    let targets=p["targets"].as_array().context("INVALID_REQUEST: targets")?;ensure!(targets.len()<=20000,"LIMIT: targets");
@@ -211,14 +287,14 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   "delete"=>{let id=s(p,"id")?;let old=get(c,id,true)?.context("NOT_FOUND: Запись удалена")?;ensure!(p["revision"].is_null()||n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Запись изменена");c.execute("DELETE FROM tasks WHERE id=?1",[id])?;old},
   "import"=>{
    let input=p["records"].as_array().context("INVALID_REQUEST: records")?;ensure!(input.len()<=20000,"LIMIT: import");
-   let now=s(p,"now")?;let mut seq=next(c)?;let(mut imported,mut skipped,mut year_conflicts)=(0,0,0);
-   for v in input{cancel(f)?;let(mut r,a)=pack(v.clone())?;let sig=signature(&r,a.as_ref());
-    let found:Option<String>=c.query_row("SELECT body FROM tasks WHERE signature=?1 ORDER BY number LIMIT 1",[sig],|r|r.get(0)).optional()?;if let Some(body)=found{let old:Value=serde_json::from_str(&body)?;if record_years(&old)?!=record_years(&r)?{year_conflicts+=1;}skipped+=1;continue;}
+   let now=s(p,"now")?;let mut seq=next(c)?;let(mut imported,mut skipped,mut year_conflicts,mut classification_conflicts)=(0,0,0,0);
+   for v in input{cancel(f)?;let(mut r,a)=pack(v.clone())?;let asset=json!(a.as_ref().map(|x|(&x.key,&x.suffix)));let sig=signature(&r,&asset);
+    let found:Option<String>=c.query_row("SELECT body FROM tasks WHERE signature=?1 ORDER BY number LIMIT 1",[sig],|r|r.get(0)).optional()?;let found=match found{Some(body)=>Some(serde_json::from_str(&body)?),None=>{let old=matching_content(c,&r,&asset)?;if old.is_some(){classification_conflicts+=1;}old}};if let Some(old)=found{if record_years(&old)?!=record_years(&r)?{year_conflicts+=1;}skipped+=1;continue;}
     let requested=r["bankNumber"].as_i64().unwrap_or(0);seq=if requested>seq&&requested<=99999{requested}else{seq+1};ensure!(seq<=99999,"BANK_NUMBERS_EXHAUSTED: limit");
     let id=s(&r,"id")?.to_owned();if get(c,&id,false)?.is_some(){r["id"]=json!(format!("b{}",uuid::Uuid::new_v4()));}
     alloc(&mut r,seq,1,now,now);write(c,&r,a.as_ref(),false)?;imported+=1;
    }
-   set(c,"sequence",&json!(seq))?;if year_conflicts>0{json!({"imported":imported,"skipped":skipped,"yearConflicts":year_conflicts})}else{json!({"imported":imported,"skipped":skipped})}
+   set(c,"sequence",&json!(seq))?;let mut result=json!({"imported":imported,"skipped":skipped});if year_conflicts>0{result["yearConflicts"]=json!(year_conflicts);}if classification_conflicts>0{result["classificationConflicts"]=json!(classification_conflicts);}result
   },
   "restore"=>{
    ensure!(gen(c)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");
@@ -243,12 +319,43 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   },
   _=>bail!("INVALID_REQUEST: unknown operation")
  };
- cancel(f)?;if writable&&(op!="year_update"||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}tx.commit()?;Ok(result)
+ cancel(f)?;if writable&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}tx.commit()?;Ok(result)
 }
 #[cfg(test)]mod tests{
  use super::*;
  fn record(id:&str)->Value{json!({"id":id,"bankNumber":0,"subject":"physics","grade":"8","exam":"general","year":"","part":"","slot":"","difficulty":"","type":"short","topic":"Механика","subtopic":"","origin":"original","task":{"id":id,"type":"short","figure":"none","image":"","prompt":"Скорость","answer":"2","comment":"решение","criteria":"1"}})}
 
+ #[test]
+ fn bank05_classification_filters_transactions_and_restore()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  let mut input=record("a");input["task"]["image"]=json!("data:image/png;base64,YWJj");input["task"]["tags"]=json!(["Энергия"]);
+  let mut second=record("b");second["task"]["tags"]=json!(["Сила"]);
+  call("import",json!({"records":[input,second],"now":"2026-11-28"}))?;
+  let targets=||call("year_targets",json!({"filters":{}}));
+  let update=|mode:&str,values:Value|call("class_update",json!({"targets":targets()?,"mode":mode,"values":values,"now":"2026-11-28"}));
+  let before=call("snapshot",json!({}))?;let mut stale=targets()?;stale[1]["revision"]=json!(999);
+  assert!(call("class_update",json!({"targets":stale,"mode":"add","values":["Метод"],"now":"2026-11-28"})).is_err());
+  assert_eq!(before,call("snapshot",json!({}))?);
+  assert_eq!(update("add",json!(["  Общая  тема ","общая тема","Разбор"]))?["changed"],2);
+  assert_eq!(update("grades",json!([8,7,8]))?["changed"],2);
+  assert_eq!(update("olympiad",json!([]))?["changed"],2);
+  let filters=json!({"subject":"physics","grade":"8","olympiad":"yes","tags":["ОБЩАЯ ТЕМА","энергия"]});
+  let page=|f:Value,offset:i64|call("list",json!({"filters":f,"limit":1,"offset":offset}));
+  assert_eq!(page(filters.clone(),0)?["total"],1);
+  let mut any=filters.clone();any["tagMode"]=json!("any");
+  let later=page(any.clone(),1)?;assert_eq!(later["total"],2);assert_eq!(later["items"][0]["id"],"b");
+  any["search"]=json!("00001");assert_eq!(page(any,0)?["total"],1);
+  assert_eq!(update("remove",json!(["разбор"]))?["changed"],2);
+  assert_eq!(call("import",json!({"records":[input],"now":"2026-11-28"}))?,json!({"imported":0,"skipped":1,"classificationConflicts":1}));
+  let saved=call("get",json!({"id":"a"}))?;assert_eq!(saved["task"]["image"],input["task"]["image"]);assert_eq!(saved["grade"],"7,8");
+  let snap=call("snapshot",json!({}))?;let body=json!({"format":"quantum-work-bank-backup","version":3,"schema":1,"count":2,"meta":snap["meta"],"records":snap["records"]}).to_string();
+  let other=dir.path().join("restored.sqlite3");run(&other,"open",&json!({}),&flag)?;
+  run(&other,"restore",&json!({"mode":"empty","generation":0,"canonical":body,"sha256":sha(body.as_bytes())}),&flag)?;
+  assert_eq!(run(&other,"get",&json!({"id":"a"}),&flag)?,saved);
+  Ok(())
+ }
  #[test]
  fn bank03_exam_years_atomic_and_compatible()->Result<()>{
   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let other=dir.path().join("other.sqlite3");let f=AtomicBool::new(false);

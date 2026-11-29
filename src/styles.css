@@ -141,3 +141,4 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 @import "./styles/diagnostics143.css";
 
 @import "./styles/work-builder.css";
+@import "./styles/work-classification.css";

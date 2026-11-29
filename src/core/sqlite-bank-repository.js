@@ -1,3 +1,4 @@
+import {qwComparableTask} from './work-classification.js';
 /* TASK166.4 — native IPC adapter, sharing QWORK/backup validators. */
 const qoNativeDesktop=typeof document!=='undefined'&&!!document.querySelector('meta[name="quantum-office-native"]');
 async function qoNativeInvoke(command,args={}){
@@ -35,6 +36,7 @@ class SQLiteBankRepository{
  async updateTask(id,input,revision,{confirmExamReset=false}={}){if(!Number.isInteger(revision))throw new BankStorageError('Требуется revision','REVISION_CONFLICT');return this._run('update',{record:await this._clean({...input,id}),revision,confirmExamReset,now:new Date().toISOString()});}
  async listYearTargets(filters={}){return this._run('year_targets',{filters:{...filters,examYear:bankYearFilter(filters.examYear)}});}
  async updateExamYears(targets,mode,values){if(!Array.isArray(values))throw new BankStorageError('Требуется массив годов','INVALID_EXAM_YEARS');return this._run('year_update',{targets,mode,years:bankExamYears(values),now:new Date().toISOString()});}
+ async updateClassification(targets,mode,values){return this._run('class_update',{targets,mode,values,now:new Date().toISOString()});}
  async deleteTask(id,revision){return this._run('delete',{id:String(id),revision:revision??null});}
  async importBank(file,{signal}={}){
   const data=typeof file==='string'?JSON.parse(file):file;
@@ -51,7 +53,7 @@ class SQLiteBankRepository{
  }
  async inspectRestore(input,{signal}={}){
   this._restorePlan=null;const checked=await verifyBankBackupV3(input,{signal});
-  for(const r of checked.archive.records){const clean=this.normalize(structuredClone(r));if(bankStableJSON(clean.task)!==bankStableJSON(r.task))throw new BankStorageError('Нормализация меняет исходное содержание','RESTORE_CONTENT');}
+  for(const r of checked.archive.records){const clean=this.normalize(structuredClone(r));if(bankStableJSON(clean.task)!==bankStableJSON(qwComparableTask(r.task)))throw new BankStorageError('Нормализация меняет исходное содержание','RESTORE_CONTENT');}
   const meta=checked.archive.meta;
   if(meta.legacyMigration?.state==='complete'&&(bankHash(meta.legacyBackup?.raw||'')!==meta.legacyBackup?.hash||meta.legacyMigration.hash!==meta.legacyBackup.hash))throw new BankStorageError('Исходная копия миграции повреждена','RESTORE_LEGACY');
   await bankAssetPrepareMany(checked.archive.records);

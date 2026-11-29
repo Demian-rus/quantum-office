@@ -1,3 +1,4 @@
+import {qwClassified,qwClassChange,qwTagKey,qwComparableTask} from './work-classification.js';
 import {createBankBackupV3,verifyBankBackupV3,bankStableJSON,bankExamYears,bankValidateExamYears,bankChangeExamYears} from './bank-backup.js';
 import {BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetValidate} from './bank-assets.js';
 /* TASK166.1 — one durable bank repository for browser HTML.
@@ -53,14 +54,17 @@ function bankCanonicalJSON(value){
 }
 function bankSignature(e){
  // IDs and permanent bank numbers are allocation metadata, not task content.
- // All other portable fields (including the complete validated QWORK task)
- // must match before an imported entry may be safely skipped.
+ // Retain the complete portable classification for conflict reporting.
  const content=bankPortable(e);
  delete content.id;delete content.bankNumber;delete content.examYears;
  return bankCanonicalJSON(content);
 }
 function bankStoredSignature(e){
  const content=bankPortable(e);delete content.id;delete content.bankNumber;delete content.examYears;
+ // Allocation and classification may change locally. The task ID, authored
+ // material, scoring, publishing settings and exact image identity still match.
+ for(const key of ['subject','grade','exam','year','topic','subtopic','origin','difficulty','slot','part'])delete content[key];
+ for(const key of ['subject','grade','exam','topic','subtopic','origin','tags','olympiad','part'])delete content.task[key];
  if(e.imageAsset)content.imageAsset=e.imageAsset;
  return bankCanonicalJSON(content);
 }
@@ -85,8 +89,9 @@ function bankYearMatch(e,filter){
  return filter==='none'?!years.length:years.includes(Number(filter));
 }
 function bankSearchMatch(e,filters={}){
- if(!bankYearMatch(e,filters.examYear))return false;
+ if(!bankYearMatch(e,filters.examYear)||!qwClassified(e,filters))return false;
  for(const k of BANK_FILTER_FIELDS){
+  if(k==='grade')continue;
   const v=filters[k];if(v===undefined||v===null||v===''||v==='all')continue;
   if(String(k==='type'?e.task?.type:e[k]||'')!==String(v))return false;
  }
@@ -331,7 +336,7 @@ class BankRepository{
   filters={...filters,examYear:bankYearFilter(filters.examYear)};
   const limit=Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30)));
   const offset=Math.max(0,Math.floor(Number(pagination.offset)||0));
-  const key=!['all','none'].includes(filters.examYear)?'examYears':(BANK_FILTER_FIELDS.find(k=>k!=='type'&&filters[k]&&filters[k]!=='all')||
+  const key=!['all','none'].includes(filters.examYear)?'examYears':(BANK_FILTER_FIELDS.find(k=>k!=='type'&&k!=='grade'&&filters[k]&&filters[k]!=='all')||
    (filters.type&&filters.type!=='all'?'type':null));
   const data=await bankTransaction(this._db(),['tasks',BANK_ASSET_STORE],'readonly',(tx,set,fail)=>{
    const store=tx.objectStore('tasks'),source=key?store.index(key):store.index('bankNumber');
@@ -345,7 +350,7 @@ class BankRepository{
     request.onsuccess=()=>{try{success(request.result);}catch(error){fail(error);}};
    };
    const hasSearch=!!String(filters.search||'').trim();
-   if(!key&&!hasSearch&&(!filters.examYear||filters.examYear==='all')){
+   if(!key&&!hasSearch&&!filters.tags?.length&&(!filters.grade||filters.grade==='all')&&(!filters.olympiad||filters.olympiad==='all')&&(!filters.examYear||filters.examYear==='all')){
     read(source.count(),total=>{
      if(offset>=total){done([],total);return;}
      if(!offset){read(source.getAll(null,limit),items=>done(items,total));return;}
@@ -388,13 +393,20 @@ class BankRepository{
   return {...result,items:await bankHydrateSet({assets,records})};
  }
  async listFacets(fields=['topic','subtopic','year']){
-  const keys=fields.filter(k=>(BANK_INDEX_FIELDS.includes(k)&&k!=='bankNumber')||k==='examYear');
+  const keys=fields.filter(k=>(BANK_INDEX_FIELDS.includes(k)&&k!=='bankNumber')||k==='examYear'||k==='tags');
   return bankTransaction(this._db(),'tasks','readonly',(tx,set,fail)=>{
    const result={};let remaining=keys.length;
    if(!remaining){set(result);return;}
    const done=()=>{if(!--remaining)set(result);};
    for(const key of keys){
     result[key]=[];
+    if(key==='tags'){
+     const seen=new Map(),cursor=tx.objectStore('tasks').openCursor();
+     cursor.onerror=()=>fail(cursor.error);
+     cursor.onsuccess=()=>{const c=cursor.result;if(c){for(const tag of c.value.task.tags||[])if(!seen.has(qwTagKey(tag)))seen.set(qwTagKey(tag),tag);c.continue();}
+      else{result.tags=[...seen.values()];done();}};
+     continue;
+    }
     const req=tx.objectStore('tasks').index(key==='examYear'?'examYears':key).openKeyCursor(null,'nextunique');
     req.onerror=()=>fail(req.error||Error('Не удалось прочитать категории'));
     req.onsuccess=()=>{
@@ -467,13 +479,23 @@ class BankRepository{
   if(!Array.isArray(values))throw new BankStorageError('Требуется массив годов','INVALID_EXAM_YEARS');
   const years=bankExamYears(values);
   if(!['add','remove','replace'].includes(mode)||!Array.isArray(targets)||targets.length>20000||new Set(targets.map(t=>t.id)).size!==targets.length)throw new BankStorageError('Некорректная массовая операция','INVALID_EXAM_YEARS');
+  return this._updateSelected(targets,old=>{
+   const next=bankChangeExamYears(old,mode,years);
+   return bankCanonicalJSON(next)===bankCanonicalJSON(bankValidateExamYears(old))?old:{...old,examYears:next};
+  });
+ }
+ async updateClassification(targets,mode,values){
+  return this._updateSelected(targets,old=>qwClassChange(old,mode,values));
+ }
+ async _updateSelected(targets,change){
+  if(!Array.isArray(targets)||targets.length>20000||new Set(targets.map(t=>t.id)).size!==targets.length)throw Error('Недопустимый набор заданий');
   return bankTransaction(this._db(),'tasks','readwrite',(tx,set,fail)=>{
    const store=tx.objectStore('tasks');let remaining=targets.length,changed=0;const now=new Date().toISOString();
    if(!remaining){set({changed:0});return;}
    for(const target of targets){const req=store.get(target.id);req.onerror=()=>fail(req.error);
     req.onsuccess=()=>{try{const old=req.result;if(!old||!Number.isInteger(target.revision)||old.revision!==target.revision)throw new BankStorageError('Банк изменился. Повторите выбор.','REVISION_CONFLICT');
-     const next=bankChangeExamYears(old,mode,years);
-     if(bankCanonicalJSON(next)!==bankCanonicalJSON(bankValidateExamYears(old))){store.put({...old,examYears:next,revision:old.revision+1,updatedAt:now});changed++;}
+     const next=change(old);
+     if(next!==old&&JSON.stringify(next)!==JSON.stringify(old)){store.put({...next,revision:old.revision+1,updatedAt:now});changed++;}
      if(!--remaining)set({changed});
     }catch(e){fail(e);}};
    }
@@ -512,18 +534,20 @@ class BankRepository{
    const marker=meta.get('sequence');
    marker.onsuccess=()=>{sequence=Number(marker.result?.value)||0;};
    marker.onerror=()=>fail(marker.error);
-   const cursor=store.openCursor();
+   const metadata=e=>({years:bankValidateExamYears(e),classification:JSON.stringify([e.subject,e.grade,e.exam,e.year,e.topic,e.subtopic,e.origin,e.difficulty,e.slot,e.part,e.task.grade,e.task.exam,e.task.topic,e.task.subtopic,e.task.origin,e.task.part,e.task.olympiad,e.task.tags])});
+   const cursor=store.index('bankNumber').openCursor();
    cursor.onerror=()=>fail(cursor.error);
    cursor.onsuccess=()=>{
-    const c=cursor.result;if(c){const e=c.value;signatures.set(bankStoredSignature(e),bankValidateExamYears(e));used.add(e.bankNumber);ids.add(e.id);high=Math.max(high,e.bankNumber);c.continue();return;}
+    const c=cursor.result;if(c){const e=c.value,key=bankStoredSignature(e);if(!signatures.has(key))signatures.set(key,[]);signatures.get(key).push(metadata(e));used.add(e.bankNumber);ids.add(e.id);high=Math.max(high,e.bankNumber);c.continue();return;}
     // All existing keys and the sequence are consulted in the same write
     // transaction, so two tabs cannot reserve the same number.
-    let imported=0,skipped=0,yearConflicts=0;let next=Math.max(sequence,high);
+    let imported=0,skipped=0,yearConflicts=0,classificationConflicts=0;let next=Math.max(sequence,high);
     const now=new Date().toISOString();
     for(const e of entries){
      const signature=bankStoredSignature(e);
-     if(signatures.has(signature)){skipped++;if(bankCanonicalJSON(signatures.get(signature))!==bankCanonicalJSON(bankValidateExamYears(e)))yearConflicts++;continue;}
-     signatures.set(signature,bankValidateExamYears(e));
+     const meta=metadata(e),candidates=signatures.get(signature)||[],existing=candidates.find(x=>x.classification===meta.classification)||candidates[0];
+     if(existing){skipped++;if(bankCanonicalJSON(existing.years)!==bankCanonicalJSON(meta.years))yearConflicts++;if(existing.classification!==meta.classification)classificationConflicts++;continue;}
+     signatures.set(signature,[meta]);
      let bankNumber=e.bankNumber;
      if(!bankNumber||used.has(bankNumber)||bankNumber<=next){
       do{next++;}while(used.has(next)&&next<=BANK_NUMBER_LIMIT);
@@ -538,7 +562,7 @@ class BankRepository{
      try{store.add({...e,id,bankNumber,revision:1,createdAt:now,updatedAt:now});imported++;}catch(error){fail(error);return;}
     }
     meta.put({key:'sequence',value:next});
-    set({imported,skipped,...(yearConflicts?{yearConflicts}:{})});
+    set({imported,skipped,...(yearConflicts?{yearConflicts}:{}),...(classificationConflicts?{classificationConflicts}:{})});
    };
   });
  }
@@ -588,7 +612,7 @@ class BankRepository{
   // change what is restored. Persist the original, complete record unchanged.
   for(const r of checked.archive.records){
    const clean=this._clean(r);
-   if(bankStableJSON(clean.task)!==bankStableJSON(r.task))
+   if(bankStableJSON(clean.task)!==bankStableJSON(qwComparableTask(r.task)))
     throw new BankStorageError('Нормализация меняет исходное содержание задания; восстановление запрещено','RESTORE_CONTENT');
   }
   const legacy=checked.archive.meta;
