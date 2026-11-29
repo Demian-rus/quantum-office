@@ -22,3 +22,8 @@
 .ie-selection span{position:absolute;bottom:-3px;right:-3px;width:11px;height:11px;border:2px solid #167d60;background:#fff;pointer-events:auto;cursor:nwse-resize}
 .ie-fields{display:grid;gap:8px}.ie-fields input{width:100%;min-width:0;box-sizing:border-box}.ie-fields input[type=checkbox]{width:18px;min-height:18px}
 .ms-illustration:not([data-mode=crop]) .ie-properties>label,.ms-illustration:not([data-mode=crop]) [data-ie=reset],.ms-illustration:not([data-mode=crop]) .ie-properties>strong{display:none}
+
+.ie-layer{display:grid;grid-template-columns:minmax(0,1fr) 26px 26px;gap:2px;margin:3px 0}
+.ms-illustration .ie-layer button{min-height:27px;padding:2px 4px}.ie-layer button:first-child{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left}
+.ie-layers summary{cursor:pointer;font-weight:600}.ie-layers small{color:#596e64}.ie-layer-actions{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.ms-illustration button:disabled{opacity:.5;cursor:default}
