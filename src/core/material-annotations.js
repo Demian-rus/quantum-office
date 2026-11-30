@@ -2,6 +2,7 @@ const illustrationTools={
  select:'Выделение',hand:'Перемещение вида',brush:'Карандаш',line:'Линия',arrow:'Стрелка',both:'Двусторонняя стрелка',
  rect:'Прямоугольник',ellipse:'Эллипс',text:'Подпись',marker:'Маркер',number:'Номер',blur:'Размытие',pixel:'Пикселизация',cover:'Закрашивание'
 };
+const illustrationToolIcons={select:'mouse-pointer',hand:'hand',brush:'brush',line:'line',arrow:'arrow-up-to-line',both:'move',rect:'square',ellipse:'ellipse',text:'type',marker:'highlighter',number:'numbered',blur:'palette',pixel:'table',cover:'square'};
 const illustrationPhotoTool={arrow:'line',both:'line',marker:'brush',number:'ellipse',blur:'rect',pixel:'rect',cover:'rect'};
 function illustrationCheckLayers(layers){
  if(!Array.isArray(layers)||layers.length>256)throw Error('Допускается до 256 слоёв');
@@ -61,11 +62,11 @@ function illustrationLayerPaint(ctx,o){
  }
  ctx.restore();
 }
-function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode,isEditing,saveHistory,undo,redo}){
+function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode,isEditing,saveHistory}){
  const toolbar=dialog.querySelector('.ie-tools'),props=dialog.querySelector('.ie-properties');
  const fields=document.createElement('div');fields.className='ie-fields';props.append(fields);
  const selection=document.createElement('div');selection.className='ie-selection';selection.hidden=true;
- selection.innerHTML='<span data-resize title="Изменить размер"></span>';surface.append(selection);
+ selection.innerHTML='<span data-resize title="Изменить размер"></span><span data-endpoint="0" title="Начало линии"></span><span data-endpoint="1" title="Конец линии"></span>';surface.append(selection);
  const layers=document.createElement('details');layers.className='ie-layers';layers.open=true;
  layers.innerHTML='<summary>Слои</summary><div></div>';props.prepend(layers);
  let tool='select',selected=null,gesture=null;
@@ -76,12 +77,17 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
   refresh();
  }
  for(const [k,label] of Object.entries(illustrationTools)){
-  const b=document.createElement('button');b.textContent=label;b.title=label;b.dataset.tool=k;b.onclick=()=>setTool(k);toolbar.append(b);
+  const b=document.createElement('button');b.innerHTML=qoWorkIcon(illustrationToolIcons[k]);const caption=document.createElement('span');caption.textContent=label;b.append(caption);b.title=label;b.setAttribute('aria-label',label);b.dataset.tool=k;b.onclick=()=>setTool(k);toolbar.append(b);
  }
  function frame(){
   const o=current();selection.hidden=!isEditing()||!o||o.hidden;
   if(selection.hidden)return;
   const b=illustrationLayerBounds(o),r=illustrationPixels(image,model.crop);
+  const line=o.tool==='line';selection.querySelector('[data-resize]').hidden=line||!!o.locked;
+  for(const handle of selection.querySelectorAll('[data-endpoint]')){
+   handle.hidden=!line||!!o.locked;if(!line)continue;
+   const p=o.points[Number(handle.dataset.endpoint)];handle.style.left=(p[0]-b.x)/b.w*100+'%';handle.style.top=(p[1]-b.y)/b.h*100+'%';
+  }
   Object.assign(selection.style,{left:(b.x-r.left)/r.width*100+'%',top:(b.y-r.top)/r.height*100+'%',width:b.w/r.width*100+'%',height:b.h/r.height*100+'%',transform:'rotate('+(o.rotation||0)+'deg)'});
  }
  function change(fn){
@@ -95,8 +101,8 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
    const choose=document.createElement('button');choose.textContent=(i+1)+'. '+(o.tool==='text'?o.text||'Подпись':illustrationTools[o.effect||o.tool]);
    choose.title=choose.textContent;choose.dataset.layerId=o.id;choose.setAttribute('aria-pressed',String(selected===o.id));
    choose.onclick=()=>{selected=o.id;setTool('select');};row.append(choose);
-   for(const [key,icon,label] of [['hidden',o.hidden?'○':'●',o.hidden?'Показать':'Скрыть'],['locked',o.locked?'◆':'◇',o.locked?'Разблокировать':'Заблокировать']]){
-    const b=document.createElement('button');b.dataset.layerToggle=key;b.title=label;b.setAttribute('aria-label',label+' слой '+(i+1));b.textContent=icon;
+   for(const [key,label] of [['hidden',o.hidden?'Показать':'Скрыть'],['locked',o.locked?'Разблокировать':'Заблокировать']]){
+    const b=document.createElement('button');b.dataset.layerToggle=key;b.title=label;b.setAttribute('aria-label',label+' слой '+(i+1));b.innerHTML=qoWorkIcon(key==='hidden'?(o.hidden?'eye-off':'eye'):(o.locked?'lock':'unlock'));
     b.onclick=()=>change(()=>{o[key]=!o[key];});row.append(b);
    }
    list.prepend(row);
@@ -166,8 +172,8 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
   const p=pos(e);let o;
   if(tool==='hand'){gesture={op:'pan',left:stage.scrollLeft,top:stage.scrollTop,x:e.clientX,y:e.clientY};}
   else if(tool==='select'){
-   o=e.target.hasAttribute('data-resize')?current():hit(p);selected=o?.id??null;
-   if(o&&!o.locked)gesture={op:e.target.hasAttribute('data-resize')?'resize':'move',start:p,original:structuredClone(o)};
+   o=e.target.matches('[data-resize],[data-endpoint]')?current():hit(p);selected=o?.id??null;
+   if(o&&!o.locked)gesture={op:e.target.hasAttribute('data-endpoint')?'endpoint':e.target.hasAttribute('data-resize')?'resize':'move',endpoint:Number(e.target.dataset.endpoint),start:p,original:structuredClone(o)};
   }else if(model.layers.length<256){o=create(p);selected=o.id;model.layers.push(o);gesture={op:'draw',start:p};}
   e.preventDefault();surface.setPointerCapture(e.pointerId);paint();refresh();
  }
@@ -181,7 +187,10 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
    else if(o.tool!=='text')o.points[1]=p;
   }else{
    Object.assign(o,structuredClone(gesture.original));
-   if(gesture.op==='move')qoPhotoMove(o,dx,dy);
+   if(gesture.op==='endpoint'){
+    const b=illustrationLayerBounds(o);o.points=o.points.map(v=>rotatePoint(v,[b.x+b.w/2,b.y+b.h/2],o.rotation||0));
+    o.rotation=0;o.points[gesture.endpoint]=p;
+   }else if(gesture.op==='move')qoPhotoMove(o,dx,dy);
    else{
     const b=illustrationLayerBounds(o),local=rotatePoint([dx,dy],[0,0],-(o.rotation||0));
     if(o.tool==='text')o.size=Math.max(1,Math.min(500,Math.round(o.size*Math.max(.1,(b.h+local[1])/b.h))));

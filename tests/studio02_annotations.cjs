@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
 async function main(){
- const browser=await chromium.launch(),out=path.resolve('evidence/studio-02');fs.mkdirSync(out,{recursive:true});
+ const browser=await chromium.launch(),out=path.resolve(process.env.QO_STUDIO02_OUT||'evidence/studio-02/run');fs.mkdirSync(out,{recursive:true});
  try{
   const page=await browser.newPage({viewport:{width:1600,height:900},offline:true});page.setDefaultTimeout(6000);
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -83,13 +83,15 @@ async function main(){
   await page.mouse.click(bounds.x+bounds.width*.13,bounds.y+bounds.height*.85);
   await page.keyboard.press('Delete');await page.keyboard.press('Control+z');await ie('cancel').click();
   assert.deepEqual(await page.evaluate(()=>structuredClone(materialSession.doc)),saved);
-  await page.screenshot({path:path.join(out,'material.png')});
+  await page.locator('[data-ms=read]').click();await page.locator('.ms-reading-page img').waitFor();await page.locator('#toast.active').waitFor({state:'hidden'});await page.screenshot({path:path.join(out,'material.png')});await page.evaluate(()=>materialDraw());
   fs.writeFileSync(path.join(out,'publication.qmaterial'),JSON.stringify(saved,null,2));
   const lecture=await page.evaluate(saved=>{
    const d=materialNew('lecture');d.title='Время серии и период колебания';const sec=d.blocks[0];sec.title='Метод измерения';
    sec.items[0].source='Сравним исходную постановку опыта и вычисление периода. Первая иллюстрация выделяет измеряемые величины, вторая показывает строку результата.';
    const item=saved.blocks[0].items.find(i=>i.kind==='image');const first=materialCopyItem(item),second=materialCopyItem(item);
-   second.caption='Время одного полного колебания';sec.items.push(first,second);return d;
+   second.caption='Время одного полного колебания';sec.items.push(first,second);
+   sec.items.push({id:materialId(),kind:'graph',model:{xmin:0,xmax:10,ymin:0,ymax:16,step:2,xlabel:'Число колебаний N',ylabel:'Время t, с',coordinateMode:'custom',grid:true,connected:true,smooth:false,points:[{x:0,y:0,label:''},{x:5,y:7.1,label:''},{x:10,y:14.2,label:''}],elements:[]}});
+   return d;
   },saved);
   await open(lecture);const second=page.locator('.ms-image-object figure').nth(1);await second.dblclick();
   await ie('size').filter({hasText:'px'}).waitFor();await ie('ratio').selectOption('1');await ie('apply').click();

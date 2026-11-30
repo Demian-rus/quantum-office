@@ -1,7 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
 async function main(){
- const browser=await chromium.launch(),out=path.resolve('evidence/studio-02');
+ const browser=await chromium.launch(),out=path.resolve(process.env.QO_STUDIO02_OUT||'evidence/studio-02/run');
+ fs.mkdirSync(out,{recursive:true});
  try{
   async function studio(){
    const page=await browser.newPage({offline:true});page.setDefaultTimeout(7000);page.on('dialog',d=>d.accept());
@@ -9,7 +10,8 @@ async function main(){
    await page.locator('[data-ms=new]').waitFor();return page;
   }
   const p=await studio();
-  const docs=['evidence/studio-02/publication.qmaterial','evidence/studio-02/lecture.qmaterial','evidence/studio-01/script.qmaterial','evidence/studio-01/mini.qmaterial'].map(name=>JSON.parse(fs.readFileSync(name)));
+  const demo=name=>fs.existsSync(path.join(out,name))?path.join(out,name):path.join('evidence/studio-02',name);
+  const docs=[demo('publication.qmaterial'),demo('lecture.qmaterial'),'evidence/studio-01/script.qmaterial','evidence/studio-01/mini.qmaterial'].map(name=>JSON.parse(fs.readFileSync(name)));
   async function open(page,d){
    await page.locator('#material-file').setInputFiles({name:'demo.qmaterial',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(d))});
    await page.waitForFunction(id=>!materialSession.busy&&materialSession.doc?.id===id,d.id);

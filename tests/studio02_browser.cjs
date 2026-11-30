@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 async function main(){
- const temp=fs.mkdtempSync(path.join(os.tmpdir(),'studio02-')),out=path.resolve('evidence/studio-02');
+ const out=path.resolve(process.env.QO_STUDIO02_OUT||'evidence/studio-02/run');
  fs.mkdirSync(out,{recursive:true});
  const browser=await chromium.launch();
  try{
@@ -25,6 +25,9 @@ async function main(){
   await ie('ratio').selectOption('1');
   const grip=await editor.locator('[data-handle=se]').boundingBox();
   await page.mouse.move(grip.x+5,grip.y+5);await page.mouse.down();await page.mouse.move(grip.x-45,grip.y-45,{steps:6});await page.mouse.up();
+  const f=await editor.locator('.ie-crop').boundingBox(),board=await editor.locator('canvas').boundingBox();
+  await page.mouse.move(f.x+f.width/2,f.y+f.height/2);await page.mouse.down();
+  await page.mouse.move(board.x+board.width*.18,board.y+board.height*.62,{steps:6});await page.mouse.up();
   await page.screenshot({path:path.join(out,'crop.png')});
   await ie('preview').click();
   const dims=await editor.locator('canvas').evaluate(c=>[c.width,c.height]);
@@ -43,6 +46,6 @@ async function main(){
   assert.deepEqual(await editor.locator('canvas').evaluate(c=>[c.width,c.height]),dims);
   await ie('cancel').click();assert.deepEqual(await doc(),saved);
   assert.deepEqual(errors,[]);console.log('PASS legacy QMATERIAL, three entry points, dragged square crop, cancel, independent originals, corruption rejection and restart');
- }finally{await browser.close();fs.rmSync(temp,{recursive:true,force:true});}
+ }finally{await browser.close();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

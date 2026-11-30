@@ -227,7 +227,7 @@ function materialDraw(){
   if(selected.size>MATERIAL_LIMIT)throw Error('Файл больше 64 МБ');
   const imported=await materialCheckImages(materialValidate(JSON.parse(await selected.text())));
   const existing=await materialStore('get',{id:imported.id});
-  if(existing && JSON.stringify(existing.doc)===JSON.stringify(imported)){materialSelect(imported,existing.revision);return;}
+  if(existing && bankStableJSON(existing.doc)===bankStableJSON(imported)){materialSelect(imported,existing.revision);return;}
   await materialAdd(existing?materialCopy(imported):imported,!existing);
  });};
  materialCatalog();materialNotify();

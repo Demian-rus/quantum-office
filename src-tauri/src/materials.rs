@@ -151,6 +151,19 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn browser_catalog_reopens_in_sqlite_with_the_same_layers_and_models() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("materials.sqlite3");
+        let archive: Value = serde_json::from_str(include_str!("../../evidence/studio-02/catalog.qmcatalog"))?;
+        let docs = archive["documents"].as_array().unwrap();
+        assert_eq!(docs.len(), 4);
+        let payload = json!({"documents":docs});
+        assert_eq!(command(&path, "restore", &payload)?["added"], 4);
+        assert_eq!(command(&path, "snapshot", &json!({}))?, archive["documents"]);
+        assert_eq!(command(&path, "restore", &payload)?["same"], 4);
+        Ok(())
+    }
+    #[test]
     fn independent_materials_restart_conflict_and_rollback() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let path = dir.path().join("materials.sqlite3");
