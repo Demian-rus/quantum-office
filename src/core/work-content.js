@@ -197,7 +197,47 @@ function qwPlainMathHTML(value){
  };
  return text.split(/(\b(?:https?:\/\/|www\.)[^\s]+|\x60[^\x60]*\x60)/gi).map((s,i)=>i%2?qwEsc(s):render(s)).join('');
 }
-function qwContentHTML(text){return qwTokens(text).map(t=>t.t==='math'?'<math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="'+qwEsc(t.v)+'">'+qwMathML(t.ast)+'</math>':t.t==='blank'?'<span class="qw-inline-blank" style="width:'+t.size+'ch" aria-label="Место для ответа"></span>':t.t==='error'?'<span class="qw-formula-error" title="'+qwEsc(t.error)+'">'+qwEsc(t.v)+'</span>':qwPlainMathHTML(t.v).replace(/\n/g,'<br>')).join('');}
+// Recognize a whole legacy answer or list item only. All unrecognized input stays literal.
+function qwLegacyFormula(value){
+ const source=String(value).trim();
+ if(source.length>100||!/^[A-Za-z0-9π√²³⁴^()+/-]+$/.test(source))return null;
+ const power=s=>s.replace(/[²³⁴]|\^([2-9])/g,(m,n)=>'^{'+(n||{'²':2,'³':3,'⁴':4}[m])+'}').replace(/π/g,'\\pi ');
+ const symbol='(?:[a-zA-Z](?:[²³⁴]|\\^[2-9])?|[0-9]{1,3})';
+ const sum=new RegExp('^'+symbol+'(?:[+-]'+symbol+'){0,3}$');
+ function expression(s,depth){
+  if(depth>4||!s)return null;
+  let level=0,slash=-1,hasSum=false;
+  for(let i=0;i<s.length;i++){
+   if(s[i]==='(')level++;
+   else if(s[i]===')'){level--;if(level<0)return null;}
+   else if(!level&&(s[i]==='+'||s[i]==='-'))hasSum=true;
+   else if(s[i]==='/'&&!level){if(slash>=0)return null;slash=i;}
+  }
+  if(level||(slash>=0&&hasSum))return null;
+  if(slash>=0){
+   const a=expression(s.slice(0,slash),depth+1),b=expression(s.slice(slash+1),depth+1);
+   return a&&b?'\\frac{'+a+'}{'+b+'}':null;
+  }
+  const radical=s.match(/^(\d{0,2}π?)√\((.+)\)$/);
+  if(radical){const inner=expression(radical[2],depth+1);return inner?power(radical[1])+'\\sqrt{'+inner+'}':null;}
+  if(s.startsWith('(')&&s.endsWith(')'))return expression(s.slice(1,-1),depth+1);
+  if(sum.test(s)||/^[a-z][A-Z](?:[²³⁴]|\^[2-9])$/.test(s))return power(s);
+  return null;
+ }
+ // Bare ratios, unit labels, numeric dates and ordinary identifiers are ambiguous.
+ if(!/^(?:\d{0,2}π?√\(|\(.+\)\/\(.+\)$|[a-z][A-Z](?:[²³⁴]|\^[2-9])\/[2-9]$|[xyz](?:[²³⁴]|\^[2-9])$)/.test(source))return null;
+ if(source.startsWith('(')&&(!/[A-Za-z]/.test(source)||!/[+\-]|\/[^()]+\)/.test(source)))return null;
+ return expression(source,0);
+}
+function qwLegacyMathHTML(source){
+ const formula=qwLegacyFormula(source);
+ return formula?'<math class="qw-plain-math" xmlns="http://www.w3.org/1998/Math/MathML" aria-label="'+qwEsc(source)+'" data-qw-math-source="'+qwEsc(formula)+'">'+qwMathML(qwMath(formula))+'</math>':null;
+}
+function qwContentHTML(text){
+ if(typeof text==='string'&&text.includes('\n')&&!text.includes('\\(')){
+  return text.split(/\r?\n/).map(line=>qwContentHTML(line)).join('<br>');
+ }
+ return qwLegacyMathHTML(text)||qwTokens(text).map(t=>t.t==='math'?'<math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="'+qwEsc(t.v)+'">'+qwMathML(t.ast)+'</math>':t.t==='blank'?'<span class="qw-inline-blank" style="width:'+t.size+'ch" aria-label="Место для ответа"></span>':t.t==='error'?'<span class="qw-formula-error" title="'+qwEsc(t.error)+'">'+qwEsc(t.v)+'</span>':qwPlainMathHTML(t.v).replace(/\n/g,'<br>')).join('');}
 /* Safe, bounded Markdown-style rendering shared by the bank and print.
    Explicit syntax is rendered as known elements. User HTML is escaped. */
 function qwRichInlineText(input,depth=0){
@@ -228,6 +268,7 @@ function qwRichMath(value,display=false){
  }
 }
 function qwRichInline(source){
+ const legacy=qwLegacyMathHTML(source);if(legacy)return legacy;
  // Keep formulas and blanks atomic inside styles such as **F = \(ma\)**.
  // Literal NUL would be replaced by the HTML parser anyway.
  const atoms=[];
@@ -765,4 +806,4 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
   return '<g data-qw-label-owner="d:'+i+'" '+(interactive?'data-qw-object="'+i+'"':'')+transform+'>'+shape+captions+'</g>';
  }).join('')));
 }
-export {qwEffectiveObjectPaint,qwGraphTemplateStroke,qwMath,qwMathML,qwMathBox,qwTokens,qwContentHTML,qwHasRichSyntax,qwPrintFieldHTML,qwRichMarkdownHTML,qwAxisLayout,qwGraphSVG,qwDiagramSVG,qwPlotXY,qwEsc};
+export {qwLegacyFormula,qwEffectiveObjectPaint,qwGraphTemplateStroke,qwMath,qwMathML,qwMathBox,qwTokens,qwContentHTML,qwHasRichSyntax,qwPrintFieldHTML,qwRichMarkdownHTML,qwAxisLayout,qwGraphSVG,qwDiagramSVG,qwPlotXY,qwEsc};

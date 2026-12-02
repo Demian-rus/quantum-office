@@ -1,7 +1,18 @@
 /* Portable PDF: paginated A4 canvases rendered at 180 dpi, embedded by pdf-lib.
    Student output never traverses answer/criteria/comment strings. */
 import {qwFigurePosition,QW_SUBJECTS} from './work-model.js';
-import {qwMathBox} from './work-content.js';
+import {qwMathBox,qwTokens,qwLegacyFormula} from './work-content.js';
+function qwPrintTokens(source){
+ const text=String(source);
+ const tokens=qwTokens(text);
+ if(text.includes('\x60\x60\x60')||tokens.some(t=>t.t==='math'&&t.v.includes('\n')))return tokens;
+ const marked=text.split('\n').map(line=>{
+  const prefix=line.match(/^[ \t]*(?:\d{1,3}[.)][ \t]+)?/)[0],body=line.slice(prefix.length);
+  const formula=qwLegacyFormula(body);
+  return formula?prefix+'\\('+formula+'\\)':line;
+ }).join('\n');
+ return qwTokens(marked);
+}
 async function qwImage(source){const img=new Image();img.src=source;await img.decode();return img;}
 async function qwFigureImage(q){
  if(q.figure==='image'&&q.image)return qwImage(q.image);
@@ -20,7 +31,7 @@ async function qwRenderPages(project,teacher=false,options={answers:true,criteri
  function textWidth(s,size=11,bold=false){ctx.font=(bold?'bold ':'')+size+'px Arial';return ctx.measureText(s).width;}
  function text(s,x,baseline,size=11,bold=false){ctx.fillStyle='#111';ctx.font=(bold?'bold ':'')+size+'px Arial';ctx.fillText(s,x,baseline);}
  function flow(source,figure=null,size=11,bold=false){
-  const parts=[];for(const token of qwTokens(source)){if(token.t==='error')throw Error('Формула: '+token.error);if(token.t==='text')for(const t of token.v.split(/(\n|[ \t]+)/).filter(Boolean))parts.push({t:'text',v:t});else parts.push(token);}
+  const parts=[];for(const token of qwPrintTokens(source)){if(token.t==='error')throw Error('Формула: '+token.error);if(token.t==='text')for(const t of token.v.split(/(\n|[ \t]+)/).filter(Boolean))parts.push({t:'text',v:t});else parts.push(token);}
   let row=[],rowWidth=0;
   const bounds=()=>{const around=figure&&figure.page===pages.length&&y<figure.end&&y>=figure.start;return {x:around&&figure.position==='left'?M+figure.w+12:M,width:W-2*M-(around?figure.w+12:0)};};
   function flush(){if(!row.length){y+=size*1.5;return;}const metrics=row.map(t=>t.t==='math'?qwMathBox(ctx,t.ast,size):{w:t.t==='blank'?t.size*6:textWidth(t.v,size,bold),a:size*.8,d:size*.24}),a=Math.max(...metrics.map(m=>m.a)),desc=Math.max(...metrics.map(m=>m.d));ensure(a+desc+6);const b=bounds();let x=b.x;row.forEach((t,i)=>{const m=metrics[i];if(t.t==='math'){ctx.fillStyle='#111';qwMathBox(ctx,t.ast,size).draw(x,y+a);}else if(t.t==='blank'){ctx.beginPath();ctx.lineWidth=.65;ctx.moveTo(x,y+a+2);ctx.lineTo(x+m.w,y+a+2);ctx.stroke();}else text(t.v,x,y+a,size,bold);x+=m.w;});y+=Math.max(size*1.5,a+desc+5);row=[];rowWidth=0;}
@@ -40,10 +51,10 @@ async function qwRenderPages(project,teacher=false,options={answers:true,criteri
  newPage();if(d.topic){flow(d.topic,null,11,true);y+=6;}/* Online-first work: no mandatory personal-data fields in published PDF. */if(d.instructions){flow(d.instructions,null,10);y+=12;}
  let part='';for(let i=0;i<d.tasks.length;i++){
   activeTask=0;const q=d.tasks[i];if(!q.prompt.trim())throw Error('Заполните условие задания '+(i+1));const image=q.figure!=='none'?await qwFigureImage(q):null;let position=qwFigurePosition(q,d.printSettings),requested=q.figureWidth*(q.figureWidthMode==='manual'?0.75:1),imageW=Math.min(requested,position==='below'?W-2*M:184);if(q.figureWidthMode==='manual'&&requested>184){position='below';imageW=Math.min(requested,W-2*M);}
-  if(image&&position!=='below'&&qwTokens(q.prompt).some(t=>t.t==='math'&&qwMathBox(ctx,t.ast,11).w>W-2*M-imageW-12)){position='below';imageW=Math.min(requested,W-2*M);}
+  if(image&&position!=='below'&&qwPrintTokens(q.prompt).some(t=>t.t==='math'&&qwMathBox(ctx,t.ast,11).w>W-2*M-imageW-12)){position='below';imageW=Math.min(requested,W-2*M);}
   let imageH=image?imageW*image.height/image.width:0;const maxH=position==='below'?300:108;if(imageH>maxH){imageW*=maxH/imageH;imageH=maxH;}if(q.pageBreak&&i>0)newPage();ensure(20+Math.max(22,imageH)+(q.answerVisible?20:0));if(q.part&&q.part!==part){flow(q.part,null,12,true);y+=7;part=q.part;}
   const heading='Задание '+(i+1),headingWidth=textWidth(heading,10,true)+12;
-  const inlineTokens=qwTokens(q.prompt),inline=!image&&!q.solutionVisible&&!q.prompt.includes('\n')&&inlineTokens.reduce((sum,t)=>sum+(t.t==='math'?qwMathBox(ctx,t.ast,11).w:t.t==='blank'?t.size*6:textWidth(t.v||'',11)),0)<W-2*M-headingWidth;
+  const inlineTokens=qwPrintTokens(q.prompt),inline=!image&&!q.solutionVisible&&!q.prompt.includes('\n')&&inlineTokens.reduce((sum,t)=>sum+(t.t==='math'?qwMathBox(ctx,t.ast,11).w:t.t==='blank'?t.size*6:textWidth(t.v||'',11)),0)<W-2*M-headingWidth;
   const inlineAscent=Math.max(8.8,...inlineTokens.filter(t=>t.t==='math').map(t=>qwMathBox(ctx,t.ast,11).a));
   text(heading,M,y+(inline?inlineAscent:10),10,true);if(!inline)y+=18;activeTask=i+1;
   let fig=null;if(q.figure!=='none'){if(image){const w=imageW,h=imageH;if(position!=='below'){const x=position==='left'?M:W-M-w;ctx.drawImage(image,x,y,w,h);fig={position,w,start:y,end:y+h,page:pages.length};}else fig={position:'below',image,w,h};}}

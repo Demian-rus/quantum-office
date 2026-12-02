@@ -866,7 +866,8 @@ function qwBankMarkup(source,start,end,kind,argument=''){
   strike:['~~','~~','текст'],
   sup:['^{','}','2'],sub:['~{','}','0'],math:['\\(','\\)','F=ma'],
   fraction:['\\(\\frac{','}{b}\\)','a'],root:['\\(\\sqrt{','}\\)','x'],
-  power:['\\(','^{2}\\)','x']
+  rootfrac:['\\(\\sqrt{\\frac{','}{b}}\\)','a'],index:['\\(','_{i}\\)','x'],
+  vector:['\\(\\vec{','}\\)','v'],greek:['\\(','\\)','\\alpha'],power:['\\(','^{2}\\)','x']
  };
  if(Object.hasOwn(inline,kind)){
   const [left,right,fallback]=inline[kind];
@@ -987,7 +988,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const examContext=()=>work?qwExamPublication(qwDoc):['ege','oge'].includes(draft.exam);
  const taskIndex=()=>work?Math.max(0,qwDoc.tasks.findIndex(q=>q.id===work.id)):/^[1-9]\d*$/.test(String(draft.slot||''))?Number(draft.slot)-1:0;
  const permanentNumber=()=>work?(task.source?.kind==='bank'?qwBankNumber(task.source.number):0):qwBankNumber(draft.bankNumber);
- const choices='<label data-bank-choices-wrap>Варианты ответа, по одному в строке<textarea data-bank-choices rows="4" maxlength="3600">'+qwEsc((task.choices||[]).join('\n'))+'</textarea></label>';
+ const choices='<div data-bank-choices-wrap><label>Варианты ответа, по одному в строке<textarea data-bank-choices rows="4" maxlength="3600">'+qwEsc((task.choices||[]).join('\n'))+'</textarea></label><ol class="qw-choice-list qw-rich" data-bank-choice-preview></ol></div>';
  const fields=QW_BANK_SECTIONS.map(([key,title])=>qwBankRichField(key,title,task[key],key==='prompt'?choices:'',!!work)).join('');
  const tabs='<div class="qw-bank-edit-tabs" role="tablist" aria-label="Содержание задания">'+
   QW_BANK_SECTIONS.map(([key,title])=>'<button type="button" role="tab" id="qw-bank-tab-'+key+'" data-bank-tab="'+key+'" aria-controls="qw-bank-field-'+key+'">'+title+'</button>').join('')+'</div>';
@@ -1003,7 +1004,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   '<div class="qw-bank-tool-group">'+formatButtons.slice(0,5).map(item=>qwBankFormatButton(...item)).join('')+'</div>'+
   qwBankFormatSelect('align','Выравнивание',[['left','Слева'],['center','По центру'],['right','Справа'],['justify','По ширине']])+
   '<div class="qw-bank-tool-group">'+formatButtons.slice(5,7).map(item=>qwBankFormatButton(...item)).join('')+'</div>'+
-  qwBankFormatSelect('formula','Формула',[['math','Выражение'],['fraction','Дробь'],['power','Степень'],['root','Корень'],['cases','Система уравнений']])+
+  qwBankFormatSelect('formula','Формула',[['math','Выражение'],['fraction','Дробь'],['power','Степень'],['root','Корень'],['rootfrac','Корень с дробью'],['index','Индекс'],['vector','Вектор'],['greek','Греческая буква'],['cases','Система уравнений']])+
   qwBankFormatSelect('symbol','Символы',['α','β','γ','Δ','θ','λ','μ','π','ρ','σ','φ','ω','Ω','±','×','·','÷','≤','≥','≠','≈','∞','→','∠','°','√','∑','∫'].map(symbol=>[symbol,symbol]))+
   qwBankFormatButton(...formatButtons[7])+qwBankFormatButton('quote','❝','Цитата')+
   qwBankFormatButton('strike','<s>З</s>','Зачёркивание')+
@@ -1136,6 +1137,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   qwUsePublishing(edited,settings,position);saveWorking();
   const control=d.querySelector('[data-qw-field=position]');
   if(control)control.value=qwFigurePosition(task);
+  if(task.type==='choice')renderChoices();
   const graphic=d.querySelector('[data-bank-live-figure]');
   if(!graphic.hidden){
    updateFigurePlacement(live('prompt'));graphic.innerHTML=qwStudyFigureHTML(task);qwRefreshLiveGraphText(graphic);
@@ -1394,12 +1396,21 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const choicesControl=d.querySelector('[data-bank-choices]'),choicesWrap=d.querySelector('[data-bank-choices-wrap]');
   const isChoice=task.type==='choice';
   choicesWrap.hidden=!isChoice||transaction?.view.mode==='preview';
-  if(isChoice)task.choices=choicesControl.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(isChoice){
+   task.choices=choicesControl.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   renderChoices();
+  }
   if(work){updateEditorExamHeading();saveWorking();return;}
   task.grade=draft.grade;task.exam=draft.exam;task.topic=draft.topic;
   task.subtopic=draft.subtopic;task.origin=draft.origin;
   if(draft.part)task.part='Часть '+draft.part;
   updateEditorExamHeading();renderExamYears();
+ }
+ function renderChoices(){
+  const list=d.querySelector('[data-bank-choice-preview]');if(!list)return;
+  const source=JSON.stringify(task.choices||[]);if(list.qwSource===source)return;
+  list.qwSource=source;list.innerHTML=(task.choices||[]).map(c=>'<li>'+qwPrintFieldHTML(c)+'</li>').join('');
+  list.hidden=!list.querySelector('math');
  }
  function preview(){
   if(transaction.view.mode!=='preview')return;
@@ -1494,6 +1505,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    pane.querySelector('[data-bank-render]').hidden=!show;
   }
   d.querySelector('[data-bank-choices-wrap]').hidden=show||task.type!=='choice';
+  if(task.type==='choice')renderChoices();
   const graphic=d.querySelector('[data-bank-live-figure]');
   graphic.hidden=mode!=='visual'||tab!=='prompt'||task.figure==='none';
   if(!graphic.hidden){
@@ -1525,7 +1537,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const commands={bold:'bold',italic:'italic',underline:'underline',strike:'strikeThrough',clear:'removeFormat',sup:'superscript',sub:'subscript',
    list:'insertUnorderedList',numbered:'insertOrderedList'};
   const align={left:'justifyLeft',center:'justifyCenter',right:'justifyRight',justify:'justifyFull'};
-  const templates={math:'F=ma',fraction:'\\frac{a}{b}',power:'x^{2}',root:'\\sqrt{x}',cases:'\\begin{cases}\nx+y=5 \\\\\nx-y=1\n\\end{cases}'};
+  const templates={math:'F=ma',fraction:'\\frac{a}{b}',power:'x^{2}',root:'\\sqrt{x}',rootfrac:'\\sqrt{\\frac{a}{b}}',index:'x_{i}',vector:'\\vec{v}',greek:'\\alpha',cases:'\\begin{cases}\nx+y=5 \\\\\nx-y=1\n\\end{cases}'};
   if(Object.hasOwn(templates,kind)){
    const selected=window.getSelection().toString().trim();
    openEquation(surface,kind==='math'&&selected?selected:templates[kind],kind==='cases');return;
@@ -1641,7 +1653,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    const atom=event.target.closest('[data-qw-live-atom]:not([data-qw-live-atom=blank])');
    if(!atom)return;
    event.preventDefault();
-   openEquation(surface,atom.dataset.qwLiveValue,atom.dataset.qwLiveAtom==='display',atom);
+   openEquation(surface,atom.querySelector("math")?.dataset.qwMathSource||atom.dataset.qwLiveValue,atom.dataset.qwLiveAtom==='display',atom);
   }
   surface.addEventListener('click',editAtom);
   surface.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target!==surface)editAtom(event);});

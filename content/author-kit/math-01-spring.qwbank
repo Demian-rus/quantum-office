@@ -1,0 +1,42 @@
+{
+  "format": "quantum-work-bank",
+  "version": 1,
+  "items": [
+    {
+      "id": "author-math-spring-match",
+      "bankNumber": 0,
+      "subject": "physics",
+      "grade": "10",
+      "exam": "general",
+      "topic": "Колебания",
+      "subtopic": "Пружинный маятник",
+      "origin": "original",
+      "difficulty": "basic",
+      "task": {
+        "id": "author-task-spring-match",
+        "title": "Период и энергия пружинного маятника",
+        "type": "choice",
+        "grade": "10",
+        "exam": "general",
+        "topic": "Колебания",
+        "subtopic": "Пружинный маятник",
+        "origin": "original",
+        "points": 2,
+        "part": "Часть 1",
+        "answerVisible": true,
+        "solutionVisible": false,
+        "figure": "none",
+        "prompt": "Груз массы m колеблется на идеальной пружине жёсткости k с амплитудой A. Установите соответствие между величиной и выражением. Запишите номера выражений в порядке А, Б.\n\nА. Период колебаний.\nБ. Максимальная потенциальная энергия пружины.",
+        "choices": [
+          "\\(\\frac{kA^{2}}{2}\\)",
+          "\\(2\\pi\\sqrt{\\frac{k}{m}}\\)",
+          "\\(2\\pi\\sqrt{\\frac{m}{k}}\\)",
+          "\\(\\frac{mA^{2}}{2}\\)"
+        ],
+        "answer": "31",
+        "comment": "1. Из уравнения движения следует \\(\\omega^{2}=\\frac{k}{m}\\). Поэтому \\(T=2\\pi\\sqrt{\\frac{m}{k}}\\) — выражение 3.\n2. В крайнем положении \\(x=A\\), поэтому \\(E=\\frac{kA^{2}}{2}\\) — выражение 1.",
+        "criteria": "Два верных соответствия — 2 балла. Одно верное соответствие — 1 балл. Для Б используется \\(E=\\frac{kA^{2}}{2}\\)."
+      }
+    }
+  ]
+}

@@ -47,6 +47,7 @@ function qwLiveAtomSource(node) {
   case 'formula':return '\\('+value+'\\)';
   case 'display':return '$$\n'+value+'\n$$';
   case 'blank':return '[[blank:'+value+']]';
+  case 'plain':return node.querySelector('math')?.dataset.qwMathSource?value:qwLiveEscape(value);
   default:return qwLiveEscape(value);
  }
 }

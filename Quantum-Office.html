@@ -12808,6 +12808,8 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
  }
 }
 
+.qw-bank-rich-editor [data-bank-choice-preview]{font:inherit;color:var(--qw-ink,#151515);padding-inline-start:2em}
+
 .qw-paper-task.qw-catalogue-task {display:block}
 .qw-catalogue-number {display:block;width:auto;height:auto;margin:0 0 .3em;border:0;text-align:left;font:700 1.05em/1.2 "QO Print Serif",Georgia,serif}
 .qw-bank-edit-categories :is(label,.qw-exam-years-editor)[hidden],.qw-settings label[hidden] {display:none}
@@ -25001,7 +25003,47 @@ function qwPlainMathHTML(value){
  };
  return text.split(/(\b(?:https?:\/\/|www\.)[^\s]+|\x60[^\x60]*\x60)/gi).map((s,i)=>i%2?qwEsc(s):render(s)).join('');
 }
-function qwContentHTML(text){return qwTokens(text).map(t=>t.t==='math'?'<math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="'+qwEsc(t.v)+'">'+qwMathML(t.ast)+'</math>':t.t==='blank'?'<span class="qw-inline-blank" style="width:'+t.size+'ch" aria-label="Место для ответа"></span>':t.t==='error'?'<span class="qw-formula-error" title="'+qwEsc(t.error)+'">'+qwEsc(t.v)+'</span>':qwPlainMathHTML(t.v).replace(/\n/g,'<br>')).join('');}
+// Recognize a whole legacy answer or list item only. All unrecognized input stays literal.
+function qwLegacyFormula(value){
+ const source=String(value).trim();
+ if(source.length>100||!/^[A-Za-z0-9π√²³⁴^()+/-]+$/.test(source))return null;
+ const power=s=>s.replace(/[²³⁴]|\^([2-9])/g,(m,n)=>'^{'+(n||{'²':2,'³':3,'⁴':4}[m])+'}').replace(/π/g,'\\pi ');
+ const symbol='(?:[a-zA-Z](?:[²³⁴]|\\^[2-9])?|[0-9]{1,3})';
+ const sum=new RegExp('^'+symbol+'(?:[+-]'+symbol+'){0,3}$');
+ function expression(s,depth){
+  if(depth>4||!s)return null;
+  let level=0,slash=-1,hasSum=false;
+  for(let i=0;i<s.length;i++){
+   if(s[i]==='(')level++;
+   else if(s[i]===')'){level--;if(level<0)return null;}
+   else if(!level&&(s[i]==='+'||s[i]==='-'))hasSum=true;
+   else if(s[i]==='/'&&!level){if(slash>=0)return null;slash=i;}
+  }
+  if(level||(slash>=0&&hasSum))return null;
+  if(slash>=0){
+   const a=expression(s.slice(0,slash),depth+1),b=expression(s.slice(slash+1),depth+1);
+   return a&&b?'\\frac{'+a+'}{'+b+'}':null;
+  }
+  const radical=s.match(/^(\d{0,2}π?)√\((.+)\)$/);
+  if(radical){const inner=expression(radical[2],depth+1);return inner?power(radical[1])+'\\sqrt{'+inner+'}':null;}
+  if(s.startsWith('(')&&s.endsWith(')'))return expression(s.slice(1,-1),depth+1);
+  if(sum.test(s)||/^[a-z][A-Z](?:[²³⁴]|\^[2-9])$/.test(s))return power(s);
+  return null;
+ }
+ // Bare ratios, unit labels, numeric dates and ordinary identifiers are ambiguous.
+ if(!/^(?:\d{0,2}π?√\(|\(.+\)\/\(.+\)$|[a-z][A-Z](?:[²³⁴]|\^[2-9])\/[2-9]$|[xyz](?:[²³⁴]|\^[2-9])$)/.test(source))return null;
+ if(source.startsWith('(')&&(!/[A-Za-z]/.test(source)||!/[+\-]|\/[^()]+\)/.test(source)))return null;
+ return expression(source,0);
+}
+function qwLegacyMathHTML(source){
+ const formula=qwLegacyFormula(source);
+ return formula?'<math class="qw-plain-math" xmlns="http://www.w3.org/1998/Math/MathML" aria-label="'+qwEsc(source)+'" data-qw-math-source="'+qwEsc(formula)+'">'+qwMathML(qwMath(formula))+'</math>':null;
+}
+function qwContentHTML(text){
+ if(typeof text==='string'&&text.includes('\n')&&!text.includes('\\(')){
+  return text.split(/\r?\n/).map(line=>qwContentHTML(line)).join('<br>');
+ }
+ return qwLegacyMathHTML(text)||qwTokens(text).map(t=>t.t==='math'?'<math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="'+qwEsc(t.v)+'">'+qwMathML(t.ast)+'</math>':t.t==='blank'?'<span class="qw-inline-blank" style="width:'+t.size+'ch" aria-label="Место для ответа"></span>':t.t==='error'?'<span class="qw-formula-error" title="'+qwEsc(t.error)+'">'+qwEsc(t.v)+'</span>':qwPlainMathHTML(t.v).replace(/\n/g,'<br>')).join('');}
 /* Safe, bounded Markdown-style rendering shared by the bank and print.
    Explicit syntax is rendered as known elements. User HTML is escaped. */
 function qwRichInlineText(input,depth=0){
@@ -25032,6 +25074,7 @@ function qwRichMath(value,display=false){
  }
 }
 function qwRichInline(source){
+ const legacy=qwLegacyMathHTML(source);if(legacy)return legacy;
  // Keep formulas and blanks atomic inside styles such as **F = \(ma\)**.
  // Literal NUL would be replaced by the HTML parser anyway.
  const atoms=[];
@@ -25620,6 +25663,7 @@ function qwLiveAtomSource(node) {
   case 'formula':return '\\('+value+'\\)';
   case 'display':return '$$\n'+value+'\n$$';
   case 'blank':return '[[blank:'+value+']]';
+  case 'plain':return node.querySelector('math')?.dataset.qwMathSource?value:qwLiveEscape(value);
   default:return qwLiveEscape(value);
  }
 }
@@ -26817,6 +26861,17 @@ async function qwPreparePrintDocument(){
 
 /* Portable PDF: paginated A4 canvases rendered at 180 dpi, embedded by pdf-lib.
    Student output never traverses answer/criteria/comment strings. */
+function qwPrintTokens(source){
+ const text=String(source);
+ const tokens=qwTokens(text);
+ if(text.includes('\x60\x60\x60')||tokens.some(t=>t.t==='math'&&t.v.includes('\n')))return tokens;
+ const marked=text.split('\n').map(line=>{
+  const prefix=line.match(/^[ \t]*(?:\d{1,3}[.)][ \t]+)?/)[0],body=line.slice(prefix.length);
+  const formula=qwLegacyFormula(body);
+  return formula?prefix+'\\('+formula+'\\)':line;
+ }).join('\n');
+ return qwTokens(marked);
+}
 async function qwImage(source){const img=new Image();img.src=source;await img.decode();return img;}
 async function qwFigureImage(q){
  if(q.figure==='image'&&q.image)return qwImage(q.image);
@@ -26835,7 +26890,7 @@ async function qwRenderPages(project,teacher=false,options={answers:true,criteri
  function textWidth(s,size=11,bold=false){ctx.font=(bold?'bold ':'')+size+'px Arial';return ctx.measureText(s).width;}
  function text(s,x,baseline,size=11,bold=false){ctx.fillStyle='#111';ctx.font=(bold?'bold ':'')+size+'px Arial';ctx.fillText(s,x,baseline);}
  function flow(source,figure=null,size=11,bold=false){
-  const parts=[];for(const token of qwTokens(source)){if(token.t==='error')throw Error('Формула: '+token.error);if(token.t==='text')for(const t of token.v.split(/(\n|[ \t]+)/).filter(Boolean))parts.push({t:'text',v:t});else parts.push(token);}
+  const parts=[];for(const token of qwPrintTokens(source)){if(token.t==='error')throw Error('Формула: '+token.error);if(token.t==='text')for(const t of token.v.split(/(\n|[ \t]+)/).filter(Boolean))parts.push({t:'text',v:t});else parts.push(token);}
   let row=[],rowWidth=0;
   const bounds=()=>{const around=figure&&figure.page===pages.length&&y<figure.end&&y>=figure.start;return {x:around&&figure.position==='left'?M+figure.w+12:M,width:W-2*M-(around?figure.w+12:0)};};
   function flush(){if(!row.length){y+=size*1.5;return;}const metrics=row.map(t=>t.t==='math'?qwMathBox(ctx,t.ast,size):{w:t.t==='blank'?t.size*6:textWidth(t.v,size,bold),a:size*.8,d:size*.24}),a=Math.max(...metrics.map(m=>m.a)),desc=Math.max(...metrics.map(m=>m.d));ensure(a+desc+6);const b=bounds();let x=b.x;row.forEach((t,i)=>{const m=metrics[i];if(t.t==='math'){ctx.fillStyle='#111';qwMathBox(ctx,t.ast,size).draw(x,y+a);}else if(t.t==='blank'){ctx.beginPath();ctx.lineWidth=.65;ctx.moveTo(x,y+a+2);ctx.lineTo(x+m.w,y+a+2);ctx.stroke();}else text(t.v,x,y+a,size,bold);x+=m.w;});y+=Math.max(size*1.5,a+desc+5);row=[];rowWidth=0;}
@@ -26855,10 +26910,10 @@ async function qwRenderPages(project,teacher=false,options={answers:true,criteri
  newPage();if(d.topic){flow(d.topic,null,11,true);y+=6;}/* Online-first work: no mandatory personal-data fields in published PDF. */if(d.instructions){flow(d.instructions,null,10);y+=12;}
  let part='';for(let i=0;i<d.tasks.length;i++){
   activeTask=0;const q=d.tasks[i];if(!q.prompt.trim())throw Error('Заполните условие задания '+(i+1));const image=q.figure!=='none'?await qwFigureImage(q):null;let position=qwFigurePosition(q,d.printSettings),requested=q.figureWidth*(q.figureWidthMode==='manual'?0.75:1),imageW=Math.min(requested,position==='below'?W-2*M:184);if(q.figureWidthMode==='manual'&&requested>184){position='below';imageW=Math.min(requested,W-2*M);}
-  if(image&&position!=='below'&&qwTokens(q.prompt).some(t=>t.t==='math'&&qwMathBox(ctx,t.ast,11).w>W-2*M-imageW-12)){position='below';imageW=Math.min(requested,W-2*M);}
+  if(image&&position!=='below'&&qwPrintTokens(q.prompt).some(t=>t.t==='math'&&qwMathBox(ctx,t.ast,11).w>W-2*M-imageW-12)){position='below';imageW=Math.min(requested,W-2*M);}
   let imageH=image?imageW*image.height/image.width:0;const maxH=position==='below'?300:108;if(imageH>maxH){imageW*=maxH/imageH;imageH=maxH;}if(q.pageBreak&&i>0)newPage();ensure(20+Math.max(22,imageH)+(q.answerVisible?20:0));if(q.part&&q.part!==part){flow(q.part,null,12,true);y+=7;part=q.part;}
   const heading='Задание '+(i+1),headingWidth=textWidth(heading,10,true)+12;
-  const inlineTokens=qwTokens(q.prompt),inline=!image&&!q.solutionVisible&&!q.prompt.includes('\n')&&inlineTokens.reduce((sum,t)=>sum+(t.t==='math'?qwMathBox(ctx,t.ast,11).w:t.t==='blank'?t.size*6:textWidth(t.v||'',11)),0)<W-2*M-headingWidth;
+  const inlineTokens=qwPrintTokens(q.prompt),inline=!image&&!q.solutionVisible&&!q.prompt.includes('\n')&&inlineTokens.reduce((sum,t)=>sum+(t.t==='math'?qwMathBox(ctx,t.ast,11).w:t.t==='blank'?t.size*6:textWidth(t.v||'',11)),0)<W-2*M-headingWidth;
   const inlineAscent=Math.max(8.8,...inlineTokens.filter(t=>t.t==='math').map(t=>qwMathBox(ctx,t.ast,11).a));
   text(heading,M,y+(inline?inlineAscent:10),10,true);if(!inline)y+=18;activeTask=i+1;
   let fig=null;if(q.figure!=='none'){if(image){const w=imageW,h=imageH;if(position!=='below'){const x=position==='left'?M:W-M-w;ctx.drawImage(image,x,y,w,h);fig={position,w,start:y,end:y+h,page:pages.length};}else fig={position:'below',image,w,h};}}
@@ -28775,7 +28830,8 @@ function qwBankMarkup(source,start,end,kind,argument=''){
   strike:['~~','~~','текст'],
   sup:['^{','}','2'],sub:['~{','}','0'],math:['\\(','\\)','F=ma'],
   fraction:['\\(\\frac{','}{b}\\)','a'],root:['\\(\\sqrt{','}\\)','x'],
-  power:['\\(','^{2}\\)','x']
+  rootfrac:['\\(\\sqrt{\\frac{','}{b}}\\)','a'],index:['\\(','_{i}\\)','x'],
+  vector:['\\(\\vec{','}\\)','v'],greek:['\\(','\\)','\\alpha'],power:['\\(','^{2}\\)','x']
  };
  if(Object.hasOwn(inline,kind)){
   const [left,right,fallback]=inline[kind];
@@ -28896,7 +28952,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const examContext=()=>work?qwExamPublication(qwDoc):['ege','oge'].includes(draft.exam);
  const taskIndex=()=>work?Math.max(0,qwDoc.tasks.findIndex(q=>q.id===work.id)):/^[1-9]\d*$/.test(String(draft.slot||''))?Number(draft.slot)-1:0;
  const permanentNumber=()=>work?(task.source?.kind==='bank'?qwBankNumber(task.source.number):0):qwBankNumber(draft.bankNumber);
- const choices='<label data-bank-choices-wrap>Варианты ответа, по одному в строке<textarea data-bank-choices rows="4" maxlength="3600">'+qwEsc((task.choices||[]).join('\n'))+'</textarea></label>';
+ const choices='<div data-bank-choices-wrap><label>Варианты ответа, по одному в строке<textarea data-bank-choices rows="4" maxlength="3600">'+qwEsc((task.choices||[]).join('\n'))+'</textarea></label><ol class="qw-choice-list qw-rich" data-bank-choice-preview></ol></div>';
  const fields=QW_BANK_SECTIONS.map(([key,title])=>qwBankRichField(key,title,task[key],key==='prompt'?choices:'',!!work)).join('');
  const tabs='<div class="qw-bank-edit-tabs" role="tablist" aria-label="Содержание задания">'+
   QW_BANK_SECTIONS.map(([key,title])=>'<button type="button" role="tab" id="qw-bank-tab-'+key+'" data-bank-tab="'+key+'" aria-controls="qw-bank-field-'+key+'">'+title+'</button>').join('')+'</div>';
@@ -28912,7 +28968,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   '<div class="qw-bank-tool-group">'+formatButtons.slice(0,5).map(item=>qwBankFormatButton(...item)).join('')+'</div>'+
   qwBankFormatSelect('align','Выравнивание',[['left','Слева'],['center','По центру'],['right','Справа'],['justify','По ширине']])+
   '<div class="qw-bank-tool-group">'+formatButtons.slice(5,7).map(item=>qwBankFormatButton(...item)).join('')+'</div>'+
-  qwBankFormatSelect('formula','Формула',[['math','Выражение'],['fraction','Дробь'],['power','Степень'],['root','Корень'],['cases','Система уравнений']])+
+  qwBankFormatSelect('formula','Формула',[['math','Выражение'],['fraction','Дробь'],['power','Степень'],['root','Корень'],['rootfrac','Корень с дробью'],['index','Индекс'],['vector','Вектор'],['greek','Греческая буква'],['cases','Система уравнений']])+
   qwBankFormatSelect('symbol','Символы',['α','β','γ','Δ','θ','λ','μ','π','ρ','σ','φ','ω','Ω','±','×','·','÷','≤','≥','≠','≈','∞','→','∠','°','√','∑','∫'].map(symbol=>[symbol,symbol]))+
   qwBankFormatButton(...formatButtons[7])+qwBankFormatButton('quote','❝','Цитата')+
   qwBankFormatButton('strike','<s>З</s>','Зачёркивание')+
@@ -29045,6 +29101,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   qwUsePublishing(edited,settings,position);saveWorking();
   const control=d.querySelector('[data-qw-field=position]');
   if(control)control.value=qwFigurePosition(task);
+  if(task.type==='choice')renderChoices();
   const graphic=d.querySelector('[data-bank-live-figure]');
   if(!graphic.hidden){
    updateFigurePlacement(live('prompt'));graphic.innerHTML=qwStudyFigureHTML(task);qwRefreshLiveGraphText(graphic);
@@ -29303,12 +29360,21 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const choicesControl=d.querySelector('[data-bank-choices]'),choicesWrap=d.querySelector('[data-bank-choices-wrap]');
   const isChoice=task.type==='choice';
   choicesWrap.hidden=!isChoice||transaction?.view.mode==='preview';
-  if(isChoice)task.choices=choicesControl.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(isChoice){
+   task.choices=choicesControl.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   renderChoices();
+  }
   if(work){updateEditorExamHeading();saveWorking();return;}
   task.grade=draft.grade;task.exam=draft.exam;task.topic=draft.topic;
   task.subtopic=draft.subtopic;task.origin=draft.origin;
   if(draft.part)task.part='Часть '+draft.part;
   updateEditorExamHeading();renderExamYears();
+ }
+ function renderChoices(){
+  const list=d.querySelector('[data-bank-choice-preview]');if(!list)return;
+  const source=JSON.stringify(task.choices||[]);if(list.qwSource===source)return;
+  list.qwSource=source;list.innerHTML=(task.choices||[]).map(c=>'<li>'+qwPrintFieldHTML(c)+'</li>').join('');
+  list.hidden=!list.querySelector('math');
  }
  function preview(){
   if(transaction.view.mode!=='preview')return;
@@ -29403,6 +29469,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    pane.querySelector('[data-bank-render]').hidden=!show;
   }
   d.querySelector('[data-bank-choices-wrap]').hidden=show||task.type!=='choice';
+  if(task.type==='choice')renderChoices();
   const graphic=d.querySelector('[data-bank-live-figure]');
   graphic.hidden=mode!=='visual'||tab!=='prompt'||task.figure==='none';
   if(!graphic.hidden){
@@ -29434,7 +29501,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const commands={bold:'bold',italic:'italic',underline:'underline',strike:'strikeThrough',clear:'removeFormat',sup:'superscript',sub:'subscript',
    list:'insertUnorderedList',numbered:'insertOrderedList'};
   const align={left:'justifyLeft',center:'justifyCenter',right:'justifyRight',justify:'justifyFull'};
-  const templates={math:'F=ma',fraction:'\\frac{a}{b}',power:'x^{2}',root:'\\sqrt{x}',cases:'\\begin{cases}\nx+y=5 \\\\\nx-y=1\n\\end{cases}'};
+  const templates={math:'F=ma',fraction:'\\frac{a}{b}',power:'x^{2}',root:'\\sqrt{x}',rootfrac:'\\sqrt{\\frac{a}{b}}',index:'x_{i}',vector:'\\vec{v}',greek:'\\alpha',cases:'\\begin{cases}\nx+y=5 \\\\\nx-y=1\n\\end{cases}'};
   if(Object.hasOwn(templates,kind)){
    const selected=window.getSelection().toString().trim();
    openEquation(surface,kind==='math'&&selected?selected:templates[kind],kind==='cases');return;
@@ -29550,7 +29617,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    const atom=event.target.closest('[data-qw-live-atom]:not([data-qw-live-atom=blank])');
    if(!atom)return;
    event.preventDefault();
-   openEquation(surface,atom.dataset.qwLiveValue,atom.dataset.qwLiveAtom==='display',atom);
+   openEquation(surface,atom.querySelector("math")?.dataset.qwMathSource||atom.dataset.qwLiveValue,atom.dataset.qwLiveAtom==='display',atom);
   }
   surface.addEventListener('click',editAtom);
   surface.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target!==surface)editAtom(event);});
@@ -31947,7 +32014,7 @@ function materialFormula(el,atom=null,afterId=null){
  const dialog=qwDialog('Формула','<label>Математическая запись<textarea data-ms-formula rows="3" maxlength="600"></textarea></label><div data-ms-preview></div><small role="status"></small>', '<button data-ms-apply>Применить</button>');
  const input=dialog.querySelector('textarea'),preview=dialog.querySelector('[data-ms-preview]'),apply=dialog.querySelector('[data-ms-apply]');
  const display=atom?.dataset.qwLiveAtom==='display';
- input.value=atom?.dataset.qwLiveValue||'';
+ input.value=atom?.querySelector('math')?.dataset.qwMathSource||atom?.dataset.qwLiveValue||'';
  function update(){
   try{if(!input.value.trim())throw Error('Введите формулу');qwMath(input.value);
    preview.innerHTML=qwRichMath(input.value,display);dialog.querySelector('small').textContent='';apply.disabled=false;

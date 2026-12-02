@@ -410,6 +410,27 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   Ok(())
  }
 
+ #[test]
+ fn math01_author_formulae_survive_sqlite_reopen_and_repeat_import() -> Result<()> {
+  let dir = tempfile::tempdir()?;
+  let path = dir.path().join("bank.sqlite3");
+  let flag = AtomicBool::new(false);
+  let call = |op: &str, payload: Value| run(&path, op, &payload, &flag);
+  let kit: Value = serde_json::from_str(include_str!("../../content/author-kit/math-01-spring.qwbank"))?;
+  let mut input = record("spring");
+  input["task"] = kit["items"][0]["task"].clone();
+  input["task"]["image"] = json!("");
+  input["type"] = json!("choice");
+  call("open", json!({}))?;
+  let batch = json!({"records":[input],"now":"2026-12-02"});
+  assert_eq!(call("import", batch.clone())?["imported"], 1);
+  let saved = call("get", json!({"id":"spring"}))?;
+  assert_eq!(saved["task"]["choices"], input["task"]["choices"]);
+  assert_eq!(saved["task"]["answer"], "31");
+  assert_eq!(call("import", batch)?["skipped"], 1);
+  assert_eq!(call("get", json!({"id":"spring"}))?, saved);
+  Ok(())
+ }
  #[test]fn persistence_cas_and_rollback()->Result<()>{
   let d=tempfile::tempdir()?;let p=d.path().join("bank.sqlite3");let f=AtomicBool::new(false);
   run(&p,"open",&json!({}),&f)?;let a=run(&p,"create",&json!({"record":record("a"),"now":"2026-11-24"}),&f)?;assert_eq!(a["bankNumber"],1);assert_eq!(run(&p,"get",&json!({"id":"a"}),&f)?,a);

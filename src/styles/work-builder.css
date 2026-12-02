@@ -913,3 +913,5 @@
   grid-row:auto;grid-column:1;
  }
 }
+
+.qw-bank-rich-editor [data-bank-choice-preview]{font:inherit;color:var(--qw-ink,#151515);padding-inline-start:2em}
