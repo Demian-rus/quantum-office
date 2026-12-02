@@ -375,7 +375,8 @@ function materialContent(root,doc){
      materialTextTools(['text','quote','note'].includes(entry.kind));
     }
    };
-   wrap.append(materialObjectOps(entry),materialGap(entry));
+   wrap.append(materialObjectOps(entry));
+   section.append(materialGap(entry));
    if(entry.kind==='image'){materialImageView(entry,wrap);continue;}
    if(['graph','diagram'].includes(entry.kind)){materialScienceView(entry,wrap);continue;}
    if(entry.kind!=='text'){const label=document.createElement('small');label.textContent=entry.kind==='note'?(doc.type==='script'?'Режиссёрская заметка':'Личная заметка'):'Цитата';wrap.append(label);}

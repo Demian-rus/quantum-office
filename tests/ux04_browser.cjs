@@ -33,7 +33,7 @@ async function main(){
   await obj(id).evaluate(n=>{const s=n.closest('.ms-scroll');s.scrollTop+=n.getBoundingClientRect().top-s.getBoundingClientRect().top-160;});
  }
  async function gap(id,kind){
-  await obj(id).locator('.ms-gap summary').click();await obj(id).locator('[data-insert-here="'+kind+'"]').click();
+  await obj(id).locator('+ .ms-gap summary').click();await obj(id).locator('+ .ms-gap [data-insert-here="'+kind+'"]').click();
  }
  const source=JSON.parse(fs.readFileSync('evidence/studio-02/lecture.qmaterial','utf8'));
  const script='ux04-script';
@@ -78,7 +78,7 @@ async function main(){
   await measure('move section above',id,()=>sectionCommand(outlineRow,'down'));
   await measure('undo movement',id,()=>ms('undo').click());
   await measure('undo duplication',id,()=>ms('undo').click());
-  await obj(id).locator('.ms-gap summary').hover();await p.screenshot({path:path.join(out,'insert.png')});
+  await obj(id).locator('+ .ms-gap summary').hover();await p.screenshot({path:path.join(out,'insert.png')});
   await measure('formula between blocks',id,async()=>{await gap(id,'formula');await p.locator('[data-ms-formula]').fill('T=t/N');await p.locator('[data-ms-apply]').click();});
   const inserted=await p.evaluate(id=>{const l=materialObjectLocation(id);return l.block.items[l.index+1];},id);assert.match(inserted.source,/T=t\/N/);
   await measure('remove formula block',id,async()=>{const w=obj(inserted.id);await w.locator('.ms-object-menu summary').click();await w.locator('[data-ms-object-action=remove]').click();});

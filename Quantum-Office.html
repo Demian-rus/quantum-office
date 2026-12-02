@@ -13025,12 +13025,6 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
  .ms-right .ms-properties{position:static;grid-area:2/2;width:auto;max-height:26vh;border:0;border-top:1px solid var(--qo-border);box-shadow:none}
 }
 
-.ms-page .ms-object{margin-bottom:14px}
-.ms-gap{position:absolute;left:0;bottom:-16px;height:20px;z-index:1}
-.ms-gap summary{list-style:none;cursor:pointer;height:100%;width:30px;display:flex;justify-content:center;align-items:center;border-radius:5px;background:var(--qo-accent-soft);color:var(--qo-accent);font:bold 18px system-ui;opacity:0}
-.ms-object:hover>.ms-gap summary{opacity:1}
-.ms-gap:is(:hover,:focus-within,[open]) summary{opacity:1}
-@media(hover:none){.ms-object:focus-within>.ms-gap summary,.ms-object[aria-current=true]>.ms-gap summary{opacity:1}}
 .ms-gap .ms-flyout:popover-open{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;width:270px}
 .ms-tools button svg{width:16px;height:16px;vertical-align:middle}
 .ms-tools [data-ms=align]{width:110px}
@@ -13078,10 +13072,15 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 .ms-catalog .ms-outline-row [data-outline-id]{font-weight:400;color:inherit}.ms-catalog .ms-outline-row [aria-current=location]{font-weight:700;background:var(--qo-accent-soft);color:var(--qo-accent)}
 .ms-outline-menu summary,.ms-directory .ms-catalog-menu summary{list-style:none;cursor:pointer;text-align:center;border-radius:4px}
 .ms-outline-menu summary:hover,.ms-directory .ms-catalog-menu summary:hover{background:var(--qo-hover)}
-.ms-page .ms-object{margin-bottom:26px}.ms-gap{bottom:-26px;left:-12px;width:calc(100% + 12px);height:26px;pointer-events:auto}
-.ms-gap summary{display:grid;place-items:center;width:28px;height:26px;padding:0;box-sizing:border-box}.ms-gap summary svg{display:block;width:16px;height:16px}
-.ms-object:hover>.ms-gap:not(:hover,:focus-within,[open]) summary{opacity:0}.ms-gap:is(:hover,:focus-within,[open]) summary{opacity:1}
-.ms-gap:is(:hover,:focus-within,[open])::after{content:'';pointer-events:none;position:absolute;left:32px;right:0;top:50%;border-top:1px solid var(--qo-border)}
+/* Each insertion lane is a sibling of the two printable objects. */
+.ms-page .ms-object{margin-block:0}
+.ms-gap{position:relative;display:block;height:30px;box-sizing:border-box;padding:2px 0}
+.ms-gap summary{position:relative;display:grid;place-items:center;list-style:none;cursor:pointer;box-sizing:border-box;width:28px;height:26px;padding:0;border-radius:5px;background:var(--qo-accent-soft);color:var(--qo-accent);opacity:0}
+.ms-gap summary::-webkit-details-marker{display:none}
+.ms-gap summary svg{display:block;width:16px;height:16px}
+.ms-gap::after{content:'';position:absolute;left:34px;right:0;top:50%;height:1px;transform:translateY(-50%);background:var(--qo-border);pointer-events:none;opacity:0}
+.ms-gap:is(:hover,:focus-within,[open]) :is(summary),.ms-gap:is(:hover,:focus-within,[open])::after{opacity:1}
+@media(hover:none){.ms-gap summary{opacity:1}}
 .ms-bar [data-ms=to-catalog]{display:inline-flex;align-items:center;gap:5px}.ms-bar [data-ms=to-catalog] svg{width:16px;height:16px}
 @media(max-width:600px){.ms-directory-list button[data-material-id]{grid-template-columns:minmax(0,1fr) auto;gap:1px 6px}.ms-directory-list strong{grid-column:1/-1}.ms-filters{gap:6px}}
 
@@ -32691,7 +32690,8 @@ function materialContent(root,doc){
      materialTextTools(['text','quote','note'].includes(entry.kind));
     }
    };
-   wrap.append(materialObjectOps(entry),materialGap(entry));
+   wrap.append(materialObjectOps(entry));
+   section.append(materialGap(entry));
    if(entry.kind==='image'){materialImageView(entry,wrap);continue;}
    if(['graph','diagram'].includes(entry.kind)){materialScienceView(entry,wrap);continue;}
    if(entry.kind!=='text'){const label=document.createElement('small');label.textContent=entry.kind==='note'?(doc.type==='script'?'Режиссёрская заметка':'Личная заметка'):'Цитата';wrap.append(label);}
