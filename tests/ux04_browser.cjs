@@ -79,6 +79,13 @@ async function main(){
   await measure('undo movement',id,()=>ms('undo').click());
   await measure('undo duplication',id,()=>ms('undo').click());
   await obj(id).locator('+ .ms-gap summary').hover();await p.screenshot({path:path.join(out,'insert.png')});
+  for(const [label,object] of [['note','t6-4'],['image','picture']]){
+   const lane=obj(object).locator('+ .ms-gap');await lane.scrollIntoViewIfNeeded();
+   const metrics=()=>lane.evaluate(n=>({y:n.getBoundingClientRect().y,height:n.offsetHeight,scroll:n.closest('.ms-scroll').scrollTop}));
+   const before=await metrics();await lane.locator('summary').hover();assert.deepEqual(await metrics(),before);assert.equal(before.height,24);
+   await p.screenshot({path:path.join(out,'long-'+label+'.png')});
+  }
+  await locate(id);
   await measure('formula between blocks',id,async()=>{await gap(id,'formula');await p.locator('[data-ms-formula]').fill('T=t/N');await p.locator('[data-ms-apply]').click();});
   const inserted=await p.evaluate(id=>{const l=materialObjectLocation(id);return l.block.items[l.index+1];},id);assert.match(inserted.source,/T=t\/N/);
   await measure('remove formula block',id,async()=>{const w=obj(inserted.id);await w.locator('.ms-object-menu summary').click();await w.locator('[data-ms-object-action=remove]').click();});

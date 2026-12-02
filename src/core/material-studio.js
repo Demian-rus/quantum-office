@@ -1,9 +1,10 @@
 const materialSession={doc:null,revision:0,rows:[],ready:false,dirty:false,pending:null,error:'',timer:0,
- directory:{revision:0,data:materialEmptyDirectory()},collection:'all',folder:null,folded:new Set(),globalSearch:false,screen:'catalog',sort:'recent',catalogTop:0,undo:[],redo:[],baseline:null,group:null,lastEdit:0,busy:false,left:true,right:false,objectPanel:null,pageWidth:'wide',editorZoom:100,hideNotes:false,query:'',filter:'',active:null,bookmark:null};
+ directory:{revision:0,data:materialEmptyDirectory()},collection:'all',folder:null,folderWidth:264,folded:new Set(),globalSearch:false,screen:'catalog',sort:'recent',catalogTop:0,undo:[],redo:[],baseline:null,group:null,lastEdit:0,busy:false,left:true,right:false,objectPanel:null,pageWidth:'wide',editorZoom:100,hideNotes:false,query:'',filter:'',active:null,bookmark:null};
 const MATERIAL_VIEW_KEY='quantum-office.material-view.v1';
 function materialLoadView(){
  try{
   const view=JSON.parse(localStorage.getItem(MATERIAL_VIEW_KEY)||'{}'),s=materialSession;
+  if(Number.isFinite(view.folderWidth))s.folderWidth=Math.max(180,Math.min(520,view.folderWidth));
   if(['wide','compact'].includes(view.pageWidth))s.pageWidth=view.pageWidth;
   if([75,90,100,110,125,150].includes(view.editorZoom))s.editorZoom=view.editorZoom;
   if([100,125,150,175,200].includes(view.readerZoom))materialReader.zoom=view.readerZoom;
@@ -11,8 +12,8 @@ function materialLoadView(){
  }catch{/* Missing or invalid profile preferences use the session defaults. */}
 }
 function materialSaveView(){
- const {pageWidth,editorZoom,left,right}=materialSession;
- try{localStorage.setItem(MATERIAL_VIEW_KEY,JSON.stringify({pageWidth,editorZoom,left,right,readerZoom:materialReader.zoom}));}
+ const {pageWidth,editorZoom,left,right,folderWidth}=materialSession;
+ try{localStorage.setItem(MATERIAL_VIEW_KEY,JSON.stringify({pageWidth,editorZoom,left,right,folderWidth,readerZoom:materialReader.zoom}));}
  catch(e){status('Не удалось сохранить настройки Studio: '+e.message,true);}
 }
 const materialRoot=()=>document.getElementById('material-studio');
@@ -247,12 +248,12 @@ function materialCatalogScreen(root){
  root.className='material-studio ms-directory';
  root.innerHTML='<main class="ms-directory-main"><header><h1>Каталог материалов</h1><div class="ms-bar">'+
   materialButton('new','+ Новый материал')+materialButton('open','Открыть файл')+materialArchiveControls()+
-  '<input hidden type="file" id="material-file" accept=".qmaterial"></div></header><div class="ms-directory-layout"><nav data-ms="folders" aria-label="Каталог материалов"></nav><section class="ms-directory-results"><h2 data-ms="location"></h2><div class="ms-filters">'+
+  '<input hidden type="file" id="material-file" accept=".qmaterial"></div></header><div class="ms-directory-layout"><nav data-ms="folders" aria-label="Каталог материалов"></nav><div class="ms-folder-divider" role="separator" aria-label="Ширина панели папок" aria-orientation="vertical" aria-valuemin="180" aria-valuemax="520" tabindex="0"></div><section class="ms-directory-results"><h2 data-ms="location"></h2><div class="ms-filters">'+
   '<label>Поиск<input type="search" data-ms="search" placeholder="Название или тег"></label>'+
   '<label>Область поиска<select data-ms="scope"><option value="local">В разделе</option><option value="all">Везде</option></select></label><label>Тип материала<select data-ms="filter"><option value="">Все типы</option>'+opts+'</select></label>'+
   '<label>Сортировка<select data-ms="sort"><option value="recent">По последнему изменению</option><option value="created">По дате создания</option><option value="old">Ранние изменения</option><option value="title">По названию</option></select></label></div>'+
   '<div class="ms-directory-list" data-ms="list"></div></section></div></main><div data-ms="status" role="alert"></div>';
- materialDirectoryNav();materialControl('location').textContent=({all:'Все материалы',root:'Верхний уровень',favorites:'Избранное',recent:'Недавние'})[s.collection]||materialFolderPath(s.directory.data,s.folder);
+ materialDirectoryNav();materialBindFolderWidth(root);materialControl('location').textContent=({all:'Все материалы',root:'Верхний уровень',favorites:'Избранное',recent:'Недавние'})[s.collection]||materialFolderPath(s.directory.data,s.folder);
  const scope=materialControl('scope');scope.value=s.globalSearch?'all':'local';scope.onchange=()=>{s.globalSearch=scope.value==='all';s.catalogTop=0;materialCatalog();materialControl('list').scrollTop=0;};
  for(const [name,key] of [['search','query'],['filter','filter'],['sort','sort']]){
   const el=materialControl(name);el.value=s[key];el[name==='search'?'oninput':'onchange']=()=>{s[key]=el.value;s.catalogTop=0;materialCatalog();materialControl('list').scrollTop=0;};

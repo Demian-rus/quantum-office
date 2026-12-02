@@ -50,16 +50,28 @@ function materialPrintHTML(doc,notes){
  const style='@page{size:A4 portrait;margin:0}'+
  QW_PRINT_FONT_CSS+QW_MATH_FONT_CSS+QW_PUBLISH_CSS+
  '.ms-printed-document{margin-inline:18mm;padding-block:18mm;box-decoration-break:clone;-webkit-box-decoration-break:clone}.ms-printed-document>h1:first-child{margin-top:0}'+
- 'body{font:11pt/1.5 Georgia,serif;color:#172722;margin:0;overflow-wrap:anywhere}h1,h2,h3{break-after:avoid}section+section{margin-top:6mm}figure{break-inside:avoid;margin:3mm 0;max-width:100%}figure[data-align=center]{margin-inline:auto}figure[data-align=right]{margin-left:auto}img,svg{display:block;max-width:100%;height:auto}.ms-scientific{width:130mm}img{width:100%;max-height:225mm;object-fit:contain}figcaption{font-size:9pt}blockquote,aside{border-left:2pt solid #a8b9aa;padding-left:3mm}table{border-collapse:collapse}th,td{border:1px solid #b2c1b9;padding:1mm 2mm}.ms-static-text p{margin-top:var(--qw-default-before,0);margin-bottom:var(--qw-default-after,.5em)}';
+ 'body{font:11pt/1.5 Georgia,serif;color:#172722;margin:0;overflow-wrap:anywhere}h1,h2,h3{break-after:avoid}section+section{margin-top:4mm}.ms-printed-document h1{margin-bottom:3mm}.ms-printed-document h2{margin-block:0 2mm}.ms-printed-document :is(aside,blockquote){margin:2mm 0}.ms-printed-document math[display=block]{break-inside:avoid}figure{break-inside:avoid;margin:2mm 0;max-width:100%}figure[data-align=center]{margin-inline:auto}figure[data-align=right]{margin-left:auto}img,svg{display:block;max-width:100%;height:auto}.ms-scientific{width:130mm}img{width:100%;max-height:225mm;object-fit:contain}figcaption{font-size:9pt;line-height:1.3;margin-top:1mm}blockquote,aside{border-left:2pt solid #a8b9aa;padding-left:3mm}table{border-collapse:collapse}th,td{border:1px solid #b2c1b9;padding:1mm 2mm}.ms-static-text p{margin-top:var(--qw-default-before,0);margin-bottom:var(--qw-default-after,.5em)}';
  return '<!doctype html><html lang="ru"><meta charset="utf-8"><title>'+esc(doc.title)+'</title><style>'+style+'</style><body data-material-print><main class="ms-printed-document"><h1>'+esc(doc.title)+'</h1>'+
  doc.blocks.map(block=>'<section>'+(block.title?'<h2>'+esc(block.title)+'</h2>':'')+(notes&&block.time?'<p>'+esc(block.time)+'</p>':'')+block.items.map(item=>materialStaticItem(item,true,notes)).join('')+'</section>').join('')+'</main></body></html>';
+}
+async function materialPreparePrintDocument(doc){
+ await doc.fonts.ready;
+ await Promise.all([...doc.images].map(image=>image.decode()));
+ // Trim empty rows of the drawing canvas at its original horizontal scale.
+ // Keep the full width, expanding only for a label extending beyond the canvas.
+ for(const svg of doc.querySelectorAll('figure.ms-scientific svg')){
+  const view=svg.viewBox.baseVal,ink=qwMeasureSVGInk(svg);
+  if(!view.width||!ink.height)continue;
+  const left=Math.min(view.x,ink.x),right=Math.max(view.x+view.width,ink.x+ink.width);
+  svg.setAttribute('viewBox',[left,ink.y,right-left,ink.height].join(' '));
+ }
 }
 function materialPrint(doc,notes){
  const frame=document.createElement('iframe');frame.title='Печать материала Studio';frame.className='ms-print-frame';
  frame.onload=async()=>{
   const win=frame.contentWindow;
   if(!win.document.body?.hasAttribute('data-material-print'))return;
-  try{await win.document.fonts.ready;await Promise.all([...win.document.images].map(img=>img.decode()));qwPrintPreparedFrame(frame);}
+  try{await materialPreparePrintDocument(win.document);qwPrintPreparedFrame(frame);}
   catch(e){frame.remove();status('Не удалось подготовить печать: '+e.message,true);}
  };
  frame.srcdoc=materialPrintHTML(doc,notes);document.body.append(frame);

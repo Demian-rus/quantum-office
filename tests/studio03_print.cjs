@@ -11,7 +11,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   const menu=p.locator('.ms-export summary');
   const paper=await browser.newPage({offline:true});const printOpts={preferCSSPageSize:true,format:'A4',printBackground:true,displayHeaderFooter:true};
   // Exercise the toolbar, frame generation and readiness checks. Capture the prepared frame at print().
-  await p.evaluate(()=>{window.qwPrintPreparedFrame=frame=>{window.printPayload=frame.srcdoc;frame.remove();};});
+  await p.evaluate(()=>{window.qwPrintPreparedFrame=frame=>{window.printPayload='<!doctype html>'+frame.contentDocument.documentElement.outerHTML;frame.remove();};});
   for(const mode of ['full','clean']){
    await menu.click();await p.locator('[data-ms=export-mode]').selectOption(mode);await p.locator('[data-ms=print]').click();
    await p.waitForFunction(()=>Boolean(window.printPayload));
@@ -29,7 +29,9 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   assert.deepEqual(await p.evaluate(()=>materialSession.doc),doc);
   for(const type of ['lecture','post']){
    const html=await p.evaluate(type=>materialPrintHTML({...materialSession.doc,type},true),type);
-   await paper.setContent(html);await paper.pdf({...printOpts,path:out+'/'+type+'-check.pdf'});
+   await paper.setContent(html);
+   await paper.evaluate(await p.evaluate(()=>'(async()=>{'+[qwAlignSVGText,qwMeasureSVGInk,materialPreparePrintDocument].map(f=>f.toString()).join('\n')+'\nawait materialPreparePrintDocument(document);})()'));
+   await paper.pdf({...printOpts,path:out+'/'+type+'-check.pdf'});
   }
   console.log('PASS export controls, full/clean HTML and immutable source; generated actual PDFs with headers enabled');
  }finally{await browser.close();}

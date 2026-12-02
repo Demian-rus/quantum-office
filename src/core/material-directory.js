@@ -90,27 +90,61 @@ function materialDirectoryNav(){
  const s=materialSession,dir=s.directory.data,nav=materialControl('folders');
  const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;};
  const pick=(group,id=null)=>{s.collection=group;s.folder=id;s.catalogTop=0;materialCatalogScreen(materialRoot());materialControl('list').scrollTop=0;};
- const target=(node,id)=>{node.ondragover=e=>{if(e.dataTransfer.types.includes('application/x-qo-material'))e.preventDefault();};
-  node.ondrop=e=>{e.preventDefault();const doc=e.dataTransfer.getData('application/x-qo-material');if(s.rows.some(r=>r.id===doc))materialMoveTo('document',doc,id);};};
+ const target=(node,id)=>{
+  node.ondragover=e=>{
+   if(!e.dataTransfer.types.includes('application/x-qo-material'))return;
+   e.preventDefault();e.dataTransfer.dropEffect='move';node.classList.add('ms-drop-target');
+  };
+  node.ondragleave=e=>{if(!node.contains(e.relatedTarget))node.classList.remove('ms-drop-target');};
+  node.ondrop=e=>{e.preventDefault();node.classList.remove('ms-drop-target');const doc=e.dataTransfer.getData('application/x-qo-material');
+   if(s.rows.some(r=>r.id===doc))materialMoveTo('document',doc,id);
+  };
+ };
+ nav.closest('.ms-directory-layout').ondragend=()=>nav.querySelectorAll('.ms-drop-target').forEach(n=>n.classList.remove('ms-drop-target'));
  nav.replaceChildren();
  for(const [key,label] of [['all','Все материалы'],['favorites','Избранное'],['recent','Недавние'],['root','Верхний уровень']]){
-  const b=button(label,()=>pick(key));b.setAttribute('aria-current',String(s.collection===key));if(key==='root')target(b,null);nav.append(b);
+  const b=button(label,()=>pick(key));b.insertAdjacentHTML('afterbegin',qoWorkIcon(({all:'layers',favorites:'star',recent:'clock',root:'folder'})[key]));b.setAttribute('aria-current',String(s.collection===key));if(key==='root')target(b,null);nav.append(b);
  }
- const head=document.createElement('div');head.className='ms-folder-head';head.append('Папки',button('Создать папку',()=>materialFolderCommand('new',null)));nav.append(head);
+ const head=document.createElement('div');head.className='ms-folder-head';const add=button('',()=>materialFolderCommand('new',null));add.innerHTML=qoWorkIcon('plus');add.title='Создать папку';add.setAttribute('aria-label',add.title);head.append('Папки',add);nav.append(head);
  const byParent=new Map();for(const f of dir.folders){if(!byParent.has(f.parent))byParent.set(f.parent,[]);byParent.get(f.parent).push(f);}
  function branch(parent,depth){
   for(const f of byParent.get(parent)||[]){
-   const row=document.createElement('div');row.className='ms-folder';row.style.paddingInlineStart=Math.min(depth,6)*10+'px';target(row,f.id);
+   const row=document.createElement('div');row.className='ms-folder';row.style.paddingInlineStart=Math.min(depth,6)*16+'px';target(row,f.id);
+   row.dataset.current=String(s.folder===f.id);
    if(byParent.has(f.id)){
-    const toggle=button(s.folded.has(f.id)?'▸':'▾',()=>{if(s.folded.has(f.id))s.folded.delete(f.id);else s.folded.add(f.id);materialDirectoryNav();});
-    toggle.setAttribute('aria-label','Вложенные папки '+f.name);toggle.setAttribute('aria-expanded',String(!s.folded.has(f.id)));row.append(toggle);
+    const toggle=button('',()=>{if(s.folded.has(f.id))s.folded.delete(f.id);else s.folded.add(f.id);materialDirectoryNav();});
+    toggle.innerHTML=qoWorkIcon('chevron-right');toggle.className='ms-folder-toggle';toggle.setAttribute('aria-label','Вложенные папки '+f.name);toggle.setAttribute('aria-expanded',String(!s.folded.has(f.id)));row.append(toggle);
    }
-   const name=button(f.name,()=>pick('folder',f.id));name.title=materialFolderPath(dir,f.id);name.setAttribute('aria-current',String(s.folder===f.id));row.append(name);
-   const actions=document.createElement('select');actions.setAttribute('aria-label','Команды папки '+f.name);
-   for(const [value,title] of [['','⋯'],['new','Создать подпапку'],['rename','Переименовать'],['move','Переместить'],['delete','Удалить папку']])actions.add(new Option(title,value));
-   actions.onchange=()=>{const op=actions.value;actions.value='';if(op)materialFolderCommand(op,f.id);};row.append(actions);nav.append(row);
+   const name=button(f.name,()=>pick('folder',f.id));name.className='ms-folder-name';name.insertAdjacentHTML('afterbegin',qoWorkIcon('folder'));name.title=materialFolderPath(dir,f.id);name.setAttribute('aria-current',String(s.folder===f.id));row.append(name);
+   const menu=document.createElement('details');menu.className='ms-catalog-menu ms-folder-menu';
+   const trigger=document.createElement('summary');trigger.textContent='⋯';trigger.setAttribute('aria-label','Команды папки '+f.name);
+   const actions=document.createElement('div');
+   for(const [op,title] of [['new','Создать подпапку'],['rename','Переименовать'],['move','Переместить'],['delete','Удалить папку']]){
+    actions.append(button(title,()=>{materialCloseMenu();materialFolderCommand(op,f.id);}));
+   }
+   menu.append(trigger,actions);row.append(menu);nav.append(row);
+   row.oncontextmenu=e=>{e.preventDefault();if(!menu.open)trigger.click();actions.firstElementChild.focus();};
    if(!s.folded.has(f.id))branch(f.id,depth+1);
   }
  }
  branch(null,0);
+}
+
+function materialBindFolderWidth(root){
+ const s=materialSession,layout=root.querySelector('.ms-directory-layout'),bar=layout.querySelector('.ms-folder-divider');
+ const apply=value=>{
+  s.folderWidth=Math.max(180,Math.min(520,Math.round(value)));
+  layout.style.setProperty('--ms-folder-width',s.folderWidth+'px');bar.setAttribute('aria-valuenow',String(s.folderWidth));
+ };
+ apply(s.folderWidth);
+ bar.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return;
+  e.preventDefault();bar.focus({preventScroll:true});bar.setPointerCapture(e.pointerId);
+  bar.onpointermove=event=>apply(event.clientX-layout.getBoundingClientRect().left);
+  bar.onlostpointercapture=()=>{bar.onpointermove=null;materialSaveView();};
+ };
+ bar.onkeydown=e=>{
+  const widths={Home:180,End:520,ArrowLeft:s.folderWidth-16,ArrowRight:s.folderWidth+16};
+  if(Object.hasOwn(widths,e.key)){e.preventDefault();apply(widths[e.key]);materialSaveView();}
+ };
 }
