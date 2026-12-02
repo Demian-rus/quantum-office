@@ -236,3 +236,18 @@
 .ms-image-object[aria-current=true] .ms-resize-frame{outline:2px solid var(--qo-accent);outline-offset:1px}
 .ms-resize-frame>[data-corner]{box-sizing:border-box;width:16px;height:16px;background:white}
 .ms-resize-frame>img{user-select:none;-webkit-user-drag:none}
+
+.ms-directory-layout{display:grid;grid-template-columns:minmax(180px,24%) minmax(0,1fr);gap:20px;min-height:0;flex:1}
+.ms-directory-results{display:flex;flex-direction:column;min-width:0;min-height:0;gap:12px}
+.ms-directory-results h2{margin:0;font-size:16px;overflow-wrap:anywhere}
+.ms-directory [data-ms=folders]{overflow:auto;min-width:0;border-inline-end:1px solid var(--qo-border);padding-right:10px}
+.ms-directory [data-ms=folders]>button{display:block;width:100%;text-align:left}
+.ms-directory [data-ms=folders] button{border:0;background:transparent;text-align:left}
+.ms-directory [data-ms=folders] [aria-current=true]{background:var(--qo-accent-soft);font-weight:650}
+.ms-folder-head,.ms-folder{display:flex;align-items:center;gap:4px}
+.ms-folder-head{justify-content:space-between;border-top:1px solid var(--qo-border);margin-top:12px;padding-block:8px;font-weight:650}
+.ms-folder button[aria-current]{flex:1;min-width:0;overflow-wrap:anywhere}
+.ms-folder select{width:37px}.ms-directory .ms-catalog-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto}
+.ms-catalog-row [data-row-action=favorite]{font-size:19px;border:0;background:transparent}
+.ms-catalog-row [data-row-action=favorite][aria-pressed=true]{color:#986600}
+@media(max-width:680px){.ms-directory-layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.ms-directory [data-ms=folders]{max-height:150px;border:0}}

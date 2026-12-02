@@ -1,0 +1,47 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
+(async()=>{
+ const browser=await chromium.launch();
+ try{
+  const ctx=await browser.newContext({viewport:{width:1440,height:900},colorScheme:'light',offline:true});
+  const p=await ctx.newPage(),out='evidence/studio-03';fs.mkdirSync(out,{recursive:true});
+  const url=pathToFileURL(path.resolve('Quantum-Office.html')).href;
+  const enter=async()=>{await p.goto(url);await p.locator('.global-bar [data-target=studio]').click();await p.locator('[data-ms=folders]').waitFor();};
+  await p.goto(url);
+  const old=JSON.parse(fs.readFileSync('evidence/studio-02/lecture.qmaterial'));
+  await p.evaluate(doc=>new Promise((resolve,reject)=>{
+   const open=indexedDB.open('quantum-office-materials',1);
+   open.onupgradeneeded=()=>{open.result.createObjectStore('documents');open.result.createObjectStore('catalog');};
+   open.onsuccess=()=>{const db=open.result,t=db.transaction(['documents','catalog'],'readwrite');
+    t.objectStore('documents').put({doc,revision:7},doc.id);t.objectStore('catalog').put(materialMeta(doc),doc.id);
+    t.oncomplete=()=>{db.close();resolve();};t.onabort=()=>reject(t.error);};
+  }),old);
+  await enter();const ms=k=>p.locator('[data-ms="'+k+'"]'),row=p.locator('[data-material-id]').first();
+  assert.deepEqual(await p.evaluate(id=>materialStore('get',{id}),old.id),{doc:old,revision:7});
+  let name='Физика';p.on('dialog',d=>d.accept(d.type()==='prompt'?name:undefined));
+  const idle=()=>p.waitForFunction(()=>!materialSession.busy);
+  await p.getByRole('button',{name:'Создать папку',exact:true}).click();await idle();
+  name='Движение';await p.getByLabel('Команды папки Физика').selectOption('new');await idle();
+  const leaf=p.locator('.ms-folder').filter({has:p.getByRole('button',{name:'Движение',exact:true})});
+  await row.dragTo(leaf);await idle();await leaf.getByRole('button',{name:'Движение'}).click();assert.equal(await row.count(),1);
+  await p.locator('[data-row-action=favorite]').click();await idle();
+  await p.getByRole('button',{name:'Избранное',exact:true}).first().click();assert.equal(await row.count(),1);
+  await p.screenshot({path:out+'/catalog.png'});
+  await ms('search').fill(old.title.slice(0,5));await ms('filter').selectOption(old.type);await ms('sort').selectOption('created');
+  await row.click();await ms('to-catalog').click();await idle();assert.equal(await ms('search').inputValue(),old.title.slice(0,5));
+  assert.equal(await ms('location').innerText(),'Избранное');
+  await p.locator('.ms-catalog-menu summary').click();await p.locator('[data-row-action=move]').click();
+  await p.locator('[data-ms-move]').click();await idle();
+  const archive=await p.evaluate(()=>materialMakeArchive());const packet=JSON.parse(archive);
+  assert.equal(packet.directory.folders.length,2);assert.equal(packet.directory.links[0].favorite,true);
+  await enter();await p.getByRole('button',{name:'Избранное',exact:true}).first().click();assert.equal(await row.count(),1);
+  await p.getByLabel('Команды папки Физика').selectOption('delete');await idle();
+  assert.equal(await p.getByLabel('Команды папки Движение').count(),1);
+  const fresh=await browser.newPage({offline:true});fresh.on('dialog',d=>d.accept());await fresh.goto(url);
+  await fresh.locator('.global-bar [data-target=studio]').click();await fresh.locator('[data-ms=archive-file]').setInputFiles({name:'demo.qmcatalog',mimeType:'application/json',buffer:Buffer.from(archive)});
+  await fresh.waitForFunction(()=>materialSession.rows.length===1&&!materialSession.busy);
+  const snap=await fresh.evaluate(()=>materialStore('snapshot',{withDirectory:true}));
+  assert.deepEqual(snap.directory.data,packet.directory);assert.deepEqual(snap.documents,[old]);
+  console.log('PASS 0.4.8 upgrade, folders, drag and menu, favorite, return, reopen, exact clean restore');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
