@@ -72,7 +72,8 @@
 .ms-timing input{color:inherit}
 
 .material-studio.qw-mode-active>:not(.qw-mode-host){display:none!important}
-.ms-scientific{width:min(100%,560px);margin-inline:auto!important}
+.ms-scientific{width:min(100%,560px)}
+.ms-scientific[data-align=center]{margin-inline:auto}.ms-scientific[data-align=right]{margin-left:auto;margin-right:0}.ms-scientific[data-align=left]{margin-left:0;margin-right:auto}
 .ms-scientific svg{display:block;width:100%;height:auto}
 .ms-science-actions{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:.4em 0}
 .ms-text table{border-collapse:collapse;max-width:100%}.ms-text td,.ms-text th{border:1px solid #b7c9be;padding:5px 10px}

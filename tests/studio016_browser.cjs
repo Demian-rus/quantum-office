@@ -98,7 +98,7 @@ async function main(){
   await create('post','Почему цвет связан с частотой');await page.keyboard.insertText('Сравним видимый свет двух длин волн.');
   await page.evaluate(async bytes=>{await navigator.clipboard.write([new ClipboardItem({'image/png':new Blob([Uint8Array.from(bytes)],{type:'image/png'})})]);},[...pics[1]]);
   await page.keyboard.press('Control+v');await page.locator('.ms-image-object').waitFor();
-  await page.waitForFunction(()=>document.activeElement?.closest('.ms-image-object + .ms-text-object'));
+  await page.waitForFunction(()=>document.activeElement?.closest('.ms-image-object + .ms-gap + .ms-text-object'));
   await page.keyboard.insertText('При переходе к синему свету частота возрастает.');
   await insert('quote');await page.keyboard.insertText('Чем меньше длина волны в вакууме, тем больше частота.');
   const items=(await doc()).blocks[0].items;assert.deepEqual(items.map(i=>i.kind),['text','image','text','quote']);assert.match(items[2].source,/возрастает/);

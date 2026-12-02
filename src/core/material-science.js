@@ -7,13 +7,15 @@ function materialScienceSVG(item){
  return item.kind==='graph'?qwGraphSVG(qwValidateGraph(item.model)):qwDiagramSVG(qwValidateDiagram(item.model));
 }
 function materialOpenScience(kind,item=null,afterId=null){
- const root=materialRoot(),s=materialSession;
+ const root=materialRoot(),geometry=kind==='geometry'||item?.drawing==='geometry';
+ if(geometry)kind='diagram';
  materialCloseMenu();
- const model=item?item.model:kind==='graph'?qwGraphDefault():[];
+ const model=item?item.model:kind==='graph'?qwGraphDefault():geometry?
+  qwValidateDiagram([{kind:'rightTriangle',x:140,y:65,x2:370,y2:245,label:''}]):[];
  // The shared editor owns a working copy. Only its Apply action reaches this callback.
  qwVisualEditor(kind,{[kind]:model},(_,validated)=>{
   if(item){item.model=validated;materialChanged();materialDraw();}
-  else materialInsert([{id:materialId(),kind,model:validated}],afterId);
+  else materialInsert([{id:materialId(),kind,model:validated,...(geometry?{drawing:'geometry'}:{})}],afterId);
  },null,null,root);
 }
 async function materialScienceExport(item,format){
@@ -41,6 +43,9 @@ async function materialScienceExport(item,format){
 }
 function materialScienceView(entry,wrap){
  const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);if(entry.width!==undefined)figure.style.width=entry.width+'%';
+ figure.dataset.align=entry.align||'center';
+ if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;figure.append(caption);}
+ figure.ondblclick=()=>materialOpenScience(entry.kind,entry);
  wrap.append(figure);materialSelectFigure(entry,figure);materialResizeHandles(entry,figure,figure.querySelector('svg'));
 }
 function materialScienceSettings(entry,host){
@@ -52,7 +57,18 @@ function materialScienceSettings(entry,host){
  const width=document.createElement('label');width.innerHTML='Ширина, % <input type="number" data-science="width" min="10" max="100">';
  const input=width.querySelector('input');input.value=entry.width??Math.round(100*figure.getBoundingClientRect().width/figure.parentElement.getBoundingClientRect().width);
  input.onchange=()=>{if(input.value&&input.checkValidity()){entry.width=Number(input.value);figure.style.width=entry.width+'%';materialChanged();}else materialProperties();};
- host.append(width,actions);
+ const label=document.createElement('label');label.textContent='Подпись';
+ const caption=document.createElement('input');caption.dataset.science='caption';caption.maxLength=500;caption.value=entry.caption||'';label.append(caption);
+ const align=document.createElement('select');align.dataset.science='align';align.setAttribute('aria-label','Выравнивание рисунка');
+ for(const [id,title] of [['left','Слева'],['center','По центру'],['right','Справа']])align.add(new Option(title,id));
+ align.value=entry.align||'center';
+ align.onchange=()=>{figure.dataset.align=entry.align=align.value;materialChanged();};
+ caption.onchange=()=>{
+  entry.caption=caption.value;const tag=figure.querySelector('figcaption')||document.createElement('figcaption');
+  if(entry.caption){tag.textContent=entry.caption;figure.append(tag);}else tag.remove();
+  materialChanged();
+ };
+ host.append(width,align,label,actions);
 }
 function materialFormula(el,atom=null,afterId=null){
  const s=materialSession,mark=s.bookmark;

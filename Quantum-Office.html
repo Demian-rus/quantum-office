@@ -12923,7 +12923,8 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 .ms-timing input{color:inherit}
 
 .material-studio.qw-mode-active>:not(.qw-mode-host){display:none!important}
-.ms-scientific{width:min(100%,560px);margin-inline:auto!important}
+.ms-scientific{width:min(100%,560px)}
+.ms-scientific[data-align=center]{margin-inline:auto}.ms-scientific[data-align=right]{margin-left:auto;margin-right:0}.ms-scientific[data-align=left]{margin-left:0;margin-right:auto}
 .ms-scientific svg{display:block;width:100%;height:auto}
 .ms-science-actions{display:flex;gap:5px;justify-content:center;flex-wrap:wrap;margin:.4em 0}
 .ms-text table{border-collapse:collapse;max-width:100%}.ms-text td,.ms-text th{border:1px solid #b7c9be;padding:5px 10px}
@@ -31204,6 +31205,8 @@ function materialValidate(doc) {
    identify(item);
    if(item.kind==='graph'||item.kind==='diagram'){
     if(item.width!==undefined&&(!Number.isFinite(item.width)||item.width<10||item.width>100))invalid('Повреждена ширина рисунка.');
+    if(item.align!==undefined&&!['left','right','center'].includes(item.align))invalid('Повреждено выравнивание рисунка.');
+    if(item.caption!==undefined&&(typeof item.caption!=='string'||item.caption.length>500))invalid('Повреждена подпись рисунка.');
     if(item.kind==='graph')qwValidateGraph(item.model);else qwValidateDiagram(item.model);
    }else if(item.kind==='image'){
     materialRasterParts(item.data);if(item.illustration!==undefined)illustrationValidate(item.illustration);
@@ -31657,7 +31660,7 @@ function materialImageSettings(entry,fig,host){
  };
  host.append(settings);
 }
-const materialKinds=[['text','Текст'],['image','Изображение'],['formula','Формула'],['quote','Цитата'],['table','Таблица'],['graph','График'],['diagram','Схема или чертёж'],['note','Заметка'],['callout','Определение'],['section','Раздел']];
+const materialKinds=[['text','Текст'],['image','Изображение'],['formula','Формула'],['quote','Цитата'],['table','Таблица'],['graph','График'],['diagram','Физическая схема'],['geometry','Геометрический чертёж'],['note','Заметка'],['callout','Определение'],['section','Раздел']];
 function materialGap(entry){
  const gap=document.createElement('details');gap.className='ms-gap';
  gap.innerHTML='<summary title="Вставить после объекта" aria-label="Вставить после объекта">'+qoWorkIcon('plus')+'</summary><div>'+materialKinds.filter(([k])=>k!=='section').map(([k,label])=>'<button data-insert-here="'+k+'">'+label+'</button>').join('')+'</div>';
@@ -31671,7 +31674,7 @@ function materialInsertionTools(){
 function materialChooseInsertion(kind,afterId=null){
  const s=materialSession;
  if(kind==='section'){materialBlockOperation(materialObjectLocation(s.active)?.block||s.doc.blocks.at(-1),'add');return;}
- if(['graph','diagram'].includes(kind)){materialOpenScience(kind,null,afterId);return;}
+ if(['graph','diagram','geometry'].includes(kind)){materialOpenScience(kind,null,afterId);return;}
  if(['formula','table','callout'].includes(kind)){materialRichInsert(kind,afterId);return;}
  if(kind==='image'){const field=materialControl('images');field.dataset.after=afterId||'';field.click();return;}
  materialInsert([{...materialText(),kind}],afterId);
@@ -31712,7 +31715,7 @@ function materialResizeHandles(entry,figure,art){
    const dx=corner.endsWith('e')?1:-1,dy=corner.startsWith('s')?1:-1;
    let percent=null;
    const move=event=>{
-    const horizontal=dx*((entry.align==='center'||entry.kind!=='image') ? 0.5 : 1);
+    const horizontal=dx*(((entry.align||'center')==='center') ? 0.5 : 1);
     const delta=((event.clientX-x)*horizontal+(event.clientY-y)*dy*ratio)/(horizontal*horizontal+ratio*ratio);
     percent=Math.min(100,Math.max(10,Math.round(100*(box.width+delta)/available)));
     field.value=percent;figure.style.width=percent+'%';
@@ -32124,13 +32127,15 @@ function materialScienceSVG(item){
  return item.kind==='graph'?qwGraphSVG(qwValidateGraph(item.model)):qwDiagramSVG(qwValidateDiagram(item.model));
 }
 function materialOpenScience(kind,item=null,afterId=null){
- const root=materialRoot(),s=materialSession;
+ const root=materialRoot(),geometry=kind==='geometry'||item?.drawing==='geometry';
+ if(geometry)kind='diagram';
  materialCloseMenu();
- const model=item?item.model:kind==='graph'?qwGraphDefault():[];
+ const model=item?item.model:kind==='graph'?qwGraphDefault():geometry?
+  qwValidateDiagram([{kind:'rightTriangle',x:140,y:65,x2:370,y2:245,label:''}]):[];
  // The shared editor owns a working copy. Only its Apply action reaches this callback.
  qwVisualEditor(kind,{[kind]:model},(_,validated)=>{
   if(item){item.model=validated;materialChanged();materialDraw();}
-  else materialInsert([{id:materialId(),kind,model:validated}],afterId);
+  else materialInsert([{id:materialId(),kind,model:validated,...(geometry?{drawing:'geometry'}:{})}],afterId);
  },null,null,root);
 }
 async function materialScienceExport(item,format){
@@ -32158,6 +32163,9 @@ async function materialScienceExport(item,format){
 }
 function materialScienceView(entry,wrap){
  const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);if(entry.width!==undefined)figure.style.width=entry.width+'%';
+ figure.dataset.align=entry.align||'center';
+ if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;figure.append(caption);}
+ figure.ondblclick=()=>materialOpenScience(entry.kind,entry);
  wrap.append(figure);materialSelectFigure(entry,figure);materialResizeHandles(entry,figure,figure.querySelector('svg'));
 }
 function materialScienceSettings(entry,host){
@@ -32169,7 +32177,18 @@ function materialScienceSettings(entry,host){
  const width=document.createElement('label');width.innerHTML='Ширина, % <input type="number" data-science="width" min="10" max="100">';
  const input=width.querySelector('input');input.value=entry.width??Math.round(100*figure.getBoundingClientRect().width/figure.parentElement.getBoundingClientRect().width);
  input.onchange=()=>{if(input.value&&input.checkValidity()){entry.width=Number(input.value);figure.style.width=entry.width+'%';materialChanged();}else materialProperties();};
- host.append(width,actions);
+ const label=document.createElement('label');label.textContent='Подпись';
+ const caption=document.createElement('input');caption.dataset.science='caption';caption.maxLength=500;caption.value=entry.caption||'';label.append(caption);
+ const align=document.createElement('select');align.dataset.science='align';align.setAttribute('aria-label','Выравнивание рисунка');
+ for(const [id,title] of [['left','Слева'],['center','По центру'],['right','Справа']])align.add(new Option(title,id));
+ align.value=entry.align||'center';
+ align.onchange=()=>{figure.dataset.align=entry.align=align.value;materialChanged();};
+ caption.onchange=()=>{
+  entry.caption=caption.value;const tag=figure.querySelector('figcaption')||document.createElement('figcaption');
+  if(entry.caption){tag.textContent=entry.caption;figure.append(tag);}else tag.remove();
+  materialChanged();
+ };
+ host.append(width,align,label,actions);
 }
 function materialFormula(el,atom=null,afterId=null){
  const s=materialSession,mark=s.bookmark;
@@ -32297,7 +32316,7 @@ function materialOutline(){
 }
 function materialStaticItem(item,images=true,notes=false){
  if(item.kind==='note'&&!notes)return '';
- if(['graph','diagram'].includes(item.kind))return images?'<figure class="ms-scientific"'+(Number.isFinite(item.width)?' style="width:'+item.width+'%"':'')+'>'+materialScienceSVG(item)+'</figure>':'';
+ if(['graph','diagram'].includes(item.kind))return images?'<figure class="ms-scientific" data-align="'+(item.align||'center')+'"'+(Number.isFinite(item.width)?' style="width:'+item.width+'%"':'')+'>'+materialScienceSVG(item)+(item.caption?'<figcaption>'+esc(item.caption)+'</figcaption>':'')+'</figure>':'';
  if(item.kind==='image')return images?'<figure data-align="'+item.align+'" style="width:'+item.width+'%"><img alt="'+esc(item.caption)+'" src="'+item.data+'"><figcaption>'+esc(item.caption)+'</figcaption></figure>':'';
  const html=qwRichMarkdownHTML(item.source);
  const tag=item.kind==='quote'?'blockquote':item.kind==='note'?'aside':'div';

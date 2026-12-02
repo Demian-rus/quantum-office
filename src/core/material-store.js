@@ -32,6 +32,8 @@ function materialValidate(doc) {
    identify(item);
    if(item.kind==='graph'||item.kind==='diagram'){
     if(item.width!==undefined&&(!Number.isFinite(item.width)||item.width<10||item.width>100))invalid('Повреждена ширина рисунка.');
+    if(item.align!==undefined&&!['left','right','center'].includes(item.align))invalid('Повреждено выравнивание рисунка.');
+    if(item.caption!==undefined&&(typeof item.caption!=='string'||item.caption.length>500))invalid('Повреждена подпись рисунка.');
     if(item.kind==='graph')qwValidateGraph(item.model);else qwValidateDiagram(item.model);
    }else if(item.kind==='image'){
     materialRasterParts(item.data);if(item.illustration!==undefined)illustrationValidate(item.illustration);

@@ -161,7 +161,7 @@ function materialImageSettings(entry,fig,host){
  };
  host.append(settings);
 }
-const materialKinds=[['text','Текст'],['image','Изображение'],['formula','Формула'],['quote','Цитата'],['table','Таблица'],['graph','График'],['diagram','Схема или чертёж'],['note','Заметка'],['callout','Определение'],['section','Раздел']];
+const materialKinds=[['text','Текст'],['image','Изображение'],['formula','Формула'],['quote','Цитата'],['table','Таблица'],['graph','График'],['diagram','Физическая схема'],['geometry','Геометрический чертёж'],['note','Заметка'],['callout','Определение'],['section','Раздел']];
 function materialGap(entry){
  const gap=document.createElement('details');gap.className='ms-gap';
  gap.innerHTML='<summary title="Вставить после объекта" aria-label="Вставить после объекта">'+qoWorkIcon('plus')+'</summary><div>'+materialKinds.filter(([k])=>k!=='section').map(([k,label])=>'<button data-insert-here="'+k+'">'+label+'</button>').join('')+'</div>';
@@ -175,7 +175,7 @@ function materialInsertionTools(){
 function materialChooseInsertion(kind,afterId=null){
  const s=materialSession;
  if(kind==='section'){materialBlockOperation(materialObjectLocation(s.active)?.block||s.doc.blocks.at(-1),'add');return;}
- if(['graph','diagram'].includes(kind)){materialOpenScience(kind,null,afterId);return;}
+ if(['graph','diagram','geometry'].includes(kind)){materialOpenScience(kind,null,afterId);return;}
  if(['formula','table','callout'].includes(kind)){materialRichInsert(kind,afterId);return;}
  if(kind==='image'){const field=materialControl('images');field.dataset.after=afterId||'';field.click();return;}
  materialInsert([{...materialText(),kind}],afterId);
@@ -216,7 +216,7 @@ function materialResizeHandles(entry,figure,art){
    const dx=corner.endsWith('e')?1:-1,dy=corner.startsWith('s')?1:-1;
    let percent=null;
    const move=event=>{
-    const horizontal=dx*((entry.align==='center'||entry.kind!=='image') ? 0.5 : 1);
+    const horizontal=dx*(((entry.align||'center')==='center') ? 0.5 : 1);
     const delta=((event.clientX-x)*horizontal+(event.clientY-y)*dy*ratio)/(horizontal*horizontal+ratio*ratio);
     percent=Math.min(100,Math.max(10,Math.round(100*(box.width+delta)/available)));
     field.value=percent;figure.style.width=percent+'%';
