@@ -88,7 +88,7 @@ function qwHitObject(o,point,tolerance=6){
   const c=qwObjectCenter(o),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
   if(o.kind==='rightAngleMark')return qwSegmentDistance(p,{x:a.x,y:b.y},b)<=t||qwSegmentDistance(p,b,{x:b.x,y:a.y})<=t;
   if(o.kind==='coordinateAxes'&&qwSegmentDistance(p,{x:a.x,y:c.y},{x:b.x,y:c.y})<=t)return true;
-  const tip=o.kind==='mirror'?8:o.kind==='convergingLens'?Math.min(12,Math.abs(a.x-b.x)/2):0;
+  const tip=o.kind==='mirror'?8:['convergingLens','divergingLens'].includes(o.kind)?Math.min(12,Math.abs(a.x-b.x)/2):0;
   return qwSegmentDistance(p,{x:c.x,y:top},{x:c.x,y:bottom})<=t+tip;
  }
  if(QW_ELECTRICS.includes(o.kind)||QW_MECHANICS.includes(o.kind)){

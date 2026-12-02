@@ -1,7 +1,7 @@
 /* TASK161: pure physics/circuit symbols and connection-port geometry.
    This module has no DOM dependencies. Preview and print use the same SVG. */
 const QW_MECHANICS=['forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet'];
-const QW_CONSTRUCTION_SYMBOLS=['mirror','convergingLens','opticalAxis','focusMark','rightAngleMark','coordinateAxes'];
+const QW_CONSTRUCTION_SYMBOLS=['mirror','convergingLens','divergingLens','opticalAxis','focusMark','rightAngleMark','coordinateAxes'];
 const QW_ELECTRICS=['capacitor','inductor','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction'];
 const QW_ELECTRIC_TERMINALS=QW_ELECTRICS.filter(x=>!['wireOrth'].includes(x));
 function qwPhysicsPortPoint(o,port){
@@ -69,8 +69,13 @@ function qwPhysicsShape(o,interactive=false){
  if(kind==='focusMark')return line(cx,y,cx,y+h)+circle(cx,cy,2,stroke);
  if(kind==='rightAngleMark')return path('M'+o.x+' '+o.y2+' H'+o.x2+' V'+o.y);
  if(kind==='coordinateAxes')return qwArrowSVG([{x,y:cy},{x:x+w,y:cy}],stroke,width)+qwArrowSVG([{x:cx,y:y+h},{x:cx,y}],stroke,width);
- if(kind==='convergingLens'){
+ if(kind==='convergingLens'||kind==='divergingLens'){
   const tip=Math.max(2,Math.min(w/2,h/6,12));
+  if(kind==='divergingLens'){
+   const inset=Math.min(tip,h/3);
+   return line(cx,y+inset,cx,y+h-inset)+path('M'+(cx-tip)+' '+y+' l'+tip+' '+inset+' l'+tip+' '+(-inset))+
+    path('M'+(cx-tip)+' '+(y+h)+' l'+tip+' '+(-inset)+' l'+tip+' '+inset);
+  }
   return line(cx,y,cx,y+h)+path('M'+(cx-tip)+' '+(y+tip)+' l'+tip+' '+(-tip)+' l'+tip+' '+tip)+
    path('M'+(cx-tip)+' '+(y+h-tip)+' l'+tip+' '+tip+' l'+tip+' '+(-tip));
  }

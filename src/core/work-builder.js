@@ -2528,7 +2528,7 @@ const QW_VISUAL_TOOLS=[
  ['pulley','Неподвижный блок'],['movablePulley','Подвижный блок'],['spring','Пружина'],['ground','Опора'],
  ['forceVector','Вектор силы'],['velocityVector','Вектор скорости'],['accelerationVector','Вектор ускорения'],['torque','Момент силы'],['dynamometer','Динамометр'],['weightSet','Система грузов'],
  ['coordinateAxes','Координатные оси'],['rightAngleMark','Маркер прямого угла'],
- ['mirror','Плоское зеркало'],['convergingLens','Собирающая линза'],['focusMark','Фокусная отметка'],['opticalAxis','Главная оптическая ось'],
+ ['mirror','Плоское зеркало'],['convergingLens','Собирающая линза'],['divergingLens','Рассеивающая линза'],['focusMark','Фокусная отметка'],['opticalAxis','Главная оптическая ось'],
  ['capacitor','Конденсатор'],['inductor','Катушка'],['resistor','Резистор'],['rheostat','Реостат'],['cell','Элемент питания'],['battery','Батарея'],['lamp','Лампа'],['switchOpen','Выключатель разомкнут'],['switchClosed','Выключатель замкнут'],
  ['ammeter','Амперметр'],['voltmeter','Вольтметр'],['wireOrth','Проводник'],['junction','Узел']
 ];
@@ -2572,6 +2572,7 @@ function qwVisualIcon(kind){
  coordinateAxes:'<path d="M2 15h19l-4-3m4 3-4 3M8 22V2l-3 4m3-4 3 4"/>',
  rightAngleMark:'<path d="M4 20h15V5"/>',
  mirror:'<path d="M10 2v20m0-16 5 4m-5 2 5 4m-5 2 5 4"/>',
+ divergingLens:'<path d="M12 7v10M7 2l5 5 5-5M7 22l5-5 5 5"/>',
  convergingLens:'<path d="M12 2v20M7 7l5-5 5 5M7 17l5 5 5-5"/>',
  opticalAxis:'<path d="M1 12h22" stroke-dasharray="6 2 1 2"/>',
  focusMark:'<path d="M12 5v14"/><circle cx="12" cy="12" r="2"/>',
@@ -2641,7 +2642,7 @@ function qwPhysicsPreset(kind){
 }
 function qwVisualPalette(selected){
  const titles={select:'Выделение',point:'Точка',line:'Отрезок',arrow:'Стрелка',text:'Подпись',rightTriangle:'Прям. треугольник',quadrilateral:'4-угольник',dashed:'Вспом. линия',pulley:'Неподвижный блок',movablePulley:'Подвижный блок',rope:'Нить'};
- return [['Основные',['select','point','line','dashed','arrow','text']],['Геометрия',['coordinateAxes','rightAngleMark','rect','circle','ellipse','regularPolygon','polyline','arc','dimension','doubleArrow','angle','triangle','rightTriangle','quadrilateral','ray','infiniteLine','parallel','perpendicular','midpoint','angleBisector','perpendicularBisector','equalMarks']],['Механика',['block','incline','pulley','movablePulley','rope','spring','ground','forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet']],['Оптика',['mirror','convergingLens','opticalAxis','focusMark']],['Электричество',['capacitor','inductor','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction']]].map(([title,keys])=>
+ return [['Основные',['select','point','line','dashed','arrow','text']],['Геометрия',['coordinateAxes','rightAngleMark','rect','circle','ellipse','regularPolygon','polyline','arc','dimension','doubleArrow','angle','triangle','rightTriangle','quadrilateral','ray','infiniteLine','parallel','perpendicular','midpoint','angleBisector','perpendicularBisector','equalMarks']],['Механика',['block','incline','pulley','movablePulley','rope','spring','ground','forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet']],['Оптика',['mirror','convergingLens','divergingLens','opticalAxis','focusMark']],['Электричество',['capacitor','inductor','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction']]].map(([title,keys])=>
   '<details class="qw-tool-group" open><summary>'+title+'</summary><div>'+keys.map(kind=>{
    const title=titles[kind]||Object.fromEntries(QW_VISUAL_TOOLS)[kind];
    return '<button type="button" class="qw-tool-tile" data-tool="'+kind+'" title="'+qwEsc(title)+'" aria-label="'+qwEsc(title)+'" aria-pressed="'+(selected===kind)+'">'+qwVisualIcon(kind)+'<span>'+qwEsc(kind==='rect'?'Прямоуг.':title)+'</span></button>';
@@ -3020,7 +3021,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
        ...(end?{end:{id:end.id,port:end.port}}:{})};
      }
     }
-    if(['convergingLens','mirror','focusMark','rightAngleMark','coordinateAxes'].includes(o.kind)){
+    if(['convergingLens','divergingLens','mirror','focusMark','rightAngleMark','coordinateAxes'].includes(o.kind)){
      // Straight drags still produce a visible two-dimensional symbol.
      const size=o.kind==='focusMark'?6:12;
      if(Math.abs(o.x2-o.x)<4){const cx=(o.x+o.x2)/2;o.x=Math.max(0,cx-size);o.x2=Math.min(520,cx+size);}
