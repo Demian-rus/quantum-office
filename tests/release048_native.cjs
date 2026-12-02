@@ -13,7 +13,9 @@ async function run(){
   assert.equal(await p.evaluate(()=>qwBankRepository.constructor.name),'SQLiteBankRepository');
   const snapshot=()=>p.evaluate(async()=>{
    await qoDraftStorage.flush();const bank=await qwBankRepository._captureBackupSnapshot();
-   return {bank,studio:await materialStore('snapshot'),drafts:await __TAURI__.core.invoke('draft_load')};
+   const catalogue=await materialStore('list');
+   const studio=await Promise.all(catalogue.map(row=>materialStore('get',{id:row.id})));
+   return {bank,studio,drafts:await __TAURI__.core.invoke('draft_load')};
   });
   const doc=JSON.parse(fs.readFileSync('evidence/studio-01/lecture.qmaterial','utf8'));doc.type='script';doc.title='Контрольный видеосценарий';
   if(stage==='old'){
