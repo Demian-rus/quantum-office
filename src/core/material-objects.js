@@ -25,7 +25,7 @@ function materialFocusText(id,start=false){
  const el=materialRoot()?.querySelector('[data-ms-text="'+id+'"]');if(!el)return;
  qwLiveRestore(el,null);
  if(start){const range=document.createRange();range.selectNodeContents(el.firstElementChild||el);range.collapse(true);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}
- materialSession.active=id;materialSession.bookmark=qwLiveBookmark(el);el.scrollIntoView({block:'nearest'});
+ materialSession.active=id;materialSession.bookmark=qwLiveBookmark(el);if(start){const r=qwLiveRange(el)?.getBoundingClientRect(),v=materialRoot()?.querySelector('.ms-scroll');if(r?.height&&v){const box=v.getBoundingClientRect();if(r.top<box.top)v.scrollTop+=r.top-box.top;else if(r.bottom>box.bottom)v.scrollTop+=r.bottom-box.bottom;}}
 }
 function materialInsert(items,afterId=null){
  const s=materialSession,loc=materialObjectLocation(afterId||s.active);
@@ -49,17 +49,16 @@ function materialInsert(items,afterId=null){
   item.source=left;
  }
  let focus=items.at(-1);
- if(['image','graph','diagram'].includes(focus.kind)){
+ if(!afterId&&['image','graph','diagram'].includes(focus.kind)){
   const next=added[items.length]||block.items[index+1];
   if(next?.kind==='text')focus=next;
-  else if(afterId&&next)focus=items.at(-1);
   else{focus=materialText();added.splice(items.length,0,focus);}
  }
  block.items.splice(index+1,0,...added);
  s.active=focus.id;s.bookmark=null;materialChanged();materialDraw();
  const resume=()=>{if(s.active!==focus.id)return;
   const figure=materialRoot()?.querySelector('[data-ms-object="'+focus.id+'"] figure');
-  if(figure)figure.focus();else materialFocusText(focus.id,true);
+  if(figure)figure.focus({preventScroll:true});else materialFocusText(focus.id,true);
  };
  if(s.busy)s.idle.then(resume);else resume();
 }
@@ -78,13 +77,16 @@ function materialObjectOps(item){
   btn.disabled=key==='up'&&loc.index===0&&sectionIndex===0||key==='down'&&loc.index===loc.block.items.length-1&&sectionIndex===blocks.length-1;
   btn.onclick=()=>{
    const {block,index}=materialObjectLocation(item.id);
-   let active=item.id;
+   let active=item.id,position;
    switch(key){
     case 'up':case 'down':{
+     position=materialPosition();
+     const neighbour=position?.candidates.find(n=>!n.header&&n.id!==item.id&&n.bottom>0&&n.y<materialRoot().querySelector('.ms-scroll').clientHeight);
+     if(neighbour)position=materialPosition(neighbour.id);
      const next=index+(key==='up'?-1:1),outside=next<0||next>=block.items.length;
      block.items.splice(index,1);
      if(outside){
-      const target=blocks[sectionIndex+(key==='up'?-1:1)];target.collapsed=false;
+      const target=blocks[blocks.indexOf(block)+(key==='up'?-1:1)];target.collapsed=false;
       target.items.splice(key==='up'?target.items.length:0,0,item);
       if(!block.items.length)block.items.push(materialText());
      }else block.items.splice(next,0,item);
@@ -94,7 +96,7 @@ function materialObjectOps(item){
     case 'remove':if(!confirm('Удалить объект из материала?'))return;
      block.items.splice(index,1);if(!block.items.length)block.items.push(materialText());active=block.items[Math.min(index,block.items.length-1)].id;break;
    }
-   materialSession.active=active;materialSession.bookmark=null;materialChanged();materialDraw();
+   materialSession.active=active;materialSession.bookmark=null;materialChanged();materialDraw(position);
   };
  }
  return wrap;
@@ -147,7 +149,7 @@ function materialImageSettings(entry,fig,host){
 const materialKinds=[['text','Текст'],['image','Изображение'],['formula','Формула'],['quote','Цитата'],['table','Таблица'],['graph','График'],['diagram','Схема или чертёж'],['note','Заметка'],['callout','Определение'],['section','Раздел']];
 function materialGap(entry){
  const gap=document.createElement('details');gap.className='ms-gap';
- gap.innerHTML='<summary title="Вставить после объекта" aria-label="Вставить после объекта">+</summary><div>'+materialKinds.filter(([k])=>k!=='section').map(([k,label])=>'<button data-insert-here="'+k+'">'+label+'</button>').join('')+'</div>';
+ gap.innerHTML='<summary title="Вставить после объекта" aria-label="Вставить после объекта">'+qoWorkIcon('plus')+'</summary><div>'+materialKinds.filter(([k])=>k!=='section').map(([k,label])=>'<button data-insert-here="'+k+'">'+label+'</button>').join('')+'</div>';
  gap.onclick=e=>{const kind=e.target.closest('[data-insert-here]')?.dataset.insertHere;if(kind){materialCloseMenu();materialChooseInsertion(kind,entry.id);}};
  return gap;
 }

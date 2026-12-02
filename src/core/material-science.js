@@ -69,7 +69,7 @@ function materialFormula(el,atom=null,afterId=null){
  apply.onclick=()=>{
   const value=input.value,source=display?'$$\n'+value+'\n$$':'\\('+value+'\\)';
   dialog.close();
-  if(afterId){materialInsert([{...materialText(),source}],afterId);materialFocusText(materialSession.active);return;}
+  if(afterId){materialInsert([{...materialText(),source}],afterId);return;}
   qwLiveRestore(el,mark);
   const temp=document.createElement('template');temp.innerHTML=qwLiveHTML(source);
   const next=temp.content.querySelector('[data-qw-live-atom]');

@@ -19,6 +19,7 @@ async function main(){
  }
  const row=id=>p.locator('.ms-catalog-row').filter({has:p.locator('[data-material-id="'+id+'"]')});
  async function command(id,key,right=false){
+  if(await ms('to-catalog').count())await ms('to-catalog').click();
   if(right)await row(id).click({button:'right'});else await row(id).locator('summary').click();
   await row(id).locator('[data-row-action="'+key+'"]').click();await idle();
  }
@@ -42,7 +43,7 @@ async function main(){
   await command(a,'duplicate');const copy=await documentCopy();assert.notEqual(copy.id,a);
   const dl=p.waitForEvent('download');await command(b,'export');const backup=path.join(profile,'saved.qmaterial');await(await dl).saveAs(backup);
   await deleteRow(b,'Колебания пружины');assert.equal((await documentCopy()).id,copy.id);
-  await p.locator('[data-ms-text]').first().fill('Правка перед удалением');await deleteRow(copy.id,copy.title);
+  await command(copy.id,'open');await p.locator('[data-ms-text]').first().fill('Правка перед удалением');await deleteRow(copy.id,copy.title);
   await ctx.close();await open();assert.equal(await p.locator('[data-material-id]').count(),2);
   for(const id of [b,copy.id])assert.equal(await p.evaluate(id=>materialStore('get',{id}),id),null);
   assert.equal(JSON.parse(await fs.readFile(backup,'utf8')).title,'Колебания пружины');
@@ -79,7 +80,7 @@ async function main(){
   const stable=await documentCopy(),viewDepth=await history(),printBefore=await printSource();await p.locator('.ms-view summary').click();await ms('page-width').selectOption('compact');await ms('editor-zoom').selectOption('125');await p.keyboard.press('Escape');
   await ms('read').click();await ms('zoom').selectOption('175');await ms('back').click();
   assert.equal(await history(),viewDepth);assert.deepEqual(await documentCopy(),stable);assert.equal(await printSource(),printBefore);
-  await ctx.close();await open();assert.deepEqual(await documentCopy(),stable);
+  await ctx.close();await open();await command(stable.id,'open');assert.deepEqual(await documentCopy(),stable);
   assert.equal(await ms('left').getAttribute('aria-expanded'),'false');assert.equal(await ms('right').getAttribute('aria-expanded'),'true');
   assert.equal(await ms('page-width').inputValue(),'compact');assert.equal(await ms('editor-zoom').inputValue(),'125');
   await ms('read').click();assert.equal(await ms('zoom').inputValue(),'175');await ms('back').click();
@@ -106,7 +107,7 @@ async function main(){
   const current=await documentCopy();p.once('dialog',d=>d.dismiss());await command(current.id,'delete');assert.deepEqual(await documentCopy(),current);
   // These records exist only in the disposable browser profile.
   for(const item of await p.evaluate(()=>materialSession.rows.map(({id,title})=>({id,title}))))await deleteRow(item.id,item.title);
-  await p.locator('.ms-empty').waitFor();await ctx.close();await open();await p.locator('.ms-empty').waitFor();assert.equal(await p.locator('[data-material-id]').count(),0);
+  await ms('list').getByText('Материалов не найдено').waitFor();await ctx.close();await open();await ms('list').getByText('Материалов не найдено').waitFor();assert.equal(await p.locator('[data-material-id]').count(),0);
   assert.deepEqual(errors,[]);console.log('PASS A–F: layout, catalogue, anchored insertion, resize/original, preferences, print source and QMaterial compatibility');
  }finally{await ctx?.close();await fs.rm(profile,{recursive:true,force:true});}
 }

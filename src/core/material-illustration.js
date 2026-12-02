@@ -144,7 +144,7 @@ async function materialEditImage(entry){
    const candidate=materialSnapshot(materialSession.doc);
    for(const b of candidate.blocks)b.items=b.items.map(i=>i.id===next.id?next:i);
    materialValidate(candidate);
-   const loc=materialObjectLocation(entry.id);loc.block.items[loc.index]=next;materialChanged();close();materialDraw();const nextViewport=materialRoot()?.querySelector('.ms-scroll');if(nextViewport)nextViewport.scrollTop=scroll||0;
+   const loc=materialObjectLocation(entry.id);loc.block.items[loc.index]=next;materialChanged();close();materialDraw();
   }catch(e){statusLine.textContent=e.message;}
  };
  try{
