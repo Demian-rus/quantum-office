@@ -29,11 +29,11 @@ async function bankAssetValidateRaster(asset){
  // Node tests verify the signature; Chromium also decodes the real raster.
  const blob=new Blob([asset.bytes],{type:asset.mime});
  if(typeof createImageBitmap==='function'){
-  let bitmap;try{bitmap=await createImageBitmap(blob);if(!bitmap.width||!bitmap.height)throw Error();}
+  let bitmap;try{bitmap=await createImageBitmap(blob);if(!bitmap.width||!bitmap.height)throw Error();return {width:bitmap.width,height:bitmap.height};}
   catch{throw new BankAssetError('Изображение повреждено и не открывается','ASSET_RASTER');}
   finally{bitmap?.close();}
  }else if(typeof Image==='function'){
-  const url=URL.createObjectURL(blob);try{const img=new Image();img.src=url;await img.decode();if(!img.naturalWidth||!img.naturalHeight)throw Error();}
+  const url=URL.createObjectURL(blob);try{const img=new Image();img.src=url;await img.decode();if(!img.naturalWidth||!img.naturalHeight)throw Error();return {width:img.naturalWidth,height:img.naturalHeight};}
   catch{throw new BankAssetError('Изображение повреждено и не открывается','ASSET_RASTER');}
   finally{URL.revokeObjectURL(url);}
  }

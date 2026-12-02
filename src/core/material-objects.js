@@ -101,6 +101,13 @@ function materialObjectOps(item){
  }
  return wrap;
 }
+function materialDefaultWidth(pixels,object){
+ const sc=materialRoot().querySelector('.ms-scroll'),zoom=materialSession.editorZoom/100;
+ const available=object?.getBoundingClientRect().width/zoom;
+ if(!available||!pixels?.width||!pixels.height)return 60;
+ const fitted=Math.min(available*0.6,pixels.width,sc.clientHeight*0.65/zoom*pixels.width/pixels.height);
+ return Math.max(10,Math.floor(100*fitted/available));
+}
 async function materialImageFiles(files,afterId=null){
  const s=materialSession;
  if(s.busy||!files.length)return;
@@ -112,8 +119,9 @@ async function materialImageFiles(files,afterId=null){
    estimate+=Math.ceil(file.size/3)*4+300;
    if(estimate>MATERIAL_LIMIT)throw Error('Изображения превышают размер материала 64 МБ');
    const bytes=await file.arrayBuffer();
-   await bankAssetValidateRaster({mime:file.type,bytes});
-   pics.push({id:materialId(),kind:'image',data:'data:'+file.type+';base64,'+bankAssetB64(new Uint8Array(bytes)),caption:'',width:75,align:'center'});
+   const pixels=await bankAssetValidateRaster({mime:file.type,bytes});
+   const object=root.querySelector('[data-ms-object="'+(afterId||s.active)+'"]')||materialControl('body');
+   pics.push({id:materialId(),kind:'image',data:'data:'+file.type+';base64,'+bankAssetB64(new Uint8Array(bytes)),caption:'',width:materialDefaultWidth(pixels,object),align:'center'});
   }
   if(root.isConnected)materialInsert(pics,afterId);
  }catch(e){s.error=String(e.message||e);materialNotify();}
@@ -122,14 +130,14 @@ async function materialImageFiles(files,afterId=null){
 function materialImageView(entry,wrap){
  const fig=document.createElement('figure'),img=document.createElement('img');
  fig.style.width=entry.width+'%';fig.dataset.align=entry.align;
- img.src=entry.data;img.alt=entry.caption||'Иллюстрация';fig.append(img);
+ img.draggable=false;img.src=entry.data;img.alt=entry.caption||'Иллюстрация';fig.append(img);
  if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;fig.append(caption);}
  fig.ondblclick=()=>materialEditImage(entry);fig.oncontextmenu=e=>{e.preventDefault();materialCloseMenu();wrap.querySelector('.ms-object-menu summary').click();};
  wrap.append(fig);materialSelectFigure(entry,fig);materialResizeHandles(entry,fig,img);
 }
 function materialImageSettings(entry,fig,host){
  const img=fig.querySelector('img'),settings=document.createElement('div');settings.className='ms-image-settings';
- settings.innerHTML='<div><label>Подпись <input data-img="caption" maxlength="500"></label><label>Ширина, % <input data-img="width" type="number" min="10" max="100"></label><select data-img="align" aria-label="Выравнивание изображения"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select><button data-img="edit">Редактировать изображение</button><button data-img="export">Скачать оригинал</button></div>';
+ settings.innerHTML='<div><label>Подпись <input data-img="caption" maxlength="500"></label><label>Ширина, % <input data-img="width" type="number" min="10" max="100"></label><select data-img="align" aria-label="Выравнивание изображения"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select><button data-img="standard">Стандартный размер</button><button data-img="edit">Редактировать изображение</button><button data-img="export">Скачать оригинал</button></div>';
  for(const key of ['caption','width','align']){
   const field=settings.querySelector('[data-img="'+key+'"]');field.value=entry[key];
   field.onchange=()=>{if(key==='width'&&(!field.checkValidity()||!field.value)){field.value=entry.width;return;}
@@ -137,6 +145,13 @@ function materialImageSettings(entry,fig,host){
    fig.style.width=entry.width+'%';fig.dataset.align=entry.align;if(key==='caption'){const c=fig.querySelector('figcaption')||document.createElement('figcaption');c.textContent=entry.caption;fig.append(c);img.alt=entry.caption||'Иллюстрация';}
    materialChanged();};
  }
+ const width=settings.querySelector('[data-img=width]');
+ width.oninput=()=>{if(width.value&&width.checkValidity())fig.style.width=width.value+'%';};
+ width.onblur=()=>{width.value=entry.width;fig.style.width=entry.width+'%';};
+ settings.querySelector('[data-img=standard]').onclick=()=>{
+  const size=materialDefaultWidth({width:img.naturalWidth,height:img.naturalHeight},fig.parentElement);
+  if(entry.width!==size){entry.width=size;width.value=size;fig.style.width=size+'%';materialChanged();}
+ };
  settings.querySelector('[data-img=edit]').onclick=()=>materialEditImage(entry);
  settings.querySelector('[data-img=export]').onclick=async()=>{
   const original=entry.illustration?.original||entry.data;

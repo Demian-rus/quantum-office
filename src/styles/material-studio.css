@@ -233,3 +233,7 @@
 .ms-gap:is(:hover,:focus-within,[open])::after{content:'';pointer-events:none;position:absolute;left:32px;right:0;top:50%;border-top:1px solid var(--qo-border)}
 .ms-bar [data-ms=to-catalog]{display:inline-flex;align-items:center;gap:5px}.ms-bar [data-ms=to-catalog] svg{width:16px;height:16px}
 @media(max-width:600px){.ms-directory-list button[data-material-id]{grid-template-columns:minmax(0,1fr) auto;gap:1px 6px}.ms-directory-list strong{grid-column:1/-1}.ms-filters{gap:6px}}
+
+.ms-image-object[aria-current=true] .ms-resize-frame{outline:2px solid var(--qo-accent);outline-offset:1px}
+.ms-resize-frame>[data-corner]{box-sizing:border-box;width:16px;height:16px;background:white}
+.ms-resize-frame>img{user-select:none;-webkit-user-drag:none}
