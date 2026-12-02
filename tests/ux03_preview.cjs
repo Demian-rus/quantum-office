@@ -26,16 +26,16 @@ async function runPreview(page,out,project){
   const f=document.querySelector(selector);return !!f?.dataset.ready&&f.dataset.ready===f.contentDocument?.documentElement?.dataset.qwRender&&!f.contentWindow?.__qwPrintError&&f.contentDocument?.body?.dataset.qwLayoutReady==='true';
  },selector,{timeout:60000});
  const number=async(scope,expected)=>{
-  const head=scope.locator('.qw-exam-number-line:visible').first();
+  const head=scope.locator(expected.includes('(')?'.qw-exam-number-line:visible':'.qw-catalogue-number:visible').first();
   await head.waitFor();assert.equal(await head.textContent(),expected);
   assert.equal(await scope.locator('.qw-task-marker:visible').count(),0);
  };
  async function studyOrder(scope,label,visual){
-  const task=scope.locator('.qw-study-task.qw-exam-publication').first();
+  const task=scope.locator('.qw-study-task').first();
   await task.locator(visual).waitFor();
   const g=await task.evaluate((el,visual)=>{
    const box=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width};};
-   return {placement:el.dataset.qwStudyFigure,number:box(el.querySelector('.qw-exam-number-line')),condition:box(el.querySelector('.qw-study-condition')),visual:box(el.querySelector(visual)),answer:box(el.querySelector('.qw-study-answer'))};
+   return {placement:el.dataset.qwStudyFigure,number:box(el.querySelector('.qw-catalogue-number,.qw-exam-number-line')),condition:box(el.querySelector('.qw-study-condition')),visual:box(el.querySelector(visual)),answer:box(el.querySelector('.qw-study-answer'))};
   },visual);
   assert.ok(g.number.bottom<=g.condition.top+1,'Number/condition overlap '+JSON.stringify(g));
   assert.ok(g.condition.bottom<=g.visual.top+1,'Condition must precede lower visual '+JSON.stringify(g));
@@ -140,14 +140,15 @@ async function runPreview(page,out,project){
   assert.ok((await measure(single)).inner.every(n=>n<=1));await editor.locator('[data-bank-publish-toggle]').click();
   await page.evaluate(()=>route('bank'));await page.locator('.qw-bank-extra-filters summary').click();await page.locator('#qw-bank-slot').selectOption('1');
   await page.locator('[data-bank-view="'+first.source.id+'"]').click();
-  const card=page.locator('#qw-bank-preview');await number(card,expected);await studyOrder(card,'bank-card','figure');await screenshot('bank-card');
-  await card.locator('[data-bank-enlarge]').click();await number(card,expected);await studyOrder(card,'bank-expanded','figure');await screenshot('bank-expanded');await card.locator('[data-bank-enlarge]').click();
-  await card.locator('[data-bank-edit]').click();const bankEditor=page.locator('#qw-dialog');await number(bankEditor,expected);await screenshot('bank-editor');
+  const permanent=t=>'№ '+String(t.source.number).padStart(5,'0')+'.';
+  const card=page.locator('#qw-bank-preview');await number(card,permanent(first));await studyOrder(card,'bank-card','figure');await screenshot('bank-card');
+  await card.locator('[data-bank-enlarge]').click();await number(card,permanent(first));await studyOrder(card,'bank-expanded','figure');await screenshot('bank-expanded');await card.locator('[data-bank-enlarge]').click();
+  await card.locator('[data-bank-edit]').click();const bankEditor=page.locator('#qw-dialog');await number(bankEditor,permanent(first));await screenshot('bank-editor');
   await bankEditor.locator('[data-bank-publish-toggle]').click();await ready(single);await number(page.frameLocator(single),expected);await screenshot('bank-editor-a4');await bankEditor.locator('[data-qw-action=bank-edit-back]').click();
   // The actual author task 24 contains a table; verify ordering without a synthetic fixture.
   await page.locator('#qw-bank-slot').selectOption(String(project.tasks.indexOf(longest)+1));
   await page.locator('[data-bank-view="'+longest.source.id+'"]').click();
-  await number(card,'№ '+(project.tasks.indexOf(longest)+1)+' ('+String(longest.source.number).padStart(5,'0')+').');
+  await number(card,permanent(longest));
   await studyOrder(card,'bank-table','.qw-study-tables');await screenshot('bank-table');
   await card.locator('[data-bank-enlarge]').click();await studyOrder(card,'bank-table-expanded','.qw-study-tables');await screenshot('bank-table-expanded');await card.locator('[data-bank-enlarge]').click();
   // Single preview accepts only authenticated bank provenance; no positional ID.

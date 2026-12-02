@@ -16,7 +16,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task1671');
  try{
   await p.goto(url);
   assert.equal(await p.locator('.launcher-editor .launcher-tile').count(),4);
-  assert.equal(await p.locator('.qo-education-launcher .launcher-tile').count(),3);
+  assert.equal(await p.locator('.qo-education-launcher .launcher-tile').count(),4);
   await p.screenshot({path:path.join(out,'home.png'),fullPage:true});
   await route('diagnostics');
   await p.evaluate(()=>{const d=qdWorkingDoc();d.title='TASK167.1 saved diagnosis';d.sections=qdNormalize(qdDefault()).sections;d.sections[0].questions[0].prompt='Diagnostic transfer';qdStore();qdRefresh();});

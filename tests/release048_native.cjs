@@ -45,13 +45,14 @@ async function run(){
   const bytes=await p.evaluate(async()=>Array.from(await qwPDFBytes(qwDoc,false,{})));
   assert.equal(Buffer.from(bytes).subarray(0,4).toString(),'%PDF');fs.writeFileSync(path.join(out,'installed.pdf'),Buffer.from(bytes));
   await p.locator('#qw-dialog [data-qw-close]').click();await globalTab('studio').click();await p.locator('[data-material-id="'+doc.id+'"]').click();await ms('body').waitFor();
-  const text=p.locator('[data-ms-text]').last();await text.click();const y=await p.locator('.ms-scroll').evaluate(n=>n.scrollTop);
-  await p.keyboard.insertText('Дубль. ');await p.evaluate(()=>materialFlush());assert.ok(Math.abs((await p.locator('.ms-scroll').evaluate(n=>n.scrollTop))-y)<4);
-  const image=p.locator('.ms-image-object figure').first();await image.click();const width=p.locator('[data-img=width]');await width.fill('38');await width.press('Tab');
+  const text=p.locator('[data-ms-text]').last();await text.scrollIntoViewIfNeeded();await text.focus();await p.keyboard.press('End');
+  const y=await p.locator('.ms-scroll').evaluate(n=>n.scrollTop);
+  await p.keyboard.insertText('Дубль. ');await p.evaluate(()=>materialFlush());assert.ok((await text.innerText()).includes('Дубль.'));assert.ok(Math.abs((await p.locator('.ms-scroll').evaluate(n=>n.scrollTop))-y)<4);
+  const image=p.locator('.ms-image-object figure').first();await image.click({position:{x:35,y:35}});const width=p.locator('[data-img=width]');await width.fill('38');await width.press('Tab');
   await ms('object-properties').locator('[data-img=edit]').click();await p.locator('[data-ie=apply]').click();await p.waitForFunction(()=>!materialSession.busy&&!materialSession.dirty);
-  assert.ok(await p.locator('.ms-scientific svg').count());assert.equal(Number(await width.inputValue()),38);await shot('installed-studio');
+  assert.ok(await p.locator('.ms-scientific svg').count());assert.equal(await p.evaluate(()=>materialSession.doc.blocks.flatMap(b=>b.items).find(i=>i.id==='upgrade-picture').width),38);await shot('installed-studio');
   fs.writeFileSync(snap,JSON.stringify(await snapshot()));
- }catch(e){console.error('Stage',stage,'UI:',(await p.locator('body').innerText()).slice(0,1200));throw e;}
+ }catch(e){console.error('Stage',stage,'dialog:',await p.locator('dialog[open] h2').allTextContents(),'UI:',(await p.locator('body').innerText()).slice(0,1200));throw e;}
  finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
