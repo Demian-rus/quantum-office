@@ -1,6 +1,6 @@
 /* Shared geometric operations. Model coordinates never depend on viewport size. */
 import {qwGeometryVertices,qwPlotXY,qwEvaluateCurve,QW_PLOT} from './work-model.js';
-import {QW_MECHANICS,QW_ELECTRICS,qwArrowGeometry} from './work-physics.js';
+import {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,qwArrowGeometry} from './work-physics.js';
 function qwRotatePoint(p,center,degrees){
  const a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=p.x-center.x,y=p.y-center.y;
  return {...p,x:center.x+x*c-y*s,y:center.y+x*s+y*c};
@@ -82,6 +82,14 @@ function qwHitObject(o,point,tolerance=6){
    return segments.some(([a,b])=>qwSegmentDistance(p,a,b)<=t+2);
   }
   return qwSegmentDistance(p,a,b)<=t+3;
+ }
+ if(o.kind==='opticalAxis')return qwSegmentDistance(p,a,b)<=t;
+ if(QW_CONSTRUCTION_SYMBOLS.includes(o.kind)){
+  const c=qwObjectCenter(o),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
+  if(o.kind==='rightAngleMark')return qwSegmentDistance(p,{x:a.x,y:b.y},b)<=t||qwSegmentDistance(p,b,{x:b.x,y:a.y})<=t;
+  if(o.kind==='coordinateAxes'&&qwSegmentDistance(p,{x:a.x,y:c.y},{x:b.x,y:c.y})<=t)return true;
+  const tip=o.kind==='mirror'?8:o.kind==='convergingLens'?Math.min(12,Math.abs(a.x-b.x)/2):0;
+  return qwSegmentDistance(p,{x:c.x,y:top},{x:c.x,y:bottom})<=t+tip;
  }
  if(QW_ELECTRICS.includes(o.kind)||QW_MECHANICS.includes(o.kind)){
   return p.x>=Math.min(o.x,o.x2)-t&&p.x<=Math.max(o.x,o.x2)+t&&

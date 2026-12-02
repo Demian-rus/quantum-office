@@ -2527,7 +2527,9 @@ const QW_VISUAL_TOOLS=[
  ['quadrilateral','Четырёхугольник'],['block','Брусок'],['incline','Наклонная плоскость'],
  ['pulley','Неподвижный блок'],['movablePulley','Подвижный блок'],['spring','Пружина'],['ground','Опора'],
  ['forceVector','Вектор силы'],['velocityVector','Вектор скорости'],['accelerationVector','Вектор ускорения'],['torque','Момент силы'],['dynamometer','Динамометр'],['weightSet','Система грузов'],
- ['resistor','Резистор'],['rheostat','Реостат'],['cell','Элемент питания'],['battery','Батарея'],['lamp','Лампа'],['switchOpen','Выключатель разомкнут'],['switchClosed','Выключатель замкнут'],
+ ['coordinateAxes','Координатные оси'],['rightAngleMark','Маркер прямого угла'],
+ ['mirror','Плоское зеркало'],['convergingLens','Собирающая линза'],['focusMark','Фокусная отметка'],['opticalAxis','Главная оптическая ось'],
+ ['capacitor','Конденсатор'],['inductor','Катушка'],['resistor','Резистор'],['rheostat','Реостат'],['cell','Элемент питания'],['battery','Батарея'],['lamp','Лампа'],['switchOpen','Выключатель разомкнут'],['switchClosed','Выключатель замкнут'],
  ['ammeter','Амперметр'],['voltmeter','Вольтметр'],['wireOrth','Проводник'],['junction','Узел']
 ];
 function qwVisualIcon(kind){
@@ -2565,6 +2567,14 @@ function qwVisualIcon(kind){
  movablePulley:'<circle cx="12" cy="10" r="7"/><path d="M12 10v12m-7-12V1m14 9V1"/>',
  pulley:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 4V1"/>',
  spring:'<path d="M2 12h3l2-7 3 14 3-14 3 14 3-7h3"/>',
+ capacitor:'<path d="M2 12h8m4 0h8M10 5v14m4-14v14"/>',
+ inductor:'<path d="M1 14h3a2 4 0 0 1 4 0 2 4 0 0 1 4 0 2 4 0 0 1 4 0 2 4 0 0 1 4 0h3"/>',
+ coordinateAxes:'<path d="M2 15h19l-4-3m4 3-4 3M8 22V2l-3 4m3-4 3 4"/>',
+ rightAngleMark:'<path d="M4 20h15V5"/>',
+ mirror:'<path d="M10 2v20m0-16 5 4m-5 2 5 4m-5 2 5 4"/>',
+ convergingLens:'<path d="M12 2v20M7 7l5-5 5 5M7 17l5 5 5-5"/>',
+ opticalAxis:'<path d="M1 12h22" stroke-dasharray="6 2 1 2"/>',
+ focusMark:'<path d="M12 5v14"/><circle cx="12" cy="12" r="2"/>',
  ground:'<path d="M2 12h20M5 12l-3 5m9-5l-3 5m9-5l-3 5"/>',
  forceVector:'<path d="M3 19L20 4m-7 1l7-1-1 7"/><circle cx="3" cy="19" r="2"/>',
  velocityVector:'<path d="M2 19L22 6m-8 0h8v8"/>',
@@ -2631,7 +2641,7 @@ function qwPhysicsPreset(kind){
 }
 function qwVisualPalette(selected){
  const titles={select:'Выделение',point:'Точка',line:'Отрезок',arrow:'Стрелка',text:'Подпись',rightTriangle:'Прям. треугольник',quadrilateral:'4-угольник',dashed:'Вспом. линия',pulley:'Неподвижный блок',movablePulley:'Подвижный блок',rope:'Нить'};
- return [['Основные',['select','point','line','dashed','arrow','text']],['Геометрия',['rect','circle','ellipse','regularPolygon','polyline','arc','dimension','doubleArrow','angle','triangle','rightTriangle','quadrilateral','ray','infiniteLine','parallel','perpendicular','midpoint','angleBisector','perpendicularBisector','equalMarks']],['Механика',['block','incline','pulley','movablePulley','rope','spring','ground','forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet']],['Электричество',['resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction']]].map(([title,keys])=>
+ return [['Основные',['select','point','line','dashed','arrow','text']],['Геометрия',['coordinateAxes','rightAngleMark','rect','circle','ellipse','regularPolygon','polyline','arc','dimension','doubleArrow','angle','triangle','rightTriangle','quadrilateral','ray','infiniteLine','parallel','perpendicular','midpoint','angleBisector','perpendicularBisector','equalMarks']],['Механика',['block','incline','pulley','movablePulley','rope','spring','ground','forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet']],['Оптика',['mirror','convergingLens','opticalAxis','focusMark']],['Электричество',['capacitor','inductor','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction']]].map(([title,keys])=>
   '<details class="qw-tool-group" open><summary>'+title+'</summary><div>'+keys.map(kind=>{
    const title=titles[kind]||Object.fromEntries(QW_VISUAL_TOOLS)[kind];
    return '<button type="button" class="qw-tool-tile" data-tool="'+kind+'" title="'+qwEsc(title)+'" aria-label="'+qwEsc(title)+'" aria-pressed="'+(selected===kind)+'">'+qwVisualIcon(kind)+'<span>'+qwEsc(kind==='rect'?'Прямоуг.':title)+'</span></button>';
@@ -2732,7 +2742,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    parameters='<div class="qw-primitive-settings">'+['x','y','x2','y2'].map((key,i)=>'<label>'+['Граница X1','Граница Y1','Граница X2','Граница Y2'][i]+'<input data-diagram-field="'+key+'" type="number" min="0" max="'+(key[0]==='x'?520:320)+'" step="any" value="'+o[key]+'"></label>').join('')+'</div>';
   }else if(o?.construction&&['midpoint','angleBisector','perpendicularBisector'].includes(o.construction.kind)){
    parameters='<p class="qw-muted">Зависимое построение: геометрия пересчитывается при изменении исходной фигуры. Настройте подпись и оформление здесь.</p>';
-  }else if(o&&(QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind))){
+  }else if(o&&(QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)||QW_CONSTRUCTION_SYMBOLS.includes(o.kind))){
    const coords='<div class="qw-primitive-settings">'+['x','y','x2','y2'].map(k=>
     '<label>'+k.toUpperCase()+'<input data-diagram-field="'+k+'" type="number" min="0" max="'+(k[0]==='x'?520:320)+'" step="any" value="'+o[k]+'"></label>').join('')+'</div>';
    const options=o.kind==='torque'?'<label>Направление<select data-physics-field="direction">'+qwOptions([['cw','По часовой'],['ccw','Против часовой']],o.direction||'cw')+'</select></label>':
@@ -2767,13 +2777,23 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    const a=drag.start,b=drag.end||a;svg.insertAdjacentHTML('beforeend','<rect data-qw-marquee x="'+Math.min(a.x,b.x)+'" y="'+Math.min(a.y,b.y)+'" width="'+Math.abs(a.x-b.x)+'" height="'+Math.abs(a.y-b.y)+'" fill="#1686ed18" stroke="#136bb1" stroke-dasharray="5 3" pointer-events="none"/>');
   }else if(kind==='diagram'&&!labelSelected&&multi.size===1&&value[selected]&&tool==='select'){
    const o=value[selected],c=qwObjectCenter(o),b=qwObjectBounds(o),p={x:c.x,y:b.y-22};
-   svg.insertAdjacentHTML('beforeend','<g data-qw-editor-only><line x1="'+c.x+'" y1="'+c.y+'" x2="'+p.x+'" y2="'+p.y+'" stroke="#136bb1" stroke-dasharray="3 3" pointer-events="none"/><circle data-rotation-handle cx="'+p.x+'" cy="'+p.y+'" r="7" fill="white" stroke="#136bb1" stroke-width="2" style="cursor:grab" aria-label="Повернуть объект"/></g>');
+   svg.insertAdjacentHTML('beforeend','<g data-qw-editor-only><line x1="'+c.x+'" y1="'+c.y+'" x2="'+p.x+'" y2="'+p.y+'" stroke="#136bb1" stroke-dasharray="3 3" pointer-events="none"/><circle data-rotation-handle cx="'+p.x+'" cy="'+p.y+'" r="7" fill="white" stroke="#136bb1" stroke-width="2" style="cursor:grab" aria-label="Повернуть объект"><title>Повернуть · Shift — шаг 90°</title></circle></g>');
   }
   if(labelNode()){const r=labelBox(labelNode());svg.insertAdjacentHTML('beforeend','<rect data-qw-editor-only x="'+(r.x-2)+'" y="'+(r.y-2)+'" width="'+(r.w+4)+'" height="'+(r.h+4)+'" fill="none" stroke="#136bb1" stroke-width="1" stroke-dasharray="3 2" pointer-events="none"/>');}
  }
  function applyStyle(key,next,indices=selectedIndices()){
   const style=qwValidateStyle({[key]:next});if(!indices.length)return;
   remember();for(const i of indices){const o=objectAt(i);if(o&&(key!=='fill'||['rect','circle','ellipse','regularPolygon','triangle','rightTriangle','quadrilateral','block','incline','pulley','movablePulley'].includes(o.kind)))o.style={...o.style,...style};}draw();
+ }
+ function dragRotation(snap){
+  const axis=drag.axis,raw=drag.rawAngle;
+  if(snap){
+   // A narrow dead band prevents flutter on the bisector between two axes.
+   const nearest=Math.round((raw+axis)/90)*90;
+   if(drag.snapped===null||Math.abs(((raw+axis-drag.snapped+540)%360+360)%360-180)>48)drag.snapped=nearest;
+  }else drag.snapped=null;
+  const angle=snap?drag.snapped-axis:raw;
+  value[selected].rotation=((angle+180)%360+360)%360-180;
  }
  function rotateSelected(angle){if(selected<0)return;remember();value[selected].rotation=((angle+180)%360+360)%360-180;draw();}
  function remember(){history.push(structuredClone(value));history=history.slice(-30);future=[];}
@@ -2903,7 +2923,10 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    if(value.length>=60)return;if(polyline.length<40&&(!polyline.length||Math.hypot(polyline.at(-1).x-p.x,polyline.at(-1).y-p.y)>.01))polyline.push(p);draw(false);return;
   }else if(tool==='select'){
    if(e.target.closest('[data-rotation-handle]')&&selected>=0){
-    const c=qwObjectCenter(value[selected]);drag={before,previous,selection:prior,rotating:true,startAngle:Math.atan2(p.y-c.y,p.x-c.x),center:c,angle:value[selected].rotation||0};stage.setPointerCapture(e.pointerId);return;
+    const o=value[selected],c=qwObjectCenter(o);
+    const axial=['line','arrow','doubleArrow','dashed','ground','rope','spring','dimension','forceVector','velocityVector','accelerationVector','opticalAxis'].includes(o.kind);
+    const axis=axial?Math.atan2(o.y2-o.y,o.x2-o.x)*180/Math.PI:0;
+    drag={before,previous,selection:prior,rotating:true,axis,snapped:null,rawAngle:o.rotation||0,startAngle:Math.atan2(p.y-c.y,p.x-c.x),center:c,angle:value[selected].rotation||0};stage.setPointerCapture(e.pointerId);return;
    }
    const text=e.target.closest('text')?.closest('[data-qw-object]'),hit=text?Number(text.dataset.qwObject):qwHitDiagram(value,p,5/scale);
    if(hit<0){if(!e.shiftKey)selectOnly(-1);drag={marquee:true,before,previous,selection:prior,start:p,prior:e.shiftKey?prior:new Set()};stage.setPointerCapture(e.pointerId);draw();return;}
@@ -2935,7 +2958,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    draw(false);return;
   }
   if(drag.marquee){drag.end=p;draw(false);return;}
-  if(drag.rotating){const angle=Math.atan2(p.y-drag.center.y,p.x-drag.center.x);value[selected].rotation=((drag.angle+(angle-drag.startAngle)*180/Math.PI+180)%360+360)%360-180;draw(false);return;}
+  if(drag.rotating){const angle=Math.atan2(p.y-drag.center.y,p.x-drag.center.x);drag.rawAngle=drag.angle+(angle-drag.startAngle)*180/Math.PI;dragRotation(e.shiftKey);draw(false);return;}
   drag.pixels=Math.hypot(e.clientX-drag.screen.x,e.clientY-drag.screen.y);
   if(drag.creating){
    if(kind==='diagram'&&drag.draft.kind==='arc'){
@@ -2970,6 +2993,8 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   }
   draw(false);
  };
+ const rotationModifier=e=>{if(e.key==='Shift'&&drag?.rotating){dragRotation(e.type==='keydown');draw(false);}};
+ d.addEventListener('keydown',rotationModifier);d.addEventListener('keyup',rotationModifier);
  stage.onpointerup=()=>{
   if(!drag)return;const pending=drag;drag=null;
   if(pending.marquee){
@@ -2982,7 +3007,10 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     if(['triangle','rightTriangle','quadrilateral'].includes(o.kind))o.vertices=qwGeometryVertices(o);
     if(QW_ELECTRICS.includes(o.kind)){
      o.id=qwId();
-     if(o.kind!=='wireOrth'&&Math.abs(o.y2-o.y)<22){
+     if(['capacitor','inductor'].includes(o.kind)&&Math.abs(o.x2-o.x)<8){
+      const cx=(o.x+o.x2)/2,cy=(o.y+o.y2)/2,span=Math.abs(o.y2-o.y)/2;
+      o.x=Math.max(0,cx-span);o.x2=Math.min(520,cx+span);o.y=Math.max(0,cy-20);o.y2=Math.min(320,cy+20);o.rotation=90;
+     }else if(o.kind!=='wireOrth'&&Math.abs(o.y2-o.y)<22){
       const cy=(o.y+o.y2)/2;o.y=Math.max(0,cy-24);o.y2=Math.min(320,cy+24);
      }
      if(o.kind==='wireOrth'){
@@ -2991,6 +3019,13 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
       if(start||end)o.links={...(start?{start:{id:start.id,port:start.port}}:{}),
        ...(end?{end:{id:end.id,port:end.port}}:{})};
      }
+    }
+    if(['convergingLens','mirror','focusMark','rightAngleMark','coordinateAxes'].includes(o.kind)){
+     // Straight drags still produce a visible two-dimensional symbol.
+     const size=o.kind==='focusMark'?6:12;
+     if(Math.abs(o.x2-o.x)<4){const cx=(o.x+o.x2)/2;o.x=Math.max(0,cx-size);o.x2=Math.min(520,cx+size);}
+     if(Math.abs(o.y2-o.y)<4){const cy=(o.y+o.y2)/2;o.y=Math.max(0,cy-size);o.y2=Math.min(320,cy+size);}
+     if(o.kind==='focusMark')o.label='F';
     }
     if(o.kind==='forceVector')o.label='F';
     if(o.kind==='velocityVector')o.label='v';

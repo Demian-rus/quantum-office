@@ -1,5 +1,5 @@
 /* TASK144: independent, portable work projects. No diagnostic/student mutations. */
-import {QW_MECHANICS,QW_ELECTRICS,QW_ELECTRIC_TERMINALS,qwDiagramPorts,qwNearestDiagramPort,qwPhysicsPortPoint} from './work-physics.js';
+import {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,QW_ELECTRIC_TERMINALS,qwDiagramPorts,qwNearestDiagramPort,qwPhysicsPortPoint} from './work-physics.js';
 import {qwGradeList,qwTags} from './work-classification.js';
 import {QW_PUBLISH_PROFILES,qwTextStyle} from './work-text-style.js';
 const QW_TYPES={short:'Краткий ответ',extended:'Развёрнутый ответ',choice:'Тест',graph:'Задание с графиком',diagram:'Рисунок / схема',blanks:'Пустые вставки',combined:'Комбинированное'};
@@ -321,7 +321,7 @@ function qwValidateStyle(raw){
 function qwValidateDiagram(raw){
  if(!Array.isArray(raw)||raw.length>QW_LIMITS.objects)throw Error('Максимум 60 фигур');
  const ids=new Set(),result=raw.map(o=>{
-  if(!o||!['ray','infiniteLine','line','arrow','doubleArrow','dimension','polyline','arc','dashed','rect','circle','ellipse','regularPolygon','point','text','angle','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley','spring','ground','rope',...QW_MECHANICS,...QW_ELECTRICS].includes(o.kind))throw Error('Неизвестная фигура');
+  if(!o||!['ray','infiniteLine','line','arrow','doubleArrow','dimension','polyline','arc','dashed','rect','circle','ellipse','regularPolygon','point','text','angle','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley','spring','ground','rope',...QW_MECHANICS,...QW_ELECTRICS,...QW_CONSTRUCTION_SYMBOLS].includes(o.kind))throw Error('Неизвестная фигура');
   for(const k of ['x','y','x2','y2'])if(!Number.isFinite(o[k]))throw Error('Повреждены координаты фигуры');
   const value={kind:o.kind,x:qwNum(o.x,0,520,0),y:qwNum(o.y,0,320,0),x2:qwNum(o.x2,0,520,0),y2:qwNum(o.y2,0,320,0),label:qwText(o.label,80)};
   if(o.kind==='regularPolygon'){
@@ -336,7 +336,7 @@ function qwValidateDiagram(raw){
    ||(c.kind==='midpoint'&&o.kind!=='point')||(c.kind==='angleBisector'&&o.kind!=='ray'))
    throw Error('Некорректная связь построения');value.construction={kind:c.kind,reference:c.reference};}
   if(o.ticks!==undefined){if(!['line','arrow','dashed','dimension','doubleArrow','ray','infiniteLine'].includes(o.kind)||![0,1,2,3].includes(o.ticks))throw Error('Засечки: от 0 до 3 на линейном объекте');value.ticks=o.ticks;}
-  if(o.kind==='block'||QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)||o.rotation!==undefined){
+  if(o.kind==='block'||QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)||QW_CONSTRUCTION_SYMBOLS.includes(o.kind)||o.rotation!==undefined){
    if(o.rotation!==undefined&&!Number.isFinite(o.rotation))throw Error('Некорректный угол');
    value.rotation=qwNum(o.rotation,-180,180,0);
   }
@@ -369,7 +369,7 @@ function qwValidateDiagram(raw){
     value.links=links;
    }
   }
-  if(QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)){
+  if(QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)||QW_CONSTRUCTION_SYMBOLS.includes(o.kind)){
    if(o.kind!=='junction'&&!(o.kind==='wireOrth'&&o.links&&o.links.start&&o.links.end)&&Math.hypot(value.x2-value.x,value.y2-value.y)<4)
     throw Error('Размер или длина физического объекта слишком малы');
   }
