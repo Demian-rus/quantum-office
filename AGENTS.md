@@ -12,3 +12,5 @@
 6. Stop unbounded refactors; one task, one reviewable change, and evidence. Keep GitHub project isolated from Quantum Board and Quantum Portal.
 7. Never tell the user their data is safe solely because browser localStorage has an autosave. Recommend explicit file and backup exports until native durable saving passes tests.
 8. Never store signing private keys, user documents or credentials in git.
+
+Use the synthetic installed-upgrade workflow for 0.4.8. Keep owner inventories, review sheets, exports, backups and screenshots outside Git and CI artifacts. See [release and recovery](docs/RELEASE-0.4.8.md).

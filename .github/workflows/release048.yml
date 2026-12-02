@@ -1,0 +1,38 @@
+name: Installed upgrade 0.4.7 to 0.4.8
+on:
+  push:
+    branches: [codex/release-048-candidate]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installed:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@1.93.1
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npx --yes @tauri-apps/cli@2.11.4 build --target x86_64-pc-windows-msvc --bundles nsis -- --locked
+      - name: Fetch verified previous installer and test upgrade
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download v0.4.7 -p Quantum-Office_0.4.7_x64-setup.exe -D $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./scripts/release048-upgrade.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Quantum-Office-0.4.8-tested
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*0.4.8*x64-setup.exe
+            evidence/release048-ci/
