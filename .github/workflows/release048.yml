@@ -18,8 +18,19 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
       - run: npm ci --ignore-scripts
+      - uses: actions/cache/restore@v4
+        id: nsis
+        with:
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis
+          key: qo048-windows-nsis-2.11.4-rust1.93.1-${{ hashFiles('src/**', 'scripts/build.mjs', 'scripts/native-icon.mjs', 'src-tauri/src/**', 'src-tauri/capabilities/**', 'src-tauri/Cargo.*', 'src-tauri/tauri.conf.json', 'src-tauri/build.rs', 'package*.json') }}
       - run: node scripts/native-icon.mjs
       - run: npx --yes @tauri-apps/cli@2.11.4 build --target x86_64-pc-windows-msvc --bundles nsis -- --locked
+        if: steps.nsis.outputs.cache-hit != 'true'
+      - uses: actions/cache/save@v4
+        if: steps.nsis.outputs.cache-hit != 'true'
+        with:
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis
+          key: ${{ steps.nsis.outputs.cache-primary-key }}
       - name: Fetch verified previous installer and test upgrade
         env:
           GH_TOKEN: ${{ github.token }}

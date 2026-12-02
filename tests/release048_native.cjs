@@ -8,6 +8,8 @@ async function run(){
  const shot=name=>p.screenshot({path:path.join(out,name+'.png')});
  try{
   p.setDefaultTimeout(15000);p.on('dialog',d=>d.accept());
+  // The native page marker exists before the async SQLite draft bootstrap loads app.js.
+  await p.locator('#qo-about-version').waitFor({timeout:45000});
   assert.equal(await p.evaluate(()=>QO_RELEASE_VERSION),stage==='old'?'0.4.7':'0.4.8');
   await globalTab('bank').click();await p.locator('#qw-bank-count').waitFor();
   assert.equal(await p.evaluate(()=>qwBankRepository.constructor.name),'SQLiteBankRepository');
@@ -49,6 +51,7 @@ async function run(){
   await ms('object-properties').locator('[data-img=edit]').click();await p.locator('[data-ie=apply]').click();await p.waitForFunction(()=>!materialSession.busy&&!materialSession.dirty);
   assert.ok(await p.locator('.ms-scientific svg').count());assert.equal(Number(await width.inputValue()),38);await shot('installed-studio');
   fs.writeFileSync(snap,JSON.stringify(await snapshot()));
- }finally{await browser.close();}
+ }catch(e){console.error('Stage',stage,'UI:',(await p.locator('body').innerText()).slice(0,1200));throw e;}
+ finally{await browser.close();}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});
