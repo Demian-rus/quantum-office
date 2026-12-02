@@ -32,16 +32,39 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   assert.equal(await ms('location').innerText(),'Избранное');
   await p.locator('.ms-catalog-menu summary').click();await p.locator('[data-row-action=move]').click();
   await p.locator('[data-ms-move]').click();await idle();
+  name='Механика';await p.getByLabel('Команды папки Движение').selectOption('rename');await idle();
+  await p.getByLabel('Команды папки Физика').selectOption('move');
+  assert.equal(await p.locator('#qw-dialog select option').count(),1);await p.locator('[data-ms-move]').click();await idle();
+  await p.getByLabel('Команды папки Механика').selectOption('move');await p.locator('#qw-dialog select').selectOption('');await p.locator('[data-ms-move]').click();await idle();
+  await p.getByLabel('Команды папки Механика').selectOption('move');await p.locator('#qw-dialog select').selectOption({label:'Физика'});await p.locator('[data-ms-move]').click();await idle();
+  await p.getByLabel('Вложенные папки Физика').click();assert.equal(await p.getByLabel('Команды папки Механика').count(),0);
+  await p.getByLabel('Вложенные папки Физика').click();
   const archive=await p.evaluate(()=>materialMakeArchive());const packet=JSON.parse(archive);
   assert.equal(packet.directory.folders.length,2);assert.equal(packet.directory.links[0].favorite,true);
   await enter();await p.getByRole('button',{name:'Избранное',exact:true}).first().click();assert.equal(await row.count(),1);
   await p.getByLabel('Команды папки Физика').selectOption('delete');await idle();
-  assert.equal(await p.getByLabel('Команды папки Движение').count(),1);
+  assert.equal(await p.getByLabel('Команды папки Механика').count(),1);
   const fresh=await browser.newPage({offline:true});fresh.on('dialog',d=>d.accept());await fresh.goto(url);
   await fresh.locator('.global-bar [data-target=studio]').click();await fresh.locator('[data-ms=archive-file]').setInputFiles({name:'demo.qmcatalog',mimeType:'application/json',buffer:Buffer.from(archive)});
   await fresh.waitForFunction(()=>materialSession.rows.length===1&&!materialSession.busy);
   const snap=await fresh.evaluate(()=>materialStore('snapshot',{withDirectory:true}));
   assert.deepEqual(snap.directory.data,packet.directory);assert.deepEqual(snap.documents,[old]);
+  await fresh.locator('[data-ms=archive-file]').setInputFiles(path.resolve('evidence/studio-02/catalog.qmcatalog'));
+  await fresh.waitForFunction(()=>materialSession.rows.length===4&&!materialSession.busy);
+  const oldArchive=JSON.parse(fs.readFileSync('evidence/studio-02/catalog.qmcatalog'));assert.equal(oldArchive.version,1);
+  assert.deepEqual((await fresh.evaluate(()=>materialStore('snapshot'))).sort((a,b)=>a.id.localeCompare(b.id)),oldArchive.documents.sort((a,b)=>a.id.localeCompare(b.id)));
+  await p.getByRole('button',{name:'Все материалы',exact:true}).click();
+  await p.evaluate(async()=>{
+   for(const [type,title] of [['script','От чего зависит период маятника?'],['mini','Движение тележки'],['post','Как читать график скорости'],['lecture','Почему работает электрическая цепь']]){
+    const doc=materialNew(type);doc.title=title;await materialAdd(doc);
+   }
+   await materialSaveDirectory(dir=>{
+    const f={id:materialId(),name:'Физика',parent:null};dir.folders.push(f,{id:materialId(),name:'Электродинамика',parent:f.id});
+    dir.folders.find(f=>f.name==='Механика').parent=f.id;dir.links.at(-2).favorite=true;
+   });
+   materialCatalogScreen(materialRoot());
+  });
+  await p.screenshot({path:out+'/catalog.png'});
   console.log('PASS 0.4.8 upgrade, folders, drag and menu, favorite, return, reopen, exact clean restore');
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

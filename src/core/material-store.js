@@ -48,7 +48,7 @@ function materialValidate(doc) {
  return doc;
 }
 function materialCopyItem(item){
- const copy=structuredClone(item);copy.id=materialId();copy.createdAt=new Date().toISOString();
+ const copy=structuredClone(item);copy.id=materialId();
  for(const layer of copy.illustration?.layers||[])layer.id=materialId();
  return copy;
 }

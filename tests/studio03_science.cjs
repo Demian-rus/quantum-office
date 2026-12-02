@@ -14,7 +14,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
    const part=(title,time,items)=>({...materialBlock(),title,time,items});
    const diagram=(objects,caption)=>({id:materialId(),kind:'diagram',model:qwValidateDiagram(objects),caption,width:58,align:'center'});
    const line=(kind,x,y,x2,y2,label='')=>({kind,x,y,x2,y2,label});
-   const circuit=[line('cell',140,100,230,100),line('line',230,100,365,100),line('line',365,100,365,220),line('resistor',170,220,305,220,'R'),line('line',305,220,365,220),line('line',140,220,170,220),line('line',140,100,140,220)];
+   const circuit=[line('cell',140,72,230,128),line('line',230,100,365,100),line('line',365,100,365,220),line('resistor',170,192,305,248,'R'),line('line',305,220,365,220),line('line',140,220,170,220),line('line',140,100,140,220)];
    const g={...qwGraphDefault(),xmax:4,ymax:4,points:[{x:0,y:4,label:''},{x:4,y:0,label:''}]};
    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=90;const c=canvas.getContext('2d');c.fillStyle='#f6f7f2';c.fillRect(0,0,640,90);
    c.font='18px Arial';for(const [i,x] of [24,276,456,564,600].entries()){c.fillStyle='#275743';c.beginPath();c.arc(x,32,8,0,2*Math.PI);c.fill();c.fillText(i+' с',x-11,71);}
@@ -40,6 +40,12 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await p.screenshot({path:out+'/diagram-editor.png'});await p.locator('[data-qw-action=visual-apply]').click();
   await graph.click();await p.locator('[data-science=width]').fill('63');await p.locator('[data-science=width]').press('Tab');
   await p.locator('[data-science=align]').selectOption('left');
+  for(const format of ['svg','png']){
+   await p.locator('.ms-science-actions select').selectOption(format);
+   const [file]=await Promise.all([p.waitForEvent('download'),p.locator('[data-science=export]').click()]);
+   const bytes=fs.readFileSync(await file.path());
+   if(format==='svg')assert.match(bytes.toString(),/<svg[^>]+viewBox/);else assert.equal(bytes.readUInt32BE(),0x89504e47);
+  }
   const cap=doc.blocks[0].items[1].caption+' Измерения через 1 с.';
   await p.locator('[data-science=caption]').fill(cap);await p.locator('[data-science=caption]').press('Tab');assert.equal(await graph.locator('figcaption').innerText(),cap);
   const handle=graph.locator('[data-corner=se]');await handle.scrollIntoViewIfNeeded();const box=await handle.boundingBox();await p.mouse.move(box.x+6,box.y+6);await p.mouse.down();await p.mouse.move(box.x-34,box.y-18,{steps:5});await p.mouse.up();

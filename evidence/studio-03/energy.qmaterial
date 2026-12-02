@@ -1,0 +1,276 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "dac2e9b7-f596-4f00-ba9e-472c1f356175",
+  "type": "script",
+  "title": "Куда переходит энергия? Три измерения",
+  "tags": [
+    "Физика",
+    "Энергия"
+  ],
+  "createdAt": "2026-12-02T14:20:08.215Z",
+  "updatedAt": "2026-12-02T14:20:09.550Z",
+  "blocks": [
+    {
+      "id": "4ba42b6b-3c1a-48ed-8b7f-22583e080be1",
+      "title": "Торможение тележки",
+      "items": [
+        {
+          "id": "bb9cdf4f-9e65-45ff-a616-d145ec19361a",
+          "kind": "text",
+          "source": "Тележка массой 0,50 кг тормозит равномерно от 4 м/с до остановки за 4 с. Площадь под графиком скорости равна пути. Для треугольника получаем 8 м."
+        },
+        {
+          "id": "b982b940-e93b-4b9e-8bc3-4fc7cc10a609",
+          "kind": "graph",
+          "model": {
+            "xmin": 0,
+            "xmax": 4,
+            "ymin": 0,
+            "ymax": 4,
+            "step": 1,
+            "xlabel": "t, с",
+            "ylabel": "v, м/с",
+            "coordinateMode": "first",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [
+              {
+                "x": 0,
+                "y": 4,
+                "label": ""
+              },
+              {
+                "x": 4,
+                "y": 0,
+                "label": ""
+              }
+            ],
+            "elements": []
+          },
+          "width": 58,
+          "align": "left",
+          "caption": "Скорость тележки при постоянном ускорении −1 м/с². Измерения через 1 с."
+        },
+        {
+          "id": "4b268f27-c587-4d68-93c0-066f53e16c50",
+          "kind": "image",
+          "width": 80,
+          "align": "center",
+          "caption": "Положения тележки через равные интервалы времени.",
+          "data": "data:image/png;base64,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"
+        },
+        {
+          "id": "bbcf2925-ee89-4976-8dc1-3ac0e9beaec6",
+          "kind": "quote",
+          "source": "На каком участке за одну секунду пройден больший путь?"
+        },
+        {
+          "id": "12098a08-c02a-4e72-a0ed-567076444516",
+          "kind": "note",
+          "source": "Покажите расстояния между соседними отметками и выдержите паузу."
+        }
+      ],
+      "time": "00:00–01:20"
+    },
+    {
+      "id": "79a37f46-ee35-4c81-b097-40875ff604e2",
+      "title": "Работа силы",
+      "items": [
+        {
+          "id": "a17c11b9-4dd0-4114-bf79-72e0a9658ecb",
+          "kind": "text",
+          "source": "Изменение кинетической энергии равно работе равнодействующей. При торможении сила направлена против движения. В другой установке тот же запас энергии можно передать пружине."
+        },
+        {
+          "id": "2e09c7cd-55b8-4e1c-a2de-9d86d257ea34",
+          "kind": "text",
+          "source": "$$\n\\Delta E_k=\\frac{m v_2^2}{2}-\\frac{m v_1^2}{2}\n$$"
+        },
+        {
+          "id": "bb2f33fe-acdd-4fd7-bb83-9ab6e91318af",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "ground",
+              "x": 68,
+              "y": 245,
+              "x2": 450,
+              "y2": 245,
+              "label": ""
+            },
+            {
+              "kind": "rect",
+              "x": 68,
+              "y": 150,
+              "x2": 84,
+              "y2": 245,
+              "label": ""
+            },
+            {
+              "kind": "spring",
+              "x": 84,
+              "y": 209,
+              "x2": 287,
+              "y2": 209,
+              "label": "k"
+            },
+            {
+              "kind": "block",
+              "x": 287,
+              "y": 166,
+              "x2": 372,
+              "y2": 245,
+              "label": "m",
+              "rotation": 0
+            }
+          ],
+          "caption": "Брусок и пружина. Без трения кинетическая энергия переходит в потенциальную.",
+          "width": 58,
+          "align": "center"
+        },
+        {
+          "id": "7cfb9bce-e68f-48fe-8058-f05a576c1fac",
+          "kind": "text",
+          "source": "| Величина | Значение |\n| --- | --- |\n| Начальная энергия | 4 Дж |\n| Работа при остановке | −4 Дж |"
+        }
+      ],
+      "time": "01:20–02:10"
+    },
+    {
+      "id": "5159b083-ae71-49cd-a805-3717e579831b",
+      "title": "Энергия в электрической цепи",
+      "items": [
+        {
+          "id": "e10102e2-99dd-41f3-b69e-8ebced6e1b37",
+          "kind": "text",
+          "source": "Подключим резистор 9 Ом к идеальному источнику 3 В. Мощность равна 1 Вт. За 4 с в резисторе выделится такое же количество энергии, какое потеряла тележка."
+        },
+        {
+          "id": "b16d5325-ae70-4982-bbf9-80f86d9d6c84",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "cell",
+              "x": 140,
+              "y": 72,
+              "x2": 230,
+              "y2": 128,
+              "label": "",
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 230,
+              "y": 100,
+              "x2": 365,
+              "y2": 100,
+              "label": ""
+            },
+            {
+              "kind": "line",
+              "x": 365,
+              "y": 100,
+              "x2": 365,
+              "y2": 220,
+              "label": ""
+            },
+            {
+              "kind": "resistor",
+              "x": 170,
+              "y": 192,
+              "x2": 305,
+              "y2": 248,
+              "label": "R",
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 305,
+              "y": 220,
+              "x2": 365,
+              "y2": 220,
+              "label": ""
+            },
+            {
+              "kind": "line",
+              "x": 140,
+              "y": 220,
+              "x2": 170,
+              "y2": 220,
+              "label": ""
+            },
+            {
+              "kind": "line",
+              "x": 140,
+              "y": 100,
+              "x2": 140,
+              "y2": 220,
+              "label": ""
+            }
+          ],
+          "caption": "Замкнутая цепь с источником и резистором.",
+          "width": 58,
+          "align": "center"
+        },
+        {
+          "id": "5c19e280-39c5-45e6-a9f3-e00f1a0e4154",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "rightTriangle",
+              "x": 140,
+              "y": 65,
+              "x2": 370,
+              "y2": 245,
+              "label": "",
+              "vertices": [
+                {
+                  "x": 140,
+                  "y": 245,
+                  "label": "A"
+                },
+                {
+                  "x": 370,
+                  "y": 245,
+                  "label": "B"
+                },
+                {
+                  "x": 140,
+                  "y": 65,
+                  "label": "C"
+                }
+              ],
+              "edgeLabels": [
+                "",
+                "",
+                ""
+              ]
+            }
+          ],
+          "drawing": "geometry",
+          "caption": "Прямоугольный треугольник повторяет форму области под графиком скорости."
+        },
+        {
+          "id": "c24c2823-8001-4759-a954-c913fd29490d",
+          "kind": "text",
+          "source": "$$\nQ=\\frac{U^2}{R}t\n$$"
+        }
+      ],
+      "time": "02:10–03:10"
+    }
+  ]
+}

@@ -11,11 +11,11 @@ function materialMathText(node){
 function materialExportText(doc,{markdown=false,voice=false,notes=false}={}){
  const parts=voice?[]:[(markdown?'# ':'')+doc.title];
  for(const block of doc.blocks){
-  if(!voice&&(block.title||block.time))parts.push((markdown?'## ':'')+[block.time,block.title].filter(Boolean).join(' · '));
+  if(!voice&&(block.title||(notes&&block.time)))parts.push((markdown?'## ':'')+[notes&&block.time,block.title].filter(Boolean).join(' · '));
   for(const item of block.items){
    if(item.kind==='note'&&(voice||!notes))continue;
    if(item.kind==='image'){if(!voice&&item.caption)parts.push(item.caption);continue;}
-   if(item.kind==='graph'||item.kind==='diagram')continue;
+   if(item.kind==='graph'||item.kind==='diagram'){if(!voice&&item.caption)parts.push(item.caption);continue;}
    const box=document.createElement('div');qwLiveMount(box,item.source);
    if(markdown){
     // Strip local typography while retaining semantic headings, formulas, lists and tables.
@@ -45,11 +45,14 @@ async function materialClipboard(text){
  status('Текст скопирован');
 }
 function materialPrintHTML(doc,notes){
- const style=qoWriterPageRules({paper:'A4',orientation:'portrait',margin:18,pageNumber:true})+
+ // Browser-generated date/title/URL occupy the physical page margins.
+ // Keep margins inside the fragmented author document on every printed page.
+ const style='@page{size:A4 portrait;margin:0}'+
  QW_PRINT_FONT_CSS+QW_MATH_FONT_CSS+QW_PUBLISH_CSS+
- 'body{font:11pt/1.5 Georgia,serif;color:#172722;margin:0;overflow-wrap:anywhere}h1,h2,h3{break-after:avoid}section+section{margin-top:6mm}figure{break-inside:avoid;margin:3mm 0;max-width:100%}figure[data-align=center]{margin-inline:auto}figure[data-align=right]{margin-left:auto}img,svg{display:block;max-width:100%;height:auto}.ms-scientific{width:130mm}img{width:100%}figcaption{font-size:9pt}blockquote,aside{border-left:2pt solid #a8b9aa;padding-left:3mm}table{border-collapse:collapse}th,td{border:1px solid #b2c1b9;padding:1mm 2mm}.ms-static-text p{margin-top:var(--qw-default-before,0);margin-bottom:var(--qw-default-after,.5em)}';
- return '<!doctype html><html lang="ru"><meta charset="utf-8"><title>'+esc(doc.title)+'</title><style>'+style+'</style><body data-material-print><h1>'+esc(doc.title)+'</h1>'+
- doc.blocks.map(block=>'<section>'+(block.title?'<h2>'+esc(block.title)+'</h2>':'')+(block.time?'<p>'+esc(block.time)+'</p>':'')+block.items.map(item=>materialStaticItem(item,true,notes)).join('')+'</section>').join('')+'</body></html>';
+ '.ms-printed-document{margin-inline:18mm;padding-block:18mm;box-decoration-break:clone;-webkit-box-decoration-break:clone}.ms-printed-document>h1:first-child{margin-top:0}'+
+ 'body{font:11pt/1.5 Georgia,serif;color:#172722;margin:0;overflow-wrap:anywhere}h1,h2,h3{break-after:avoid}section+section{margin-top:6mm}figure{break-inside:avoid;margin:3mm 0;max-width:100%}figure[data-align=center]{margin-inline:auto}figure[data-align=right]{margin-left:auto}img,svg{display:block;max-width:100%;height:auto}.ms-scientific{width:130mm}img{width:100%;max-height:225mm;object-fit:contain}figcaption{font-size:9pt}blockquote,aside{border-left:2pt solid #a8b9aa;padding-left:3mm}table{border-collapse:collapse}th,td{border:1px solid #b2c1b9;padding:1mm 2mm}.ms-static-text p{margin-top:var(--qw-default-before,0);margin-bottom:var(--qw-default-after,.5em)}';
+ return '<!doctype html><html lang="ru"><meta charset="utf-8"><title>'+esc(doc.title)+'</title><style>'+style+'</style><body data-material-print><main class="ms-printed-document"><h1>'+esc(doc.title)+'</h1>'+
+ doc.blocks.map(block=>'<section>'+(block.title?'<h2>'+esc(block.title)+'</h2>':'')+(notes&&block.time?'<p>'+esc(block.time)+'</p>':'')+block.items.map(item=>materialStaticItem(item,true,notes)).join('')+'</section>').join('')+'</main></body></html>';
 }
 function materialPrint(doc,notes){
  const frame=document.createElement('iframe');frame.title='Печать материала Studio';frame.className='ms-print-frame';
@@ -62,12 +65,12 @@ function materialPrint(doc,notes){
  frame.srcdoc=materialPrintHTML(doc,notes);document.body.append(frame);
 }
 function materialExportMenu(doc){
- return '<details class="ms-export"><summary>Экспорт</summary><div><label><input data-ms="export-notes" type="checkbox"> Включить личные заметки</label>'+
+ return '<details class="ms-export"><summary>Экспорт</summary><div><label>Состав экспорта<select data-ms="export-mode"><option value="clean">Чистый текст</option><option value="full">Полный материал</option></select></label>'+
  materialButton('copy','Копировать текст')+(doc.type==='script'?materialButton('voice','Копировать для озвучивания'):'')+
  materialButton('txt','Скачать TXT')+materialButton('md','Скачать Markdown')+materialButton('print','Печать / PDF')+'</div></details>';
 }
 function materialBindExport(doc){
- const control=materialControl,notes=()=>control('export-notes').checked;
+ const control=materialControl,notes=()=>control('export-mode').value==='full';
  control('copy').onclick=()=>materialClipboard(materialExportText(doc,{notes:notes()})).catch(e=>status(e.message,true));
  if(control('voice'))control('voice').onclick=()=>materialClipboard(materialExportText(doc,{voice:true})).catch(e=>status(e.message,true));
  for(const [key,mime] of [['txt','text/plain'],['md','text/markdown']]){
