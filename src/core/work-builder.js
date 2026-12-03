@@ -1425,7 +1425,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  function finishEquation(apply,value){
   if(!formula)return;
   const {surface,display,atom,target,initial}=formula;
-  if(atom&&value===initial)apply=false;
+  if((atom||formula.preserveSource)&&value===initial)apply=false;
   formula=null;equationDialog=null;
   if(target){
    if(apply&&target.isConnected){
@@ -1435,7 +1435,9 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
     target.dispatchEvent(new Event('input',{bubbles:true}));
     target.dispatchEvent(new Event('change',{bubbles:true}));
    }
-   target.focus();return;
+   if(target.hidden)target.closest('[data-match-id]')?.querySelector('[data-match-action=formula]')?.focus();
+   else target.focus();
+   return;
   }
   qwLiveRestore(surface,bookmarks.get(surface));
   if(!apply)return;
@@ -1456,8 +1458,9 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    if(history.before)commitLive(surface);
   }
  }
- function matchEquation(target){
+ function matchEquation(target,selectedValue){
   if(formula)return;
+  if(selectedValue!==undefined){formula={target,display:false,initial:selectedValue,preserveSource:true};editEquation(selectedValue);return;}
   let start=target.selectionStart,end=target.selectionEnd;
   const tokens=[...target.value.matchAll(/\\\(([\s\S]*?)\\\)/g)];
   const token=tokens.find(m=>m.index<=start&&end<=m.index+m[0].length);

@@ -27,6 +27,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
  const first=panel.locator('[data-side=right] [data-match-id]').first();
  await first.locator('[data-match-action=down]').click();assert.equal(await panel.locator('[data-match-key]').innerText(),'12');
  await panel.locator('[data-side=right] [data-match-action=add]').click();
+ await panel.locator('[data-side=right] [data-match-id]').last().locator('[data-match-action=source]').click();
  await panel.locator('[data-side=right] [data-match-id]').last().locator('[data-match-text]').fill('Работа силы');await panel.locator('[data-side=right] [data-match-id]').last().locator('[data-match-text]').press('Tab');
  const extra=panel.locator('[data-side=right] [data-match-id]').last();
  await extra.locator('[data-match-text]').selectText();

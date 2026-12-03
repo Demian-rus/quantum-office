@@ -18,7 +18,27 @@ function qwMatchTable(task){
 function qwBindMatching(host,task,changed,onError,isVisible,insertFormula){
  const option=qwOptions;let last='',preview=false;
  const stampFor=(m,figs)=>JSON.stringify([m,figs.map(f=>[f.id,f.caption]),preview]);
- const example=text=>qwHasRichSyntax(text)||text.includes('\\(')?qwPrintFieldHTML(text):'';
+ const example=text=>qwPrintFieldHTML(text);
+ function sourceMode(row,show){
+  const field=row.querySelector('[data-match-text]'),button=row.querySelector('[data-match-action=source]');
+  field.hidden=!show;row.querySelector('.qw-match-example').hidden=show;
+  button.setAttribute('aria-pressed',String(show));button.textContent=show?'✓':'✎';
+  button.title=show?'Показать оформленный текст':'Редактировать текст и исходный код';
+  (show?field:button).focus();
+ }
+ // Locate the clicked occurrence, including repeated identical formulas in mixed text.
+ function editMath(row,math){
+  const field=row.querySelector('[data-match-text]'),text=field.value;
+  let cursor=0;
+  for(const item of row.querySelectorAll('.qw-match-example math')){
+   const label=item.getAttribute('aria-label'),value=item.dataset.qwMathSource||label;
+   const forms=item.dataset.qwMathSource?[label]:['\\('+label+'\\)','$'+label+'$','$$\n'+label+'\n$$'];
+   const hit=forms.map(s=>({s,i:text.indexOf(s,cursor)})).filter(h=>h.i>=0).sort((a,b)=>a.i-b.i)[0];
+   if(!hit){sourceMode(row,true);onError('Выделите выражение в исходном тексте и нажмите ƒx.');return;}
+   cursor=hit.i+hit.s.length;
+   if(item===math){field.setSelectionRange(hit.i,cursor);insertFormula(field,value);return;}
+  }
+ }
  function render(){
   host.hidden=task.type!=='matching'||!isVisible();if(host.hidden){last='';return;}
   const m=task.matching,figs=(task.illustrations||[]).filter(a=>a.part==='matching');
@@ -26,11 +46,11 @@ function qwBindMatching(host,task,changed,onError,isVisible,insertFormula){
   if(preview){host.innerHTML='<button type="button" data-match-action="preview">К редактированию</button><div class="qw-rich">'+qwMatchHTML(task)+qwMatchTable(task)+'</div>';return;}
   const btn=(k,label)=>'<button type="button" data-match-action="'+k+'">'+label+'</button>';
   const list=k=>'<section data-side="'+k+'"><label>Заголовок '+(k==='left'?'утверждений':'вариантов')+'<input maxlength="120" data-match-setting="'+k+'Title" value="'+qwEsc(m[k+'Title'])+'"></label>'+
-   m[k].map((r,i)=>'<div class="qw-match-edit-row" data-match-id="'+qwEsc(r.id)+'"><b>'+(k==='left'?qwMatchLetter(i):i+1)+')</b><textarea maxlength="4000" rows="1" data-match-text aria-label="Текст элемента">'+qwEsc(r.text)+'</textarea>'+
-    '<div class="qw-rich qw-match-example">'+example(r.text)+'</div>'+
+   m[k].map((r,i)=>'<div class="qw-match-edit-row" data-match-id="'+qwEsc(r.id)+'"><b>'+(k==='left'?qwMatchLetter(i):i+1)+')</b><textarea hidden maxlength="4000" rows="1" data-match-text aria-label="Текст элемента">'+qwEsc(r.text)+'</textarea>'+
+    '<div class="qw-rich qw-match-example" title="Щелчок — изменить текст. Двойной щелчок по формуле — изменить формулу">'+example(r.text)+'</div>'+
     (k==='left'?'<label>Верный вариант<select data-match-target>'+option(m.right.map((v,j)=>[v.id,String(j+1)]),r.target)+'</select></label>':'')+
     (figs.length?'<label>Рисунок<select data-match-figure>'+option([['','Без рисунка'],...figs.map((f,j)=>[f.id,f.caption||'Рисунок '+(j+1)])],r.figure)+'</select></label>':'')+
-    '<div class="qw-match-ops"><button type="button" data-match-action="formula" title="Вставить формулу">ƒx</button><button type="button" data-match-action="up" title="Выше">↑</button><button type="button" data-match-action="down" title="Ниже">↓</button><button type="button" data-match-action="remove" title="Удалить элемент">×</button></div></div>').join('')+btn('add',k==='left'?'+ Утверждение':'+ Вариант')+'</section>';
+    '<div class="qw-match-ops"><button type="button" data-match-action="source" aria-pressed="false" title="Редактировать текст и исходный код">✎</button><button type="button" data-match-action="formula" title="Изменить формулу или вставить новую">ƒx</button><button type="button" data-match-action="up" title="Выше">↑</button><button type="button" data-match-action="down" title="Ниже">↓</button><button type="button" data-match-action="remove" title="Удалить элемент">×</button></div></div>').join('')+btn('add',k==='left'?'+ Утверждение':'+ Вариант')+'</section>';
   host.innerHTML='<header><strong>Соответствия</strong>'+btn('preview','Как увидит ученик')+'</header><div class="qw-ill-settings"><label>Списки<select data-match-setting="layout">'+option([['parallel','Рядом'],['stacked','Последовательно']],m.layout)+'</select></label><label>Поле ответа<select data-match-setting="response">'+option([['table','Таблица'],['line','Строка']],m.response)+'</select></label><label><input type="checkbox" data-match-setting="repeat" '+(m.repeat?'checked':'')+'> Повтор вариантов</label></div><div class="qw-match-editor-lists">'+list('left')+list('right')+'</div><p>Ключ: <b data-match-key>'+qwEsc(qwMatchingKey(m))+'</b></p>';
  }
  function commit(next){
@@ -61,14 +81,22 @@ function qwBindMatching(host,task,changed,onError,isVisible,insertFormula){
  };
  host.ondblclick=e=>{
   const row=e.target.closest('[data-match-id]');if(!row)return;
-  const field=row.querySelector('[data-match-text]'),math=e.target.closest('math');
-  if(math){const value=math.dataset.qwMathSource||math.getAttribute('aria-label'),index=field.value.indexOf(value);if(index>=0)field.setSelectionRange(index,index+value.length);}
-  if(math||e.target===field)insertFormula(field);
+  const math=e.target.closest('math');if(math)editMath(row,math);
  };
  host.onclick=e=>{
+  const example=e.target.closest('.qw-match-example');
+  if(example&&!e.target.closest('math')){sourceMode(example.closest('[data-match-id]'),true);return;}
   const btn=e.target.closest('[data-match-action]');if(!btn)return;const op=btn.dataset.matchAction,m=structuredClone(task.matching);
   if(op==='preview'){preview=!preview;render();return;}
-  if(op==='formula'){insertFormula(btn.closest('[data-match-id]').querySelector('[data-match-text]'));return;}
+  if(op==='source'||op==='formula'){
+   const row=btn.closest('[data-match-id]'),field=row.querySelector('[data-match-text]');
+   if(op==='source'){sourceMode(row,field.hidden);return;}
+   const maths=row.querySelectorAll('.qw-match-example math');
+   if(field.hidden&&maths.length===1)editMath(row,maths[0]);
+   else if(field.hidden&&maths.length>1){sourceMode(row,true);onError('Выделите нужную формулу и нажмите ƒx или дважды щёлкните её в оформленном тексте.');}
+   else insertFormula(field);
+   return;
+  }
   const side=btn.closest('[data-side]').dataset.side,rows=m[side],index=rows.findIndex(o=>o.id===btn.closest('[data-match-id]')?.dataset.matchId);
   if(op==='add'){const item={id:qwId(),text:(side==='left'?'Утверждение ':'Вариант ')+(rows.length+1),figure:''};
    if(side==='left'){let r=m.right.find(o=>m.repeat||!m.left.some(l=>l.target===o.id));if(!r){r={id:qwId(),text:'Вариант '+(m.right.length+1),figure:''};m.right.push(r);}item.target=r.id;}rows.push(item);

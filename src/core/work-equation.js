@@ -7,12 +7,22 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
   cases:['Система','{⋮','Первая строка','Вторая строка'],sum:['Сумма','∑','Нижний предел','Верхний предел'],integral:['Интеграл','∫','Нижний предел','Верхний предел'],limit:['Предел','lim','Переход'],
   upright:['Прямое начертание','м/с','Единица или функция'],group:['Группа','□','Выражение']
  };
+ const icons={
+  frac:'M8 2h8v7H8zM3 12h18M8 15h8v7H8z',
+  sqrt:'M2 13l3-2 4 9L13 4h9M14 10h7v8h-7z',
+  root:'M2 14l3-2 4 9L13 4h9M14 10h7v8h-7zM2 3h5v5H2z',
+  vec:'M3 6h18l-4-4m4 4-4 4M7 12h10v9H7z',
+  cases:'M9 2Q5 2 5 6v3q0 3-3 3 3 0 3 3v3q0 4 4 4M12 3h9v7h-9zM12 14h9v7h-9z'
+ };
+ const icon=k=>'<svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[k]+'"/></svg>';
+ const hints=['Меньше или равно','Больше или равно','Не равно','Приблизительно равно','Плюс-минус','Умножение точкой','Умножение крестом','Стрелка вправо','Пи','Ро','Дельта','Бесконечность'];
  const button=(key,title,label)=>'<button type="button" data-eq-tool="'+key+'" title="'+title+'" aria-label="'+title+'">'+label+'</button>';
- const tools=Object.entries(structures).filter(([k])=>k!=='group').map(([k,[t,l]])=>button(k,t,l)).join('');
+ const tools=Object.entries(structures).filter(([k])=>k!=='group').map(([k,[t,l]])=>button(k,t,icons[k]?icon(k):l)).join('');
  const symbols=['· × ÷ ± = ≠ ≈ ≤ ≥ ∝ → ← ↔ ∞ ° ∂ ∇','α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ τ υ φ χ ψ ω','Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω','sin cos tan cot ln log min max exp'];
  const choices=symbols.map((group,i)=>'<select data-eq-symbol aria-label="'+['Операторы','Строчные греческие','Прописные греческие','Функции'][i]+'"><option value="">'+['Операторы','α β γ','Α Β Γ','Функции'][i]+'</option>'+group.split(' ').map(v=>'<option>'+v+'</option>').join('')+'</select>').join('');
- const d=qwDialog('Редактор формулы','<div class="qw-eq-tools">'+tools+'</div><div class="qw-eq-tools">'+['≤','≥','≠','≈','±','·','×','→','π','ρ','Δ','∞'].map(v=>button(v,v,v)).join('')+choices+'</div><div class="qw-eq-panes"><section><strong>Выражение</strong><div data-eq-build></div></section><section><strong>Предпросмотр</strong><div data-eq-preview></div></section></div><div data-eq-rows hidden><button data-eq-more>Добавить строку системы</button> <button data-eq-less>Убрать последнюю строку</button></div><p data-eq-error role="status"></p><details data-eq-code><summary>Исходный код</summary><textarea maxlength="600" aria-label="Исходный код формулы"></textarea></details>','<button data-eq-undo title="Отменить действие">↶</button><button data-eq-redo title="Повторить действие">↷</button><button data-eq-cancel>Отмена</button><button class="qw-primary" data-eq-apply>Применить</button>',false,null,'qw-formula-dialog');
+ const d=qwDialog('Редактор формулы','<div class="qw-eq-tools">'+tools+'</div><div class="qw-eq-tools">'+['≤','≥','≠','≈','±','·','×','→','π','ρ','Δ','∞'].map((v,i)=>button(v,hints[i],v)).join('')+choices+'</div><div class="qw-eq-panes"><section><strong>Выражение</strong><div data-eq-build></div></section><section><strong>Предпросмотр</strong><div data-eq-preview></div></section></div><div class="qw-eq-status"><div data-eq-rows hidden><button data-eq-more>Добавить строку системы</button> <button data-eq-less>Убрать последнюю строку</button></div><p data-eq-error role="status"></p></div><details data-eq-code><summary>Исходный код</summary><textarea maxlength="600" aria-label="Исходный код формулы"></textarea></details>','<button data-eq-undo title="Отменить действие">↶</button><button data-eq-redo title="Повторить действие">↷</button><button data-eq-cancel>Отмена</button><button class="qw-primary" data-eq-apply>Применить</button>',false,null,'qw-formula-dialog');
  d.classList.add('qw-equation-editor');
+ for(const menu of d.querySelectorAll('[data-eq-symbol]'))menu.title=menu.getAttribute('aria-label');
  const find=s=>d.querySelector(s),build=find('[data-eq-build]'),preview=find('[data-eq-preview]'),error=find('[data-eq-error]'),code=find('textarea'),details=find('details'),apply=find('[data-eq-apply]');
  let last,selected,raw=false,applied=false,dirty=false,undo=[],redo=[];
  const input=(value='',name='Выражение')=>{const el=document.createElement('input');el.value=value;el.setAttribute('aria-label',name);el.autocomplete='off';el.spellcheck=false;el.maxLength=600;size(el);return el};
