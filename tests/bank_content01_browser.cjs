@@ -1,0 +1,52 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
+(async()=>{
+ const parts=[...fs.readFileSync('content/author-kit/BANK-CONTENT-01.md','utf8').matchAll(/~~~text\r?\n([\s\S]*?)\r?\n~~~/g)].map(m=>m[1].replaceAll('\r',''));
+ assert.equal(parts.length,8);
+ const out='evidence/bank-content-01';fs.mkdirSync(out,{recursive:true});
+ const b=await chromium.launch(),p=await b.newPage({offline:true,colorScheme:'light',viewport:{width:1540,height:1080}});
+ p.setDefaultTimeout(4000);const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
+ const l=s=>p.locator(s),click=s=>l(s).click(),shot=name=>p.screenshot({path:out+'/'+name+'.png'});
+ const input=async(el,value)=>{await el.fill(value);await el.press('Tab')};
+ const read=()=>p.evaluate(async()=>{const r=await qwBankOpen();return {row:await r.getTask('synthetic'),org:await r.organization(),count:(await r.exportBank()).items.length}});
+ try{
+  await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);
+  await p.evaluate(async()=>{
+   const r=await qwBankOpen(),task=qwTask('short');
+   Object.assign(task,{title:'Погружение кубика в жидкость',prompt:'Прежнее условие',comment:'Прежнее решение',answer:'41',criteria:'Обе позиции верны.',grade:'9',exam:'oge',topic:'Гидростатика',tags:['Сила Архимеда','Давление'],answerVisible:true});
+   await r.importBank({format:'quantum-work-bank',version:1,items:[{id:'synthetic',bankNumber:281,subject:'physics',exam:'oge',examYears:[2025,2026],grade:'9',topic:task.topic,origin:'original',task}]});
+   const before=await r.organization();await r.saveOrganization(before,{...before,favorites:['synthetic'],collections:[{id:'sample',name:'Повторение',ids:['synthetic']}]});
+   route('bank');
+  });
+  const before=await read();assert.equal(before.row.bankNumber,281);
+  await click('[data-bank-edit=synthetic]');
+  await l('[data-bank-task-field=type]').selectOption('matching');
+  await click('[data-bank-source]');await l('[data-bank-task-field=prompt]').fill(parts[0]);await click('[data-bank-source]');
+  await l('[data-match-setting=response]').selectOption('line');
+  await input(l('[data-match-setting=leftTitle]'),'Глубина погружения');await input(l('[data-match-setting=rightTitle]'),'Сила Архимеда');
+  for(let i=0;i<2;i++)await click('[data-side=right] [data-match-action=add]');
+  for(let i=0;i<6;i++)await input(l('[data-match-text]').nth(i),parts[i+1]);
+  const targets=l('[data-match-target]');await targets.first().selectOption({index:3});await targets.last().selectOption({index:0});
+  assert.equal(await l('[data-match-key]').innerText(),'41');
+  const last=l('[data-side=right] .qw-match-example math').last();await last.dblclick();
+  await l('.qw-equation-editor [data-node=frac]').waitFor();await click('[data-eq-apply]');
+  await click('[data-bank-tab=comment]');await click('[data-bank-source]');await l('[data-bank-task-field=comment]').fill(parts[7]);await click('[data-bank-source]');
+  await click('[data-bank-tab=prompt]');await shot('editor');
+  await click('[data-qw-action=bank-edit-save]');await l('[data-bank-edit=synthetic]').waitFor();
+  await l('#qw-bank-preview .qw-match-lists').waitFor();await shot('preview');await p.reload();
+  const after=await read(),task=after.row.task;
+  assert.equal(after.count,1);assert.equal(after.row.id,before.row.id);assert.equal(after.row.bankNumber,281);
+  for(const key of ['subject','grade','exam','examYears','topic','origin','createdAt'])assert.deepEqual(after.row[key],before.row[key],key);
+  for(const key of ['title','tags','criteria'])assert.deepEqual(task[key],before.row.task[key],key);
+  assert.deepEqual(after.org.collections,before.org.collections);assert.deepEqual(after.org.favorites,before.org.favorites);
+  assert.equal(task.type,'matching');assert.equal(task.answer,'41');assert.equal(task.comment,parts[7]);assert.equal(task.prompt,parts[0]);
+  assert.deepEqual([...task.matching.left,...task.matching.right].map(r=>r.text),parts.slice(1,7));
+  const html=await p.evaluate(row=>{const d=qwProject();d.layout='booklet';d.printSettings={profile:'exam',fontPt:12};d.tasks=[{...row.task,source:qwBankSource(row)}];return qwPrintDocumentHTML(d)},after.row);
+  const paper=await b.newPage({viewport:{width:1000,height:850}});await paper.setContent(html);await paper.evaluate(()=>window.qwPrintReady);
+  assert.equal(await paper.evaluate(()=>window.__qwPrintError||''),'');
+  assert.equal(await paper.locator('.qw-match-item math').count(),6);assert.equal(await paper.locator('.qw-match-item mfrac').count(),2);
+  assert.equal(await paper.locator('.qw-booklet-answer').count(),1);assert.doesNotMatch(await paper.locator('body').innerText(),/Ответ:\s*41/);
+  await paper.screenshot({path:out+'/student.png'});await paper.pdf({path:out+'/student.pdf',preferCSSPageSize:true,printBackground:true});
+  assert.deepEqual(errors,[]);console.log('PASS existing 00281 updated once, metadata and collection preserved, matching key 41, student PDF');
+ }catch(e){console.error(errors);await shot('debug');throw e}finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
