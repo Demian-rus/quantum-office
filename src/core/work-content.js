@@ -637,10 +637,10 @@ function qwFrameDiagram(markup,mode){
  const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:520px;visibility:hidden';
  host.innerHTML=markup;document.body.append(host);
  try{
-  const svg=host.firstElementChild,b=qwMeasureSVGInk(svg),full=mode==='full';
+  const svg=host.firstElementChild,b=qwMeasureSVGInk(svg),full=mode!=='ink';
   const x=full?Math.min(0,b.x):b.x,y=full?Math.min(0,b.y):b.y;
   const w=Math.max(full?520:0,b.x+b.width)-x,h=Math.max(full?320:0,b.y+b.height)-y;
-  svg.setAttribute('viewBox',[x,y,w,h].join(' '));svg.dataset.canvasFrame=mode;
+  svg.setAttribute('viewBox',[x,y,w,h].join(' '));if(mode!=='pad')svg.dataset.canvasFrame=mode;
   return svg.outerHTML;
  }finally{host.remove();}
 }
@@ -820,6 +820,6 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
   const center=o.kind==='regularPolygon'?{x:(o.x+o.x2)/2,y:(o.y+o.y2)/2}:{x:minX+w/2,y:minY+h/2},transform=o.rotation?' transform="rotate('+o.rotation+' '+numeric(center.x)+' '+numeric(center.y)+')"':'';
   return '<g data-qw-label-owner="d:'+i+'" '+(interactive?'data-qw-object="'+i+'"':'')+transform+'>'+shape+captions+'</g>';
  }).join('')));
- return interactive?markup:qwFrameDiagram(markup,objects[0]?.canvasFrame);
+ return interactive?markup:qwFrameDiagram(markup,objects[0]?.canvasFrame||(objects.some(o=>qwIsSolid(o.kind))?'pad':null));
 }
 export {qwLegacyFormula,qwEffectiveObjectPaint,qwGraphTemplateStroke,qwMath,qwMathML,qwMathBox,qwTokens,qwContentHTML,qwHasRichSyntax,qwPrintFieldHTML,qwRichMarkdownHTML,qwAxisLayout,qwGraphSVG,qwDiagramSVG,qwPlotXY,qwEsc};

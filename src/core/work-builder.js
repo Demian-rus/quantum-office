@@ -2772,14 +2772,16 @@ function qwExample(subject='physics'){
  d.tasks=data.map(([type,prompt,answer],i)=>{const q=qwTask(type);q.prompt=prompt;q.answer=answer;q.criteria='1 балл — правильная зависимость; 1 балл — обоснование.';q.comment='Допустим другой обоснованный способ решения.';q.graph.points=[{x:0,y:0,label:'A'},{x:2,y:6,label:'B'},{x:6,y:6,label:'C'},{x:9,y:0,label:'D'}];if(subject==='math'){q.graph.xlabel='x';q.graph.ylabel='y';}q.diagram=[{kind:'rect',x:180,y:120,x2:330,y2:220,label:'Тело'},{kind:'arrow',x:330,y:170,x2:470,y2:170,label:'F₁'},{kind:'arrow',x:180,y:170,x2:80,y2:170,label:'F₂'}];if(subject==='math'){q.diagram=qwValidateDiagram([{kind:'rightTriangle',x:130,y:70,x2:390,y2:260,label:'',vertices:[{x:130,y:260,label:'A'},{x:390,y:260,label:'B'},{x:130,y:70,label:'C'}],edgeLabels:['6 см','','4 см']}]);if(type==='graph'){Object.assign(q.graph,{xmin:-5,xmax:5,ymin:0,ymax:10,curveFamily:'quadratic',xlabel:'x',ylabel:'y',points:[]});q.graph.curve={...q.graph.curve,a:.375,b:0,c:0};}}if(i>3)q.part='Часть 2';if(type==='combined'){q.position='below';q.figureWidth=360;q.solutionHeight=170;}return q;});return d;
 }
 function qwSolidSettings(o){
- const labels={length:'Длина',width:'Ширина',height:'Высота',side:o.kind==='solidCube'?'Ребро':'Сторона основания',radius:'Радиус'};
+ const labels={length:'Длина',width:'Ширина',height:'Высота',side:'Сторона основания',radius:o.solid.topRadius?'Радиус снизу':'Радиус',topRadius:'Радиус сверху',topSide:'Сторона сверху'};
+ if(o.solid.topSide)labels.side='Сторона снизу';
  const field=(key,label,val,min,max)=>'<label>'+label+'<input type="number" step="any" min="'+min+'" max="'+max+'" data-solid="'+key+'" value="'+Number(val.toFixed(5))+'"></label>';
  const p=o.solid,dimensions=Object.keys(QW_SOLIDS[o.kind][1]);
  return '<h2>'+QW_SOLIDS[o.kind][0]+'</h2><label>Размер на листе'+
   '<input type="number" data-solid="size" min="8" max="320" step="any" value="'+Number((o.x2-o.x).toFixed(4))+'"></label>'+
   (dimensions.length>1?'<div>Пропорции</div><div class="qw-primitive-settings">'+dimensions.map(k=>field(k,labels[k],p[k],0.1,100)).join('')+'</div>':'')+
   '<div>Ракурс · ортогональная проекция</div><div class="qw-primitive-settings">'+
-  (p.radius?'':field('azimuth','Азимут, °',p.azimuth,-180,180))+field('elevation','Подъём, °',p.elevation,-90,90)+'</div>'+
+  field('azimuth','Азимут, °',p.azimuth,-180,180)+field('elevation','Подъём, °',p.elevation,-90,90)+'</div>'+
+  (p.radius?'<small>Для тела вращения смена азимута не меняет контур.</small>':'')+
   '<label class="qw-solid-hidden"><input type="checkbox" data-solid="hidden" '+(p.hidden?'checked':'')+'>Невидимые линии</label>';
 }
 const QW_VISUAL_TOOLS=[
@@ -2912,7 +2914,7 @@ function qwVisualPalette(selected){
  return [['Основные',['select','point','line','dashed','arrow','text']],['Геометрия',['coordinateAxes','rightAngleMark','rect','circle','ellipse','regularPolygon','polyline','arc','dimension','doubleArrow','angle','triangle','rightTriangle','quadrilateral','ray','infiniteLine','parallel','perpendicular','midpoint','angleBisector','perpendicularBisector','equalMarks']],['Стереометрия',Object.keys(QW_SOLIDS)],['Механика',['block','incline','pulley','movablePulley','rope','spring','ground','forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet']],['Оптика',['mirror','convergingLens','divergingLens','opticalAxis','focusMark']],['Электричество',['capacitor','inductor','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction']]].map(([title,keys])=>
   '<details class="qw-tool-group" open><summary>'+title+'</summary><div>'+keys.map(kind=>{
    const title=titles[kind]||Object.fromEntries(QW_VISUAL_TOOLS)[kind];
-   return '<button type="button" class="qw-tool-tile" data-tool="'+kind+'" title="'+qwEsc(title)+'" aria-label="'+qwEsc(title)+'" aria-pressed="'+(selected===kind)+'">'+qwVisualIcon(kind)+'<span>'+qwEsc(({rect:'Прямоуг.',solidBox:'Параллеле\u00adпипед',solidPyramid:'Пирамида'})[kind]||title)+'</span></button>';
+   return '<button type="button" class="qw-tool-tile" data-tool="'+kind+'" title="'+qwEsc(title)+'" aria-label="'+qwEsc(title)+'" aria-pressed="'+(selected===kind)+'">'+qwVisualIcon(kind)+'<span>'+qwEsc(({rect:'Прямоуг.',solidBox:'Параллеле\u00adпипед',solidPyramid:'Пирамида',solidTriPrism:'Призма · 3',solidHexPrism:'Призма · 6',solidTetrahedron:'Тетраэдр',solidPyramidFrustum:'Усечённая пирамида',solidConeFrustum:'Усечённый конус'})[kind]||title)+'</span></button>';
   }).join('')+'</div>'+(title==='Геометрия'?'<button type="button" id="qw-finish-polyline" disabled>Завершить ломаную (Enter)</button>':'')+'</details>').join('');
 }
 /* Desktop-first graph tools: drawing, axes and templates have distinct purposes. */
@@ -3085,6 +3087,21 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   if(qwIsSolid(o?.kind))return selectedPanel+rotationPanel()+stylePanel()+layers+list+presets;
   return labelProperties()+presets+selectedPanel+stylePanel()+rotationPanel()+vertexPanel+constructions+layers+list;
  }
+ function solidHandles(b){
+  // Use the nearest free strip outside the ink, even against a canvas edge.
+  const horizontal=b.y>=27||b.y2<=293;
+  const x=horizontal?qwNum((b.x+b.x2)/2,39,481,260):b.x2<=493?b.x2+15:b.x-15;
+  const y=horizontal?(b.y>=27?b.y-15:b.y2+15):qwNum((b.y+b.y2)/2,39,281,160);
+  const at=i=>'translate('+(x+(horizontal?26*i:0))+' '+(y+(horizontal?0:26*i))+')';
+  const arrow=(key,i,color,title,path,cursor)=>'<g data-view-handle="'+key+'" transform="'+at(i)+'" stroke="'+color+'" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="cursor:'+cursor+'" aria-label="'+title+'"><title>'+title+'</title><circle r="10" fill="white"/><path d="'+path+'" fill="none" pointer-events="none"/></g>';
+  const right=b.x2<506,bottom=b.y2<306;
+  const rx=right?b.x2+8:b.x-8,ry=bottom?b.y2+8:b.y-8;
+  return '<g data-qw-editor-only><rect x="'+(b.x-2)+'" y="'+(b.y-2)+'" width="'+(b.x2-b.x+4)+'" height="'+(b.y2-b.y+4)+'" fill="none" stroke="#8baac5" stroke-width=".7" stroke-dasharray="2 3" pointer-events="none"/>'+
+   arrow('azimuth',-1,'#007957','Азимут · тяните по горизонтали','M-6 0H6M-3 -3L-6 0L-3 3M3 -3L6 0L3 3','ew-resize')+
+   '<g transform="'+at(0)+'" style="cursor:grab"><circle data-rotation-handle r="10" fill="white" stroke="#136bb1" stroke-width="1.5"><title>Поворот на листе · Shift — шаг 90°</title></circle><path d="M5 1a5 5 0 1 1-1-4M4 -7v5H0" stroke="#136bb1" stroke-width="1.5" fill="none" pointer-events="none"/></g>'+
+   arrow('elevation',1,'#974d09','Подъём · тяните по вертикали','M0 -6V6M-3 -3L0 -6L3 -3M-3 3L0 6L3 3','ns-resize')+
+   '<rect data-solid-resize x="'+(rx-5)+'" y="'+(ry-5)+'" data-sx="'+(right?1:-1)+'" data-sy="'+(bottom?1:-1)+'" width="10" height="10" rx="2" fill="white" stroke="#136bb1" style="cursor:'+(right===bottom?'nwse':'nesw')+'-resize"><title>Изменить размер</title></rect></g>';
+ }
  function decorateSelection(){
   if(selected<0)multi.clear();else if(!multi.has(selected))multi=new Set([selected]);
   const svg=stage.querySelector('svg');
@@ -3094,10 +3111,8 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   }else if(kind==='diagram'&&!labelSelected&&multi.size===1&&value[selected]&&tool==='select'){
    const o=value[selected],c=qwObjectCenter(o),b=qwObjectBounds(o),p={x:c.x,y:b.y-22};
    if(qwIsSolid(o.kind)){
-    p.y=Math.max(8,p.y);
-    svg.insertAdjacentHTML('beforeend','<rect data-qw-editor-only data-solid-resize x="'+(o.x2-10)+'" y="'+(o.y2-10)+'" width="10" height="10" rx="2" fill="white" stroke="#136bb1" style="cursor:nwse-resize"><title>Изменить размер</title></rect>');
-   }
-   svg.insertAdjacentHTML('beforeend','<g data-qw-editor-only><line x1="'+c.x+'" y1="'+c.y+'" x2="'+p.x+'" y2="'+p.y+'" stroke="#136bb1" stroke-dasharray="3 3" pointer-events="none"/><circle data-rotation-handle cx="'+p.x+'" cy="'+p.y+'" r="7" fill="white" stroke="#136bb1" stroke-width="2" style="cursor:grab" aria-label="Повернуть объект"><title>Повернуть · Shift — шаг 90°</title></circle></g>');
+    svg.insertAdjacentHTML('beforeend',solidHandles(b));
+   }else svg.insertAdjacentHTML('beforeend','<g data-qw-editor-only><line x1="'+c.x+'" y1="'+c.y+'" x2="'+p.x+'" y2="'+p.y+'" stroke="#136bb1" stroke-dasharray="3 3" pointer-events="none"/><circle data-rotation-handle cx="'+p.x+'" cy="'+p.y+'" r="7" fill="white" stroke="#136bb1" stroke-width="2" style="cursor:grab" aria-label="Повернуть объект"><title>Повернуть · Shift — шаг 90°</title></circle></g>');
   }
   if(labelNode()){const r=labelBox(labelNode());svg.insertAdjacentHTML('beforeend','<rect data-qw-editor-only x="'+(r.x-2)+'" y="'+(r.y-2)+'" width="'+(r.w+4)+'" height="'+(r.h+4)+'" fill="none" stroke="#136bb1" stroke-width="1" stroke-dasharray="3 2" pointer-events="none"/>');}
  }
@@ -3246,8 +3261,13 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   }else if(tool==='polyline'){
    if(value.length>=60)return;if(polyline.length<40&&(!polyline.length||Math.hypot(polyline.at(-1).x-p.x,polyline.at(-1).y-p.y)>.01))polyline.push(p);draw(false);return;
   }else if(tool==='select'){
-   if(e.target.closest('[data-solid-resize]')){
-    drag={before,previous,selection:prior,solidResize:true,start:p};stage.setPointerCapture(e.pointerId);return;
+   const view=e.target.closest('[data-view-handle]'),resize=e.target.closest('[data-solid-resize]');
+   if(view){
+    drag={before,previous,selection:prior,view:view.dataset.viewHandle,x:e.clientX,y:e.clientY};
+    stage.setPointerCapture(e.pointerId);return;
+   }
+   if(resize){
+    drag={before,previous,selection:prior,solidResize:true,start:p,sx:+resize.dataset.sx,sy:+resize.dataset.sy};stage.setPointerCapture(e.pointerId);return;
    }
    if(e.target.closest('[data-rotation-handle]')&&selected>=0){
     const o=value[selected],c=qwObjectCenter(o);
@@ -3284,9 +3304,18 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    const info=labelInfo(drag.label);if(info){if(info.free){const original=labelInfo(drag.label,drag.before);setObject(info.ownerIndex,kind==='graph'?qwTranslateGraphObject(original.object,dx/(QW_PLOT.right-QW_PLOT.left)*(value.xmax-value.xmin),-dy/(QW_PLOT.bottom-QW_PLOT.top)*(value.ymax-value.ymin)):qwTranslateObject(original.object,dx,dy));}else info.set({mode:'manual',dx:Number((drag.initial.dx+dx).toFixed(3)),dy:Number((drag.initial.dy+dy).toFixed(3))});}
    draw(false);return;
   }
+  if(drag.view){
+   const key=drag.view,initial=drag.before[selected].solid[key];
+   const delta=key==='azimuth'?e.clientX-drag.x:drag.y-e.clientY;
+   const raw=initial+delta*.5;
+   const angle=key==='azimuth'?(raw>180||raw< -180?((raw+180)%360+360)%360-180:raw):Math.max(-90,Math.min(90,raw));
+   value[selected].solid[key]=angle;
+   props.querySelector('[data-solid="'+key+'"]').value=String(+angle.toFixed(5));
+   draw(false);return;
+  }
   if(drag.solidResize){
    const o=drag.before[selected],c=qwObjectCenter(o);
-   const size=o.x2-o.x+p.x-drag.start.x+p.y-drag.start.y;
+   const size=o.x2-o.x+drag.sx*(p.x-drag.start.x)+drag.sy*(p.y-drag.start.y);
    Object.assign(value[selected],qwSolidFrame(c.x,c.y,size));draw(false);return;
   }
   if(drag.marquee){drag.end=p;draw(false);return;}
@@ -3320,7 +3349,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    }else{
     // Extended geometry is clipped to the stage for selection, but movement is
     // bounded by its stored anchor: clipping endpoints must not pin the line.
-    const bounds=drag.indices.map(i=>{const o=drag.before[i];return ['ray','infiniteLine'].includes(o.kind)?{x:o.x,y:o.y,x2:o.x,y2:o.y}:o.kind==='arc'?{x:o.x,y:o.y,x2:o.x2,y2:o.y2}:qwObjectBounds(o);});let dx=p.x-drag.start.x,dy=p.y-drag.start.y;
+    const bounds=drag.indices.map(i=>{const o=drag.before[i];return ['ray','infiniteLine'].includes(o.kind)?{x:o.x,y:o.y,x2:o.x,y2:o.y}:o.kind==='arc'||qwIsSolid(o.kind)?{x:o.x,y:o.y,x2:o.x2,y2:o.y2}:qwObjectBounds(o);});let dx=p.x-drag.start.x,dy=p.y-drag.start.y;
     if(snapGeometry&&!e.shiftKey){dx=Math.round(dx/geometryStep)*geometryStep;dy=Math.round(dy/geometryStep)*geometryStep;}
     dx=qwNum(dx,-Math.min(...bounds.map(b=>b.x)),520-Math.max(...bounds.map(b=>b.x2)),0);dy=qwNum(dy,-Math.min(...bounds.map(b=>b.y)),320-Math.max(...bounds.map(b=>b.y2)),0);
     for(const i of drag.indices)value[i]=qwTranslateObject(drag.before[i],dx,dy);
@@ -3339,7 +3368,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   if(pending.creating&&(kind==='graph'?pending.pixels>=4&&Math.hypot(pending.draft.x2-pending.draft.x,pending.draft.y2-pending.draft.y)>1e-9:qwValidDrag(pending.draft,pending.pixels))){
    const o=pending.draft;
    if(kind==='diagram'){
-    if(qwIsSolid(o.kind))tool='select';
+    if(qwIsSolid(o.kind)){tool='select';if(!value.length&&!canvasFrame.value)canvasFrame.value='ink';}
     if(['triangle','rightTriangle','quadrilateral'].includes(o.kind))o.vertices=qwGeometryVertices(o);
     if(QW_ELECTRICS.includes(o.kind)){
      o.id=qwId();

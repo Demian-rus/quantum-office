@@ -30,7 +30,23 @@ function qwSpringPoints(o){
  return [...ps,{x:o.x2,y:o.y2}];
 }
 function qwObjectBounds(o){
- if(qwIsSolid(o.kind))return {x:o.x,y:o.y,x2:o.x2,y2:o.y2};
+ if(qwIsSolid(o.kind)){
+  const c=qwObjectCenter(o),angle=(o.rotation||0)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+  const pts=[],pad=(o.style?.width||2)/2;
+  for(const path of qwSolidPaths(o)){
+   pts.push(path.points[0],path.points.at(-1));
+   if(!path.arc)continue;
+   // Extrema of the rotated parametric ellipse in the visible angular interval.
+   const {cx,cy,rx,ry,t,end}=path.arc;
+   for(const start of [Math.atan2(-ry*sin,rx*cos),Math.atan2(ry*cos,rx*sin)]){
+    for(let a=start+Math.ceil((t-start)/Math.PI)*Math.PI;a<=end;a+=Math.PI)
+     pts.push({x:cx+rx*Math.cos(a),y:cy+ry*Math.sin(a)});
+   }
+  }
+  const rotated=pts.map(p=>qwRotatePoint(p,c,o.rotation||0));
+  const xs=rotated.map(p=>p.x),ys=rotated.map(p=>p.y);
+  return {x:Math.min(...xs)-pad,y:Math.min(...ys)-pad,x2:Math.max(...xs)+pad,y2:Math.max(...ys)+pad};
+ }
  if(['ray','infiniteLine'].includes(o.kind)){
   const ps=qwExtendedSegment(o).map(p=>qwRotatePoint(p,qwObjectCenter(o),o.rotation||0));
   if(!ps.length)return {x:o.x,y:o.y,x2:o.x,y2:o.y};

@@ -51,11 +51,22 @@ const assert=require('node:assert/strict'),fs=require('fs'),path=require('path')
   await key('Control+z');if(!await l('.qw-gallery-row:visible').count())await click('[data-bank-format=undo]');
   assert.equal(await l('.qw-gallery-row:visible').count(),1);
   await fig.first().click();await op('close');await shot('row');
+  // Compare relative geometry across editor, bank preview and print at different zoom levels.
+  const layout=row=>row.evaluate(el=>{
+   const width=el.getBoundingClientRect().width;
+   const [a,b]=[...el.querySelectorAll('.qw-gallery-item')].map(n=>n.getBoundingClientRect());
+   return [a.width,b.width,b.left-a.right,b.top-a.top].map(v=>Math.round(100*v/width));
+  });
+  const expected=await layout(l('.qw-gallery-row:visible'));
+  assert.deepEqual(expected.slice(2),[5,0]);
   await click('.qw-author-library summary');await shot('styles');await click('.qw-author-library summary');
   await tab('prompt');await fig.first().click();await key('Delete');assert.equal(await fig.count(),0);await key('Control+z');
   await fig.first().click();await op('edit');await click('[data-object-select="0"]');await l('[data-object-select="1"]').click({modifiers:['Shift']});
   await click('[data-arrange=beside]');await l('#qw-canvas-frame').selectOption('ink');await shot('aligned');await apply();
-  await click('[data-qw-action=bank-edit-save]');await l('[data-bank-edit=demo]').waitFor();await p.reload();
+  await click('[data-qw-action=bank-edit-save]');await l('[data-bank-edit=demo]').waitFor();
+  await click('#qw-bank-preview .qw-bank-solution summary');
+  assert.deepEqual(await layout(l('#qw-bank-preview .qw-gallery-row')),expected);
+  await shot('preview');await p.reload();
   const task=await p.evaluate(async()=>(await (await qwBankOpen()).getTask('demo')).task);
   assert.equal(task.diagram[0].canvasFrame,'ink');assert.equal(task.illustrations.length,2);assert.equal(task.illustrations[0].rowGap,5);
   assert.deepEqual(task.illustrations.map(a=>a.caption),['Опыт 1','Опыт 2']);
@@ -64,6 +75,7 @@ const assert=require('node:assert/strict'),fs=require('fs'),path=require('path')
   assert.equal(await paper.evaluate(()=>window.__qwPrintError||''),'');
   const pair=paper.locator('.qw-gallery-row .qw-gallery-item');assert.equal(await pair.count(),2);
   assert.ok(Math.abs((await pair.first().boundingBox()).y-(await pair.last().boundingBox()).y)<1);
+  assert.deepEqual(await layout(paper.locator('.qw-gallery-row')),expected);
   await paper.pdf({path:out+'/row.pdf',preferCSSPageSize:true,printBackground:true});
   assert.deepEqual(errors,[]);console.log('PASS cancellation, toolbar, keyboard, split, pair, alignment, persistence and print');
  }catch(e){console.error(errors);await shot('debug');throw e}finally{await b.close()}

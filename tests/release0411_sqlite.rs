@@ -60,6 +60,6 @@ fn main()->Result<()>{
         assert!(!db.prepare("PRAGMA foreign_key_check")?.exists([])?);
     }
     fs::write("readback.json",serde_json::to_vec(&json!({"old":original["task"],"task":saved["task"],"doc":after["documents"][0],"draft":drafts["quantum-office.work-builder.v1"]["value"]}))?)?;
-    println!("PASS new number, six solids in bank and Studio, integrity and foreign keys in three temporary databases");
+    println!("PASS new number, all supplied solids in bank and Studio, integrity and foreign keys in three temporary databases");
     Ok(())
 }

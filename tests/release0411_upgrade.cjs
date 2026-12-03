@@ -37,13 +37,13 @@ async function run(){
   const science=await page.evaluate(()=>{
    if(QO_RELEASE_VERSION!=='0.4.11')throw Error('Wrong target');
    const model=qwValidateDiagram(Object.keys(QW_SOLIDS).map((kind,i)=>{
-    const x=i%3*160+10,y=Math.floor(i/3)*150+10;
-    return {kind,x,y,x2:x+130,y2:y+130,label:'',rotation:15,solid:{...qwSolidDefaults(kind),elevation:-25}};
+    const x=i%4*128+8,y=Math.floor(i/4)*104+8;
+    return {kind,x,y,x2:x+96,y2:y+96,label:'',rotation:15,solid:{...qwSolidDefaults(kind),elevation:-25}};
    }));
    const task=qwTask('diagram');task.prompt='Назовите тела';task.diagram=model;
    return {task,item:{id:materialId(),kind:'diagram',model}};
   });
-  assert.equal(science.item.model.length,6);
+  assert.equal(science.item.model.length,12);
   write('seed.json',JSON.stringify({...legacy,...science}));
   execFileSync('cargo',['+1.93.1','run','--offline','--target','x86_64-pc-windows-msvc','--target-dir',path.join(root,'src-tauri','target')],{cwd:dir,stdio:'inherit'});
   const result=JSON.parse(fs.readFileSync(path.join(dir,'readback.json')));
