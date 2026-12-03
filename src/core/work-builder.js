@@ -586,8 +586,8 @@ function qwPrintLabelDiagnostics(doc,tasks){
   if(!task)continue;
   const id=svg.closest('[data-illustration-id]')?.dataset.illustrationId;
   const item=task.illustrations?.find(a=>a.id===id);
-  const number=item?task.illustrations.indexOf(item)+1:1;
-  const context={taskIndex,page:pageIndex+1,part:item?.part||'prompt',figure:item?.caption||'Рисунок '+number,id};
+  const number=item?task.illustrations.filter(a=>a.part===item.part).indexOf(item)+1:1;
+  const context={taskIndex,page:pageIndex+1,part:item?.part||'prompt',figure:item?.caption||(item?'Рисунок '+number:'Основной рисунок'),id};
   const {matrix,point,rect}=qwLabelGeometry(svg),segments=qwLabelSegments(svg,matrix,point,rect);
   const text=[...svg.querySelectorAll('text')].filter(e=>!e.closest('[data-qw-label],defs'));
   const boxes=[...labels,...text].map(e=>({label:e.textContent.trim()||e.dataset.qwLabel,box:rect(e)}));
@@ -629,7 +629,14 @@ function qwShowPrintWarnings(host,doc,tasks,dialog){
     const editor=document.querySelector('#qw-task-editor');
     editor?.querySelector('[data-bank-tab="'+tab+'"]')?.click();
     const target=w.id?[...editor.querySelectorAll('[data-edit-figure]')].find(e=>e.dataset.editFigure===w.id):editor.querySelector('[data-bank-live-figure] [data-edit-figure]');
-    if(target){target.click();target.scrollIntoView({block:'center'});}
+    if(target){
+     target.click();
+     editor.querySelector('[data-edit-figure].is-selected')?.scrollIntoView({block:'center'});
+    }else if(w.id){
+     const list=editor.querySelector('[data-picture-list]');
+     list.value=w.id;list.dispatchEvent(new Event('change'));
+     editor.querySelector('[data-match-editor]')?.scrollIntoView({block:'center'});
+    }
    };
    group.append(button);
   }
