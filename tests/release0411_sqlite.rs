@@ -22,7 +22,7 @@ fn main()->Result<()>{
     assert_eq!(original["bankNumber"],1);
     assert_eq!(original["task"]["image"],record["task"]["image"]);
     let organization=json!({"favorites":["legacy"],"recent":["legacy"],"collections":[{"id":"optics","name":"Оптика","ids":["legacy"]}]});
-    if seed["previous"]=="0.4.11" {
+    if seed["previous"]!="0.4.10" {
         let empty=json!({"favorites":[],"recent":[],"collections":[]});
         old("save_organization",json!({"before":empty,"value":organization}))?;
         assert_eq!(original["task"]["illustrations"],record["task"]["illustrations"]);
@@ -43,7 +43,7 @@ fn main()->Result<()>{
     let drafts=old::drafts::load(&d)?;
     new("open",json!({}))?;
     assert_eq!(new("get",json!({"id":"legacy"}))?,original);
-    if seed["previous"]=="0.4.11" {
+    if seed["previous"]!="0.4.10" {
         assert_eq!(new("organization",json!({}))?,organization);
         println!("PASS saved collections, favorites and recent IDs");
     }
