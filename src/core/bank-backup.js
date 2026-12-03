@@ -61,6 +61,7 @@ export function bankOrganization(value){
  if(!value||!validIds(value.favorites)||!validIds(value.recent)||!Array.isArray(value.collections)||
   !validIds(value.collections.map(c=>c?.id))||value.collections.some(c=>typeof c.name!=='string'||!c.name.trim()||c.name.length>150||!validIds(c.ids)))
   throw Error('Некорректные данные подборок банка');
+ if(value.taxonomy!==undefined&&(!Array.isArray(value.taxonomy)||value.taxonomy.length>20000||value.taxonomy.some(r=>!r||['subject','section','topic','subtopic'].some(k=>typeof r[k]!=='string'||r[k].length>120)||!r.subject||!r.topic)))throw Error('Некорректный справочник тем');
  return value;
 }
 export function bankEmptyOrganization(){return {favorites:[],recent:[],collections:[]};}

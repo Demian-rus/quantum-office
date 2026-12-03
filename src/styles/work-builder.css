@@ -507,6 +507,15 @@
 .qw-bank-catalogue .qw-bank-choice {display:grid;grid-template-columns:18px minmax(0,1fr) 30px;cursor:pointer;border-inline-start:2px solid transparent}
 .qw-bank-catalogue .qw-bank-choice:hover {background:var(--qo-hover)}
 .qw-bank-catalogue .qw-bank-choice.is-active {background:var(--qo-accent-soft);border-inline-start-color:var(--qo-accent)}
+.qw-bank-catalogue.qw-show-statistics{display:grid!important;grid-template-columns:minmax(180px,23%) minmax(0,1fr)!important}
+.qw-show-statistics>:not(.qw-bank-statistics,.qw-bank-navigation){display:none!important}
+.qw-show-statistics .qw-bank-statistics{grid-column:2;grid-row:1;overflow:auto;min-width:0;padding:16px clamp(12px,3vw,48px)}
+.qw-bank-statistics header,.qw-stat-line{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.qw-stat-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;padding:12px 0}
+.qw-stat-metrics strong{display:block;font-size:1.55rem}.qw-bank-statistics details{padding:5px 0 5px 12px}
+.qw-bank-statistics summary{cursor:pointer}.qw-bank-statistics summary>.qw-stat-line{display:inline-flex;width:94%}
+.qw-stat-line{position:relative;padding:4px 0 9px}.qw-stat-line i{position:absolute;height:3px;bottom:2px;left:0;background:var(--qo-accent,#28775e)}
+.qw-bank-statistics button[data-drill]{width:100%;text-align:left}.qw-bank-statistics form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
 .qw-bank-star{font-size:18px;padding:2px;line-height:1}.qw-bank-star[aria-pressed=true]{color:#ac7716}
 [data-bank-directory] button[data-scope]{width:100%;text-align:left;overflow-wrap:anywhere}
 [data-bank-directory] button[aria-pressed=true]{background:var(--qo-accent-soft);color:var(--qo-accent)}

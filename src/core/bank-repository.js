@@ -93,7 +93,7 @@ function bankSearchMatch(e,filters={}){
  if(!bankYearMatch(e,filters.examYear)||!qwClassified(e,filters))return false;
  for(const k of BANK_FILTER_FIELDS){
   if(k==='grade')continue;
-  const v=filters[k];if(v===undefined||v===null||v===''||v==='all')continue;
+  const v=filters[k];if(v==='__empty'&&['topic','subtopic'].includes(k)){if(e[k])return false;continue;}if(v===undefined||v===null||v===''||v==='all')continue;
   if(String(k==='type'?e.task?.type:e[k]||'')!==String(v))return false;
  }
  const term=String(filters.search||'').trim().toLocaleLowerCase('ru-RU');
@@ -327,6 +327,13 @@ class BankRepository{
    req.onsuccess=()=>{const records=req.result?[req.result]:[];bankAssetCollect(tx,records,assets=>set({records,assets}),fail);};
   });return (await bankHydrateSet(data))[0];
  }
+ async coverageRows(){
+  return bankTransaction(this._db(),'tasks','readonly',(tx,set)=>{
+   const rows=[],r=tx.objectStore('tasks').openCursor();
+   r.onsuccess=()=>{const cursor=r.result;if(!cursor){set(rows);return;}const {subject,grade,exam,topic,subtopic,difficulty,task}=cursor.value;
+    rows.push({subject,grade,exam,topic,subtopic,difficulty,illustrated:task.figure!=='none'||!!task.illustrations?.length,solution:!!task.comment?.trim(),criteria:!!task.criteria?.trim(),olympiad:!!task.olympiad});cursor.continue();};
+  });
+ }
  async organization(){
   return bankTransaction(this._db(),'meta','readonly',(tx,set)=>{const r=tx.objectStore('meta').get('organization');r.onsuccess=()=>set(r.result?.value||bankEmptyOrganization());});
  }
@@ -354,7 +361,7 @@ class BankRepository{
   filters={...filters,examYear:bankYearFilter(filters.examYear)};
   const limit=Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30)));
   const offset=Math.max(0,Math.floor(Number(pagination.offset)||0));
-  const key=!['all','none'].includes(filters.examYear)?'examYears':(BANK_FILTER_FIELDS.find(k=>k!=='type'&&k!=='grade'&&filters[k]&&filters[k]!=='all')||
+  const key=!['all','none'].includes(filters.examYear)?'examYears':(BANK_FILTER_FIELDS.find(k=>k!=='type'&&k!=='grade'&&filters[k]&&filters[k]!=='__empty'&&filters[k]!=='all')||
    (filters.type&&filters.type!=='all'?'type':null));
   const data=await bankTransaction(this._db(),['tasks',BANK_ASSET_STORE],'readonly',(tx,set,fail)=>{
    const store=tx.objectStore('tasks'),source=key?store.index(key):store.index('bankNumber');
@@ -368,7 +375,7 @@ class BankRepository{
     request.onsuccess=()=>{try{success(request.result);}catch(error){fail(error);}};
    };
    const hasSearch=!!String(filters.search||'').trim();
-   if(!key&&!hasSearch&&!filters.tags?.length&&(!filters.grade||filters.grade==='all')&&(!filters.olympiad||filters.olympiad==='all')&&(!filters.examYear||filters.examYear==='all')){
+   if(!key&&!hasSearch&&filters.topic!=='__empty'&&filters.subtopic!=='__empty'&&!filters.tags?.length&&(!filters.grade||filters.grade==='all')&&(!filters.olympiad||filters.olympiad==='all')&&(!filters.examYear||filters.examYear==='all')){
     read(source.count(),total=>{
      if(offset>=total){done([],total);return;}
      if(!offset){read(source.getAll(null,limit),items=>done(items,total));return;}

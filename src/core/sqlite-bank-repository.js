@@ -29,6 +29,7 @@ class SQLiteBankRepository{
   if(validateAssets)await bankAssetPrepareMany([record]);return record;
  }
  async getTask(id){return (await this._run('get',{id:String(id)}))??undefined;}
+ async coverageRows(){return this._run('coverage');}
  async organization(){return await this._run('organization')||bankEmptyOrganization();}
  async saveOrganization(before,value){bankOrganization(value);return this._run('save_organization',{before,value});}
  async summariesById(ids){return this._run('summaries',{ids});}

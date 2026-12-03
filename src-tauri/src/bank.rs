@@ -34,7 +34,7 @@ fn clean_tags(a:&Value)->Result<Vec<String>>{
 }
 fn filter_sql(filters:&serde_json::Map<String,Value>)->Result<(String,Vec<rusqlite::types::Value>)>{
  let mut clauses=vec!["1=1".to_owned()];let mut args=Vec::new();
- for k in FILTERS{if let Some(v)=filters.get(k).and_then(Value::as_str){if !v.is_empty()&&v!="all"{if k=="grade"{clauses.push("qo_has_grade(json_extract(body,'$.grade'),?)".into());}else{clauses.push(format!("json_extract(body,'$.{}')=?",k));}args.push(v.to_owned().into());}}}
+ for k in FILTERS{if let Some(v)=filters.get(k).and_then(Value::as_str){if !v.is_empty()&&v!="all"{if v=="__empty"&&matches!(k,"topic"|"subtopic"){clauses.push(format!("coalesce(json_extract(body,'$.{}'),'')=''",k));continue;}if k=="grade"{clauses.push("qo_has_grade(json_extract(body,'$.grade'),?)".into());}else{clauses.push(format!("json_extract(body,'$.{}')=?",k));}args.push(v.to_owned().into());}}}
  if let Some(mode)=filters.get("olympiad").and_then(Value::as_str){if matches!(mode,"yes"|"no"){
   clauses.push("coalesce(json_extract(body,'$.task.olympiad'),0)=?".into());args.push(i64::from(mode=="yes").into());
  }}
@@ -215,6 +215,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  let result=match op{
   "state"=>json!({"generation":gen(c)?,"count":count(c)?}),
   "statistics"=>{let pages:i64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let free:i64=c.pragma_query_value(None,"freelist_count",|r|r.get(0))?;let page_size:i64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;let bytes=fs::metadata(path)?.len()+fs::metadata(format!("{}-wal",path.display())).map(|m|m.len()).unwrap_or(0);json!({"count":count(c)?,"storage":"SQLite","path":path,"estimatedBytes":bytes,"usedPageBytes":(pages-free)*page_size,"freePageBytes":free*page_size,"migration":"none","assetMigrationError":null,"lastBackupAt":null})},
+  "coverage"=>json!(rows(c,"SELECT json_object('subject',body->>'$.subject','grade',body->>'$.grade','exam',body->>'$.exam','topic',body->>'$.topic','subtopic',body->>'$.subtopic','difficulty',body->>'$.difficulty','illustrated',coalesce(body->>'$.task.figure','none')!='none' OR coalesce(json_array_length(body,'$.task.illustrations'),0)>0,'solution',length(trim(coalesce(body->>'$.task.comment','')))>0,'criteria',length(trim(coalesce(body->>'$.task.criteria','')))>0,'olympiad',coalesce(body->>'$.task.olympiad',0)) FROM tasks",&[],false,f)?),
   "organization"=>organization(c)?,
   "save_organization"=>{let mut old=organization(c)?;if old.is_null(){old=json!({"favorites":[],"recent":[],"collections":[]});}ensure!(old==p["before"],"REVISION_CONFLICT: Подборки изменились");set(c,"organization",&p["value"])?;p["value"].clone()},
   "summaries"=>{let ids=p["ids"].as_array().context("INVALID_REQUEST: ids")?;ensure!(ids.len()<=80,"LIMIT: ids");let mut out=Vec::new();for id in ids{if let Some(row)=get(c,id.as_str().context("INVALID_REQUEST: id")?,false)?{out.push(row);}}json!(out)},
@@ -329,6 +330,13 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  use super::*;
  fn record(id:&str)->Value{json!({"id":id,"bankNumber":0,"subject":"physics","grade":"8","exam":"general","year":"","part":"","slot":"","difficulty":"","type":"short","topic":"Механика","subtopic":"","origin":"original","task":{"id":id,"type":"short","figure":"none","image":"","prompt":"Скорость","answer":"2","comment":"решение","criteria":"1"}})}
 
+ #[test]
+ fn bank06_coverage()->Result<()>{
+  let dir=tempfile::tempdir()?;let p=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  run(&p,"open",&json!({}),&flag)?;
+  run(&p,"create",&json!({"record":record("a"),"now":"2026-12-03"}),&flag)?;
+  let out=run(&p,"coverage",&json!({}),&flag)?;assert_eq!(out[0]["solution"],1);assert_eq!(out[0]["illustrated"],0);assert_eq!(out[0]["topic"],"Механика");assert!(out[0].get("task").is_none());Ok(())
+ }
  #[test]
  fn bank06_organization_snapshot_and_restore()->Result<()>{
   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let flag=AtomicBool::new(false);

@@ -1994,7 +1994,7 @@ async function qwBank(previousFilters={}){
  function drawDirectory(){
   const link=(key,label)=>'<button type="button" data-scope="'+qwEsc(key)+'" aria-pressed="'+(key===scope)+'">'+qwEsc(label)+'</button>';
   const command=(key,label)=>'<button type="button" data-org="'+key+'">'+label+'</button>';
-  directory.innerHTML=link('favorites','★ Избранное')+link('recent','Недавние')+(scope==='recent'?command('clear','Очистить историю'):'')+
+  directory.innerHTML=link('favorites','★ Избранное')+link('recent','Недавние')+'<button type="button" data-bank-stat>Статистика</button>'+(scope==='recent'?command('clear','Очистить историю'):'')+
    '<details open><summary>Подборки</summary>'+org.collections.map(c=>link(c.id,c.name)).join('')+
    '<label>Название<input data-group-name maxlength="150" value="'+qwEsc(group()?.name||'')+'"></label><div class="qw-org-buttons">'+command('create','Создать')+
    (group()?command('rename','Переименовать')+command('copy','Копировать')+command('delete','Удалить подборку'):'')+'</div></details>'+
@@ -2013,9 +2013,10 @@ async function qwBank(previousFilters={}){
   }).catch(e=>reportStatus(e.message,true));
   return orgQueue;
  }
- function goScope(key){scope=key;selected.clear();drawDirectory();previewId='';filterChanged();}
+ function goScope(key){closeStatistics();scope=key;selected.clear();drawDirectory();previewId='';filterChanged();}
  function ordered(ids){const order=scopeIds();if(!order)return ids;const wanted=new Set(ids);return order.filter(id=>wanted.has(id));}
  directory.onclick=e=>{
+  if(e.target.closest('[data-bank-stat]')){void showStatistics().catch(err=>reportStatus(err.message,true));return;}
   const nav=e.target.closest('[data-scope]');if(nav){goScope(nav.dataset.scope);return;}
   const op=e.target.closest('[data-org]')?.dataset.org;if(!op)return;
   const name=directory.querySelector('[data-group-name]').value.trim(),key=scope,target=directory.querySelector('[data-group-target]')?.value;
@@ -2041,6 +2042,47 @@ async function qwBank(previousFilters={}){
   if(!group()||!from||!to||from===to)return;e.preventDefault();
   changeOrg(next=>{const ids=next.collections.find(c=>c.id===key).ids;const a=ids.indexOf(from),b=ids.indexOf(to);if(a>=0&&b>=0){ids.splice(a,1);ids.splice(b,0,from);}});
  };
+ const statsPanel=document.createElement('section');statsPanel.className='qw-bank-statistics';statsPanel.hidden=true;workspace.append(statsPanel);
+ let statsTicket=0;
+ function closeStatistics(){++statsTicket;workspace.classList.remove('qw-show-statistics');statsPanel.hidden=true;}
+ async function showStatistics(){
+  const ticket=++statsTicket,rows=await qwBankRepository.coverageRows();
+  if(ticket!==statsTicket||!d.isConnected)return;
+  workspace.classList.add('qw-show-statistics');statsPanel.hidden=false;
+  const registry=org.taxonomy||[],sections=new Map(registry.map(r=>[JSON.stringify([r.subject,r.topic]),r.section]));
+  const tree=new Map(),drills=[];
+  function add(row,n){
+   const path=[row.subject,sections.get(JSON.stringify([row.subject,row.topic]))||'',row.topic,row.subtopic];
+   let nodes=tree;
+   for(const name of path){if(!nodes.has(name))nodes.set(name,{count:0,children:new Map()});const item=nodes.get(name);item.count+=n;nodes=item.children;}
+  }
+  registry.forEach(r=>add(r,0));rows.forEach(r=>add(r,1));
+  const bar=(name,count,max)=>'<span class="qw-stat-line"><span>'+qwEsc(name)+'</span><b>'+count+'</b><i style="width:'+100*count/(max||1)+'%"></i></span>';
+  function branch(nodes,parent=[]){
+   const max=Math.max(1,...Array.from(nodes.values(),n=>n.count));
+   return [...nodes].sort(([a],[b])=>String(a).localeCompare(String(b),'ru')).map(([name,node])=>{
+    const path=[...parent,name],level=parent.length,label=level===0?(QW_SUBJECTS[name]||name):name;
+    const line=bar(label||['Без предмета','Без раздела','Без темы','Без подтемы'][level],node.count,max);
+    const idx=drills.push({subject:path[0],topic:path[2],subtopic:path[3]})-1;
+    const button='<button type="button" data-drill="'+idx+'">Открыть задания ('+node.count+')</button>';
+    return node.children.size?'<details '+(!level?'open':'')+'><summary>'+line+'</summary>'+(level===2?button:'')+branch(node.children,path)+'</details>':'<button type="button" data-drill="'+idx+'">'+line+'</button>';
+   }).join('');
+  }
+  const metrics=[['Всего заданий',rows.length],['С иллюстрациями',rows.filter(r=>r.illustrated).length],['С решением',rows.filter(r=>r.solution).length],['С критериями',rows.filter(r=>r.criteria).length],['Олимпиадные',rows.filter(r=>r.olympiad).length],['Подборки',org.collections.length]];
+  const distribution=(key,title,labels={})=>{
+   const counts=new Map();for(const r of rows){const values=key==='grade'?qwGradeList(r.grade):[r[key]];for(const value of values.length?values:[''])counts.set(value,(counts.get(value)||0)+1);}
+   const max=Math.max(1,...counts.values());return '<details><summary>'+title+'</summary>'+[...counts].sort(([a],[b])=>String(a).localeCompare(String(b),'ru',{numeric:true})).map(([k,n])=>bar(labels[k]||k||'Не указано',n,max)).join('')+'</details>';
+  };
+  statsPanel.innerHTML='<header><h2>Статистика банка</h2><button data-back-list>К заданиям</button></header><div class="qw-stat-metrics">'+metrics.map(([k,n])=>'<div>'+k+'<strong>'+n+'</strong></div>').join('')+'</div><h3>Предметы, разделы и темы</h3>'+branch(tree)+distribution('grade','Классы')+distribution('exam','Экзамены',bankExams)+distribution('difficulty','Сложность',{basic:'Базовая',advanced:'Повышенная',high:'Высокая'})+
+   '<details><summary>Зарегистрировать тему</summary><form><select name="subject">'+qwOptions(bankSubjects,'physics')+'</select>'+['section','topic','subtopic'].map((k,i)=>'<label>'+['Раздел','Тема','Подтема'][i]+'<input name="'+k+'" maxlength="120" '+(k==='topic'?'required':'')+'></label>').join('')+'<button>Сохранить</button></form></details>';
+  statsPanel.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const item=Object.fromEntries(new FormData(ev.target));for(const k in item)item[k]=item[k].trim();if(!item.topic)return;
+   await changeOrg(next=>{next.taxonomy??=[];for(const r of next.taxonomy)if(r.subject===item.subject&&r.topic===item.topic)r.section=item.section;if(!next.taxonomy.some(r=>r.subject===item.subject&&r.topic===item.topic&&r.subtopic===item.subtopic))next.taxonomy.push(item);});await showStatistics();};
+  statsPanel.onclick=ev=>{if(ev.target.closest('[data-back-list]')){closeStatistics();return;}
+   const b=ev.target.closest('[data-drill]');if(!b)return;const filters=drills[Number(b.dataset.drill)];
+   scope='all';selected.clear();drawDirectory();for(const k of filterKeys)get(k).value='all';searchInput.value='';filterTags.reset();
+   for(const [k,v] of Object.entries(filters)){if(v===undefined||k==='subject')continue;const val=v||'__empty';if(![...get(k).options].some(o=>o.value===val))get(k).add(new Option(v||'Не указано',val));get(k).value=val;}
+   setSubject(filters.subject);closeStatistics();filterChanged();};
+ }
  const summary=qwTaskSummary;
  const filterTags=qwBindTags(get('filters').querySelector('[data-tag-control]'),previousFilters.tags||[],()=>facets.tags,()=>filterChanged());
  get('tag-mode').value=previousFilters.tagMode==='any'?'any':'all';
@@ -2432,6 +2474,7 @@ async function qwBank(previousFilters={}){
  };
  d.querySelector('[data-bank-reset]').onclick=()=>{
   const query=readFilters();
+  if(workspace.classList.contains('qw-show-statistics'))closeStatistics();
   if(scope!=='all'){scope='all';selected.clear();drawDirectory();}else if(!searchInput.value&&!query.tags.length&&pick('tag-mode')==='all'&&filterKeys.every(key=>query[key]==='all'))return;
   for(const key of filterKeys)get(key).value='all';
   filterTags.reset();get('tag-mode').value='all';setSubject('all');searchInput.value='';filterChanged();
