@@ -992,3 +992,29 @@
 [data-inline-gallery]{display:flow-root;user-select:none;margin-block:5px}
 .qw-edit-scroll .qw-bank-live [data-inline-gallery] img{height:auto}
 .qw-edit-scroll .qw-bank-live [data-inline-gallery] .qw-gallery-caption{font:14px/1.35 Georgia,serif}
+
+.qw-bank-edit-commandbar{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.qw-tool-line{display:flex;align-items:center;gap:6px;min-width:0}
+.qw-tool-line .qw-bank-rich-tools{flex:1;flex-wrap:nowrap;overflow:hidden}
+.qw-tool-line .qw-bank-rich-tools>*{flex-shrink:0}
+.qw-tool-line .qw-bank-tool-group,.qw-tool-line .qw-bank-edit-visual-actions{flex-wrap:nowrap}
+.qw-tool-line [data-picture-list]{width:104px}
+.qw-more-tools,.qw-picture-settings{position:fixed;inset:auto;margin:0;padding:10px;border:1px solid var(--qo-border-strong);border-radius:7px;box-shadow:var(--qo-shadow);background:var(--qo-surface);color:var(--qo-text);max-height:60vh;overflow:auto}
+.qw-more-tools:popover-open{display:flex;max-width:min(380px,92vw);flex-wrap:wrap;gap:6px}
+.qw-picture-settings:popover-open{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(390px,90vw)}
+.qw-picture-settings label{display:grid;gap:3px;min-width:0}
+.qw-picture-settings label:has([data-ill-field=caption]){grid-column:1/-1}
+.qw-picture-settings label:has([type=checkbox]){display:flex;align-items:center;grid-column:1/-1}
+.qw-style-line{position:relative;min-height:36px}
+.qw-style-line:has(.qw-ill-context:not([hidden])) .qw-editor-text-tools{visibility:hidden;pointer-events:none}
+.qw-ill-context:not([hidden]){position:absolute;inset:0;display:flex;align-items:center;align-content:start;gap:6px;flex-wrap:wrap;overflow:auto;border-top:1px solid var(--qo-border);padding-top:4px}
+.qw-ill-context>label{display:flex;align-items:center;gap:4px}
+.qw-ill-context [data-ill-field=width]{width:62px}
+.qw-ill-context [data-ill-action=close]{margin-left:auto;color:var(--qo-accent)}
+.qw-edit-scroll .qw-bank-rich-editor{min-height:124px;align-content:start}
+.qw-edit-scroll .qw-bank-live[data-empty]:not(:has(+.qw-bank-live-figure:not([hidden]))){min-height:132px}
+.qw-edit-scroll .qw-bank-rich-editor>textarea{min-height:132px}
+.qw-bank-edit-categories label:has([data-bank-task-field=type],[data-bank-edit-field=origin],[data-bank-edit-field=exam],[data-bank-edit-field=difficulty],[data-bank-edit-field=subject]){grid-column:1/-1}
+.qw-bank-edit-categories label>select{width:100%;min-width:0}
+.qw-bank-edit-side{container-type:inline-size}
+@container (max-width:235px){.qw-bank-edit-categories{grid-template-columns:minmax(0,1fr)}}

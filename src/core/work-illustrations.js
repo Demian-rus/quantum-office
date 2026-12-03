@@ -48,19 +48,61 @@ function qwBindIllustrations(host,task,options){
  const button=(key,title)=>'<button type="button" data-ill-action="'+key+'">'+title+'</button>';
  const names={graph:'График',diagram:'Схема',image:'Изображение'};
  const sections=[['prompt','Условие'],['answer','Ответ'],['solution','Решение'],['criteria','Критерии']];
- const current=()=>task.illustrations?.find(a=>a.id===selected);
- function snapshot(){return {illustrations:structuredClone(task.illustrations||[]),figure:task.figure,selected};}
- function update(change,key=tab()){
-  const before=snapshot();change();remember(key,before,snapshot());changed();onError('');
+ const primaryId=qwId(),list=root.querySelector('[data-picture-list]'),scroll=root.querySelector('.qw-edit-scroll');
+ const legacyKeys=['figure','graph','diagram','image','figureWidth','figureWidthMode','position'];
+ function primaryItem(){
+  const kind=task.figure;if(kind==='none')return null;
+  const style=task.publishing?.figure,position=style?.position||task.position;
+  const width=style?.width||Math.round(100*task.figureWidth/Math.max(1,root.querySelector('[data-bank-rich=prompt]').clientWidth-48||770));
+  return {id:primaryId,kind,part:'prompt',align:style?.align||'center',layout:['left','right'].includes(position)?position:'below',
+   width:Math.min(100,Math.max(10,width)),caption:'',numbered:false,...(kind==='image'?{data:task.image}:{model:task[kind]})};
  }
- function restore(state,restorePrimary){
+ const current=()=>selected===primaryId?primaryItem():task.illustrations?.find(a=>a.id===selected);
+ function snapshot(){
+  const legacy=Object.fromEntries(legacyKeys.map(k=>[k,task[k]]));
+  return structuredClone({illustrations:task.illustrations||[],legacy,style:task.publishing?.figure,selected});
+ }
+ function update(change,key=tab()){
+  const before=snapshot(),offset=scroll.scrollTop;change();remember(key,before,snapshot());changed();scroll.scrollTop=offset;onError('');
+ }
+ function restore(state){
   if(state.illustrations.length)task.illustrations=structuredClone(state.illustrations);else delete task.illustrations;
-  if(restorePrimary)task.figure=state.figure;selected=state.selected;changed();
+  Object.assign(task,structuredClone(state.legacy));
+  if(state.style){task.publishing??={};task.publishing.figure=structuredClone(state.style);}
+  else if(task.publishing)delete task.publishing.figure;
+  selected=state.selected;changed();
+ }
+ function removePrimary(){
+  if(task.figure==='image')task.image='';
+  if(task.figure==='diagram')task.diagram=[];
+  if(task.figure==='graph')task.graph=qwGraphDefault();
+  task.figure='none';if(task.publishing)delete task.publishing.figure;
+ }
+ function extend(item){
+  if(item.id!==primaryId)return item;
+  if((task.illustrations?.length||0)>=32)throw Error('В задании уже 32 иллюстрации');
+  removePrimary();item.id=qwId();selected=item.id;task.illustrations??=[];task.illustrations.unshift(item);return item;
+ }
+ function setField(a,key,value){
+  if(a.id===primaryId&&['align','layout','width'].includes(key)&&value!=='row'&&!(key==='width'&&value<15)){
+   task.publishing??={};
+   const style=task.publishing.figure??={...QW_FIGURE_PUBLISH,width:Math.max(15,a.width),maxMm:190,position:task.position};
+   style[key==='layout'?'position':key]=value;return;
+  }
+  const item=extend(a);
+  if(key==='afterBlock'&&value==='end')delete item.afterBlock;
+  else item[key]=value;
+  if(key==='part'||key==='layout')delete item.afterBlock;
  }
  function render(){
   const items=(task.illustrations||[]).filter(visible);
-  if(!items.some(a=>a.id===selected))selected=items[0]?.id||'';
-  const a=current(),primary=part()==='prompt'&&task.figure!=='none';
+  const primary=part()==='prompt'?primaryItem():null;
+  const choices=primary?[primary,...items]:items;
+  if(!choices.some(a=>a.id===selected)||options.mode()!=='visual')selected='';
+  const a=current();
+  list.hidden=false;list.disabled=!choices.length||options.mode()!=='visual';
+  list.innerHTML=qwOptions([['','Рисунки'],...choices.map((o,i)=>[o.id,(i+1)+'. '+(o.caption||names[o.kind])])],selected);
+  host.hidden=!a;
   const pane=root.querySelector('[data-bank-rich="'+tab()+'"]'),area=pane.querySelector('[data-edit-gallery]');
   const surface=pane.querySelector('[data-bank-live]');
   surface.querySelectorAll('[data-inline-gallery]').forEach(node=>node.remove());
@@ -69,6 +111,12 @@ function qwBindIllustrations(host,task,options){
   qwPlaceIllustrations(surface,figures.filter(o=>o.afterBlock!==undefined),true,figures);
   qwPlaceIllustrations(area,figures.filter(o=>o.afterBlock===undefined),true,figures);
   area.hidden=!area.childElementCount;
+  const main=pane.querySelector('[data-bank-live-figure] figure');
+  if(main&&primary){
+   main.dataset.editFigure=primaryId;main.tabIndex=0;main.setAttribute('role','button');main.setAttribute('aria-label',names[primary.kind]);
+   main.classList.remove('is-selected');main.querySelectorAll('[data-resize-figure]').forEach(el=>el.remove());
+  }
+  if(!a){host.replaceChildren();return;}
   const frame=[...pane.querySelectorAll('[data-edit-figure]')].find(n=>n.dataset.editFigure===selected);
   if(frame){
    frame.classList.add('is-selected');
@@ -80,19 +128,25 @@ function qwBindIllustrations(host,task,options){
   const positions=[['end','По размещению'],['0','Перед текстом']];
   const blocks=surface.querySelectorAll(':scope > :not([data-inline-gallery])');
   for(let i=0;i<blocks.length;i++)positions.push([String(i+1),'После блока '+(i+1)]);
-  host.innerHTML='<summary>Иллюстрации'+(items.length?' · '+items.length:'')+'</summary><div class="qw-ill-tools">'+
-   button('graph','+ График')+button('diagram','+ Схема')+button('image','+ Изображение')+(primary?button('primary','Включить основной рисунок в список'):'')+'</div>'+
-   (a?'<label>Рисунок<select data-ill-index>'+qwOptions(items.map((o,i)=>[o.id,(i+1)+'. '+(o.caption||names[o.kind])]),a.id)+'</select></label>'+
-    '<div class="qw-ill-tools">'+button('edit','Редактировать')+(a.kind==='image'?button('replace','Заменить файл'):'')+button('copy','Копия')+button('up','Выше')+button('down','Ниже')+button('delete','Удалить')+'</div>'+
-    '<div class="qw-ill-settings">'+[['part','Часть',parts],['layout','Размещение',[['below','Отдельной строкой'],['row','В общей строке'],['left','Слева от текста'],['right','Справа от текста']]],['align','Выравнивание',[['left','Слева'],['center','По центру'],['right','Справа']]],['afterBlock','Место',positions]].map(([k,t,values])=>'<label>'+t+'<select data-ill-field="'+k+'">'+qwOptions(values,String(a[k]??'end'))+'</select></label>').join('')+
-    '<label>Ширина, %<input type="number" min="10" max="100" data-ill-field="width" value="'+a.width+'"></label><label>Подпись<input maxlength="300" data-ill-field="caption" value="'+qwEsc(a.caption)+'"></label><label><input type="checkbox" data-ill-field="numbered" '+(a.numbered?'checked':'')+'> Номер рисунка</label></div>':'');
+  const control=(k,title,values)=>'<label>'+title+'<select data-ill-field="'+k+'">'+qwOptions(values,String(a[k]??'end'))+'</select></label>';
+  host.innerHTML=button('edit','Редактировать')+
+   '<label>Ширина <input type="number" min="10" max="100" data-ill-field="width" value="'+a.width+'"> %</label>'+
+   '<button type="button" data-picture-settings>Размещение и подпись ▾</button>'+
+   '<div popover="auto" class="qw-picture-settings">'+
+    control('layout','Размещение',[['below','Под текстом'],['row','В общей строке'],['left','Слева от текста'],['right','Справа от текста']])+
+    control('align','Выравнивание',[['left','Слева'],['center','По центру'],['right','Справа']])+
+    control('afterBlock','Место',positions)+control('part','Раздел',parts)+
+    '<label>Подпись<input maxlength="300" data-ill-field="caption" value="'+qwEsc(a.caption)+'"></label>'+
+    '<label><input type="checkbox" data-ill-field="numbered" '+(a.numbered?'checked':'')+'> Номер рисунка</label>'+
+    button('up','Выше')+button('down','Ниже')+'</div>'+
+   button('copy','Копия')+(a.kind==='image'?button('replace','Заменить файл'):'')+button('delete','Удалить')+button('close','Готово');
  }
  function newItem(kind,key=tab(),position=anchor()){
   return {id:qwId(),kind,part:qwFigurePart(key),layout:'below',align:'center',width:46,caption:'',numbered:false,...(position==null?{}:{afterBlock:position})};
  }
- function insert(items,key=tab(),primary=false){
+ function insert(items,key=tab()){
   if((task.illustrations?.length||0)+items.length>32)throw Error('До 32 иллюстраций');
-  update(()=>{if(primary)task.figure='none';task.illustrations=[...(task.illustrations||[]),...items];selected=items.at(-1).id;},key);
+  update(()=>{task.illustrations=[...(task.illustrations||[]),...items];selected=items.at(-1).id;},key);
  }
  async function loadImages(files,target){
   if(!files.length||!pending(true))return;
@@ -105,8 +159,8 @@ function qwBindIllustrations(host,task,options){
    }
    if(!host.isConnected)return;
    if(target.id){
-    const a=task.illustrations?.find(o=>o.id===target.id);if(!a)throw Error('Рисунок уже удалён');
-    update(()=>{a.data=items[0].data;delete a.illustration;},target.key);
+    const a=target.id===primaryId?primaryItem():task.illustrations?.find(o=>o.id===target.id);if(!a)throw Error('Рисунок уже удалён');
+    update(()=>{if(a.id===primaryId)task.image=items[0].data;else{a.data=items[0].data;delete a.illustration;}},target.key);
    }else insert(items,target.key);
   }catch(err){onError(err.message);}finally{pending(false);}
  }
@@ -129,55 +183,64 @@ function qwBindIllustrations(host,task,options){
   const a=current(),items=task.illustrations||[],key=tab();
   try{
    if(op==='image'||op==='replace'){pick(op==='replace'?a.id:null);return;}
-   if(op==='primary'){
-    const kind=task.figure,item=newItem(kind,key,null);
-    if(kind==='image'){if(!task.image)throw Error('Сначала выберите файл');item.data=task.image;}else item.model=structuredClone(task[kind]);
-    item.layout=['left','right'].includes(task.position)?task.position:'below';item.width=task.publishing?.figure?.width||46;
-    insert([item],key,true);return;
-   }
+   if(op==='close'){selected='';render();return;}
    if(op==='edit'&&a.kind==='image'){
     void materialEditImage(a,next=>{
-     if(!host.isConnected||!task.illustrations.includes(a))throw Error('Рисунок уже закрыт');
-     const validated=qwIllustrations([next])[0];update(()=>{items[items.indexOf(a)]=validated;},key);
+     if(!host.isConnected||a.id!==primaryId&&!task.illustrations?.includes(a))throw Error('Рисунок уже закрыт');
+     const validated=qwIllustrations([next])[0];update(()=>{const item=extend(a);task.illustrations[task.illustrations.indexOf(item)]={...validated,id:item.id};},key);
     }).catch(err=>onError(err.message));return;
    }
    if(op==='graph'||op==='diagram'||op==='edit'){
     const editing=op==='edit',item=editing?a:newItem(op);
     openScience(item.kind,editing?item.model:item.kind==='graph'?qwGraphDefault():[],model=>{
-     if(editing)update(()=>{item.model=model;},key);else insert([{...item,model}],key);
+     if(editing)update(()=>{if(item.id===primaryId)task[item.kind]=model;else item.model=model;},key);else insert([{...item,model}],key);
     });return;
    }
    if(op==='copy'){insert([{...structuredClone(a),id:qwId()}]);return;}
    if(op==='delete'){
     if(referenced(a))throw Error('Сначала снимите ссылку в списке соответствий');
+    if(a.id===primaryId){update(removePrimary);return;}
     update(()=>{items.splice(items.indexOf(a),1);if(!items.length)delete task.illustrations;});return;
    }
    if(op==='up'||op==='down'){
-    const group=items.filter(o=>o.part===a.part),other=group[group.indexOf(a)+(op==='up'?-1:1)];
-    if(!other)return;
-    update(()=>{const i=items.indexOf(a),j=items.indexOf(other);[items[i],items[j]]=[other,a];
-     const pos=a.afterBlock;a.afterBlock=other.afterBlock;other.afterBlock=pos;});
+    const group=items.filter(o=>o.part===a.part);
+    if(a.part==='prompt'&&task.figure!=='none')group.unshift(primaryItem());
+    const other=group[group.findIndex(o=>o.id===a.id)+(op==='up'?-1:1)];if(!other)return;
+    update(()=>{
+     const first=extend(a),second=extend(other),all=task.illustrations,i=all.indexOf(first),j=all.indexOf(second);
+     [all[i],all[j]]=[second,first];selected=first.id;
+     [first.afterBlock,second.afterBlock]=[second.afterBlock,first.afterBlock];
+    });
    }
   }catch(err){onError(err.message);}
  }
- host.onclick=e=>{const op=e.target.closest('[data-ill-action]')?.dataset.illAction;if(op)run(op);};
+ list.onchange=()=>{selected=list.value;render();};
+ host.onclick=e=>{
+  const settings=e.target.closest('[data-picture-settings]');
+  if(settings){
+   const menu=host.querySelector('[popover]');if(!menu.togglePopover())return;
+   const box=settings.getBoundingClientRect();menu.style.left=Math.max(4,Math.min(box.left,innerWidth-menu.offsetWidth-8))+'px';
+   menu.style.top=Math.min(box.bottom+3,innerHeight-menu.offsetHeight-6)+'px';return;
+  }
+  const op=e.target.closest('[data-ill-action]')?.dataset.illAction;if(op)run(op);};
  host.onchange=e=>{
   const el=e.target,a=current();
-  if(el.hasAttribute('data-ill-index')){selected=el.value;render();return;}
+
   const k=el.dataset.illField;if(!k||!a)return;
   if(k==='width'&&(!el.value||!el.checkValidity())){el.reportValidity();render();return;}
   if(k==='part'&&referenced(a)){onError('Сначала снимите ссылку в списке соответствий');render();return;}
-  update(()=>{
-   if(k==='afterBlock'){if(el.value==='end')delete a.afterBlock;else a.afterBlock=Number(el.value);return;}
-   if(k==='part'||k==='layout')delete a.afterBlock;
-   a[k]=el.type==='checkbox'?el.checked:k==='width'?Number(el.value):el.value;
-  });
+  const value=el.type==='checkbox'?el.checked:k==='width'||k==='afterBlock'&&el.value!=='end'?Number(el.value):el.value;
+  try{update(()=>setField(a,k,value));}catch(err){onError(err.message);render();}
  };
  function select(event){
   const frame=event.target.closest('[data-edit-figure]');if(!frame||event.target.dataset.resizeFigure)return;
-  selected=frame.dataset.editFigure;host.open=true;render();
+  selected=frame.dataset.editFigure;render();
   root.querySelector('[data-bank-rich]:not([hidden]) [data-edit-figure].is-selected')?.focus({preventScroll:true});
  }
+ root.addEventListener('pointerdown',e=>{
+  if(selected&&e.target.closest('.qw-edit-scroll')&&!e.target.closest('[data-edit-figure]')){selected='';render();}
+ });
+ root.addEventListener('keydown',e=>{if(selected&&e.key==='Escape'&&!host.querySelector(':popover-open')){e.preventDefault();e.stopPropagation();selected='';render();}});
  root.addEventListener('click',select);
  root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-edit-figure]'))select(e);});
  root.addEventListener('pointerdown',event=>{
@@ -188,10 +251,11 @@ function qwBindIllustrations(host,task,options){
   let width=a.width;handle.setPointerCapture(event.pointerId);
   handle.onpointermove=e=>{
    width=illustrationResizePercent(box,available,handle.dataset.resizeFigure,a.align,e.clientX-event.clientX,e.clientY-event.clientY);
-   frame.style.setProperty('--fig-width',width+'%');host.querySelector('[data-ill-field=width]').value=width;
+   if(a.id===primaryId){frame.style.width=width*available/100/(frame.closest(".qw-bank-rich-editor").getBoundingClientRect().width/frame.closest(".qw-bank-rich-editor").offsetWidth)+'px';frame.parentElement.parentElement.style.setProperty('--qw-editor-figure-width',width+'%');}
+   else frame.style.setProperty('--fig-width',width+'%');host.querySelector('[data-ill-field=width]').value=width;
   };
-  handle.onpointercancel=render;
-  handle.onpointerup=()=>{if(width!==a.width)update(()=>{a.width=width;});};
+  handle.onpointercancel=changed;
+  handle.onpointerup=()=>{if(width!==a.width)update(()=>setField(a,'width',width));else changed();};
  });
  function syncAnchors(surface){
   const expected=(task.illustrations||[]).filter(a=>a.part===part()&&a.afterBlock!==undefined);

@@ -4,7 +4,7 @@ const {pathToFileURL}=require('node:url');
 const {chromium}=require('playwright');
 
 (async()=>{
- const out='evidence/editor-03',errors=[];
+ const out=process.env.QW_EVIDENCE||'evidence/editor-03',errors=[];
  fs.mkdirSync(out,{recursive:true});
  const profile=fs.mkdtempSync(path.join(os.tmpdir(),'qo-editor03-'));
  let context,page;
@@ -47,6 +47,24 @@ const {chromium}=require('playwright');
   await loc('[data-bank-edit=cart]').click();
   const tab=k=>loc('[data-bank-tab='+k+']').click();
   const solution='[data-bank-live=comment]';
+  for(const width of [1500,1100,880]){
+   await page.setViewportSize({width,height:1010});
+   const positions=[];
+   for(const key of ['prompt','answer','comment','criteria']){
+    await tab(key);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    positions.push(await loc('.qw-edit-scroll').evaluate(e=>e.getBoundingClientRect().top));
+   }
+   assert.equal(new Set(positions).size,1,'Toolbar shifts at '+width);
+  }
+  await page.setViewportSize({width:1500,height:1010});await tab('prompt');
+  await loc('.qw-bank-edit-side').screenshot({path:out+'/metadata.png'});
+  const primary=loc('[data-bank-live-figure] figure');await primary.click();
+  await loc('[data-ill-field=width]').fill('39');await loc('[data-ill-field=width]').press('Tab');
+  await loc('[data-bank-format=undo]').click();await primary.click();
+  await loc('[data-picture-settings]').click();await loc('[data-ill-field=caption]').fill('Контрольный график');await loc('[data-ill-field=caption]').press('Tab');
+  assert.equal(await loc('#qw-bank-field-prompt [data-edit-figure]:visible').count(),1);
+  await loc('[data-bank-format=undo]').click();await primary.click();
+  await loc('[data-ill-action=edit]').click();await loc('#qw-visual-stage svg').waitFor();await loc('[data-qw-action=visual-apply]').click();
   await tab('comment');await loc(solution).click();await page.keyboard.press('Control+End');
   await page.evaluate(async data=>{
    const blob=await (await fetch(data)).blob();
@@ -61,7 +79,13 @@ const {chromium}=require('playwright');
   const picker=await chooser;await tab('prompt');
   await picker.setFiles({name:'second.png',mimeType:'image/png',buffer:Buffer.from(images[1].split(',')[1],'base64')});
   await tab('comment');await gallery.nth(1).waitFor();
+  await page.setViewportSize({width:1500,height:500});
+  const offset=await loc('.qw-edit-scroll').evaluate(e=>{e.scrollTop=75;return e.scrollTop;});assert.ok(offset>0);
+  const beforeSelect=await loc('.qw-edit-scroll').evaluate(e=>[e.scrollTop,e.scrollHeight,e.getBoundingClientRect().top]);
   await gallery.first().click();
+  assert.deepEqual(await loc('.qw-edit-scroll').evaluate(e=>[e.scrollTop,e.scrollHeight,e.getBoundingClientRect().top]),beforeSelect);
+  await tab('prompt');await tab('comment');assert.equal(await loc('.qw-edit-scroll').evaluate(e=>e.scrollTop),offset);
+  await page.setViewportSize({width:1500,height:1010});await gallery.first().click();
   const grip=gallery.first().locator('[data-resize-figure=se]');await grip.scrollIntoViewIfNeeded();
   const box=await grip.boundingBox();await page.mouse.move(box.x+5,box.y+5);await page.mouse.down();await page.mouse.move(box.x+61,box.y+5,{steps:6});await page.mouse.up();
   const width=loc('[data-ill-field=width]'),resized=Number(await width.inputValue());assert.ok(resized>46);
@@ -76,14 +100,15 @@ const {chromium}=require('playwright');
   const canvas=loc('.ms-illustration .ie-surface canvas');const rect=await canvas.boundingBox();
   await page.mouse.move(rect.x+rect.width*.72,rect.y+rect.height*.72);await page.mouse.down();await page.mouse.move(rect.x+rect.width*.59,rect.y+rect.height*.72,{steps:5});await page.mouse.up();
   await loc('[data-ie=apply]').click();await loc('.ms-illustration').waitFor({state:'detached'});
+  await loc('[data-picture-settings]').click();
   await loc('[data-ill-field=caption]').fill('Разбиение трапеции');await loc('[data-ill-field=caption]').press('Tab');
-  await loc('[data-ill-editor] summary').click();
+  await gallery.first().click();
   await loc('.qw-edit-scroll').evaluate(e=>e.scrollTop=0);await page.screenshot({path:out+'/solution.png'});
   await tab('answer');await transfer('[data-bank-live=answer]','drop',images[2]);await loc('#qw-bank-field-answer [data-edit-figure]').waitFor();
   await tab('criteria');await loc('[data-bank-visual=diagram]').click();await loc('[data-qw-action=visual-apply]').click();
   await loc('[data-bank-tab=criteria]').waitFor();await tab('criteria');
   await loc('#qw-bank-field-criteria [data-edit-figure]').waitFor();
-  await loc('[data-ill-editor] summary').click();await loc('[data-ill-action=delete]').click();
+  await loc('#qw-bank-field-criteria [data-edit-figure]').click();await loc('[data-ill-action=delete]').click();
   await transfer('[data-bank-live=criteria]','paste',images[3]);await loc('#qw-bank-field-criteria [data-edit-figure]').waitFor();
   await tab('prompt');await loc('[data-bank-live-figure] svg').waitFor();await page.screenshot({path:out+'/condition.png'});
   await loc('[data-qw-action=bank-edit-save]').click();await loc('[data-bank-edit=cart]').waitFor();
@@ -153,8 +178,9 @@ const {chromium}=require('playwright');
   await loc('[data-bank-format=undo]').click();await loc(solution).click();await page.keyboard.press('Control+End');
   await page.evaluate(()=>navigator.clipboard.writeText(' Текст с формулой \\\\(v=at\\\\)'));
   await page.keyboard.press('Control+v');assert.match(await loc('[data-bank-task-field=comment]').inputValue(),/Текст с формулой/);
-  await loc('[data-bank-format-select=formula]').selectOption('fraction');
-  await loc('[data-bank-equation-apply]').click();await loc('[data-bank-format=table]').click();
+  const reveal=async selector=>{if(!await loc(selector).isVisible())await loc('.qw-tool-line').getByText('Ещё ▾',{exact:true}).click();};
+  await reveal('[data-bank-format-select=formula]');await loc('[data-bank-format-select=formula]').selectOption('fraction');
+  await loc('[data-bank-equation-apply]').click();await reveal('[data-bank-format=table]');await loc('[data-bank-format=table]').click();
   assert.ok(await loc(solution+' math').count());assert.ok(await loc(solution+' table').count());
   await loc('[data-bank-visual=graph]').click();await loc('[data-qw-action=visual-apply]').click();
   await page.waitForFunction(()=>qwDoc.tasks.at(-1).illustrations.some(a=>a.kind==='graph'&&a.part==='solution'));
