@@ -191,7 +191,8 @@ fn rows(c:&Connection,sql:&str,args:&[rusqlite::types::Value],images:bool,f:&Ato
  let mut st=c.prepare(sql)?;let mut q=st.query(params_from_iter(args.iter()))?;let mut out=Vec::new();
  while let Some(r)=q.next()?{cancel(f)?;let x:String=r.get(0)?;let v=serde_json::from_str(&x)?;out.push(if images{hydrate(c,v)?}else{v});}Ok(out)
 }
-fn snapshot(c:&Connection,f:&AtomicBool)->Result<Value>{Ok(json!({"records":rows(c,"SELECT body FROM tasks ORDER BY id",&[],true,f)?,"meta":{"sequence":meta(c,"sequence")?,"legacyMigration":meta(c,"legacyMigration")?,"legacyBackup":meta(c,"legacyBackup")?},"generation":gen(c)?}))}
+fn organization(c:&Connection)->Result<Value>{let v:Option<String>=c.query_row("SELECT value FROM meta WHERE key='organization'",[],|r|r.get(0)).optional()?;Ok(match v{Some(raw)=>serde_json::from_str(&raw)?,None=>Value::Null})}
+fn snapshot(c:&Connection,f:&AtomicBool)->Result<Value>{let mut snap=json!({"records":rows(c,"SELECT body FROM tasks ORDER BY id",&[],true,f)?,"meta":{"sequence":meta(c,"sequence")?,"legacyMigration":meta(c,"legacyMigration")?,"legacyBackup":meta(c,"legacyBackup")?},"generation":gen(c)?});let org=organization(c)?;if !org.is_null(){snap["meta"]["organization"]=org;}Ok(snap)}
 fn next(c:&Connection)->Result<i64>{Ok(meta(c,"sequence")?.as_i64().context("CORRUPT: sequence")?.max(c.query_row("SELECT coalesce(max(number),0) FROM tasks",[],|r|r.get(0))?))}
 fn alloc(r:&mut Value,n:i64,rev:i64,created:&str,now:&str){r["bankNumber"]=json!(n);r["revision"]=json!(rev);r["createdAt"]=json!(created);r["updatedAt"]=json!(now);}
 fn backup(c:&Connection,path:&Path,protect:bool)->Result<PathBuf>{
@@ -209,11 +210,14 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  if op=="open"{return Ok(json!({"storage":"SQLite"}));}
  if op=="native_backup"{return Ok(json!({"path":backup(&conn,path,false)?}));}
  let protective=if op=="restore"&&p["mode"]=="replace"{ensure!(gen(&conn)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");Some(backup(&conn,path,true)?)}else{None};
- let writable=matches!(op,"create"|"update"|"delete"|"import"|"restore"|"year_update"|"class_update")||(op=="diagnostics"&&p["clean"]==true);
+ let writable=matches!(op,"create"|"update"|"delete"|"import"|"restore"|"year_update"|"class_update"|"save_organization")||(op=="diagnostics"&&p["clean"]==true);
  let tx=conn.transaction_with_behavior(if writable{TransactionBehavior::Immediate}else{TransactionBehavior::Deferred})?;let c=&*tx;
  let result=match op{
   "state"=>json!({"generation":gen(c)?,"count":count(c)?}),
   "statistics"=>{let pages:i64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let free:i64=c.pragma_query_value(None,"freelist_count",|r|r.get(0))?;let page_size:i64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;let bytes=fs::metadata(path)?.len()+fs::metadata(format!("{}-wal",path.display())).map(|m|m.len()).unwrap_or(0);json!({"count":count(c)?,"storage":"SQLite","path":path,"estimatedBytes":bytes,"usedPageBytes":(pages-free)*page_size,"freePageBytes":free*page_size,"migration":"none","assetMigrationError":null,"lastBackupAt":null})},
+  "organization"=>organization(c)?,
+  "save_organization"=>{let mut old=organization(c)?;if old.is_null(){old=json!({"favorites":[],"recent":[],"collections":[]});}ensure!(old==p["before"],"REVISION_CONFLICT: Подборки изменились");set(c,"organization",&p["value"])?;p["value"].clone()},
+  "summaries"=>{let ids=p["ids"].as_array().context("INVALID_REQUEST: ids")?;ensure!(ids.len()<=80,"LIMIT: ids");let mut out=Vec::new();for id in ids{if let Some(row)=get(c,id.as_str().context("INVALID_REQUEST: id")?,false)?{out.push(row);}}json!(out)},
   "snapshot"=>snapshot(c,f)?,
   "metadata"=>{ensure!(count(c)?<=500,"LIMIT: metadata");json!(rows(c,"SELECT body FROM tasks ORDER BY number",&[],false,f)?)},
   "get"=>get(c,s(p,"id")?,true)?.unwrap_or(Value::Null),
@@ -284,7 +288,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    ensure!(old["exam"]==r["exam"]||record_years(&old)?.is_empty()||p["confirmExamReset"]==true,"EXAM_RESET_REQUIRED: Подтвердите сброс годов");alloc(&mut r,n(&old,"bankNumber")?,n(&old,"revision")?.checked_add(1).context("revision overflow")?,s(&old,"createdAt")?,now);}
    write(c,&r,a.as_ref(),op=="update")?;hydrate(c,r)?
   },
-  "delete"=>{let id=s(p,"id")?;let old=get(c,id,true)?.context("NOT_FOUND: Запись удалена")?;ensure!(p["revision"].is_null()||n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Запись изменена");c.execute("DELETE FROM tasks WHERE id=?1",[id])?;old},
+  "delete"=>{let id=s(p,"id")?;let old=get(c,id,true)?.context("NOT_FOUND: Запись удалена")?;ensure!(p["revision"].is_null()||n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Запись изменена");c.execute("DELETE FROM tasks WHERE id=?1",[id])?;let mut org=organization(c)?;if !org.is_null(){for key in ["favorites","recent"]{if let Some(ids)=org[key].as_array_mut(){ids.retain(|v|v!=id);}}if let Some(groups)=org["collections"].as_array_mut(){for group in groups{if let Some(ids)=group["ids"].as_array_mut(){ids.retain(|v|v!=id);}}}set(c,"organization",&org)?;}old},
   "import"=>{
    let input=p["records"].as_array().context("INVALID_REQUEST: records")?;ensure!(input.len()<=20000,"LIMIT: import");
    let now=s(p,"now")?;let mut seq=next(c)?;let(mut imported,mut skipped,mut year_conflicts,mut classification_conflicts)=(0,0,0,0);
@@ -305,7 +309,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    let seq=n(&body["meta"],"sequence")?;ensure!((0..=99999).contains(&seq),"BACKUP_SEQUENCE: sequence");
    c.execute("DELETE FROM tasks",[])?;c.execute("DELETE FROM assets",[])?;
    for v in input{cancel(f)?;let(r,a)=pack(v.clone())?;ensure!(n(&r,"bankNumber")?<=seq,"BACKUP_SEQUENCE: number");write(c,&r,a.as_ref(),false)?;ensure!(get(c,s(&r,"id")?,true)?.as_ref()==Some(v),"RESTORE_VERIFY: row mismatch");}
-   for k in ["sequence","legacyMigration","legacyBackup"]{set(c,k,&body["meta"][k])?;}
+   for k in ["sequence","legacyMigration","legacyBackup","organization"]{set(c,k,&body["meta"][k])?;}
    ensure!(count(c)?==input.len() as i64,"RESTORE_VERIFY: count");json!({"restored":input.len(),"sequence":seq,"verified":true,"protectiveSnapshot":protective})
   },
   "diagnostics"=>{
@@ -325,6 +329,22 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  use super::*;
  fn record(id:&str)->Value{json!({"id":id,"bankNumber":0,"subject":"physics","grade":"8","exam":"general","year":"","part":"","slot":"","difficulty":"","type":"short","topic":"Механика","subtopic":"","origin":"original","task":{"id":id,"type":"short","figure":"none","image":"","prompt":"Скорость","answer":"2","comment":"решение","criteria":"1"}})}
 
+ #[test]
+ fn bank06_organization_snapshot_and_restore()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  call("create",json!({"record":record("a"),"now":"2026-12-02"}))?;
+  let empty=json!({"favorites":[],"recent":[],"collections":[]});let org=json!({"favorites":["a"],"recent":["a"],"collections":[{"id":"g","name":"Работа","ids":["a"]}]});
+  call("save_organization",json!({"before":empty,"value":org}))?;
+  assert!(call("save_organization",json!({"before":empty,"value":empty})).is_err());
+  let snap=call("snapshot",json!({}))?;assert_eq!(snap["meta"]["organization"],org);
+  let canonical=json!({"format":"quantum-work-bank-backup","version":3,"schema":1,"count":1,"records":snap["records"],"meta":snap["meta"]}).to_string();
+  call("delete",json!({"id":"a"}))?;assert_eq!(call("organization",json!({}))?["favorites"],json!([]));
+  let generation=call("snapshot",json!({}))?["generation"].clone();
+  call("restore",json!({"mode":"empty","generation":generation,"canonical":canonical,"sha256":sha(canonical.as_bytes())}))?;
+  assert_eq!(call("organization",json!({}))?,org);Ok(())
+ }
  #[test]
  fn bank05_classification_filters_transactions_and_restore()->Result<()>{
   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let flag=AtomicBool::new(false);

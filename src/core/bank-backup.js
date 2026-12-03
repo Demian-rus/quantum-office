@@ -56,7 +56,16 @@ async function digestBytes(bytes){
  const hash=new Uint8Array(await subtle.digest(BANK_SHA,bytes));
  return Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
 }
+export function bankOrganization(value){
+ const validIds=a=>Array.isArray(a)&&a.length<=20000&&a.every(id=>typeof id==='string'&&id.length>0&&id.length<=200)&&new Set(a).size===a.length;
+ if(!value||!validIds(value.favorites)||!validIds(value.recent)||!Array.isArray(value.collections)||
+  !validIds(value.collections.map(c=>c?.id))||value.collections.some(c=>typeof c.name!=='string'||!c.name.trim()||c.name.length>150||!validIds(c.ids)))
+  throw Error('Некорректные данные подборок банка');
+ return value;
+}
+export function bankEmptyOrganization(){return {favorites:[],recent:[],collections:[]};}
 export function validateBankBackupStructure(body){
+ if(body?.meta?.organization!==undefined)bankOrganization(body.meta.organization);
  if(!body||typeof body!=='object'||Array.isArray(body)||
   body.format!==BANK_BACKUP_FORMAT)throw new BankBackupError('Это не резервная копия банка QWBANK v3','BACKUP_FORMAT');
  if(body.version!==BANK_BACKUP_VERSION)

@@ -1,5 +1,6 @@
 import {qwClassified,qwClassChange,qwTagKey,qwComparableTask} from './work-classification.js';
 import {createBankBackupV3,verifyBankBackupV3,bankStableJSON,bankExamYears,bankValidateExamYears,bankChangeExamYears} from './bank-backup.js';
+import {bankOrganization,bankEmptyOrganization} from './bank-backup.js';
 import {BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetValidate} from './bank-assets.js';
 /* TASK166.1 — one durable bank repository for browser HTML.
    Future native SQLite implements the same asynchronous contract; no mock
@@ -326,6 +327,23 @@ class BankRepository{
    req.onsuccess=()=>{const records=req.result?[req.result]:[];bankAssetCollect(tx,records,assets=>set({records,assets}),fail);};
   });return (await bankHydrateSet(data))[0];
  }
+ async organization(){
+  return bankTransaction(this._db(),'meta','readonly',(tx,set)=>{const r=tx.objectStore('meta').get('organization');r.onsuccess=()=>set(r.result?.value||bankEmptyOrganization());});
+ }
+ async saveOrganization(before,value){
+  bankOrganization(value);
+  return bankTransaction(this._db(),'meta','readwrite',(tx,set,fail)=>{
+   const store=tx.objectStore('meta'),r=store.get('organization');
+   r.onsuccess=()=>{if(bankStableJSON(r.result?.value||bankEmptyOrganization())!==bankStableJSON(before)){fail(Error('Подборки изменились в другом окне. Откройте их снова.'));return;}
+    store.put({key:'organization',value});set(value);};
+  });
+ }
+ async summariesById(ids){
+  return bankTransaction(this._db(),'tasks','readonly',(tx,set)=>{
+   const result=new Array(ids.length);let left=ids.length;if(!left)set([]);
+   ids.forEach((id,i)=>{const r=tx.objectStore('tasks').get(id);r.onsuccess=()=>{if(r.result)result[i]=bankAssetWithoutImage(r.result);if(!--left)set(result.filter(Boolean));};});
+  });
+ }
  async snapshotMetadata(){
   return bankTransaction(this._db(),'tasks','readonly',(tx,set,fail)=>{
    const list=[],req=tx.objectStore('tasks').openCursor();req.onerror=()=>fail(req.error);
@@ -502,13 +520,13 @@ class BankRepository{
   });
  }
  async deleteTask(id,revision){
-  return bankTransaction(this._db(),['tasks',BANK_ASSET_STORE],'readwrite',(tx,set,fail)=>{
+  return bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE],'readwrite',(tx,set,fail)=>{
    const store=tx.objectStore('tasks'),req=store.get(String(id));
    req.onsuccess=()=>{
     const old=req.result;
     if(!old){fail(new BankStorageError('Запись удалена из банка','NOT_FOUND'));return;}
     if(revision!==undefined&&revision!==old.revision){fail(new BankStorageError('Запись уже изменена в другом окне','REVISION_CONFLICT'));return;}
-    bankAssetCollect(tx,[old],assets=>{const portable=bankAssetUnpack(old,assets);store.delete(old.id);set(portable);},fail);
+    bankAssetCollect(tx,[old],assets=>{const portable=bankAssetUnpack(old,assets);store.delete(old.id);const meta=tx.objectStore('meta'),org=meta.get('organization');org.onsuccess=()=>{if(org.result){const v=org.result.value;for(const ids of [v.favorites,v.recent,...v.collections.map(c=>c.ids)]){const i=ids.indexOf(old.id);if(i>=0)ids.splice(i,1);}meta.put(org.result);}set(portable);};},fail);
    };
    req.onerror=()=>fail(req.error);
   });
@@ -572,9 +590,10 @@ class BankRepository{
  async _captureBackupSnapshot(){
   const snapshot=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE],'readonly',(tx,set,fail)=>{
    const records=[],result={records,meta:{sequence:0,legacyMigration:null,legacyBackup:null}};
-   let remaining=4;
+   let remaining=5;
    const finish=()=>{if(!--remaining)bankAssetCollect(tx,records,assets=>set({...result,assets}),fail);};
    const meta=tx.objectStore('meta');
+   const org=meta.get('organization');org.onsuccess=()=>{if(org.result)result.meta.organization=org.result.value;finish();};
    for(const [key,field] of [['sequence','sequence'],['legacyMigration','legacyMigration'],['legacyBackup','legacyBackup']]){
     const req=meta.get(key);
     req.onerror=()=>fail(req.error);
@@ -676,7 +695,7 @@ class BankRepository{
      fail(new BankStorageError('Количество записей изменилось','RESTORE_CONFLICT'));return;
     }
     const values={};
-    const names=['sequence','legacyMigration','legacyBackup'];
+    const names=['sequence','legacyMigration','legacyBackup','organization'];
     let left=names.length;
     for(const key of names){
      const req=meta.get(key);
@@ -685,6 +704,7 @@ class BankRepository{
       values[key]=key==='sequence'?Number(req.result?.value)||0:req.result||null;
       if(!--left){
        const current={sequence:values.sequence,legacyMigration:values.legacyMigration,legacyBackup:values.legacyBackup};
+       if(values.organization)current.organization=values.organization.value;
        if(bankStableJSON(current)!==bankStableJSON(expected.meta)){
         fail(new BankStorageError('Метаданные банка изменились в другом окне','RESTORE_CONFLICT'));return;
        }
@@ -700,6 +720,7 @@ class BankRepository{
           fail(new BankStorageError('Сбой во время восстановления (тест)','RESTORE_INJECTED'));return;
          }
         }
+        if(archived.meta.organization)meta.put({key:'organization',value:archived.meta.organization});else meta.delete('organization');
         meta.put({key:'sequence',value:archived.meta.sequence});
         meta.put({key:'assetMigration',state:'complete'});
         const marker=archived.meta.legacyMigration||
@@ -722,7 +743,7 @@ class BankRepository{
   if(after.records.length!==archived.records.length||
    bankStableJSON(after.records.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0))!==
    bankStableJSON(archived.records.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0))||
-   after.meta.sequence!==archived.meta.sequence||
+   bankStableJSON(after.meta.organization||null)!==bankStableJSON(archived.meta.organization||null)||after.meta.sequence!==archived.meta.sequence||
    (archived.meta.legacyMigration?
     bankStableJSON(after.meta.legacyMigration)!==bankStableJSON(archived.meta.legacyMigration):
     after.meta.legacyMigration?.state!=='none')||

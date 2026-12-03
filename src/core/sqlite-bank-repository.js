@@ -29,6 +29,9 @@ class SQLiteBankRepository{
   if(validateAssets)await bankAssetPrepareMany([record]);return record;
  }
  async getTask(id){return (await this._run('get',{id:String(id)}))??undefined;}
+ async organization(){return await this._run('organization')||bankEmptyOrganization();}
+ async saveOrganization(before,value){bankOrganization(value);return this._run('save_organization',{before,value});}
+ async summariesById(ids){return this._run('summaries',{ids});}
  async snapshotMetadata(){return this._run('metadata');}
  async listTasks(filters={},pagination={}){return this._run('list',{filters:{...filters,examYear:bankYearFilter(filters.examYear)},offset:Math.max(0,Math.floor(Number(pagination.offset)||0)),limit:Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30))),includeImages:pagination.includeImages!==false});}
  async listFacets(fields=['topic','subtopic','year']){return this._run('facets',{fields});}

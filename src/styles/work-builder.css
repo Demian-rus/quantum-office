@@ -504,9 +504,13 @@
 .qw-bank-catalogue-list {flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:0 3px}
 .qw-bank-catalogue-list>p,.qw-bank-catalogue-list>h3 {margin:8px;font-size:12px}
 .qw-bank-catalogue .qw-bank-item {min-height:40px;margin:0;padding:1px 4px;gap:5px;border-bottom:1px solid var(--qo-border)}
-.qw-bank-catalogue .qw-bank-choice {display:grid;grid-template-columns:18px minmax(0,1fr);cursor:pointer;border-inline-start:2px solid transparent}
+.qw-bank-catalogue .qw-bank-choice {display:grid;grid-template-columns:18px minmax(0,1fr) 30px;cursor:pointer;border-inline-start:2px solid transparent}
 .qw-bank-catalogue .qw-bank-choice:hover {background:var(--qo-hover)}
 .qw-bank-catalogue .qw-bank-choice.is-active {background:var(--qo-accent-soft);border-inline-start-color:var(--qo-accent)}
+.qw-bank-star{font-size:18px;padding:2px;line-height:1}.qw-bank-star[aria-pressed=true]{color:#ac7716}
+[data-bank-directory] button[data-scope]{width:100%;text-align:left;overflow-wrap:anywhere}
+[data-bank-directory] button[aria-pressed=true]{background:var(--qo-accent-soft);color:var(--qo-accent)}
+[data-bank-directory] details{margin-block:5px}.qw-org-buttons{display:flex;flex-wrap:wrap;gap:4px;padding-block:4px}
 .qw-bank-choice>input[type=checkbox] {width:15px;height:15px;margin:0;accent-color:var(--qo-accent)}
 .qw-bank-choice>button {min-width:0;border-color:transparent;background:transparent}
 .qw-bank-choice>button[data-bank-view] {

@@ -1865,10 +1865,11 @@ async function qwBank(previousFilters={}){
  if(!qwEnsureEducationMode())return;
  const bankDocument=qwDoc,bankPage=page,routeRevision=qoRouteRevision,ticket=++qwBankRequest;
  const sameWorkspace=()=>qwDoc===bankDocument&&page===bankPage&&qoRouteRevision===routeRevision&&ticket===qwBankRequest;
- let xs=[],facets,totalCount=0,assetMigrationError=null;
+ let org,scope=previousFilters.__scope||"all",xs=[],facets,totalCount=0,assetMigrationError=null;
  const facetKeys=['grade','topic','subtopic','year','examYear','tags'];
  try{
   await qwBankOpen();
+  org=await qwBankRepository.organization();
   const stats=await qwBankSnapshotSmall();
   totalCount=stats.count;assetMigrationError=stats.assetMigrationError;facets=await qwBankRepository.listFacets(facetKeys);
  }catch(e){
@@ -1897,7 +1898,7 @@ async function qwBank(previousFilters={}){
  const filter=(key,title,options=[])=>'<label>'+title+'<select id="qw-bank-'+key+'">'+qwOptions([['all','Все'],...options],'all')+'</select></label>';
  const catalogue='<div class="qw-bank-catalogue">'+
   '<nav id="qw-bank-filters" class="qw-bank-navigation" aria-label="Категории заданий">'+
-   '<button type="button" data-bank-reset>Все задания</button>'+
+   '<button type="button" data-bank-reset>Все задания</button><div data-bank-directory></div><details open><summary>Фильтры</summary>'+
    '<details class="qw-bank-subjects" open><summary>Предметы</summary><div>'+
     [['all','Все предметы'],...bankSubjects].map(([key,label])=>'<button type="button" data-bank-subject="'+key+'" aria-pressed="false">'+label+'</button>').join('')+
    '</div></details><input type="hidden" id="qw-bank-subject" value="all">'+
@@ -1910,7 +1911,7 @@ async function qwBank(previousFilters={}){
     filter('difficulty','Сложность',[['basic','Базовый'],['advanced','Повышенный'],['high','Высокий']])+
     filter('type','Тип',Object.entries(QW_TYPES))+
     filter('origin','Происхождение',[['original','Авторская'],['adapted','Аналог'],['generated','С помощью ИИ']])+
-   '</div></details></nav>'+
+   '</div></details></details></nav>'+
   '<section class="qw-bank-catalogue-results" aria-label="Список заданий">'+
    '<div class="qw-bank-selection-line"><output id="qw-bank-count" role="status"></output><span id="qw-bank-selected-count">Выбрано: 0</span><div class="qw-year-entry"><button type="button" data-bank-select-page>Страница</button><button type="button" data-bank-select-all>Все результаты</button><button type="button" data-bank-clear-selection>Снять</button></div></div>'+
    '<div id="qw-bank-list" class="qw-bank-catalogue-list"></div>'+
@@ -1986,11 +1987,65 @@ async function qwBank(previousFilters={}){
    control.innerHTML=qwOptions([['all',key==='examYear'?'Все годы':'Все'],...(key==='examYear'?[['none','Без подтверждённых годов']]:[]),...sorted.map(name=>[name,name])],value);
   }
  }
+ const group=()=>org.collections.find(c=>c.id===scope);
+ const scopeIds=()=>scope==='favorites'?org.favorites:scope==='recent'?org.recent:group()?.ids;
+ const star=id=>'<button type="button" class="qw-bank-star" data-star="'+qwEsc(id)+'" aria-label="Избранное" aria-pressed="'+org.favorites.includes(id)+'">'+(org.favorites.includes(id)?'★':'☆')+'</button>';
+ const directory=d.querySelector('[data-bank-directory]');
+ function drawDirectory(){
+  const link=(key,label)=>'<button type="button" data-scope="'+qwEsc(key)+'" aria-pressed="'+(key===scope)+'">'+qwEsc(label)+'</button>';
+  const command=(key,label)=>'<button type="button" data-org="'+key+'">'+label+'</button>';
+  directory.innerHTML=link('favorites','★ Избранное')+link('recent','Недавние')+(scope==='recent'?command('clear','Очистить историю'):'')+
+   '<details open><summary>Подборки</summary>'+org.collections.map(c=>link(c.id,c.name)).join('')+
+   '<label>Название<input data-group-name maxlength="150" value="'+qwEsc(group()?.name||'')+'"></label><div class="qw-org-buttons">'+command('create','Создать')+
+   (group()?command('rename','Переименовать')+command('copy','Копировать')+command('delete','Удалить подборку'):'')+'</div></details>'+
+   '<details><summary>Действия с заданиями</summary><div class="qw-org-buttons">'+command('favorite','В избранное')+command('unfavorite','Из избранного')+
+   (org.collections.length?'<label>Подборка<select data-group-target>'+qwOptions(org.collections.map(c=>[c.id,c.name]),scope)+'</select></label>'+command('include','В подборку'):'')+
+   (group()?command('exclude','Исключить из подборки')+command('append','Добавить всю подборку в работу')+command('variant','Новый вариант из подборки'):'')+'</div></details>';
+ }
+ drawDirectory();
+ let orgQueue=Promise.resolve();
+ function changeOrg(change){
+  orgQueue=orgQueue.then(async()=>{
+   const before=await qwBankRepository.organization(),next=structuredClone(before);
+   change(next);org=await qwBankRepository.saveOrganization(before,next);
+   if(!d.isConnected)return;if(!['all','recent','favorites'].includes(scope)&&!group())scope='all';
+   drawDirectory();previewId='';await refresh();
+  }).catch(e=>reportStatus(e.message,true));
+  return orgQueue;
+ }
+ function goScope(key){scope=key;selected.clear();drawDirectory();previewId='';filterChanged();}
+ function ordered(ids){const order=scopeIds();if(!order)return ids;const wanted=new Set(ids);return order.filter(id=>wanted.has(id));}
+ directory.onclick=e=>{
+  const nav=e.target.closest('[data-scope]');if(nav){goScope(nav.dataset.scope);return;}
+  const op=e.target.closest('[data-org]')?.dataset.org;if(!op)return;
+  const name=directory.querySelector('[data-group-name]').value.trim(),key=scope,target=directory.querySelector('[data-group-target]')?.value;
+  const ids=selected.size?[...selected.keys()]:(activeId?[activeId]:[]);
+  if(['append','variant'].includes(op)){void loadAndAdd(group().ids,{replace:op==='variant'});return;}
+  if(['create','rename'].includes(op)&&!name){directory.querySelector('[data-group-name]').focus();return;}
+  if(op==='delete'&&!confirm('Удалить подборку «'+group().name+'»?'))return;
+  changeOrg(next=>{
+   const g=next.collections.find(c=>c.id===key);
+   if(op==='clear')next.recent=[];
+   if(op==='favorite')next.favorites=[...new Set([...next.favorites,...ids])];
+   if(op==='unfavorite')next.favorites=next.favorites.filter(id=>!ids.includes(id));
+   if(op==='create'||op==='copy'){const id=qwId();next.collections.push({id,name:op==='copy'?g.name.slice(0,142)+' (копия)':name,ids:op==='copy'?[...g.ids]:[]});scope=id;selected.clear();pageOffset=0;}
+   if(op==='rename')g.name=name;
+   if(op==='delete')next.collections=next.collections.filter(c=>c.id!==key);
+   if(op==='include'){const to=next.collections.find(c=>c.id===target);to.ids=[...new Set([...to.ids,...ids])];}
+   if(op==='exclude')g.ids=g.ids.filter(id=>!ids.includes(id));
+  });
+ };
+ list.ondragstart=e=>{const row=e.target.closest('[data-bank-entry]');if(row&&group())e.dataTransfer.setData('application/x-qw-collection',row.dataset.bankEntry);};
+ list.ondragover=e=>{if(group()&&e.dataTransfer.types.includes('application/x-qw-collection'))e.preventDefault();};
+ list.ondrop=e=>{const from=e.dataTransfer.getData('application/x-qw-collection'),to=e.target.closest('[data-bank-entry]')?.dataset.bankEntry,key=scope;
+  if(!group()||!from||!to||from===to)return;e.preventDefault();
+  changeOrg(next=>{const ids=next.collections.find(c=>c.id===key).ids;const a=ids.indexOf(from),b=ids.indexOf(to);if(a>=0&&b>=0){ids.splice(a,1);ids.splice(b,0,from);}});
+ };
  const summary=qwTaskSummary;
  const filterTags=qwBindTags(get('filters').querySelector('[data-tag-control]'),previousFilters.tags||[],()=>facets.tags,()=>filterChanged());
  get('tag-mode').value=previousFilters.tagMode==='any'?'any':'all';
  const readFilters=()=>({...Object.fromEntries(filterKeys.map(key=>[key,pick(key)])),tags:filterTags.values,tagMode:pick('tag-mode')});
- const viewState=()=>({...readFilters(),search:pick('search'),__view:activeId,__offset:pageOffset,
+ const viewState=()=>({...readFilters(),search:pick('search'),__scope:scope,__view:activeId,__offset:pageOffset,
   __scroll:list.scrollTop,__navScroll:get('filters').scrollTop,__selected:[...selected.keys()],
   __advanced:d.querySelector('.qw-bank-extra-filters').open});
  const markSelection=()=>{
@@ -2047,7 +2102,7 @@ async function qwBank(previousFilters={}){
   preview.innerHTML='<div class="qw-bank-preview-toolbar"><div class="qw-bank-preview-meta">'+
    (task.title?'<strong>'+qwEsc(task.title)+'</strong>':'')+'<span>'+qwEsc(subject+' · '+designation)+'</span>'+
    (entry.topic?'<small>'+qwEsc(entry.topic+(entry.subtopic?' / '+entry.subtopic:''))+'</small>':'')+'<small>Год происхождения: '+qwEsc(entry.year||'—')+'</small>'+qwYearTagHTML(entry)+'</div>'+
-   '<div class="qw-bank-preview-actions"><button type="button" class="qw-primary" data-bank-add="'+qwEsc(entry.id)+'">Добавить в работу</button>'+
+   '<div class="qw-bank-preview-actions">'+star(entry.id)+'<button type="button" class="qw-primary" data-bank-add="'+qwEsc(entry.id)+'">Добавить в работу</button>'+
    '<button type="button" data-bank-edit="'+qwEsc(entry.id)+'">Редактировать</button>'+
    '<button type="button" data-bank-paper aria-pressed="false">Белый лист</button>'+
    '<button type="button" data-bank-enlarge aria-pressed="false">Увеличить</button>'+
@@ -2072,7 +2127,12 @@ async function qwBank(previousFilters={}){
   query.search=pick('search').toLocaleLowerCase('ru-RU').trim();
   setQueryPending(true);
   let result;
-  try{result=await qwBankRepository.listTasks(query,{offset:pageOffset,limit:pageSize,includeImages:false});}
+  try{
+   if(scopeIds()){
+    const valid=new Set((await qwBankRepository.listYearTargets(query)).map(x=>x.id)),ids=(scopeIds()||[]).filter(id=>valid.has(id));
+    result={items:await qwBankRepository.summariesById(ids.slice(pageOffset,pageOffset+pageSize)),total:ids.length,hasMore:ids.length>pageOffset+pageSize};
+   }else result=await qwBankRepository.listTasks(query,{offset:pageOffset,limit:pageSize,includeImages:false});
+  }
   catch(e){if(token===requestSequence&&d.isConnected&&sameWorkspace()){
    ++previewSequence;previewId='';activeId='';xs=[];
    list.replaceChildren();preview.replaceChildren();
@@ -2100,14 +2160,14 @@ async function qwBank(previousFilters={}){
    const number=String(x.bankNumber).padStart(5,'0');
    const label=summary(x.task.title||x.task.prompt)||QW_TYPES[x.task.type];
    const tags=[QW_SUBJECTS[x.subject]||x.subject,x.grade?qwGradeList(x.grade).join(', ')+' кл.':'',x.task.olympiad?'Олимпиадная':'',bankExams[x.exam],x.year,x.topic,x.subtopic,...(x.task.tags||[])].filter(Boolean).join(' · ');
-   return '<div class="qw-bank-item qw-bank-choice" data-bank-entry="'+id+'">'+
+   return '<div class="qw-bank-item qw-bank-choice" data-bank-entry="'+id+'" draggable="'+!!group()+'">'+
     '<input type="checkbox" data-bank-select="'+id+'" '+(selected.has(x.id)?'checked':'')+' aria-label="Выбрать задание № '+number+'">'+
     '<button type="button" data-bank-view="'+id+'" title="'+qwEsc(label)+'">'+
-     '<span class="qw-bank-row-main"><b class="qw-bank-number">№ '+number+'.</b><span class="qw-bank-summary">'+qwEsc(label)+'</span></span><small>'+qwEsc(tags)+'</small>'+qwYearTagHTML(x)+'</button></div>';
+     '<span class="qw-bank-row-main"><b class="qw-bank-number">№ '+number+'.</b><span class="qw-bank-summary">'+qwEsc(label)+'</span></span><small>'+qwEsc(tags)+'</small>'+qwYearTagHTML(x)+'</button>'+star(x.id)+'</div>';
   }).join('');
   const applicable=['subject','grade','topic','type'];
   const diagnosticExtra=['exam','year','examYear','part','slot','difficulty','subtopic','origin'];
-  const diag=diagnostic.filter(x=>{
+  const diag=(scopeIds()?[]:diagnostic).filter(x=>{
    if(query.tags.length||query.olympiad!=='all'||diagnosticExtra.some(key=>query[key]!=='all'))return false;
    const taskType=x.question?.type==='practice'?'extended':'short';
    const values={...x,type:taskType};
@@ -2220,8 +2280,8 @@ async function qwBank(previousFilters={}){
   try{
    reportStatus('Атомарное восстановление '+qwBankStorageName+'. Можно нажать «Отмена», чтобы прервать незавершённую транзакцию.');
    const outcome=await qwBankRepository.restoreVerifiedBackup({token:plan.token,mode,signal:restoreController.signal});
-   totalCount=(await qwBankSnapshotSmall()).count;
-   facets=await qwBankRepository.listFacets(facetKeys);
+   org=await qwBankRepository.organization();scope='all';selected.clear();drawDirectory();
+   totalCount=(await qwBankSnapshotSmall()).count;facets=await qwBankRepository.listFacets(facetKeys);
    d.querySelector('#qw-bank-storage-count').textContent=qwBankStorageName+' · '+totalCount;
    fillCategories();pageOffset=0;previewId='';await refresh(0);
    dismissRestore();
@@ -2372,7 +2432,7 @@ async function qwBank(previousFilters={}){
  };
  d.querySelector('[data-bank-reset]').onclick=()=>{
   const query=readFilters();
-  if(!searchInput.value&&!query.tags.length&&pick('tag-mode')==='all'&&filterKeys.every(key=>query[key]==='all'))return;
+  if(scope!=='all'){scope='all';selected.clear();drawDirectory();}else if(!searchInput.value&&!query.tags.length&&pick('tag-mode')==='all'&&filterKeys.every(key=>query[key]==='all'))return;
   for(const key of filterKeys)get(key).value='all';
   filterTags.reset();get('tag-mode').value='all';setSubject('all');searchInput.value='';filterChanged();
  };
@@ -2423,7 +2483,7 @@ async function qwBank(previousFilters={}){
   if(addPending||bulkBusy)return;
   const query={...readFilters(),search:pick('search')},token=requestSequence;
   try{
-   const targets=await qwBankRepository.listYearTargets(query);
+   let targets=await qwBankRepository.listYearTargets(query);if(scopeIds()){const allowed=new Set(scopeIds());targets=targets.filter(t=>allowed.has(t.id));}
    if(!canAdd()||token!==requestSequence)return;
    if(!targets.length||!confirm('Выбрать все '+targets.length+' заданий по текущему фильтру?'))return;
    selected.clear();targets.forEach(t=>selected.set(t.id,true));syncSelection();
@@ -2462,15 +2522,16 @@ async function qwBank(previousFilters={}){
   if(action==='bank-years'||action==='bank-classify'){void openYears(action==='bank-classify');return;}
   if(menu.open&&!e.target.closest('summary'))menu.open=false;
   if(workspace.classList.contains('qw-bank-query-pending')&&e.target.closest('.qw-bank-catalogue-results,.qw-bank-catalogue-preview'))return;
+  const fav=e.target.closest('[data-star]');if(fav){const id=fav.dataset.star;changeOrg(next=>{next.favorites=next.favorites.includes(id)?next.favorites.filter(x=>x!==id):[...next.favorites,id];});return;}
   if(action==='bank-new'){qwBankEdit(null,null,viewState());return;}
   const row=e.target.closest('[data-bank-entry]');
   if(row&&(!e.target.closest('button,input')||e.target.closest('[data-bank-view]'))){
-   activeId=row.dataset.bankEntry;void showPreview();return;
+   activeId=row.dataset.bankEntry;const opened=activeId;void showPreview();changeOrg(next=>{next.recent=[opened,...next.recent.filter(id=>id!==opened)].slice(0,20000);});return;
   }
   if(e.target.closest('[data-bank-enlarge]')){setEnlarged(!d.classList.contains('qw-bank-expanded'));return;}
   if(e.target.closest('[data-bank-paper]')){setPaperView(!paperView);return;}
-  if(action==='bank-assemble'){void loadAndAdd([...selected.keys()],{replace:true});return;}
-  if(action==='bank-add-selection'){void loadAndAdd([...selected.keys()]);return;}
+  if(action==='bank-assemble'){void loadAndAdd(ordered([...selected.keys()]),{replace:true});return;}
+  if(action==='bank-add-selection'){void loadAndAdd(ordered([...selected.keys()]));return;}
   const edit=e.target.closest('[data-bank-edit]');
   if(edit){qwBankEdit(edit.dataset.bankEdit,null,viewState());return;}
   const add=e.target.closest('[data-bank-add],[data-diag-bank]'),del=e.target.closest('[data-bank-delete]');
@@ -2489,7 +2550,7 @@ async function qwBank(previousFilters={}){
    if(!entry)return;
    void (async()=>{
     try{
-     await qwBankRepository.deleteTask(entry.id,entry.revision);
+     await qwBankRepository.deleteTask(entry.id,entry.revision);org=await qwBankRepository.organization();drawDirectory();
      totalCount=(await qwBankSnapshotSmall()).count;
      facets=await qwBankRepository.listFacets(facetKeys);
      d.querySelector('#qw-bank-storage-count').textContent=qwBankStorageName+' · '+totalCount;
