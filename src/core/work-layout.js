@@ -70,6 +70,12 @@ const QW_RADICAL_CSS=`
 }
 `;
 const QW_PUBLISH_CSS=QW_EDUCATION_TEXT_CSS+QW_RADICAL_CSS+`
+.qw-match-lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3mm;margin-block:2mm}.qw-match-lists[data-order=stacked]{grid-template-columns:1fr}
+.qw-match-side,.qw-match-item>div{min-width:0}.qw-match-side>strong{display:block;border-bottom:1px solid currentColor;padding-bottom:1mm}
+.qw-match-item{display:flex;align-items:flex-start;gap:1.5mm;margin-block:1mm;break-inside:avoid}.qw-match-item>div{flex:1}
+.qw-match-answer{display:flex;flex-wrap:wrap;margin:2mm 0;clear:both}.qw-match-answer>span{display:grid;text-align:center;border:1px solid currentColor;min-width:5mm}.qw-match-answer i{border-top:1px solid;height:5mm}
+.qw-match-editor-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:10px}
+[data-match-editor]{padding:10px;margin-block:8px;border:1px solid var(--qo-border)}.qw-match-edit-row{display:grid;gap:4px;padding-block:6px;border-bottom:1px solid var(--qo-border)}.qw-match-edit-row textarea{width:100%;box-sizing:border-box;font:inherit}
 .qw-gallery-item{box-sizing:border-box;width:var(--fig-width);max-width:100%;margin:1.5mm 0;break-inside:avoid}
 .qw-gallery-item[data-align=center]{margin-inline:auto}.qw-gallery-item[data-align=right]{margin-left:auto}
 .qw-gallery-item[data-layout=below],.qw-gallery-row{clear:both}.qw-gallery-item[data-layout=left]{float:left;margin:1mm 3mm 1mm 0}.qw-gallery-item[data-layout=right]{float:right;margin:1mm 0 1mm 3mm}
@@ -592,6 +598,24 @@ async function qwPreparePrintDocument(){
   function append(node,path){
    if(node.nodeType===3){
     for(const word of node.textContent.match(/\S+\s*|\s+/g)||[])items.push({node:document.createTextNode(word),path});
+    return;
+   }
+   // A continuation keeps each pair of printed entries together and preserves the original labels.
+   if(node.nodeType===1&&node.matches('.qw-match-lists')){
+    const sides=[...node.children],rows=sides.map(side=>[...side.querySelectorAll(':scope>.qw-match-item')]);
+    const stacked=node.dataset.order==='stacked';
+    const emit=(indexes)=>{
+     const group=node.cloneNode(false);
+     indexes.forEach(([side,i])=>{
+      const column=sides[side].cloneNode(false);
+      if(i===0&&sides[side].firstElementChild?.matches('strong'))column.append(sides[side].firstElementChild.cloneNode(true));
+      if(rows[side][i])column.append(rows[side][i].cloneNode(true));
+      group.append(column);
+     });
+     items.push({node:group,path});
+    };
+    if(stacked)rows.forEach((side,s)=>side.forEach((_,i)=>emit([[s,i]])));
+    else for(let i=0;i<Math.max(...rows.map(side=>side.length));i++)emit([[0,i],[1,i]]);
     return;
    }
    const callout=node.nodeType===1&&node.matches('.qw-callout');

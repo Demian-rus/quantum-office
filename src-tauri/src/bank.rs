@@ -206,6 +206,13 @@ fn rows(c:&Connection,sql:&str,args:&[rusqlite::types::Value],images:bool,f:&Ato
  while let Some(r)=q.next()?{cancel(f)?;let x:String=r.get(0)?;let v=serde_json::from_str(&x)?;out.push(if images{hydrate(c,v)?}else{v});}Ok(out)
 }
 fn organization(c:&Connection)->Result<Value>{let v:Option<String>=c.query_row("SELECT value FROM meta WHERE key='organization'",[],|r|r.get(0)).optional()?;Ok(match v{Some(raw)=>serde_json::from_str(&raw)?,None=>Value::Null})}
+fn organization_ids(value:&Value)->Result<std::collections::HashSet<&str>>{
+ let mut ids=std::collections::HashSet::new();
+ let mut lists=vec![&value["favorites"],&value["recent"]];
+ for collection in value["collections"].as_array().context("INVALID_COLLECTIONS")?{lists.push(&collection["ids"]);}
+ for list in lists{for id in list.as_array().context("INVALID_COLLECTIONS")?{ids.insert(id.as_str().context("INVALID_COLLECTION_ID")?);}}
+ Ok(ids)
+}
 fn snapshot(c:&Connection,f:&AtomicBool)->Result<Value>{let mut snap=json!({"records":rows(c,"SELECT body FROM tasks ORDER BY id",&[],true,f)?,"meta":{"sequence":meta(c,"sequence")?,"legacyMigration":meta(c,"legacyMigration")?,"legacyBackup":meta(c,"legacyBackup")?},"generation":gen(c)?});let org=organization(c)?;if !org.is_null(){snap["meta"]["organization"]=org;}Ok(snap)}
 fn next(c:&Connection)->Result<i64>{Ok(meta(c,"sequence")?.as_i64().context("CORRUPT: sequence")?.max(c.query_row("SELECT coalesce(max(number),0) FROM tasks",[],|r|r.get(0))?))}
 fn alloc(r:&mut Value,n:i64,rev:i64,created:&str,now:&str){r["bankNumber"]=json!(n);r["revision"]=json!(rev);r["createdAt"]=json!(created);r["updatedAt"]=json!(now);}
@@ -231,7 +238,10 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   "statistics"=>{let pages:i64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let free:i64=c.pragma_query_value(None,"freelist_count",|r|r.get(0))?;let page_size:i64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;let bytes=fs::metadata(path)?.len()+fs::metadata(format!("{}-wal",path.display())).map(|m|m.len()).unwrap_or(0);json!({"count":count(c)?,"storage":"SQLite","path":path,"estimatedBytes":bytes,"usedPageBytes":(pages-free)*page_size,"freePageBytes":free*page_size,"migration":"none","assetMigrationError":null,"lastBackupAt":null})},
   "coverage"=>json!(rows(c,"SELECT json_object('subject',body->>'$.subject','grade',body->>'$.grade','exam',body->>'$.exam','topic',body->>'$.topic','subtopic',body->>'$.subtopic','difficulty',body->>'$.difficulty','illustrated',coalesce(body->>'$.task.figure','none')!='none' OR coalesce(json_array_length(body,'$.task.illustrations'),0)>0,'solution',length(trim(coalesce(body->>'$.task.comment','')))>0,'criteria',length(trim(coalesce(body->>'$.task.criteria','')))>0,'olympiad',coalesce(body->>'$.task.olympiad',0)) FROM tasks",&[],false,f)?),
   "organization"=>organization(c)?,
-  "save_organization"=>{let mut old=organization(c)?;if old.is_null(){old=json!({"favorites":[],"recent":[],"collections":[]});}ensure!(old==p["before"],"REVISION_CONFLICT: Подборки изменились");set(c,"organization",&p["value"])?;p["value"].clone()},
+  "save_organization"=>{let mut old=organization(c)?;if old.is_null(){old=json!({"favorites":[],"recent":[],"collections":[]});}ensure!(old==p["before"],"REVISION_CONFLICT: Подборки изменились");let previous=organization_ids(&old)?;
+   let mut exists=c.prepare("SELECT EXISTS(SELECT 1 FROM tasks WHERE id=?)")?;
+   for id in organization_ids(&p["value"])?.difference(&previous){ensure!(exists.query_row([*id],|r|r.get::<_,bool>(0))?,"Задание уже удалено. Обновите список.");}
+   set(c,"organization",&p["value"])?;p["value"].clone()},
   "summaries"=>{let ids=p["ids"].as_array().context("INVALID_REQUEST: ids")?;ensure!(ids.len()<=80,"LIMIT: ids");let mut out=Vec::new();for id in ids{if let Some(row)=get(c,id.as_str().context("INVALID_REQUEST: id")?,false)?{out.push(row);}}json!(out)},
   "snapshot"=>snapshot(c,f)?,
   "metadata"=>{ensure!(count(c)?<=500,"LIMIT: metadata");json!(rows(c,"SELECT body FROM tasks ORDER BY number",&[],false,f)?)},
@@ -319,7 +329,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    ensure!(gen(c)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");
    let mode=s(p,"mode")?;ensure!(mode=="replace"||mode=="empty"&&count(c)?==0,"RESTORE_MODE: mode");
    let canonical=s(p,"canonical")?;ensure!(canonical.len()<=260_000_000&&sha(canonical.as_bytes())==s(p,"sha256")?,"BACKUP_CHECKSUM: SHA-256");
-   let body:Value=serde_json::from_str(canonical)?;ensure!(body["format"]=="quantum-work-bank-backup"&&body["version"]==3&&body["schema"]==1,"BACKUP_FORMAT: version");
+   let body:Value=serde_json::from_str(canonical)?;ensure!(body["format"]=="quantum-work-bank-backup"&&body["version"]==3&&matches!(body["schema"].as_i64(),Some(1|2)),"BACKUP_FORMAT: version");
    let input=body["records"].as_array().context("BACKUP_FORMAT: rows")?;ensure!(input.len()<=20000&&n(&body,"count")?==input.len() as i64,"BACKUP_COUNT: count");
    let seq=n(&body["meta"],"sequence")?;ensure!((0..=99999).contains(&seq),"BACKUP_SEQUENCE: sequence");
    c.execute("DELETE FROM tasks",[])?;c.execute("DELETE FROM assets",[])?;
@@ -361,6 +371,26 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   assert_eq!(call("get",json!({"id":"figures"}))?["task"]["illustrations"],pics);
   task["task"]["illustrations"][0]["data"]=json!("data:image/png;base64,QUJD");assert!(call("update",json!({"record":task,"revision":1,"now":"2026-12-03"})).is_err());
   assert_eq!(call("get",json!({"id":"figures"}))?["task"]["illustrations"],pics);Ok(())
+ }
+ #[test]
+ fn bank06_matching_backup()->Result<()>{
+  let dir=tempfile::tempdir()?; let path=dir.path().join("bank.db"); let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  let mut task=record("matching");
+  let sample:Value=serde_json::from_str(include_str!("../../content/author-kit/bank-06-school.qwbank"))?;
+  task["task"]=sample["items"][2]["task"].clone(); task["type"]=json!("matching");
+  call("create",json!({"record":task,"now":"2026-12-03"}))?;
+  let empty=json!({"favorites":[],"recent":[],"collections":[]});let mut stale=empty.clone();stale["favorites"]=json!(["deleted"]);
+  assert!(call("save_organization",json!({"before":empty,"value":stale})).is_err());
+  let original=call("get",json!({"id":"matching"}))?;
+  let snap=call("snapshot",json!({}))?;
+  let canonical=json!({"format":"quantum-work-bank-backup","version":3,"schema":2,"count":1,"records":snap["records"],"meta":snap["meta"]}).to_string();
+  call("delete",json!({"id":"matching"}))?;
+  let generation=call("snapshot",json!({}))?["generation"].clone();
+  call("restore",json!({"mode":"empty","generation":generation,"canonical":canonical,"sha256":sha(canonical.as_bytes())}))?;
+  let restored=call("get",json!({"id":"matching"}))?;assert_eq!(restored,original);
+  assert_eq!(restored["task"]["type"],"matching"); assert_eq!(restored["task"]["answer"],"21"); Ok(())
  }
  #[test]
  fn bank06_coverage()->Result<()>{

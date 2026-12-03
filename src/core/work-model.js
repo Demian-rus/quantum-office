@@ -2,7 +2,7 @@
 import {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,QW_ELECTRIC_TERMINALS,qwDiagramPorts,qwNearestDiagramPort,qwPhysicsPortPoint} from './work-physics.js';
 import {qwGradeList,qwTags} from './work-classification.js';
 import {QW_PUBLISH_PROFILES,qwTextStyle} from './work-text-style.js';
-const QW_TYPES={short:'Краткий ответ',extended:'Развёрнутый ответ',choice:'Тест',graph:'Задание с графиком',diagram:'Рисунок / схема',blanks:'Пустые вставки',combined:'Комбинированное'};
+const QW_TYPES={short:'Краткий ответ',extended:'Развёрнутый ответ',choice:'Тест',matching:'Установление соответствия',graph:'Задание с графиком',diagram:'Рисунок / схема',blanks:'Пустые вставки',combined:'Комбинированное'};
 const QW_SUBJECTS={math:'Математика',geometry:'Геометрия',algebra:'Алгебра',physics:'Физика',mixed:'Математика и физика',other:'Авторская подборка'};
 const QW_PLOT={left:82,right:451,top:46,bottom:262};
 function qwPlotXY(g,p){return {x:QW_PLOT.left+(p.x-g.xmin)/(g.xmax-g.xmin)*(QW_PLOT.right-QW_PLOT.left),y:QW_PLOT.bottom-(p.y-g.ymin)/(g.ymax-g.ymin)*(QW_PLOT.bottom-QW_PLOT.top)};}
@@ -119,9 +119,35 @@ function qwPublishSettings(raw){
 function qwNum(v,min,max,fallback){return Number.isFinite(Number(v))?Math.min(max,Math.max(min,Number(v))):fallback;}
 function qwGraphDefault(){return {xmin:0,xmax:10,ymin:0,ymax:10,step:1,xlabel:'t, с',ylabel:'v, м/с',coordinateMode:'first',grid:true,connected:true,smooth:false,snapToGrid:true,curveFamily:'points',curve:{a:1,b:0,c:0,amplitude:3,frequency:1,phase:0,offset:0,trig:'sin'},points:[],elements:[]};}
 function qwTask(type='short'){
- return {id:qwId(),type:Object.hasOwn(QW_TYPES,type)?type:'short',...(type==='choice'?{choices:['Вариант 1','Вариант 2','Вариант 3','Вариант 4']}:{}),part:'Часть 1',prompt:'',answer:'',criteria:'',comment:'',grade:'',exam:'general',topic:'',subtopic:'',origin:'original',points:2,answerVisible:true,answerStyle:'line',boxes:6,solutionVisible:['extended','combined'].includes(type),solutionHeight:110,solutionStyle:'lines',figure:['graph','diagram','combined'].includes(type)?type==='diagram'?'diagram':'graph':'none',position:'auto',figureWidth:220,pageBreak:false,graph:qwGraphDefault(),diagram:[],image:''};
+ return {id:qwId(),type:Object.hasOwn(QW_TYPES,type)?type:'short',...(type==='matching'?{matching:qwNewMatching()}:{}),...(type==='choice'?{choices:['Вариант 1','Вариант 2','Вариант 3','Вариант 4']}:{}),part:'Часть 1',prompt:'',answer:'',criteria:'',comment:'',grade:'',exam:'general',topic:'',subtopic:'',origin:'original',points:2,answerVisible:true,answerStyle:'line',boxes:6,solutionVisible:['extended','combined'].includes(type),solutionHeight:110,solutionStyle:'lines',figure:['graph','diagram','combined'].includes(type)?type==='diagram'?'diagram':'graph':'none',position:'auto',figureWidth:220,pageBreak:false,graph:qwGraphDefault(),diagram:[],image:''};
 }
 function qwQuickTask(preset){const q=qwTask(preset==='text'?'short':preset==='test'?'choice':preset);if(preset==='text')q.answerVisible=false;return q;}
+function qwNewMatching(){
+ const make=(text)=>({id:qwId(),text,figure:''}),right=[make('Вариант 1'),make('Вариант 2')];
+ return {leftTitle:'',rightTitle:'',layout:'parallel',response:'table',repeat:false,right,
+  left:right.map((r,i)=>({...make('Утверждение '+(i+1)),target:r.id}))};
+}
+function qwMatchingKey(m){
+ const numbers=m.left.map(r=>m.right.findIndex(o=>o.id===r.target)+1);
+ return numbers.join(m.right.length>9?' ':'');
+}
+function qwValidateMatching(m,illustrations=[]){
+ if(!m||!['parallel','stacked'].includes(m.layout)||!['table','line'].includes(m.response)||typeof m.repeat!=='boolean')throw Error('Проверьте оформление соответствий');
+ const figures=new Set(illustrations.filter(a=>a.part==='matching').map(a=>a.id)),ids=new Set();
+ const str=(s,max)=>{if(typeof s!=='string'||s.length>max)throw Error('Проверьте текст соответствия');return s;};
+ const result={leftTitle:str(m.leftTitle,120),rightTitle:str(m.rightTitle,120),layout:m.layout,response:m.response,repeat:m.repeat};
+ for(const side of ['right','left']){
+  if(!Array.isArray(m[side])||!m[side].length||m[side].length>32)throw Error('В списке соответствий должно быть от 1 до 32 элементов');
+  result[side]=m[side].map(raw=>{if(!raw||typeof raw.id!=='string'||!raw.id||raw.id.length>80||ids.has(raw.id))throw Error('Повторяющийся или пустой ID элемента соответствия');ids.add(raw.id);
+   const item={id:raw.id,text:str(raw.text,4000),figure:str(raw.figure??'',80)};
+   if(item.figure&&!figures.has(item.figure)||!item.text.trim()&&!item.figure)throw Error('Проверьте текст или иллюстрацию элемента соответствия');
+   if(side==='left'){if(!result.right.some(r=>r.id===raw.target))throw Error('Выберите существующий вариант для каждого утверждения');item.target=raw.target;}
+   return item;
+  });
+ }
+ if(!m.repeat&&new Set(result.left.map(r=>r.target)).size!==result.left.length)throw Error('Повторное использование варианта отключено');
+ return result;
+}
 function qwIllustrations(raw){
  if(!Array.isArray(raw)||raw.length>32)throw Error('До 32 иллюстраций в задании');
  const ids=new Set();
@@ -170,6 +196,7 @@ function qwValidate(raw){
   q.figure=['none','graph','diagram','image'].includes(raw.figure)?raw.figure:'none';q.position=['auto','left','right','below'].includes(raw.position)?raw.position:'right';q.figureWidth=qwNum(raw.figureWidth,120,470,220);if(raw.figureWidthMode==='manual'&&Number.isFinite(Number(raw.figureWidth))&&Number(raw.figureWidth)>0)q.figureWidthMode='manual';
   const g=raw.graph||qwGraphDefault();q.graph=qwValidateGraph(g);q.diagram=qwValidateDiagram(raw.diagram||[]);
   if(raw.illustrations!==undefined)q.illustrations=qwIllustrations(raw.illustrations);
+  if(q.type==='matching'){q.matching=qwValidateMatching(raw.matching,q.illustrations);q.answer=qwMatchingKey(q.matching);}
   if(raw.image){if(typeof raw.image!=='string'||raw.image.length>6000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(raw.image))throw Error('Недопустимое изображение');q.image=raw.image;}
   if(raw.source&&typeof raw.source==='object'){
    q.source={kind:qwText(raw.source.kind,30),id:qwText(raw.source.id,80)};
@@ -190,7 +217,7 @@ function qwValidate(raw){
   }
   return q;
  });
- if(d.tasks.some(q=>q.illustrations?.length))d.version=2;
+ if(d.tasks.some(q=>q.illustrations?.length||q.type==='matching'))d.version=2;
  if(new TextEncoder().encode(JSON.stringify(d)).length>QW_LIMITS.bytes)throw Error('Проект больше 18 МБ');return d;
 }
 function qwValidateGraph(raw){

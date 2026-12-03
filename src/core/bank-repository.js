@@ -1,6 +1,6 @@
 import {qwClassified,qwClassChange,qwTagKey,qwComparableTask} from './work-classification.js';
 import {createBankBackupV3,verifyBankBackupV3,bankStableJSON,bankExamYears,bankValidateExamYears,bankChangeExamYears} from './bank-backup.js';
-import {bankOrganization,bankEmptyOrganization} from './bank-backup.js';
+import {bankOrganization,bankEmptyOrganization,bankOrganizationIds} from './bank-backup.js';
 import {bankExtraRefs,BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetValidate} from './bank-assets.js';
 /* TASK166.1 — one durable bank repository for browser HTML.
    Future native SQLite implements the same asynchronous contract; no mock
@@ -339,9 +339,13 @@ class BankRepository{
  }
  async saveOrganization(before,value){
   bankOrganization(value);
-  return bankTransaction(this._db(),'meta','readwrite',(tx,set,fail)=>{
+  return bankTransaction(this._db(),['meta','tasks'],'readwrite',(tx,set,fail)=>{
    const store=tx.objectStore('meta'),r=store.get('organization');
    r.onsuccess=()=>{if(bankStableJSON(r.result?.value||bankEmptyOrganization())!==bankStableJSON(before)){fail(Error('Подборки изменились в другом окне. Откройте их снова.'));return;}
+    const previous=bankOrganizationIds(before),tasks=tx.objectStore('tasks');
+    for(const id of bankOrganizationIds(value))if(!previous.has(id)){
+     const check=tasks.getKey(id);check.onsuccess=()=>{if(check.result===undefined)fail(Error('Задание уже удалено. Обновите список.'));};
+    }
     store.put({key:'organization',value});set(value);};
   });
  }
@@ -542,9 +546,10 @@ class BankRepository{
   const data=typeof file==='string'?JSON.parse(file):file;
   if(!data||data.format!=='quantum-work-bank'||!Array.isArray(data.items)||
    ![1,2,4].includes(data.version)||data.items.length>(data.version===1?500:20000))
-   throw new BankStorageError('Требуется QWBANK v1 или расширенный QWBANK v2','BAD_IMPORT');
+   throw new BankStorageError('Требуется QWBANK v1, v2 или v4','BAD_IMPORT');
+  if(data.version===4&&data.schema!==1)throw new BankStorageError('Неподдерживаемая схема QWBANK','BAD_IMPORT');
   if(data.version!==1&&(data.count!==data.items.length||data.checksum!==bankHash(JSON.stringify(data.items))))
-   throw new BankStorageError('Контрольная сумма QWBANK v2 не совпадает. Импорт не выполнен.','BAD_CHECKSUM');
+   throw new BankStorageError('Контрольная сумма QWBANK не совпадает. Импорт не выполнен.','BAD_CHECKSUM');
   if(signal?.aborted)throw new BankAssetError('Импорт отменён','ASSET_CANCELLED');
   if(this.assetMigrationError)throw new BankAssetError('Сначала завершите перенос изображений: '+this.assetMigrationError,'ASSET_MIGRATION');
   const packed=await bankAssetPrepareMany(data.items.map(e=>this._clean({...e,id:e.id||bankIdentity()})));
@@ -761,7 +766,7 @@ class BankRepository{
 
  async exportBank(){
   const items=(await this._captureBackupSnapshot()).records.map(bankPortable);
-  if(items.some(e=>e.task.illustrations?.length))return {format:'quantum-work-bank',version:4,schema:1,count:items.length,checksum:bankHash(JSON.stringify(items)),items};
+  if(items.some(e=>e.task.illustrations?.length||e.task.type==='matching'))return {format:'quantum-work-bank',version:4,schema:1,count:items.length,checksum:bankHash(JSON.stringify(items)),items};
   if(items.length<=500)return {format:'quantum-work-bank',version:1,items};
   // QWBANK v2 is the preliminary large-bank interchange format. A complete
   // binary-attachment backup with cryptographic manifest belongs to TASK166.4.

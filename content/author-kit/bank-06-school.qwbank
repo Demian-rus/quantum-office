@@ -1,0 +1,455 @@
+{
+  "format": "quantum-work-bank",
+  "version": 4,
+  "schema": 1,
+  "count": 3,
+  "checksum": "3f245209",
+  "items": [
+    {
+      "id": "bank06-demo-1",
+      "subject": "physics",
+      "grade": "9",
+      "exam": "general",
+      "topic": "Кинематика",
+      "origin": "original",
+      "task": {
+        "id": "compare-speeds",
+        "type": "short",
+        "part": "Часть 1",
+        "prompt": "На графиках показана скорость двух тел. Во сколько раз ускорение второго тела больше ускорения первого?",
+        "answer": "В 2 раза.",
+        "criteria": "",
+        "comment": "За 4 с скорость первого тела увеличилась на 4 м/с, второго — на 8 м/с. Отношение ускорений равно 2.",
+        "grade": "",
+        "exam": "general",
+        "topic": "",
+        "subtopic": "",
+        "origin": "original",
+        "points": 2,
+        "answerVisible": true,
+        "answerStyle": "line",
+        "boxes": 6,
+        "solutionVisible": false,
+        "solutionHeight": 110,
+        "solutionStyle": "lines",
+        "figure": "none",
+        "position": "auto",
+        "figureWidth": 220,
+        "pageBreak": false,
+        "graph": {
+          "xmin": 0,
+          "xmax": 10,
+          "ymin": 0,
+          "ymax": 10,
+          "step": 1,
+          "xlabel": "t, с",
+          "ylabel": "v, м/с",
+          "coordinateMode": "first",
+          "grid": true,
+          "connected": true,
+          "smooth": false,
+          "snapToGrid": true,
+          "curveFamily": "points",
+          "curve": {
+            "a": 1,
+            "b": 0,
+            "c": 0,
+            "amplitude": 3,
+            "frequency": 1,
+            "phase": 0,
+            "offset": 0,
+            "trig": "sin"
+          },
+          "points": [],
+          "elements": []
+        },
+        "diagram": [],
+        "image": "",
+        "illustrations": [
+          {
+            "id": "g1",
+            "kind": "graph",
+            "part": "prompt",
+            "layout": "row",
+            "width": 46,
+            "align": "center",
+            "caption": "Первое тело",
+            "numbered": true,
+            "model": {
+              "xmin": 0,
+              "xmax": 4,
+              "ymin": 0,
+              "ymax": 8,
+              "step": 1,
+              "xlabel": "t, с",
+              "ylabel": "v, м/с",
+              "coordinateMode": "first",
+              "grid": true,
+              "connected": true,
+              "smooth": false,
+              "snapToGrid": true,
+              "curveFamily": "points",
+              "curve": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "amplitude": 3,
+                "frequency": 1,
+                "phase": 0,
+                "offset": 0,
+                "trig": "sin"
+              },
+              "points": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "label": ""
+                },
+                {
+                  "x": 4,
+                  "y": 4,
+                  "label": ""
+                }
+              ],
+              "elements": []
+            }
+          },
+          {
+            "id": "g2",
+            "kind": "graph",
+            "part": "prompt",
+            "layout": "row",
+            "width": 46,
+            "align": "center",
+            "caption": "Второе тело",
+            "numbered": true,
+            "model": {
+              "xmin": 0,
+              "xmax": 4,
+              "ymin": 0,
+              "ymax": 8,
+              "step": 1,
+              "xlabel": "t, с",
+              "ylabel": "v, м/с",
+              "coordinateMode": "first",
+              "grid": true,
+              "connected": true,
+              "smooth": false,
+              "snapToGrid": true,
+              "curveFamily": "points",
+              "curve": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "amplitude": 3,
+                "frequency": 1,
+                "phase": 0,
+                "offset": 0,
+                "trig": "sin"
+              },
+              "points": [
+                {
+                  "x": 0,
+                  "y": 0,
+                  "label": ""
+                },
+                {
+                  "x": 4,
+                  "y": 8,
+                  "label": ""
+                }
+              ],
+              "elements": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "bank06-demo-2",
+      "subject": "physics",
+      "grade": "9",
+      "exam": "general",
+      "topic": "Законы сохранения",
+      "origin": "original",
+      "task": {
+        "id": "match-energy",
+        "type": "matching",
+        "matching": {
+          "layout": "parallel",
+          "response": "table",
+          "repeat": false,
+          "leftTitle": "Физические величины",
+          "rightTitle": "Формулы",
+          "left": [
+            {
+              "id": "energy",
+              "text": "Кинетическая энергия",
+              "target": "mv2"
+            },
+            {
+              "id": "momentum",
+              "text": "Модуль импульса",
+              "target": "mv"
+            }
+          ],
+          "right": [
+            {
+              "id": "mv",
+              "text": "\\(mv\\)"
+            },
+            {
+              "id": "mv2",
+              "text": "\\(\\frac{mv^{2}}{2}\\)"
+            },
+            {
+              "id": "elastic",
+              "text": "\\(\\frac{kx^{2}}{2}\\)"
+            }
+          ]
+        },
+        "part": "Часть 1",
+        "prompt": "Установите соответствие между физической величиной и её формулой.",
+        "answer": "21",
+        "criteria": "По одному баллу за каждую верную пару.",
+        "comment": "В нерелятивистской механике модуль импульса пропорционален скорости, а кинетическая энергия пропорциональна квадрату скорости.",
+        "grade": "",
+        "exam": "general",
+        "topic": "",
+        "subtopic": "",
+        "origin": "original",
+        "points": 2,
+        "answerVisible": true,
+        "answerStyle": "line",
+        "boxes": 6,
+        "solutionVisible": false,
+        "solutionHeight": 110,
+        "solutionStyle": "lines",
+        "figure": "none",
+        "position": "auto",
+        "figureWidth": 220,
+        "pageBreak": false,
+        "graph": {
+          "xmin": 0,
+          "xmax": 10,
+          "ymin": 0,
+          "ymax": 10,
+          "step": 1,
+          "xlabel": "t, с",
+          "ylabel": "v, м/с",
+          "coordinateMode": "first",
+          "grid": true,
+          "connected": true,
+          "smooth": false,
+          "snapToGrid": true,
+          "curveFamily": "points",
+          "curve": {
+            "a": 1,
+            "b": 0,
+            "c": 0,
+            "amplitude": 3,
+            "frequency": 1,
+            "phase": 0,
+            "offset": 0,
+            "trig": "sin"
+          },
+          "points": [],
+          "elements": []
+        },
+        "diagram": [],
+        "image": ""
+      }
+    },
+    {
+      "id": "bank06-demo-3",
+      "subject": "physics",
+      "grade": "9",
+      "exam": "general",
+      "topic": "Кинематика",
+      "origin": "original",
+      "task": {
+        "id": "match-graphs",
+        "type": "matching",
+        "matching": {
+          "layout": "stacked",
+          "response": "line",
+          "repeat": false,
+          "leftTitle": "Графики",
+          "rightTitle": "Движение",
+          "left": [
+            {
+              "id": "first",
+              "text": "",
+              "figure": "rising",
+              "target": "uniformly-accelerated"
+            },
+            {
+              "id": "second",
+              "text": "",
+              "figure": "flat",
+              "target": "uniform"
+            }
+          ],
+          "right": [
+            {
+              "id": "uniform",
+              "text": "Равномерное движение"
+            },
+            {
+              "id": "uniformly-accelerated",
+              "text": "Постоянное положительное ускорение"
+            }
+          ]
+        },
+        "part": "Часть 1",
+        "prompt": "Сопоставьте графики проекции скорости с характером движения вдоль оси x.",
+        "answer": "21",
+        "criteria": "",
+        "comment": "Ускорение определяется наклоном графика проекции скорости.",
+        "grade": "",
+        "exam": "general",
+        "topic": "",
+        "subtopic": "",
+        "origin": "original",
+        "points": 2,
+        "answerVisible": true,
+        "answerStyle": "line",
+        "boxes": 6,
+        "solutionVisible": false,
+        "solutionHeight": 110,
+        "solutionStyle": "lines",
+        "figure": "none",
+        "position": "auto",
+        "figureWidth": 220,
+        "pageBreak": false,
+        "graph": {
+          "xmin": 0,
+          "xmax": 10,
+          "ymin": 0,
+          "ymax": 10,
+          "step": 1,
+          "xlabel": "t, с",
+          "ylabel": "v, м/с",
+          "coordinateMode": "first",
+          "grid": true,
+          "connected": true,
+          "smooth": false,
+          "snapToGrid": true,
+          "curveFamily": "points",
+          "curve": {
+            "a": 1,
+            "b": 0,
+            "c": 0,
+            "amplitude": 3,
+            "frequency": 1,
+            "phase": 0,
+            "offset": 0,
+            "trig": "sin"
+          },
+          "points": [],
+          "elements": []
+        },
+        "diagram": [],
+        "image": "",
+        "illustrations": [
+          {
+            "id": "rising",
+            "kind": "graph",
+            "part": "matching",
+            "layout": "row",
+            "width": 46,
+            "align": "center",
+            "caption": "",
+            "numbered": false,
+            "model": {
+              "xmin": 0,
+              "xmax": 4,
+              "ymin": 0,
+              "ymax": 8,
+              "step": 1,
+              "xlabel": "t, с",
+              "ylabel": "v, м/с",
+              "coordinateMode": "first",
+              "grid": true,
+              "connected": true,
+              "smooth": false,
+              "snapToGrid": true,
+              "curveFamily": "points",
+              "curve": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "amplitude": 3,
+                "frequency": 1,
+                "phase": 0,
+                "offset": 0,
+                "trig": "sin"
+              },
+              "points": [
+                {
+                  "x": 0,
+                  "y": 2,
+                  "label": ""
+                },
+                {
+                  "x": 4,
+                  "y": 6,
+                  "label": ""
+                }
+              ],
+              "elements": []
+            }
+          },
+          {
+            "id": "flat",
+            "kind": "graph",
+            "part": "matching",
+            "layout": "row",
+            "width": 46,
+            "align": "center",
+            "caption": "",
+            "numbered": false,
+            "model": {
+              "xmin": 0,
+              "xmax": 4,
+              "ymin": 0,
+              "ymax": 8,
+              "step": 1,
+              "xlabel": "t, с",
+              "ylabel": "v, м/с",
+              "coordinateMode": "first",
+              "grid": true,
+              "connected": true,
+              "smooth": false,
+              "snapToGrid": true,
+              "curveFamily": "points",
+              "curve": {
+                "a": 1,
+                "b": 0,
+                "c": 0,
+                "amplitude": 3,
+                "frequency": 1,
+                "phase": 0,
+                "offset": 0,
+                "trig": "sin"
+              },
+              "points": [
+                {
+                  "x": 0,
+                  "y": 2,
+                  "label": ""
+                },
+                {
+                  "x": 4,
+                  "y": 2,
+                  "label": ""
+                }
+              ],
+              "elements": []
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

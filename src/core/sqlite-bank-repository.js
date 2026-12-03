@@ -44,7 +44,8 @@ class SQLiteBankRepository{
  async deleteTask(id,revision){return this._run('delete',{id:String(id),revision:revision??null});}
  async importBank(file,{signal}={}){
   const data=typeof file==='string'?JSON.parse(file):file;
-  if(!data||data.format!=='quantum-work-bank'||!Array.isArray(data.items)||![1,2,4].includes(data.version)||data.items.length>(data.version===1?500:20000))throw new BankStorageError('Требуется QWBANK v1/v2','BAD_IMPORT');
+  if(!data||data.format!=='quantum-work-bank'||!Array.isArray(data.items)||![1,2,4].includes(data.version)||data.items.length>(data.version===1?500:20000))throw new BankStorageError('Требуется QWBANK v1, v2 или v4','BAD_IMPORT');
+  if(data.version===4&&data.schema!==1)throw new BankStorageError('Неподдерживаемая схема QWBANK','BAD_IMPORT');
   if(data.version!==1&&(data.count!==data.items.length||data.checksum!==bankHash(JSON.stringify(data.items))))throw new BankStorageError('Контрольная сумма не совпадает','BAD_CHECKSUM');
   const records=[];for(const e of data.items){if(signal?.aborted)throw new BankStorageError('Импорт отменён','CANCELLED');records.push(await this._clean({...e,id:e.id||bankIdentity()},false));}
   await bankAssetPrepareMany(records);
@@ -73,7 +74,7 @@ class SQLiteBankRepository{
   const result=await this._run('restore',{canonical:bankStableJSON(body),sha256:manifest.sha256,generation:plan.before.generation,mode},signal);
   this._restorePlan=null;return result;
  }
- async exportBank(){const items=(await this._captureBackupSnapshot()).records.map(bankPortable);if(items.some(e=>e.task.illustrations?.length))return {format:'quantum-work-bank',version:4,schema:1,count:items.length,checksum:bankHash(JSON.stringify(items)),items};return items.length<=500?{format:'quantum-work-bank',version:1,items}:{format:'quantum-work-bank',version:2,schema:1,count:items.length,checksum:bankHash(JSON.stringify(items)),items};}
+ async exportBank(){const items=(await this._captureBackupSnapshot()).records.map(bankPortable);if(items.some(e=>e.task.illustrations?.length||e.task.type==='matching'))return {format:'quantum-work-bank',version:4,schema:1,count:items.length,checksum:bankHash(JSON.stringify(items)),items};return items.length<=500?{format:'quantum-work-bank',version:1,items}:{format:'quantum-work-bank',version:2,schema:1,count:items.length,checksum:bankHash(JSON.stringify(items)),items};}
  async assetDiagnostics({clean=false,signal}={}){return this._run('diagnostics',{clean},signal);}
  async getStatistics(){return this._run('statistics');}
  async openDataFolder(){return qoNativeInvoke('open_data_folder');}
