@@ -414,7 +414,7 @@ function materialContent(root,doc){
    el.setAttribute('role','textbox');el.setAttribute('aria-multiline','true');el.setAttribute('aria-label','Текст материала');wrap.append(el);
    if(entry.style)qwLiveApplyStyle(el,entry.style,true);
    qwLiveMount(el,entry.source);el.dataset.empty=String(!entry.source.trim());el.dataset.placeholder=entry.kind==='quote'?'Текст цитаты…':entry.kind==='note'?'Текст заметки…':entry===block.items[0]?'Начните писать…':'Продолжите текст…';
-   el.onclick=e=>{const atom=e.target.closest('[data-qw-live-atom]');if(atom){s.active=entry.id;s.bookmark=qwLiveBookmark(el);materialFormula(el,atom);}};
+   el.ondblclick=e=>{const atom=e.target.closest('[data-qw-live-atom]');if(atom){s.active=entry.id;s.bookmark=qwLiveBookmark(el);materialFormula(el,atom);}};
    el.onkeydown=e=>{const atom=e.target.closest('[data-qw-live-atom]');if(atom&&['Enter',' '].includes(e.key)){e.preventDefault();atom.click();}};
    el.onbeforeinput=e=>{
     if(!typing||typing.el!==el||!e.cancelable||e.isComposing||e.inputType!=='insertText'||!e.data)return;

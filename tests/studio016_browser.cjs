@@ -47,7 +47,7 @@ async function main(){
   await page.keyboard.insertText('У света большей частоты энергия фотона выше.');await page.keyboard.press('Enter');
   await page.keyboard.insertText('Запишем связь величин. ');await page.keyboard.press('ArrowLeft');await page.keyboard.press('Backspace');await page.keyboard.insertText('.');await page.keyboard.press('End');
   assert.equal(await text().count(),1);
-  await insert('formula');await page.locator('[data-ms-formula]').fill('E=hν');await page.locator('[data-ms-apply]').click();await page.keyboard.insertText(' Здесь h — постоянная Планка.');
+  await insert('formula');await page.locator('[data-eq-code] summary').click();await page.locator('[data-eq-code] textarea').fill('E=hν');await page.locator('[data-eq-apply]').click();await page.keyboard.insertText(' Здесь h — постоянная Планка.');
   assert.match((await doc()).blocks[0].items[0].source,/постоянная Планка/);
   await text().first().press('Control+Home');await text().first().press('Shift+End');await ms('bold').click();
   const selected=await page.evaluate(()=>getSelection().toString());assert.equal(selected,'Энергия одного фотона');

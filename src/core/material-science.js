@@ -74,19 +74,10 @@ function materialScienceSettings(entry,host){
 }
 function materialFormula(el,atom=null,afterId=null){
  const s=materialSession,mark=s.bookmark;
- const dialog=qwDialog('Формула','<label>Математическая запись<textarea data-ms-formula rows="3" maxlength="600"></textarea></label><div data-ms-preview></div><small role="status"></small>', '<button data-ms-apply>Применить</button>');
- const input=dialog.querySelector('textarea'),preview=dialog.querySelector('[data-ms-preview]'),apply=dialog.querySelector('[data-ms-apply]');
  const display=atom?.dataset.qwLiveAtom==='display';
- input.value=atom?.querySelector('math')?.dataset.qwMathSource||atom?.dataset.qwLiveValue||'';
- function update(){
-  try{if(!input.value.trim())throw Error('Введите формулу');qwMath(input.value);
-   preview.innerHTML=qwRichMath(input.value,display);dialog.querySelector('small').textContent='';apply.disabled=false;
-  }catch(e){preview.replaceChildren();dialog.querySelector('small').textContent=e.message;apply.disabled=true;}
- }
- input.oninput=update;update();input.focus();
- apply.onclick=()=>{
-  const value=input.value,source=display?'$$\n'+value+'\n$$':'\\('+value+'\\)';
-  dialog.close();
+ const initial=atom?.querySelector('math')?.dataset.qwMathSource||atom?.dataset.qwLiveValue||'';
+ qwEquationEditor(initial,value=>{
+  const source=display?'$$\n'+value+'\n$$':'\\('+value+'\\)';
   if(afterId){materialInsert([{...materialText(),source}],afterId);return;}
   qwLiveRestore(el,mark);
   const temp=document.createElement('template');temp.innerHTML=qwLiveHTML(source);
@@ -97,7 +88,7 @@ function materialFormula(el,atom=null,afterId=null){
   range.setStartAfter(next);range.collapse(true);
   const sel=getSelection();sel.removeAllRanges();sel.addRange(range);
   el.dispatchEvent(new Event('input',{bubbles:true}));
- };
+ },display);
 }
 function materialRichInsert(kind,afterId=null){
  const s=materialSession,el=materialRoot().querySelector('[data-ms-text="'+s.active+'"]');

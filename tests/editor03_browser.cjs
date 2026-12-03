@@ -181,7 +181,7 @@ const {chromium}=require('playwright');
   await page.keyboard.press('Control+v');assert.match(await loc('[data-bank-task-field=comment]').inputValue(),/Текст с формулой/);
   const reveal=async selector=>{if(!await loc(selector).isVisible())await loc('.qw-tool-line').getByText('Ещё ▾',{exact:true}).click();};
   await reveal('[data-bank-format-select=formula]');await loc('[data-bank-format-select=formula]').selectOption('fraction');
-  await loc('[data-bank-equation-apply]').click();await reveal('[data-bank-format=table]');await loc('[data-bank-format=table]').click();
+  await loc('[data-node=frac] input').first().fill('a');await loc('[data-node=frac] input').last().fill('b');await loc('[data-eq-apply]').click();await reveal('[data-bank-format=table]');await loc('[data-bank-format=table]').click();
   assert.ok(await loc(solution+' math').count());assert.ok(await loc(solution+' table').count());
   await loc('[data-bank-visual=graph]').click();await loc('[data-qw-action=visual-apply]').click();
   await page.waitForFunction(()=>qwDoc.tasks.at(-1).illustrations.some(a=>a.kind==='graph'&&a.part==='solution'));

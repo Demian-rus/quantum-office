@@ -440,7 +440,7 @@ function qwRefreshLiveGraphText(scope){
  for(const svg of scope.querySelectorAll('svg:has(.qw-axis-title[data-axis-tip-x])'))if(svg.getCTM())qwAlignSVGText(svg);
 }
 function qwPreviewSelected(){const p=document.getElementById('qw-task-preview'),q=qwCurrent();if(p&&q){const open=p.querySelector('.qw-bank-solution')?.open;p.innerHTML=qwConstructorStudyTask(q,qwDoc.tasks.indexOf(q));const solution=p.querySelector('.qw-bank-solution');if(solution)solution.open=!!open;qwRefreshLiveGraphText(p);}const t=document.querySelector('.qw-nav-task[aria-current="true"] span');if(t&&q){const label=qwTaskLabel(q);t.textContent=label;t.parentElement.title=label;}}
-function qwDialog(title,body,footer='',inline=false,modeHost){const old=document.getElementById('qw-dialog');qwReleaseMode(old);old?.remove();const d=document.createElement('dialog');d.id='qw-dialog';d.className='qw-dialog';d.innerHTML='<header><strong>'+title+'</strong><button type="button" data-qw-close aria-label="Закрыть">'+qoWorkIcon('x')+'</button></header><div class="qw-dialog-body">'+body+'</div>'+(footer?'<footer>'+footer+'</footer>':'');d.addEventListener('close',()=>d.remove());d.querySelector('[data-qw-close]').onclick=()=>d.close();if(typeof inline==='string'){qwOpenMode(d,inline,modeHost);}else if(inline){const host=document.getElementById('qo-bank-root');if(!host)throw Error('Bank workspace unavailable');d.classList.add('qw-bank-inline');host.append(d);d.show();d.querySelector('[data-qw-close]').onclick=()=>route(qoBankReturnPage);}else{document.body.append(d);d.showModal();}return d;}
+function qwDialog(title,body,footer='',inline=false,modeHost,dialogId='qw-dialog'){const old=document.getElementById(dialogId);qwReleaseMode(old);old?.remove();const d=document.createElement('dialog');d.id=dialogId;d.className='qw-dialog';d.innerHTML='<header><strong>'+title+'</strong><button type="button" data-qw-close aria-label="Закрыть">'+qoWorkIcon('x')+'</button></header><div class="qw-dialog-body">'+body+'</div>'+(footer?'<footer>'+footer+'</footer>':'');d.addEventListener('close',()=>d.remove());d.querySelector('[data-qw-close]').onclick=()=>d.close();if(typeof inline==='string'){qwOpenMode(d,inline,modeHost);}else if(inline){const host=document.getElementById('qo-bank-root');if(!host)throw Error('Bank workspace unavailable');d.classList.add('qw-bank-inline');host.append(d);d.show();d.querySelector('[data-qw-close]').onclick=()=>route(qoBankReturnPage);}else{document.body.append(d);d.showModal();}return d;}
 function qwFormatOptions(current){return qwOptions([['booklet','Экзаменационный сборник'],['compact','Компактный сборник'],['practice','Лист для решения'],['worksheet','Обычная контрольная работа'],...(current==='exam'?[['exam','Прежний компактный макет (без проверки ФИПИ)']]:[])],current);}
 function qwPracticeControls(settings={},attribute='data-practice'){
  return '<label>Задач на странице<select '+attribute+'="perPage">'+qwOptions([[1,'Одна'],[2,'Две'],[3,'Три'],[4,'Четыре']],settings.perPage||2)+'</select></label><label>Пространство для решения<select '+attribute+'="grid">'+qwOptions([['none','Без разлиновки'],['fine','Мелкая светлая клетка'],['normal','Обычная клетка']],settings.grid||'fine')+'</select></label>';
@@ -1082,7 +1082,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const examContext=()=>work?qwExamPublication(qwDoc):['ege','oge'].includes(draft.exam);
  const taskIndex=()=>work?Math.max(0,qwDoc.tasks.findIndex(q=>q.id===work.id)):/^[1-9]\d*$/.test(String(draft.slot||''))?Number(draft.slot)-1:0;
  const permanentNumber=()=>work?(task.source?.kind==='bank'?qwBankNumber(task.source.number):0):qwBankNumber(draft.bankNumber);
- const choices='<div data-bank-choices-wrap><label>Варианты ответа, по одному в строке<textarea data-bank-choices rows="4" maxlength="3600">'+qwEsc((task.choices||[]).join('\n'))+'</textarea></label><ol class="qw-choice-list qw-rich" data-bank-choice-preview></ol></div>';
+ const choices='<div data-bank-choices-wrap><label>Варианты ответа, по одному в строке<textarea data-bank-choices rows="4" maxlength="3600">'+qwEsc((task.choices||[]).join('\n'))+'</textarea></label><button type="button" data-choice-equation>Формула в варианте</button><ol class="qw-choice-list qw-rich" data-bank-choice-preview></ol></div>';
  const fields=QW_BANK_SECTIONS.map(([key,title])=>qwBankRichField(key,title,task[key],key==='prompt'?choices:'',!!work)).join('');
  const tabs='<div class="qw-bank-edit-tabs" role="tablist" aria-label="Содержание задания">'+
   QW_BANK_SECTIONS.map(([key,title])=>'<button type="button" role="tab" id="qw-bank-tab-'+key+'" data-bank-tab="'+key+'" aria-controls="qw-bank-field-'+key+'">'+title+'</button>').join('')+'</div>';
@@ -1114,11 +1114,6 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   '<button type="button" data-bank-visual="image">Изображение</button><select data-picture-list aria-label="Рисунки раздела" hidden></select>'+
   '<input type="file" id="qw-bank-edit-image" accept="image/png,image/jpeg,image/webp" hidden>'+
   '</div>';
- const equationBox='<div class="qw-bank-equation-box" hidden><label>Формула'+
-  '<textarea data-bank-equation-source rows="2" maxlength="600"></textarea></label>'+
-  '<div class="qw-bank-equation-preview" aria-live="polite"></div>'+
-  '<button type="button" data-bank-equation-apply>Применить</button>'+
-  '<button type="button" data-bank-equation-cancel>Отмена</button></div>';
  const workFields=work?
   qwField('part','Часть',task.part,'text','maxlength="120"')+qwField('points','Баллы',task.points,'number','min="0" max="100"')+
   qwGradeControl(task.grade,'data-bank-task-field="grade"')+['topic','subtopic'].map((k,i)=>'<label>'+['Тема','Подтема'][i]+
@@ -1163,7 +1158,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    qwPublishZoomControls()+'</div>'+
    '<div data-placement-note class="qw-placement-note" role="status" hidden></div>'+
    '<div class="qw-bank-edit-layout">'+
-   '<section class="qw-bank-edit-main"><div class="qw-bank-edit-commandbar"><div class="qw-tool-line">'+textTools+visualTools+'</div><div class="qw-style-line">'+qwEditorTextTools(work)+'<div class="qw-ill-context" data-ill-editor hidden></div></div></div>'+equationBox+
+   '<section class="qw-bank-edit-main"><div class="qw-bank-edit-commandbar"><div class="qw-tool-line">'+textTools+visualTools+'</div><div class="qw-style-line">'+qwEditorTextTools(work)+'<div class="qw-ill-context" data-ill-editor hidden></div></div></div>'+
    '<div class="qw-edit-scroll">'+fields+'<section data-match-editor hidden></section></div>'+publishing+qwEditorContextTools()+'</section>'+
    '<aside class="qw-bank-edit-side" aria-label="'+(work?'Свойства задания':'Метаданные задания')+'">'+(work?qwButton('close-panels','Закрыть','class="qw-drawer-close"'):'')+category+
    (work?'<details class="qw-work-publishing"><summary>Рисунки и таблицы</summary>'+inspector+'</details>':'')+'</aside>'+
@@ -1186,9 +1181,8 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const tabsList=[...d.querySelectorAll('[data-bank-tab]')];
  let saving=false,imagePending=false;
  const live=key=>d.querySelector('[data-bank-live="'+key+'"]');
- const equation=d.querySelector('.qw-bank-equation-box');
- const equationSource=equation.querySelector('textarea');
- const equationPreview=equation.querySelector('.qw-bank-equation-preview');
+ let equationDialog;
+ const focusFormula=()=>equationDialog?.querySelector('input:enabled,textarea')?.focus();
  const sourceButton=top.querySelector('[data-bank-source]');
  const publishingPane=d.querySelector('[data-bank-publishing]'),publishFrame=publishingPane.querySelector('[data-bank-publish-frame]');
  const publishToggle=top.querySelector('[data-bank-publish-toggle]'),orientation=publishingPane.querySelector('[data-bank-publish-orientation]');
@@ -1418,28 +1412,27 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   if(transaction.view.zoom?.fit==='page'||work&&qwWorkZoom.fit==='page')rezoom();
   rememberLive(surface);recordText(input,before);
  }
- function renderEquation(){
-  try{
-   qwMath(equationSource.value);
-   equationPreview.innerHTML=qwRichMath(equationSource.value,formula.display);
-   return true;
-  }catch(error){equationPreview.textContent=error.message;return false;}
+ function editEquation(value){
+  equationDialog=qwEquationEditor(value,next=>finishEquation(true,next),formula.display,()=>finishEquation(false),next=>{
+   const field=formula?.target;
+   if(field&&field.maxLength>=0&&field.value.length+next.length+4-field.selectionEnd+field.selectionStart>field.maxLength)
+    throw Error('Формула превышает длину поля');
+  });
  }
  function openEquation(surface,value,display=false,atom=null){
-  rememberLive(surface);
-  formula={surface,display,atom,initial:value};
-  equationSource.value=value;equation.hidden=false;
-  renderEquation();equationSource.focus();equationSource.select();
+  rememberLive(surface);formula={surface,display,atom,initial:value};editEquation(value);
  }
- function finishEquation(apply){
-  if(!formula||apply&&!renderEquation())return;
-  const {surface,display,atom,target}=formula,value=equationSource.value;
-  equation.hidden=true;formula=null;equation.querySelector('[data-simple-math]')?.remove();
+ function finishEquation(apply,value){
+  if(!formula)return;
+  const {surface,display,atom,target,initial}=formula;
+  if(atom&&value===initial)apply=false;
+  formula=null;equationDialog=null;
   if(target){
    if(apply&&target.isConnected){
     const text='\\('+value+'\\)';
     if(target.value.length+text.length-target.selectionEnd+target.selectionStart>target.maxLength){showError('Формула превышает длину элемента');return;}
     target.setRangeText(text,target.selectionStart,target.selectionEnd,'end');
+    target.dispatchEvent(new Event('input',{bubbles:true}));
     target.dispatchEvent(new Event('change',{bubbles:true}));
    }
    target.focus();return;
@@ -1465,28 +1458,22 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  }
  function matchEquation(target){
   if(formula)return;
-  const selected=target.value.slice(target.selectionStart,target.selectionEnd);
-  formula={target,display:false,initial:selected};
-  const controls=document.createElement('div');controls.dataset.simpleMath='';
-  controls.innerHTML='<select aria-label="Вид формулы"><option value="fraction">Дробь</option><option value="root">Корень</option><option value="power">Степень</option><option value="math">Своя формула</option></select><input aria-label="Первое выражение"><input aria-label="Второе выражение">';
-  const [first,second]=controls.querySelectorAll('input'),kind=controls.querySelector('select');
-  const explicit=selected.match(/^\\\(([\s\S]*)\\\)$/);
-  first.value=explicit?explicit[1]:selected||'a';second.value='2';
-  if(explicit)kind.value='math';
-  function refresh(){
-   const k=kind.value;first.hidden=k==='math';second.hidden=k==='math'||k==='root';
-   first.placeholder=k==='fraction'?'Числитель':k==='root'?'Под корнем':'Основание';
-   second.placeholder=k==='fraction'?'Знаменатель':'Показатель';
-   first.setAttribute('aria-label',first.placeholder);second.setAttribute('aria-label',second.placeholder);
-   if(k!=='math')equationSource.value=k==='root'?'\\sqrt{'+first.value+'}':k==='power'?'{'+first.value+'}^{'+second.value+'}':'\\frac{'+first.value+'}{'+second.value+'}';
-   renderEquation();
-  }
-  equationSource.value=first.value;controls.oninput=refresh;equation.prepend(controls);equation.hidden=false;refresh();
-  (explicit?equationSource:first).select();
+  let start=target.selectionStart,end=target.selectionEnd;
+  const tokens=[...target.value.matchAll(/\\\(([\s\S]*?)\\\)/g)];
+  const token=tokens.find(m=>m.index<=start&&end<=m.index+m[0].length);
+  if(token){start=token.index;end=start+token[0].length;target.setSelectionRange(start,end);}
+  const initial=token?token[1]:target.value.slice(start,end);
+  formula={target,display:false,initial};editEquation(initial);
  }
- equationSource.addEventListener('input',renderEquation);
- equation.querySelector('[data-bank-equation-apply]').onclick=()=>finishEquation(true);
- equation.querySelector('[data-bank-equation-cancel]').onclick=()=>finishEquation(false);
+ const choiceField=d.querySelector('[data-bank-choices]');
+ d.querySelector('[data-choice-equation]').onclick=()=>matchEquation(choiceField);
+ choiceField.ondblclick=()=>matchEquation(choiceField);
+ d.querySelector('[data-bank-choice-preview]').ondblclick=e=>{
+  const math=e.target.closest('math'),row=e.target.closest('li');if(!math||!row)return;
+  const lines=choiceField.value.split('\n'),line=[...row.parentElement.children].indexOf(row),token=math.dataset.qwMathSource||math.getAttribute('aria-label');
+  const offset=lines.slice(0,line).reduce((sum,s)=>sum+s.length+1,0),pos=lines[line]?.indexOf(token);
+  if(pos>=0){choiceField.setSelectionRange(offset+pos,offset+pos+token.length);matchEquation(choiceField);}
+ };
  function showError(message){error.hidden=!message;error.textContent=message||'';}
  function renderExamYears(){
   const root=d.querySelector('.qw-exam-years-editor');if(!root)return;
@@ -1682,10 +1669,18 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const commands={bold:'bold',italic:'italic',underline:'underline',strike:'strikeThrough',clear:'removeFormat',sup:'superscript',sub:'subscript',
    list:'insertUnorderedList',numbered:'insertOrderedList'};
   const align={left:'justifyLeft',center:'justifyCenter',right:'justifyRight',justify:'justifyFull'};
-  const templates={math:'F=ma',fraction:'\\frac{a}{b}',power:'x^{2}',root:'\\sqrt{x}',rootfrac:'\\sqrt{\\frac{a}{b}}',index:'x_{i}',vector:'\\vec{v}',greek:'\\alpha',cases:'\\begin{cases}\nx+y=5 \\\\\nx-y=1\n\\end{cases}'};
+  const templates={math:null,fraction:'frac',power:'sup',root:'sqrt',rootfrac:'sqrt',index:'sub',vector:'vec',greek:null,cases:'cases'};
   if(Object.hasOwn(templates,kind)){
    const selected=window.getSelection().toString().trim();
-   openEquation(surface,kind==='math'&&selected?selected:templates[kind],kind==='cases');return;
+   openEquation(surface,selected,kind==='cases');
+   const tool=templates[kind];
+   if(tool){
+    const input=equationDialog.querySelector('[data-eq-build] input');
+    input?.select();
+    equationDialog.querySelector('[data-eq-tool="'+tool+'"]').click();
+    if(kind==='rootfrac')equationDialog.querySelector('[data-eq-tool=frac]').click();
+   }
+   return;
   }
   const originalHTML=surface.innerHTML;
   history.before=currentSnapshot(input,surface);
@@ -1805,7 +1800,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    event.preventDefault();
    openEquation(surface,atom.querySelector("math")?.dataset.qwMathSource||atom.dataset.qwLiveValue,atom.dataset.qwLiveAtom==='display',atom);
   }
-  surface.addEventListener('click',editAtom);
+  surface.addEventListener('dblclick',editAtom);
   surface.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target!==surface)editAtom(event);});
  }
  d.querySelector('.qw-bank-rich-tools').addEventListener('pointerdown',()=>{
@@ -1873,11 +1868,11 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    return;
   }
   const tab=event.target.closest('[data-bank-tab]');
-  if(tab){if(formula)equationSource.focus();else{if(transaction.view.mode==='publish')transaction.view.mode=transaction.view.beforePublishing;selectSection(tab.dataset.bankTab);
+  if(tab){if(formula)focusFormula();else{if(transaction.view.mode==='publish')transaction.view.mode=transaction.view.beforePublishing;selectSection(tab.dataset.bankTab);
    if(transaction.view.mode==='visual')live(tab.dataset.bankTab).focus({preventScroll:true});
   }return;}
   if(event.target.closest('[data-bank-publish-toggle]')){
-   if(formula){equationSource.focus();return;}
+   if(formula){focusFormula();return;}
    collect();const view=transaction.view;
    if(view.mode==='publish')view.mode=view.beforePublishing;
    else{view.beforePublishing=view.mode;view.mode='publish';}
@@ -1892,7 +1887,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const action=event.target.closest('[data-bank-format]');
   if(action){format(action.dataset.bankFormat);return;}
   if(event.target.closest('[data-bank-source]')){
-   if(formula){equationSource.focus();return;}
+   if(formula){focusFormula();return;}
    transaction.view.mode=transaction.view.mode==='source'?'visual':'source';renderEditor();
   }
  });
@@ -1905,7 +1900,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    selectSection(tabsList[next].dataset.bankTab,true);return;
   }
   if(!(event.ctrlKey||event.metaKey)||event.altKey||event.isComposing)return;
-  if(event.code==='KeyS'){event.preventDefault();if(work){if(formula)equationSource.focus();else void qwSaveFile();}else save.click();return;}
+  if(event.code==='KeyS'){event.preventDefault();if(work){if(formula)focusFormula();else void qwSaveFile();}else save.click();return;}
   if(!event.target.closest('.qw-bank-rich-editor textarea[data-bank-task-field],[data-bank-live],.qw-bank-rich-tools,[data-edit-gallery],[data-ill-action],[data-edit-figure],[data-picture-list]'))return;
   const commands={KeyB:'bold',KeyI:'italic',KeyU:'underline',KeyZ:event.shiftKey?'redo':'undo',KeyY:'redo'};
   if(commands[event.code]){event.preventDefault();format(commands[event.code]);}
@@ -1965,7 +1960,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   }
  });
  d.querySelectorAll('[data-bank-visual]').forEach(button=>button.onclick=()=>{
-  if(formula){equationSource.focus();return;}
+  if(formula){focusFormula();return;}
   if(saving||imagePending)return;
   collect();illustrations.run(button.dataset.bankVisual);
  });
@@ -1974,7 +1969,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   history:Object.fromEntries(QW_BANK_SECTIONS.map(([key])=>[key,{undo:[],redo:[],before:null,current:qwBankTextState(fieldInput(key))}]))};
  transaction.pictures??={undo:[],redo:[]};
  if(work)transaction.workSource=JSON.stringify(task);
- d.qwDirty=()=>{collect();return tags.pending||transaction.workInvalid||(formula&&equationSource.value!==formula.initial)||!work&&JSON.stringify(draft)!==transaction.initialDraft;};
+ d.qwDirty=()=>{collect();return tags.pending||transaction.workInvalid||(formula&&equationDialog?.querySelector('textarea').value!==formula.initial)||!work&&JSON.stringify(draft)!==transaction.initialDraft;};
  d.qwCanLeave=()=>!saving&&!imagePending&&(!d.qwDirty()||confirm('Отменить несохранённые изменения задания?'));
  const scroll=d.querySelector('.qw-edit-scroll'),sheetView=publishFrame.parentElement;
  const zoom=work?qwWorkZoom:(transaction.view.zoom??={percent:100,fit:''});
@@ -2019,7 +2014,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  d.querySelector('[data-qw-close]').onclick=back;
  d.querySelector('[data-qw-action="bank-edit-back"]').onclick=back;
  save.onclick=async()=>{
-  if(formula){equationSource.focus();return;}
+  if(formula){focusFormula();return;}
   if(!active()||!d.isConnected||saving||imagePending)return;
   saving=true;save.disabled=true;layout.inert=true;top.inert=true;
   try{
@@ -3014,6 +3009,23 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  d.querySelector('[data-qw-action="visual-cancel"]').onclick=()=>{if(d.qwCanLeave())d.close();};
  if(onCancel)d.addEventListener('close',()=>{if(!visualCommitted)onCancel();});
  const stage=d.querySelector('#qw-visual-stage'),props=d.querySelector('#qw-visual-properties'),hint=d.querySelector('#qw-visual-state');
+ props.addEventListener('dblclick',event=>{
+  const field=event.target;
+  if(!field.matches('#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
+  const original=field.value;
+  const token=[...original.matchAll(/\\\((.+?)\\\)/g)].find(m=>m.index<=field.selectionStart&&field.selectionStart<=m.index+m[0].length);
+  const start=token?.index??0,end=token?start+token[0].length:original.length;
+  const initial=token?.[1]??original;
+  const replacement=value=>original.slice(0,start)+'\\('+value+'\\)'+original.slice(end);
+  qwEquationEditor(initial,value=>{
+   if(value===initial||!field.isConnected)return;
+   field.value=replacement(value);
+   field.dispatchEvent(new Event('change',{bubbles:true}));
+  },false,()=>field.focus(),value=>{
+   if(value!==initial&&field.maxLength>=0&&replacement(value).length>field.maxLength)
+    throw Error('Подпись допускает до '+field.maxLength+' символов вместе с разметкой');
+  });
+ });
  let inspectorSelection='';
  const point=e=>{const svg=stage.querySelector('svg'),box=svg.getBoundingClientRect(),v=svg.viewBox.baseVal,expanded=v.x!==0||v.y!==0||v.width!==520||v.height!==320,p=expanded?new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()):{x:(e.clientX-box.left)/box.width*520,y:(e.clientY-box.top)/box.height*320},x=qwNum(p.x,0,520,0),y=qwNum(p.y,0,320,0);return kind==='diagram'&&tool!=='select'&&snapGeometry&&!e.shiftKey?(tool==='select'&&!drag?{x:Math.round(x/geometryStep)*geometryStep,y:Math.round(y/geometryStep)*geometryStep}:qwSnapDiagramPoint({x,y},value,geometryStep,drag?selected:-1)):{x,y};};
   const gridPoint=p=>{const b=QW_PLOT;return qwSnapGraphPoint(value,value.xmin+(p.x-b.left)/(b.right-b.left)*(value.xmax-value.xmin),value.ymin+(b.bottom-p.y)/(b.bottom-b.top)*(value.ymax-value.ymin));};
@@ -3147,7 +3159,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     '<label>Отметки равных отрезков<select data-diagram-field="ticks">'+qwOptions([[0,'Без засечек'],[1,'Одна'],[2,'Две'],[3,'Три']],o.ticks||0)+'</select></label>'+
     (o.construction?'<p class="qw-muted">Связь: '+(o.construction.kind==='parallel'?'параллельно':'перпендикулярно')+' опорной линии. X/Y задают точку; направление вычисляется автоматически.</p>':'');
   }
-  const selectedPanel=o?'<section class="qw-inspector-section qw-selected-settings"><h2>Выбранный объект</h2><label>Подпись выбранной фигуры<input id="qw-object-label" title="Поддерживаются формулы, например \\vec{v}_0 или v_x" maxlength="80" value="'+qwEsc(o.label)+'"></label>'+parameters+'</section>':'';
+  const selectedPanel=o?'<section class="qw-inspector-section qw-selected-settings"><h2>Выбранный объект</h2><label>Подпись выбранной фигуры<input id="qw-object-label" title="Двойной щелчок открывает редактор формул" maxlength="80" value="'+qwEsc(o.label)+'"></label>'+parameters+'</section>':'';
   const vertexPanel=o?.vertices?'<details class="qw-inspector-section" open><summary>Вершины и обозначения</summary><div class="qw-vertex-list">'+o.vertices.map((p,i)=>'<div><label>Вершина '+(i+1)+'<input data-vertex-index="'+i+'" data-vertex-field="label" maxlength="20" value="'+qwEsc(p.label)+'"></label><label>X<input data-vertex-index="'+i+'" data-vertex-field="x" type="number" min="0" max="520" step="any" value="'+p.x+'"></label><label>Y<input data-vertex-index="'+i+'" data-vertex-field="y" type="number" min="0" max="320" step="any" value="'+p.y+'"></label></div>').join('')+'</div>'+
    (o.kind!=='polyline'?'<div class="qw-edge-list">'+o.vertices.map((p,i)=>'<label>Сторона '+qwEsc(p.label||String(i+1))+'–'+qwEsc(o.vertices[(i+1)%o.vertices.length].label||String((i+1)%o.vertices.length+1))+'<input data-edge-index="'+i+'" maxlength="40" placeholder="Длина / обозначение" value="'+qwEsc(o.edgeLabels?.[i]||'')+'"></label>').join('')+'</div>':'')+'</details>':'';
   const constructions=o&&['triangle','rightTriangle'].includes(o.kind)?'<section class="qw-inspector-section qw-constructions"><label>Из вершины<select id="qw-construction-vertex">'+qwOptions(o.vertices.map((p,i)=>[String(i),p.label||'Вершина '+(i+1)]),'0')+'</select></label><button type="button" data-construction="median">Провести медиану</button><button type="button" data-construction="altitude">Провести высоту</button></section>':'';

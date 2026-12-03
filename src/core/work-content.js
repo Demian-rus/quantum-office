@@ -9,32 +9,56 @@ import {qwReadTextStyle,qwTextStyleAttrs,qwCalloutOptions,qwCalloutOptionSource,
 const QW_GREEK={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',zeta:'ζ',eta:'η',iota:'ι',kappa:'κ',nu:'ν',xi:'ξ',tau:'τ',upsilon:'υ',chi:'χ',psi:'ψ',Gamma:'Γ',Theta:'Θ',Lambda:'Λ',Pi:'Π',Sigma:'Σ',Phi:'Φ',Psi:'Ψ',Delta:'Δ',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',sigma:'σ',phi:'φ',omega:'ω',Omega:'Ω',cdot:'·',times:'×',pm:'±',le:'≤',ge:'≥',neq:'≠',infty:'∞'};
 function qwEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function qwMath(source){
- const s=String(source);if(!s.trim()||s.length>600)throw Error('Формула должна содержать 1–600 символов');let i=0;
- if(s.trimStart().startsWith('\\begin{cases}')){
-  const body=s.trim().match(/^\\begin\{cases\}([\s\S]+)\\end\{cases\}$/)?.[1];
-  const rows=body?.split(/\\\\/).map(row=>row.trim());
-  if(!rows||rows.length<2||rows.length>8||rows.some(row=>!row||/\\(?:begin|end)\b/.test(row)))
-   throw Error('Система должна содержать от 2 до 8 строк');
-  return {t:'cases',rows:rows.map(row=>qwMath(row.replace(/&/g,'')))};
- }
+ const digits='⁰¹²³⁴⁵⁶⁷⁸⁹',lower='₀₁₂₃₄₅₆₇₈₉';
+ const script=(value,alphabet)=>Array.from(value,c=>c==='⁻'?'-':c==='⁺'?'+':alphabet.indexOf(c)).join('');
+ const s=String(source)
+  .replace(/[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^{' +script(m,digits)+'}')
+  .replace(/[₀-₉]+/g,m=>'_{'+script(m,lower)+'}');
+ if(!s.trim()||s.length>600)throw Error('Формула должна содержать 1–600 символов');
+ let i=0;
  const plain=n=>n.t==='text'?n.v:n.t==='row'?n.list.map(plain).join(''):'';
  function command(depth){
   const match=s.slice(i).match(/^[A-Za-z]+/);if(!match)return {t:'text',v:s[i++]||''};
   i+=match[0].length;const key=match[0];
   if(key==='frac')return {t:'frac',a:atom(depth),b:atom(depth)};
-  if(key==='sqrt')return {t:'sqrt',a:atom(depth)};
+  if(key==='begin'&&s.startsWith('{cases}',i)){
+   i+=7;const rows=[];
+   while(true){
+    const row=group(depth+1,'cases');if(!row.list.length)throw Error('Система содержит пустую строку');rows.push(row);
+    if(s.startsWith('\\end{cases}',i)){i+=11;break;}
+    if(!s.startsWith('\\\\',i)||rows.length>=8)throw Error('Система должна содержать от 2 до 8 строк');i+=2;
+   }
+   if(rows.length<2)throw Error('Система должна содержать вторую строку');return {t:'cases',rows};
+  }
+  if(key==='sqrt'){
+   if(s[i]!=='[')return {t:'sqrt',a:atom(depth)};
+   i++;const b=group(depth+1,']');if(s[i++]!==']')throw Error('Закройте степень корня');return {t:'root',a:atom(depth),b};
+  }
+  if(key==='left'){
+   const left=s[i++];if(!'([|'.includes(left))throw Error('Недопустимая открывающая скобка');
+   const a=group(depth+1,'fence'),right=({'(':')','[':']','|':'|'})[left];
+   if(!s.startsWith('\\right'+right,i))throw Error('Закройте скобки выражения');i+=7;return {t:'fence',left,right,a};
+  }
+  if(['sin','cos','tan','cot','ln','log','lim','max','min','exp'].includes(key))return {t:'upright',a:{t:'text',v:key}};
+  if(['approx','propto','to','rightarrow','leftarrow','leftrightarrow','div','leq','geq','ne'].includes(key))return {t:'text',v:({approx:'≈',propto:'∝',to:'→',rightarrow:'→',leftarrow:'←',leftrightarrow:'↔',div:'÷',leq:'≤',geq:'≥',ne:'≠'})[key]};
+  if(key==='sum'||key==='int')return {t:'text',v:key==='sum'?'∑':'∫'};
   if(key==='vec')return {t:'vec',a:atom(depth)};
   if(key==='mathrm'||key==='text')return {t:'upright',a:atom(depth)};
   return {t:'text',v:key==='circ'?'°':key==='varepsilon'?'ε':QW_GREEK[key]||key};
  }
  function group(depth=0,end=''){
   if(depth>12)throw Error('Слишком глубокая формула');const list=[];
-  while(i<s.length&&s[i]!==end){let node;const c=s[i++];
+  while(i<s.length&&s[i]!==end){
+   if(end==='cases'&&(s.startsWith('\\\\',i)||s.startsWith('\\end{cases}',i)))break;
+   if(end==='fence'&&s.startsWith('\\right',i))break;
+   if(end==='cases'&&s[i]==='&'){i++;continue;}
+   let node;const c=s[i++];
    if(c==='{'){node=group(depth+1,'}');if(s[i++]!=='}')throw Error('Закройте скобку формулы');}
    else if(c==='\\')node=command(depth+1);
    else if(c==='^'||c==='_'){
     const prior=list.pop()||{t:'text',v:''},arg=atom(depth+1);
-    node=c==='^'&&plain(arg)==='°'?{t:'row',list:[prior,{t:'text',v:'°'}]}:{t:c==='^'?'sup':'sub',a:prior,b:arg};
+    if((c==='^'&&prior.t==='sub')||(c==='_'&&prior.t==='sup'))node={t:'subsup',a:prior.a,b:c==='^'?prior.b:arg,c:c==='^'?arg:prior.b};
+    else node=c==='^'&&plain(arg)==='°'?{t:'row',list:[prior,{t:'text',v:'°'}]}:{t:c==='^'?'sup':'sub',a:prior,b:arg};
    }else if(c==='}')throw Error('Лишняя скобка формулы');else node={t:'text',v:c};list.push(node);
   }return {t:'row',list};
  }
@@ -43,7 +67,9 @@ function qwMath(source){
   if(s[i]==='{'){i++;const n=group(depth,'}');if(s[i++]!=='}')throw Error('Закройте скобку формулы');return n;}
   if(i>=s.length)throw Error('Заполните аргумент формулы');if(s[i]==='\\'){i++;return command(depth+1);}return {t:'text',v:s[i++]};
  }
- const result=group();if(i<s.length)throw Error('Некорректная формула');return result;
+ const result=group();
+ if(i<s.length)throw Error('Некорректная формула');
+ return result.list.length===1&&result.list[0].t==='cases'?result.list[0]:result;
 }
 function qwMathIsUnary(list,index){
  const node=list[index];if(node.t!=='text'||!/^[-−+±]$/.test(node.v))return false;
@@ -53,16 +79,26 @@ function qwMathIsUnary(list,index){
 function qwMathML(n,upright=false,unary=false){
  const tag=(k,v)=>'<'+k+'>'+v+'</'+k+'>';
  if(n.t==='row'){
+  const variable=node=>{
+   while(node&&['sup','sub','subsup'].includes(node.t))node=node.a;
+   if(node?.t==='row'&&node.list.length===1)return variable(node.list[0]);
+   return node?.t==='text'&&/^[A-Za-zα-ωΑ-Ω]$/.test(node.v);
+  };
   const operator=v=>v?.t==='text'&&/^[=+−\-×÷·±<>≤≥≠→←↔]$/.test(v.v);
   return tag('mrow',n.list.map((v,i)=>{
    if(!upright&&v.t==='text'&&/^\s+$/.test(v.v)){
     let a=i-1,b=i+1;while(a>=0&&n.list[a].t==='text'&&/^\s+$/.test(n.list[a].v))a--;while(b<n.list.length&&n.list[b].t==='text'&&/^\s+$/.test(n.list[b].v))b++;
-    if(operator(n.list[a])||operator(n.list[b]))return '';
+    if(operator(n.list[a])||operator(n.list[b])||variable(n.list[a])&&variable(n.list[b]))return '';
    }
    return qwMathML(v,upright,qwMathIsUnary(n.list,i));
   }).join(''));
  }
  if(n.t==='upright')return '<mstyle mathvariant="normal">'+qwMathML(n.a,true)+'</mstyle>';
+ if(n.t==='root')return tag('mroot',qwMathML(n.a,upright)+qwMathML(n.b,upright));
+ if(n.t==='fence')return tag('mrow','<mo fence="true" stretchy="true">'+qwEsc(n.left)+'</mo>'+qwMathML(n.a,upright)+'<mo fence="true" stretchy="true">'+qwEsc(n.right)+'</mo>');
+ if(n.t==='sub'&&n.a?.t==='upright'&&n.a.a?.v==='lim')return tag('munder',qwMathML(n.a)+qwMathML(n.b));
+ if(n.t==='subsup'&&n.a?.v==='∑')return tag('munderover','<mo>∑</mo>'+qwMathML(n.b)+qwMathML(n.c));
+ if(n.t==='subsup')return tag('msubsup',qwMathML(n.a,upright)+qwMathML(n.b,upright)+qwMathML(n.c,upright));
  if(n.t==='frac')return tag('mfrac',qwMathML(n.a,upright)+qwMathML(n.b,upright));
  // Keep MathML semantics and use the measured radicand for the outline.
  if(n.t==='sqrt')return '<msqrt class="qw-radical"><mrow class="qw-radicand"><mrow>'+qwMathML(n.a,upright)+'</mrow><mspace class="qw-radical-ink" aria-hidden="true"></mspace></mrow></msqrt>';
@@ -73,13 +109,25 @@ function qwMathML(n,upright=false,unary=false){
  const value=n.v==='-'?'−':n.v;
  if(upright)return tag('mtext',qwEsc(value));
  if(value==='°'||/^[()[\]{},.]$/.test(value)||unary)return '<mo lspace="0" rspace="0">'+qwEsc(value)+'</mo>';
- if(/[=+−\-×÷·±<>≤≥≠→←↔]/.test(value))return '<mo lspace="0.28em" rspace="0.28em">'+qwEsc(value)+'</mo>';
+ if(/[=+−\-×÷·±<>≤≥≠→←↔≈∝]/.test(value))return '<mo lspace="0.28em" rspace="0.28em">'+qwEsc(value)+'</mo>';
  if(/^\s+$/.test(value))return '<mspace width="0.18em"/>';
  return tag(/[0-9]/.test(value)?'mn':/[A-Za-zα-ωΑ-Ω]/.test(value)?'mi':'mo',qwEsc(value));
 }
 function qwMathBox(ctx,n,size=12,upright=false,unary=false){
  const text=source=>{const v=source==='-'?'−':source,font=(!upright&&/^[A-Za-zα-ωΑ-Ω]$/.test(v)?'italic ':'')+size+'px "Times New Roman",serif',pad=!upright&&!unary&&/^[=+−×÷·±<>≤≥≠]$/.test(v)?size*.28:0;ctx.font=font;const m=ctx.measureText(v);return {w:m.width+pad*2,a:Math.max(size*.7,m.actualBoundingBoxAscent||0),d:Math.max(size*.2,m.actualBoundingBoxDescent||0),draw:(x,y)=>{ctx.font=font;ctx.fillText(v,x+pad,y);}};};
  if(n.t==='text')return text(n.v);
+ if(n.t==='root'){
+  const radical=qwMathBox(ctx,{t:'sqrt',a:n.a},size,upright),index=qwMathBox(ctx,n.b,size*.55,upright);
+  return {w:index.w+radical.w,a:Math.max(radical.a,index.a+size*.45),d:radical.d,draw(x,y){index.draw(x,y-size*.45);radical.draw(x+index.w,y);}};
+ }
+ if(n.t==='subsup'){
+  const base=qwMathBox(ctx,n.a,size,upright),sub=qwMathBox(ctx,n.b,size*.66,upright),sup=qwMathBox(ctx,n.c,size*.66,upright);
+  return {w:base.w+Math.max(sub.w,sup.w),a:Math.max(base.a,size*.58+sup.a),d:Math.max(base.d,size*.34+sub.d),draw(x,y){base.draw(x,y);sub.draw(x+base.w,y+size*.34);sup.draw(x+base.w,y-size*.58);}};
+ }
+ if(n.t==='fence'){
+  const core=qwMathBox(ctx,n.a,size,upright),h=Math.max(size,core.a+core.d),pad=size*.38;
+  return {w:core.w+2*pad,a:core.a,d:core.d,draw(x,y){core.draw(x+pad,y);for(const [offset,ch] of [[0,n.left],[core.w+pad,n.right]]){ctx.save();ctx.translate(x+offset,y+(core.d-core.a)/2);ctx.font=h+'px serif';ctx.scale(pad/Math.max(1,ctx.measureText(ch).width),1);ctx.textBaseline='middle';ctx.fillText(ch,0,0);ctx.restore();}}};
+ }
  if(n.t==='upright')return qwMathBox(ctx,n.a,size,true);
  if(n.t==='row'){const bs=n.list.map((v,i)=>qwMathBox(ctx,v,size,upright,qwMathIsUnary(n.list,i)));return {w:bs.reduce((s,b)=>s+b.w,0),a:Math.max(size*.8,...bs.map(b=>b.a)),d:Math.max(size*.24,...bs.map(b=>b.d)),draw:(x,y)=>{for(const b of bs){b.draw(x,y);x+=b.w;}}};}
  if(n.t==='vec'){
@@ -182,7 +230,7 @@ function qwPlainMathHTML(value){
  const operand='(?:[A-Za-zα-ωΑ-Ω][₀-₉ₐ-ₜ⁰¹²³⁴⁵⁶⁷⁸⁹⁻]*|[+\\-−]?\\d+(?:[.,]\\d+)?(?:[·×]10[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)?[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]*)';
  const pattern=new RegExp('(?<![\\p{L}\\p{N}_./:@-])(?:'+operand+')(?:[ \\t]*[=<>≤≥≠+−×÷±→←↔][ \\t]*'+operand+')+(?![\\p{L}\\p{N}_/:@-]|\\.\\d)','gu');
  const split=new RegExp('^('+operand+')([ \\t]*)([=<>≤≥≠+−×÷±→←↔])([ \\t]*)','u');
- const atom=v=>/^[A-Za-zα-ωΑ-Ω]/u.test(v)?'<mi mathvariant="normal">'+qwEsc(v)+'</mi>':'<mtext>'+qwEsc(v)+'</mtext>';
+ const atom=v=>/^[A-Za-zα-ωΑ-Ω]/u.test(v)&&v.length<100?qwMathML(qwMath(v)):'<mtext>'+qwEsc(v)+'</mtext>';
  const render=chunk=>{
   let out='',last=0,m;pattern.lastIndex=0;
   while((m=pattern.exec(chunk))){
@@ -202,6 +250,10 @@ function qwPlainMathHTML(value){
 // Recognize a whole legacy answer or list item only. All unrecognized input stays literal.
 function qwLegacyFormula(value){
  const source=String(value).trim();
+ // A complete product with a Greek factor and a powered Latin variable is
+ // unambiguous in an answer slot. Rich superscripts already use ^{...}.
+ if(/^\d{0,3}\s*[α-ωΑ-Ω](?:\s*[a-zA-Z]){1,4}(?:[²³⁴]|\^[234]|\^\{[234]\})$/u.test(source))
+  return source.replace(/\s/g,'').replace(/[²³⁴]|\^([234])/g,(m,n)=>'^{'+(n||{'²':2,'³':3,'⁴':4}[m])+'}');
  if(source.length>100||!/^[A-Za-z0-9π√²³⁴^()+/-]+$/.test(source))return null;
  const power=s=>s.replace(/[²³⁴]|\^([2-9])/g,(m,n)=>'^{'+(n||{'²':2,'³':3,'⁴':4}[m])+'}').replace(/π/g,'\\pi ');
  const symbol='(?:[a-zA-Z](?:[²³⁴]|\\^[2-9])?|[0-9]{1,3})';

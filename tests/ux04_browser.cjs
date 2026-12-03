@@ -86,7 +86,7 @@ async function main(){
    await p.screenshot({path:path.join(out,'long-'+label+'.png')});
   }
   await locate(id);
-  await measure('formula between blocks',id,async()=>{await gap(id,'formula');await p.locator('[data-ms-formula]').fill('T=t/N');await p.locator('[data-ms-apply]').click();});
+  await measure('formula between blocks',id,async()=>{await gap(id,'formula');await p.locator('[data-eq-code] summary').click();await p.locator('[data-eq-code] textarea').fill('T=t/N');await p.locator('[data-eq-apply]').click();});
   const inserted=await p.evaluate(id=>{const l=materialObjectLocation(id);return l.block.items[l.index+1];},id);assert.match(inserted.source,/T=t\/N/);
   await measure('remove formula block',id,async()=>{const w=obj(inserted.id);await w.locator('.ms-object-menu summary').click();await w.locator('[data-ms-object-action=remove]').click();});
   await measure('properties',id,()=>ms('right').click(),null);

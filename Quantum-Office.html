@@ -12014,6 +12014,71 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 .qw-visual-dialog .qw-visual-canvas-footer label{display:flex;align-items:center;gap:6px;font-size:11px;cursor:pointer;color:var(--qo-text)}
 .qw-visual-canvas-footer label:has(#qw-canvas-frame){white-space:nowrap;flex-wrap:wrap;max-width:100%}
 .qw-visual-canvas-footer #qw-canvas-frame{width:auto;max-width:100%}
+.qw-dialog.qw-equation-editor{width:min(760px,94vw);max-height:88vh}
+.qw-equation-editor .qw-dialog-body{display:grid;gap:12px;min-width:0;overflow:auto}
+.qw-eq-tools{display:flex;flex-wrap:wrap;gap:4px}
+.qw-equation-editor .qw-eq-tools select{font-size:12px}
+.qw-equation-editor .qw-eq-tools button[data-eq-tool=vec]{font-family:"Cambria Math",serif}
+.qw-equation-editor .qw-eq-tools button{font:18px Georgia,serif;min-width:32px;padding:3px 7px}
+.qw-equation-editor .qw-eq-tools select{width:auto;max-width:100%;padding:4px}
+.qw-eq-panes{display:grid;grid-template-columns:1.15fr 1fr;gap:10px}
+.qw-eq-panes section{min-width:0}
+.qw-eq-panes strong{font-size:12px;color:var(--qo-muted)}
+.qw-eq-panes [data-eq-build],.qw-eq-panes [data-eq-preview]{display:flex;align-items:center;min-height:84px;overflow:auto;margin-top:4px;padding:12px;border:1px solid var(--qo-border);border-radius:6px;background:var(--qo-panel);font:20px Georgia,serif}
+.qw-equation-editor [hidden]{display:none}
+.qw-equation-editor [data-eq-error]{font-size:12px;margin:0;color:var(--qo-muted)}
+.qw-equation-editor [data-eq-error]:empty{display:none}
+.qw-equation-editor details textarea{width:100%;margin-top:4px}
+.qw-eq-slot{display:inline-flex;align-items:center;justify-content:center;min-height:1.35em}
+.qw-equation-editor .qw-eq-slot input{display:inline-block;flex:none;height:1.5em;max-width:none;min-width:0;padding:0 1px;text-align:center;border:0;border-bottom:1px dotted var(--qo-muted);background:transparent;color:inherit;font:italic 1em Georgia,serif;box-shadow:none;border-radius:0}
+.qw-equation-editor .qw-eq-slot input:focus{outline:2px solid var(--qo-accent);outline-offset:1px}
+.qw-eq-node{display:inline-grid;align-items:center;justify-items:center;position:relative;padding:.12em .18em;vertical-align:middle;border-radius:3px}
+.qw-eq-node.qw-eq-selected{outline:2px solid var(--qo-accent)}
+.qw-eq-node[data-node=frac]>.qw-eq-slot:first-child{width:100%;border-bottom:1.6px solid currentColor}
+.qw-eq-node:is([data-node=sqrt],[data-node=root]){grid-template-columns:auto auto}
+.qw-eq-node:is([data-node=sqrt],[data-node=root])::before{content:'√';font-size:1.4em;grid-column:1;grid-row:1}
+.qw-eq-node:is([data-node=sqrt],[data-node=root])>.qw-eq-slot:first-child{border-top:1.4px solid currentColor;grid-column:2;grid-row:1}
+.qw-eq-node[data-node=root]{padding-left:.6em}
+.qw-eq-node[data-node=root]>.qw-eq-slot:nth-child(2){font-size:.63em;grid-column:1;grid-row:1;align-self:start;transform:translate(-45%,-25%)}
+.qw-eq-node:is([data-node=sup],[data-node=sub],[data-node=subsup]){grid-template-columns:auto auto;grid-template-rows:auto auto}
+.qw-eq-node:is([data-node=sup],[data-node=sub],[data-node=subsup])>.qw-eq-slot:first-child{grid-row:1/3;grid-column:1}
+.qw-eq-node:is([data-node=sup],[data-node=sub],[data-node=subsup])>.qw-eq-slot~.qw-eq-slot{font-size:.69em;grid-column:2}
+.qw-eq-node[data-node=sup]>.qw-eq-slot:nth-child(2),.qw-eq-node[data-node=subsup]>.qw-eq-slot:nth-child(3){grid-row:1;transform:translateY(-.22em)}
+.qw-eq-node:is([data-node=sub],[data-node=subsup])>.qw-eq-slot:nth-child(2){grid-row:2;transform:translateY(.22em)}
+.qw-eq-node[data-node=vec]::before{content:'⟶';line-height:.65;font-size:.95em}
+.qw-eq-node:is([data-node=abs],[data-node=fence]){display:inline-flex;gap:.12em}
+.qw-eq-node[data-node=abs]{border-inline:1px solid}
+.qw-eq-node[data-node=fence]{border-inline:1.6px solid;border-radius:45% / 80%}
+.qw-eq-node[data-left='[']{border-radius:0}
+.qw-eq-node[data-node=cases]{border-inline-start:2px solid;border-radius:.55em 0 0 .55em;padding-left:.5em}
+.qw-eq-node:is([data-node=sum],[data-node=integral],[data-node=limit])>.qw-eq-slot{font-size:.7em}
+.qw-eq-node:is([data-node=sum],[data-node=integral],[data-node=limit])>.qw-eq-slot:first-child{grid-row:3}
+.qw-eq-node:is([data-node=sum],[data-node=integral],[data-node=limit])::before{grid-row:2;font-size:1.3em;content:'∑'}
+.qw-eq-node[data-node=integral]::before{content:'∫'}
+.qw-eq-node[data-node=limit]::before{content:'lim';font-style:normal}
+.qw-eq-node[data-node=upright] input{font-style:normal}
+@media(max-width:600px){.qw-eq-panes{grid-template-columns:minmax(0,1fr)}}
+.qw-eq-panes section{display:flex;flex-direction:column}
+.qw-eq-panes section>div{flex:1}
+.qw-equation-editor .qw-eq-panes [data-eq-preview]{font-size:27px;justify-content:safe center}
+.qw-equation-editor [data-eq-preview] math{font-size:1em}
+.qw-equation-editor .qw-eq-panes [data-eq-build]{font-size:24px;justify-content:safe center}
+.qw-equation-editor .qw-eq-slot input{field-sizing:content;min-width:.42em;border:0;line-height:1.25;height:1.28em;padding:0}
+.qw-equation-editor .qw-eq-slot input[data-empty=true]:only-child{min-width:1.35em;border:1px dashed var(--qo-muted);border-radius:3px}
+.qw-equation-editor .qw-eq-slot input[data-empty=true]:not(:only-child):not(:focus){min-width:.12em;width:.12em!important}
+.qw-equation-editor .qw-eq-slot input:focus{min-width:.7em;background:color-mix(in srgb,var(--qo-accent) 6%,transparent)}
+.qw-equation-editor .qw-eq-node{padding-inline:.04em}
+.qw-equation-editor [data-node=frac]>.qw-eq-slot{padding:2px .18em}
+.qw-equation-editor [data-node=cases]{border:0;padding-left:.72em}
+.qw-equation-editor [data-node=cases]::before{content:"{";position:absolute;left:0;font:2.6em/1 Georgia,serif;transform:scaleX(.6);transform-origin:left}
+.qw-equation-editor [data-node=sqrt]::before,.qw-equation-editor [data-node=root]::before{content:"";width:.7em;height:100%;align-self:stretch;background:currentColor;clip-path:polygon(0 56%,20% 48%,46% 82%,90% 0,100% 0,50% 100%,14% 56%,0 62%)}
+.qw-equation-editor [data-node=sqrt]>.qw-eq-slot:first-child,.qw-equation-editor [data-node=root]>.qw-eq-slot:first-child{align-self:stretch;padding:2px}
+.qw-equation-editor .qw-eq-tools{align-items:center}
+.qw-equation-editor .qw-eq-tools button{min-height:32px}
+.qw-equation-editor .qw-eq-tools button[data-eq-tool=vec]{font-size:0}
+.qw-equation-editor .qw-eq-tools button[data-eq-tool=vec]::before{content:"→";display:block;font:14px/9px Georgia}
+.qw-equation-editor .qw-eq-tools button[data-eq-tool=vec]::after{content:"v";display:block;font:italic 16px/15px Georgia}
+.qw-equation-editor .qw-eq-tools button[data-eq-tool]:has(+select),.qw-equation-editor .qw-eq-tools:has(select) button{min-width:28px;padding-inline:4px}
 #qw-label-warnings{padding:6px 10px;max-height:28vh;overflow:auto;background:var(--qo-panel);color:var(--qo-text)}
 #qw-label-warnings summary{cursor:pointer;font-weight:600}
 #qw-label-warnings section{display:grid;justify-items:start;gap:4px;padding-block:6px;border-bottom:1px solid var(--qo-border)}
@@ -25338,32 +25403,56 @@ function qwPlaceSVGLabels(source){
 const QW_GREEK={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',zeta:'ζ',eta:'η',iota:'ι',kappa:'κ',nu:'ν',xi:'ξ',tau:'τ',upsilon:'υ',chi:'χ',psi:'ψ',Gamma:'Γ',Theta:'Θ',Lambda:'Λ',Pi:'Π',Sigma:'Σ',Phi:'Φ',Psi:'Ψ',Delta:'Δ',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',sigma:'σ',phi:'φ',omega:'ω',Omega:'Ω',cdot:'·',times:'×',pm:'±',le:'≤',ge:'≥',neq:'≠',infty:'∞'};
 function qwEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function qwMath(source){
- const s=String(source);if(!s.trim()||s.length>600)throw Error('Формула должна содержать 1–600 символов');let i=0;
- if(s.trimStart().startsWith('\\begin{cases}')){
-  const body=s.trim().match(/^\\begin\{cases\}([\s\S]+)\\end\{cases\}$/)?.[1];
-  const rows=body?.split(/\\\\/).map(row=>row.trim());
-  if(!rows||rows.length<2||rows.length>8||rows.some(row=>!row||/\\(?:begin|end)\b/.test(row)))
-   throw Error('Система должна содержать от 2 до 8 строк');
-  return {t:'cases',rows:rows.map(row=>qwMath(row.replace(/&/g,'')))};
- }
+ const digits='⁰¹²³⁴⁵⁶⁷⁸⁹',lower='₀₁₂₃₄₅₆₇₈₉';
+ const script=(value,alphabet)=>Array.from(value,c=>c==='⁻'?'-':c==='⁺'?'+':alphabet.indexOf(c)).join('');
+ const s=String(source)
+  .replace(/[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^{' +script(m,digits)+'}')
+  .replace(/[₀-₉]+/g,m=>'_{'+script(m,lower)+'}');
+ if(!s.trim()||s.length>600)throw Error('Формула должна содержать 1–600 символов');
+ let i=0;
  const plain=n=>n.t==='text'?n.v:n.t==='row'?n.list.map(plain).join(''):'';
  function command(depth){
   const match=s.slice(i).match(/^[A-Za-z]+/);if(!match)return {t:'text',v:s[i++]||''};
   i+=match[0].length;const key=match[0];
   if(key==='frac')return {t:'frac',a:atom(depth),b:atom(depth)};
-  if(key==='sqrt')return {t:'sqrt',a:atom(depth)};
+  if(key==='begin'&&s.startsWith('{cases}',i)){
+   i+=7;const rows=[];
+   while(true){
+    const row=group(depth+1,'cases');if(!row.list.length)throw Error('Система содержит пустую строку');rows.push(row);
+    if(s.startsWith('\\end{cases}',i)){i+=11;break;}
+    if(!s.startsWith('\\\\',i)||rows.length>=8)throw Error('Система должна содержать от 2 до 8 строк');i+=2;
+   }
+   if(rows.length<2)throw Error('Система должна содержать вторую строку');return {t:'cases',rows};
+  }
+  if(key==='sqrt'){
+   if(s[i]!=='[')return {t:'sqrt',a:atom(depth)};
+   i++;const b=group(depth+1,']');if(s[i++]!==']')throw Error('Закройте степень корня');return {t:'root',a:atom(depth),b};
+  }
+  if(key==='left'){
+   const left=s[i++];if(!'([|'.includes(left))throw Error('Недопустимая открывающая скобка');
+   const a=group(depth+1,'fence'),right=({'(':')','[':']','|':'|'})[left];
+   if(!s.startsWith('\\right'+right,i))throw Error('Закройте скобки выражения');i+=7;return {t:'fence',left,right,a};
+  }
+  if(['sin','cos','tan','cot','ln','log','lim','max','min','exp'].includes(key))return {t:'upright',a:{t:'text',v:key}};
+  if(['approx','propto','to','rightarrow','leftarrow','leftrightarrow','div','leq','geq','ne'].includes(key))return {t:'text',v:({approx:'≈',propto:'∝',to:'→',rightarrow:'→',leftarrow:'←',leftrightarrow:'↔',div:'÷',leq:'≤',geq:'≥',ne:'≠'})[key]};
+  if(key==='sum'||key==='int')return {t:'text',v:key==='sum'?'∑':'∫'};
   if(key==='vec')return {t:'vec',a:atom(depth)};
   if(key==='mathrm'||key==='text')return {t:'upright',a:atom(depth)};
   return {t:'text',v:key==='circ'?'°':key==='varepsilon'?'ε':QW_GREEK[key]||key};
  }
  function group(depth=0,end=''){
   if(depth>12)throw Error('Слишком глубокая формула');const list=[];
-  while(i<s.length&&s[i]!==end){let node;const c=s[i++];
+  while(i<s.length&&s[i]!==end){
+   if(end==='cases'&&(s.startsWith('\\\\',i)||s.startsWith('\\end{cases}',i)))break;
+   if(end==='fence'&&s.startsWith('\\right',i))break;
+   if(end==='cases'&&s[i]==='&'){i++;continue;}
+   let node;const c=s[i++];
    if(c==='{'){node=group(depth+1,'}');if(s[i++]!=='}')throw Error('Закройте скобку формулы');}
    else if(c==='\\')node=command(depth+1);
    else if(c==='^'||c==='_'){
     const prior=list.pop()||{t:'text',v:''},arg=atom(depth+1);
-    node=c==='^'&&plain(arg)==='°'?{t:'row',list:[prior,{t:'text',v:'°'}]}:{t:c==='^'?'sup':'sub',a:prior,b:arg};
+    if((c==='^'&&prior.t==='sub')||(c==='_'&&prior.t==='sup'))node={t:'subsup',a:prior.a,b:c==='^'?prior.b:arg,c:c==='^'?arg:prior.b};
+    else node=c==='^'&&plain(arg)==='°'?{t:'row',list:[prior,{t:'text',v:'°'}]}:{t:c==='^'?'sup':'sub',a:prior,b:arg};
    }else if(c==='}')throw Error('Лишняя скобка формулы');else node={t:'text',v:c};list.push(node);
   }return {t:'row',list};
  }
@@ -25372,7 +25461,9 @@ function qwMath(source){
   if(s[i]==='{'){i++;const n=group(depth,'}');if(s[i++]!=='}')throw Error('Закройте скобку формулы');return n;}
   if(i>=s.length)throw Error('Заполните аргумент формулы');if(s[i]==='\\'){i++;return command(depth+1);}return {t:'text',v:s[i++]};
  }
- const result=group();if(i<s.length)throw Error('Некорректная формула');return result;
+ const result=group();
+ if(i<s.length)throw Error('Некорректная формула');
+ return result.list.length===1&&result.list[0].t==='cases'?result.list[0]:result;
 }
 function qwMathIsUnary(list,index){
  const node=list[index];if(node.t!=='text'||!/^[-−+±]$/.test(node.v))return false;
@@ -25382,16 +25473,26 @@ function qwMathIsUnary(list,index){
 function qwMathML(n,upright=false,unary=false){
  const tag=(k,v)=>'<'+k+'>'+v+'</'+k+'>';
  if(n.t==='row'){
+  const variable=node=>{
+   while(node&&['sup','sub','subsup'].includes(node.t))node=node.a;
+   if(node?.t==='row'&&node.list.length===1)return variable(node.list[0]);
+   return node?.t==='text'&&/^[A-Za-zα-ωΑ-Ω]$/.test(node.v);
+  };
   const operator=v=>v?.t==='text'&&/^[=+−\-×÷·±<>≤≥≠→←↔]$/.test(v.v);
   return tag('mrow',n.list.map((v,i)=>{
    if(!upright&&v.t==='text'&&/^\s+$/.test(v.v)){
     let a=i-1,b=i+1;while(a>=0&&n.list[a].t==='text'&&/^\s+$/.test(n.list[a].v))a--;while(b<n.list.length&&n.list[b].t==='text'&&/^\s+$/.test(n.list[b].v))b++;
-    if(operator(n.list[a])||operator(n.list[b]))return '';
+    if(operator(n.list[a])||operator(n.list[b])||variable(n.list[a])&&variable(n.list[b]))return '';
    }
    return qwMathML(v,upright,qwMathIsUnary(n.list,i));
   }).join(''));
  }
  if(n.t==='upright')return '<mstyle mathvariant="normal">'+qwMathML(n.a,true)+'</mstyle>';
+ if(n.t==='root')return tag('mroot',qwMathML(n.a,upright)+qwMathML(n.b,upright));
+ if(n.t==='fence')return tag('mrow','<mo fence="true" stretchy="true">'+qwEsc(n.left)+'</mo>'+qwMathML(n.a,upright)+'<mo fence="true" stretchy="true">'+qwEsc(n.right)+'</mo>');
+ if(n.t==='sub'&&n.a?.t==='upright'&&n.a.a?.v==='lim')return tag('munder',qwMathML(n.a)+qwMathML(n.b));
+ if(n.t==='subsup'&&n.a?.v==='∑')return tag('munderover','<mo>∑</mo>'+qwMathML(n.b)+qwMathML(n.c));
+ if(n.t==='subsup')return tag('msubsup',qwMathML(n.a,upright)+qwMathML(n.b,upright)+qwMathML(n.c,upright));
  if(n.t==='frac')return tag('mfrac',qwMathML(n.a,upright)+qwMathML(n.b,upright));
  // Keep MathML semantics and use the measured radicand for the outline.
  if(n.t==='sqrt')return '<msqrt class="qw-radical"><mrow class="qw-radicand"><mrow>'+qwMathML(n.a,upright)+'</mrow><mspace class="qw-radical-ink" aria-hidden="true"></mspace></mrow></msqrt>';
@@ -25402,13 +25503,25 @@ function qwMathML(n,upright=false,unary=false){
  const value=n.v==='-'?'−':n.v;
  if(upright)return tag('mtext',qwEsc(value));
  if(value==='°'||/^[()[\]{},.]$/.test(value)||unary)return '<mo lspace="0" rspace="0">'+qwEsc(value)+'</mo>';
- if(/[=+−\-×÷·±<>≤≥≠→←↔]/.test(value))return '<mo lspace="0.28em" rspace="0.28em">'+qwEsc(value)+'</mo>';
+ if(/[=+−\-×÷·±<>≤≥≠→←↔≈∝]/.test(value))return '<mo lspace="0.28em" rspace="0.28em">'+qwEsc(value)+'</mo>';
  if(/^\s+$/.test(value))return '<mspace width="0.18em"/>';
  return tag(/[0-9]/.test(value)?'mn':/[A-Za-zα-ωΑ-Ω]/.test(value)?'mi':'mo',qwEsc(value));
 }
 function qwMathBox(ctx,n,size=12,upright=false,unary=false){
  const text=source=>{const v=source==='-'?'−':source,font=(!upright&&/^[A-Za-zα-ωΑ-Ω]$/.test(v)?'italic ':'')+size+'px "Times New Roman",serif',pad=!upright&&!unary&&/^[=+−×÷·±<>≤≥≠]$/.test(v)?size*.28:0;ctx.font=font;const m=ctx.measureText(v);return {w:m.width+pad*2,a:Math.max(size*.7,m.actualBoundingBoxAscent||0),d:Math.max(size*.2,m.actualBoundingBoxDescent||0),draw:(x,y)=>{ctx.font=font;ctx.fillText(v,x+pad,y);}};};
  if(n.t==='text')return text(n.v);
+ if(n.t==='root'){
+  const radical=qwMathBox(ctx,{t:'sqrt',a:n.a},size,upright),index=qwMathBox(ctx,n.b,size*.55,upright);
+  return {w:index.w+radical.w,a:Math.max(radical.a,index.a+size*.45),d:radical.d,draw(x,y){index.draw(x,y-size*.45);radical.draw(x+index.w,y);}};
+ }
+ if(n.t==='subsup'){
+  const base=qwMathBox(ctx,n.a,size,upright),sub=qwMathBox(ctx,n.b,size*.66,upright),sup=qwMathBox(ctx,n.c,size*.66,upright);
+  return {w:base.w+Math.max(sub.w,sup.w),a:Math.max(base.a,size*.58+sup.a),d:Math.max(base.d,size*.34+sub.d),draw(x,y){base.draw(x,y);sub.draw(x+base.w,y+size*.34);sup.draw(x+base.w,y-size*.58);}};
+ }
+ if(n.t==='fence'){
+  const core=qwMathBox(ctx,n.a,size,upright),h=Math.max(size,core.a+core.d),pad=size*.38;
+  return {w:core.w+2*pad,a:core.a,d:core.d,draw(x,y){core.draw(x+pad,y);for(const [offset,ch] of [[0,n.left],[core.w+pad,n.right]]){ctx.save();ctx.translate(x+offset,y+(core.d-core.a)/2);ctx.font=h+'px serif';ctx.scale(pad/Math.max(1,ctx.measureText(ch).width),1);ctx.textBaseline='middle';ctx.fillText(ch,0,0);ctx.restore();}}};
+ }
  if(n.t==='upright')return qwMathBox(ctx,n.a,size,true);
  if(n.t==='row'){const bs=n.list.map((v,i)=>qwMathBox(ctx,v,size,upright,qwMathIsUnary(n.list,i)));return {w:bs.reduce((s,b)=>s+b.w,0),a:Math.max(size*.8,...bs.map(b=>b.a)),d:Math.max(size*.24,...bs.map(b=>b.d)),draw:(x,y)=>{for(const b of bs){b.draw(x,y);x+=b.w;}}};}
  if(n.t==='vec'){
@@ -25511,7 +25624,7 @@ function qwPlainMathHTML(value){
  const operand='(?:[A-Za-zα-ωΑ-Ω][₀-₉ₐ-ₜ⁰¹²³⁴⁵⁶⁷⁸⁹⁻]*|[+\\-−]?\\d+(?:[.,]\\d+)?(?:[·×]10[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)?[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]*)';
  const pattern=new RegExp('(?<![\\p{L}\\p{N}_./:@-])(?:'+operand+')(?:[ \\t]*[=<>≤≥≠+−×÷±→←↔][ \\t]*'+operand+')+(?![\\p{L}\\p{N}_/:@-]|\\.\\d)','gu');
  const split=new RegExp('^('+operand+')([ \\t]*)([=<>≤≥≠+−×÷±→←↔])([ \\t]*)','u');
- const atom=v=>/^[A-Za-zα-ωΑ-Ω]/u.test(v)?'<mi mathvariant="normal">'+qwEsc(v)+'</mi>':'<mtext>'+qwEsc(v)+'</mtext>';
+ const atom=v=>/^[A-Za-zα-ωΑ-Ω]/u.test(v)&&v.length<100?qwMathML(qwMath(v)):'<mtext>'+qwEsc(v)+'</mtext>';
  const render=chunk=>{
   let out='',last=0,m;pattern.lastIndex=0;
   while((m=pattern.exec(chunk))){
@@ -25531,6 +25644,10 @@ function qwPlainMathHTML(value){
 // Recognize a whole legacy answer or list item only. All unrecognized input stays literal.
 function qwLegacyFormula(value){
  const source=String(value).trim();
+ // A complete product with a Greek factor and a powered Latin variable is
+ // unambiguous in an answer slot. Rich superscripts already use ^{...}.
+ if(/^\d{0,3}\s*[α-ωΑ-Ω](?:\s*[a-zA-Z]){1,4}(?:[²³⁴]|\^[234]|\^\{[234]\})$/u.test(source))
+  return source.replace(/\s/g,'').replace(/[²³⁴]|\^([234])/g,(m,n)=>'^{'+(n||{'²':2,'³':3,'⁴':4}[m])+'}');
  if(source.length>100||!/^[A-Za-z0-9π√²³⁴^()+/-]+$/.test(source))return null;
  const power=s=>s.replace(/[²³⁴]|\^([2-9])/g,(m,n)=>'^{'+(n||{'²':2,'³':3,'⁴':4}[m])+'}').replace(/π/g,'\\pi ');
  const symbol='(?:[a-zA-Z](?:[²³⁴]|\\^[2-9])?|[0-9]{1,3})';
@@ -26403,6 +26520,210 @@ function qwLiveInsertBlock(surface,html){
  range.selectNodeContents(editable);range.collapse(false);
  const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
  return block;
+}
+
+
+/* Visual slots serialize to the same notation as the document and its MathML preview. */
+function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate=()=>{}){
+ const structures={
+  frac:['Дробь','½','Числитель','Знаменатель'],sqrt:['Квадратный корень','√','Подкоренное выражение'],root:['Корень степени n','ⁿ√','Подкоренное выражение','Степень корня'],
+  sup:['Степень','x²','Основание','Показатель'],sub:['Индекс','xᵢ','Основание','Индекс'],subsup:['Два индекса','xᵢ²','Основание','Индекс','Показатель'],
+  vec:['Вектор','→','Под стрелкой'],fence:['Скобки','(□)','В скобках'],abs:['Модуль','|□|','Под модулем'],
+  cases:['Система','{⋮','Первая строка','Вторая строка'],sum:['Сумма','∑','Нижний предел','Верхний предел'],integral:['Интеграл','∫','Нижний предел','Верхний предел'],limit:['Предел','lim','Переход'],
+  upright:['Прямое начертание','м/с','Единица или функция'],group:['Группа','□','Выражение']
+ };
+ const button=(key,title,label)=>'<button type="button" data-eq-tool="'+key+'" title="'+title+'" aria-label="'+title+'">'+label+'</button>';
+ const tools=Object.entries(structures).filter(([k])=>k!=='group').map(([k,[t,l]])=>button(k,t,l)).join('');
+ const symbols=['· × ÷ ± = ≠ ≈ ≤ ≥ ∝ → ← ↔ ∞ ° ∂ ∇','α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ τ υ φ χ ψ ω','Α Β Γ Δ Ε Ζ Η Θ Ι Κ Λ Μ Ν Ξ Ο Π Ρ Σ Τ Υ Φ Χ Ψ Ω','sin cos tan cot ln log min max exp'];
+ const choices=symbols.map((group,i)=>'<select data-eq-symbol aria-label="'+['Операторы','Строчные греческие','Прописные греческие','Функции'][i]+'"><option value="">'+['Операторы','α β γ','Α Β Γ','Функции'][i]+'</option>'+group.split(' ').map(v=>'<option>'+v+'</option>').join('')+'</select>').join('');
+ const d=qwDialog('Редактор формулы','<div class="qw-eq-tools">'+tools+'</div><div class="qw-eq-tools">'+['≤','≥','≠','≈','±','·','×','→','π','ρ','Δ','∞'].map(v=>button(v,v,v)).join('')+choices+'</div><div class="qw-eq-panes"><section><strong>Выражение</strong><div data-eq-build></div></section><section><strong>Предпросмотр</strong><div data-eq-preview></div></section></div><div data-eq-rows hidden><button data-eq-more>Добавить строку системы</button> <button data-eq-less>Убрать последнюю строку</button></div><p data-eq-error role="status"></p><details data-eq-code><summary>Исходный код</summary><textarea maxlength="600" aria-label="Исходный код формулы"></textarea></details>','<button data-eq-undo title="Отменить действие">↶</button><button data-eq-redo title="Повторить действие">↷</button><button data-eq-cancel>Отмена</button><button class="qw-primary" data-eq-apply>Применить</button>',false,null,'qw-formula-dialog');
+ d.classList.add('qw-equation-editor');
+ const find=s=>d.querySelector(s),build=find('[data-eq-build]'),preview=find('[data-eq-preview]'),error=find('[data-eq-error]'),code=find('textarea'),details=find('details'),apply=find('[data-eq-apply]');
+ let last,selected,raw=false,applied=false,dirty=false,undo=[],redo=[];
+ const input=(value='',name='Выражение')=>{const el=document.createElement('input');el.value=value;el.setAttribute('aria-label',name);el.autocomplete='off';el.spellcheck=false;el.maxLength=600;size(el);return el};
+ function size(el){
+  el.dataset.empty=String(!el.value);
+  el.style.width=CSS.supports('field-sizing','content')?'auto':Math.max(.8,Array.from(el.value).length*.68+.25)+'em';
+ }
+ function slot(label,node){
+  const el=document.createElement('span');el.className='qw-eq-slot';el.dataset.name=label;
+  el.append(input('',label));
+  const parts=node?.t==='row'?node.list:node?[node]:[];
+  for(const n of parts){
+   if(n.t==='text'){const field=el.lastElementChild;field.value+=n.v;size(field);}
+   else el.append(structure(n),input('',label));
+  }
+  return el;
+ }
+ function structure(n){
+  if(n.t==='subsup'&&['∑','∫'].includes(n.a?.v))n={t:n.a.v==='∑'?'sum':'integral',a:n.b,b:n.c};
+  if(n.t==='sub'&&n.a?.t==='upright'&&n.a.a?.v==='lim')n={t:'limit',a:n.b};
+  const k=n.t==='fence'&&n.left==='|'?'abs':n.t==='row'?'group':n.t;
+  const el=document.createElement('span');el.className='qw-eq-node';el.dataset.node=k;el.title=structures[k][0];el.tabIndex=-1;el.title+=' · Alt + щелчок выделяет структуру';
+  if(n.left)el.dataset.left=n.left;
+  const fields=k==='cases'?n.rows||[null,null]:k==='group'?[n]:[n.a,n.b,n.c].slice(0,structures[k].length-2);
+  fields.forEach((v,i)=>el.append(slot(structures[k][i+2]||'Строка '+(i+1),v)));
+  return el;
+ }
+ function source(el,strict){
+  if(el.tagName==='INPUT')return el.value;
+  const k=el.dataset.node,children=[...el.children].map(c=>source(c,strict));
+  if(!k){const s=children.join('');if(strict&&!s.trim())throw Error('Заполните поле «'+el.dataset.name+'»');return s;}
+  const [a,b,c]=children,g=v=>'{'+v+'}';
+  switch(k){
+   case 'frac':return '\\frac'+g(a)+g(b);
+   case 'sqrt':return '\\sqrt'+g(a);
+   case 'root':return '\\sqrt['+b+']'+g(a);
+   case 'vec':case 'upright':return (k==='vec'?'\\vec':'\\mathrm')+g(a);
+   case 'sup':return g(a)+'^'+g(b);
+   case 'sub':return g(a)+'_'+g(b);
+   case 'subsup':return g(a)+'_'+g(b)+'^'+g(c);
+   case 'cases':return '\\begin{cases}'+children.join('\\\\')+'\\end{cases}';
+   case 'sum':case 'integral':return (k==='sum'?'∑':'∫')+'_'+g(a)+'^'+g(b);
+   case 'limit':return '\\lim_'+g(a);
+   case 'abs':return '\\left|'+a+'\\right|';
+   case 'fence':return el.dataset.left==='['?'\\left['+a+'\\right]':'\\left('+a+'\\right)';
+   case 'group':return g(a);
+  }
+ }
+ function checkCommands(value){
+  // Let the author keep unsupported commands exactly as supplied in source mode.
+  const allowed=new Set([...Object.keys(QW_GREEK),'frac','sqrt','vec','mathrm','text','left','right','begin','end','circ','varepsilon','approx','propto','to','rightarrow','leftarrow','leftrightarrow','div','leq','geq','ne','sum','int','lim','ln','log','sin','cos','tan','cot','min','max','exp']);
+  if([...value.replaceAll('\\\\','').matchAll(/\\([A-Za-z]+|.)/g)].some(m=>!allowed.has(m[1])))throw Error('Неизвестная команда. Сохранена исходная запись. Для применения используйте поддерживаемые обозначения.');
+ }
+ function restoreVisual(value){
+  checkCommands(value);
+  const tree=value.trim()?qwMath(value):null;build.replaceChildren(slot('Выражение',tree));last=build.querySelector('input');selected=null;raw=false;
+ }
+ function refresh(){
+  try{
+   const value=raw?code.value:source(build.firstChild,true);
+   if(value.includes('\\)')||value.includes('\\(')||value.includes('$$'))throw Error('Введите только содержимое формулы без внешних разделителей');
+   checkCommands(value);
+   validate(dirty?value:initial);
+   const tree=qwMath(value);
+   const empty=n=>n.t==='row'&&!n.list.length||[...(n.list||[]),...(n.rows||[]),n.a,n.b,n.c].filter(Boolean).some(empty);
+   if(empty(tree))throw Error('Заполните пустое поле формулы');
+   preview.innerHTML=qwRichMath(value,display);error.textContent=raw?'Редактирование исходной записи':'';apply.disabled=false;
+  }catch(e){preview.replaceChildren();error.textContent=e.message;apply.disabled=true;}
+  if(!raw)code.value=dirty?source(build.firstChild,false):initial;
+  const system=last?.closest('[data-node=cases]');
+  find('[data-eq-rows]').hidden=raw||!system;
+  if(system){
+   find('[data-eq-more]').disabled=system.children.length>=8;
+   find('[data-eq-less]').disabled=system.children.length<=2;
+  }
+  for(const control of d.querySelectorAll('.qw-eq-tools button,.qw-eq-tools select'))control.disabled=raw;
+  find('[data-eq-undo]').disabled=!undo.length;find('[data-eq-redo]').disabled=!redo.length;
+ }
+ function selectNode(n){selected?.classList.remove('qw-eq-selected');selected=n;if(n){n.classList.add('qw-eq-selected');n.focus();}}
+ function snapshot(){
+  const clone=build.cloneNode(true),fields=build.querySelectorAll('input');
+  clone.querySelectorAll('.qw-eq-selected').forEach(n=>n.classList.remove('qw-eq-selected'));
+  clone.querySelectorAll('input').forEach((el,i)=>el.setAttribute('value',fields[i].value));
+  return {html:clone.innerHTML,raw,value:code.value,dirty,index:[...build.querySelectorAll('input')].indexOf(last),pos:last?.selectionStart||0};
+ }
+ function remember(){undo.push(snapshot());if(undo.length>80)undo.shift();redo=[];dirty=true;}
+ function step(from,to){
+  if(!from.length)return;to.push(snapshot());const state=from.pop();build.innerHTML=state.html;raw=state.raw;code.value=state.value;dirty=state.dirty;build.hidden=raw;selected=null;
+  last=build.querySelectorAll('input')[state.index]||build.querySelector('input');
+  if(raw){details.open=true;code.focus();}else{last.focus();last.setSelectionRange(state.pos,state.pos);}
+  refresh();
+ }
+ function insert(k,symbol){
+  if(raw)return;
+  const field=selected?selected.previousElementSibling:last;
+  if(!field)return;
+  const picked=selected,to=picked?field.value.length:field.selectionEnd;
+  let from=picked?to:field.selectionStart;
+  if(!picked&&from===to&&['sup','sub','subsup'].includes(k)){
+   const base=field.value.slice(0,to).match(/(?:\d+(?:[.,]\d+)?|[A-Za-zα-ωΑ-ΩА-Яа-я])$/u);
+   if(base)from-=base[0].length;
+  }
+  const fragment=slot('Выражение'),text=field.value.slice(from,to);
+  remember();
+  if(picked){fragment.append(picked,input());selectNode(null);}
+  else fragment.firstChild.value=text;
+  if(symbol&&!/^[a-z]+$/.test(symbol)){
+   if(picked){const right=field.nextElementSibling;field.value+=right.value;right.remove();}
+   field.setRangeText(symbol,from,to,'end');size(field);field.focus();
+  }else{
+   const node=structure({t:symbol?'upright':k});const after=input(field.value.slice(to),field.parentElement.dataset.name);field.value=field.value.slice(0,from);size(field);
+   field.after(node,after);
+   const content=node.children[0];
+   for(const child of fragment.children)if(child.tagName==='INPUT')child.setAttribute('aria-label',content.dataset.name);
+   content.replaceChildren(...fragment.childNodes);
+   if(symbol)content.firstChild.value=symbol;
+   for(const e of node.querySelectorAll('input'))size(e);
+   const focus=symbol?after:text||picked?(node.children[1]?.querySelector('input')||after):content.querySelector('input');
+   focus.focus();
+  }
+  refresh();
+ }
+ function removeNode(n){
+  remember();const left=n.previousElementSibling,right=n.nextElementSibling,pos=left.value.length;
+  left.value+=right.value;size(left);right.remove();n.remove();selectNode(null);left.focus();left.setSelectionRange(pos,pos);refresh();
+ }
+ function load(value){
+  try{restoreVisual(value);build.hidden=false;}
+  catch(e){raw=true;build.hidden=true;details.open=true;code.value=value;}
+  refresh();
+ }
+ code.value=initial;load(initial);
+ build.addEventListener('focusin',e=>{if(e.target.tagName==='INPUT'){selectNode(null);last=e.target;refresh();}});
+ build.onclick=e=>{
+  const node=e.target.closest('[data-node]');
+  if(node&&(e.altKey||e.target===node))selectNode(node);
+ };
+ find('[data-eq-more]').onclick=()=>{
+  const system=last.closest('[data-node=cases]');remember();
+  const row=slot('Строка '+(system.children.length+1));system.append(row);row.firstChild.focus();refresh();
+ };
+ find('[data-eq-less]').onclick=()=>{
+  const system=last.closest('[data-node=cases]');remember();
+  system.lastElementChild.remove();system.lastElementChild.querySelector('input').focus();refresh();
+ };
+ build.onbeforeinput=()=>remember();
+ build.oninput=e=>{size(e.target);refresh();};
+ for(const bar of d.querySelectorAll('.qw-eq-tools')){
+  bar.onmousedown=e=>{if(e.target.closest('button'))e.preventDefault();};
+  bar.onclick=e=>{
+   const tool=e.target.closest('[data-eq-tool]')?.dataset.eqTool;
+   if(tool)insert(tool,Object.hasOwn(structures,tool)?null:tool);
+  };
+ }
+ for(const s of d.querySelectorAll('[data-eq-symbol]'))s.onchange=()=>{if(s.value)insert(null,s.value);s.selectedIndex=0;};
+ code.onbeforeinput=remember;code.oninput=()=>{raw=true;build.hidden=true;refresh();};
+ details.ontoggle=()=>{if(!details.open&&raw)load(code.value);};
+ function cancel(){d.close();}
+ find('[data-eq-cancel]').onclick=cancel;
+ d.addEventListener('close',()=>{if(!applied)onCancel();},{once:true});
+ find('[data-eq-undo]').onclick=()=>step(undo,redo);find('[data-eq-redo]').onclick=()=>step(redo,undo);
+ apply.onclick=()=>{if(apply.disabled)return;const value=dirty?code.value:initial;applied=true;d.close();onApply(value);};
+ d.addEventListener('keydown',e=>{
+  e.stopPropagation();const ctrl=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),f=e.target;
+  if(ctrl&&['z','y'].includes(key)){e.preventDefault();if(key==='y'||e.shiftKey)step(redo,undo);else step(undo,redo);return;}
+  if(key==='escape'){e.preventDefault();cancel();return;}
+  if(selected&&['delete','backspace'].includes(key)){e.preventDefault();removeNode(selected);return;}
+  if(!build.contains(f)||f.tagName!=='INPUT')return;
+  const fields=[...build.querySelectorAll('input')],i=fields.indexOf(f);
+  const left=f.selectionStart===0,right=f.selectionEnd===f.value.length,collapsed=f.selectionStart===f.selectionEnd;
+  if(collapsed&&((left&&key==='backspace'&&f.previousElementSibling)||(right&&key==='delete'&&f.nextElementSibling))){e.preventDefault();selectNode(key==='delete'?f.nextElementSibling:f.previousElementSibling);return;}
+  const next=key==='tab'?i+(e.shiftKey?-1:1):key==='arrowup'||key==='arrowleft'&&left?i-1:key==='arrowdown'||key==='arrowright'&&right?i+1:-1;
+  if(fields[next]){e.preventDefault();fields[next].focus();fields[next].select();}
+ });
+ build.oncopy=e=>{if(selected){e.preventDefault();e.clipboardData.setData('text/plain',source(selected,false));}};
+ build.onpaste=e=>{
+  const value=e.clipboardData.getData('text/plain');
+  if(!last||!/[\\^_]/.test(value))return;
+  try{checkCommands(value);const tree=qwMath(value);if(!tree)return;
+   const parsed=slot('Выражение',tree);
+   e.preventDefault();remember();const f=last,end=f.selectionEnd,r=input(f.value.slice(end),f.parentElement.dataset.name);f.value=f.value.slice(0,f.selectionStart)+parsed.firstChild.value;parsed.firstChild.remove();
+   if(parsed.childNodes.length){f.after(...parsed.childNodes,r);r.focus();}else{const pos=f.value.length;f.value+=r.value;f.setSelectionRange(pos,pos);}size(f);refresh();
+  }catch{}
+ };
+ if(raw)code.focus();else{last.focus();last.setSelectionRange(last.value.length,last.value.length);}
+ return d;
 }
 
 
@@ -28999,6 +29320,12 @@ function qwBindMatching(host,task,changed,onError,isVisible,insertFormula){
   }
   commit(m);
  };
+ host.ondblclick=e=>{
+  const row=e.target.closest('[data-match-id]');if(!row)return;
+  const field=row.querySelector('[data-match-text]'),math=e.target.closest('math');
+  if(math){const value=math.dataset.qwMathSource||math.getAttribute('aria-label'),index=field.value.indexOf(value);if(index>=0)field.setSelectionRange(index,index+value.length);}
+  if(math||e.target===field)insertFormula(field);
+ };
  host.onclick=e=>{
   const btn=e.target.closest('[data-match-action]');if(!btn)return;const op=btn.dataset.matchAction,m=structuredClone(task.matching);
   if(op==='preview'){preview=!preview;render();return;}
@@ -29455,7 +29782,7 @@ function qwRefreshLiveGraphText(scope){
  for(const svg of scope.querySelectorAll('svg:has(.qw-axis-title[data-axis-tip-x])'))if(svg.getCTM())qwAlignSVGText(svg);
 }
 function qwPreviewSelected(){const p=document.getElementById('qw-task-preview'),q=qwCurrent();if(p&&q){const open=p.querySelector('.qw-bank-solution')?.open;p.innerHTML=qwConstructorStudyTask(q,qwDoc.tasks.indexOf(q));const solution=p.querySelector('.qw-bank-solution');if(solution)solution.open=!!open;qwRefreshLiveGraphText(p);}const t=document.querySelector('.qw-nav-task[aria-current="true"] span');if(t&&q){const label=qwTaskLabel(q);t.textContent=label;t.parentElement.title=label;}}
-function qwDialog(title,body,footer='',inline=false,modeHost){const old=document.getElementById('qw-dialog');qwReleaseMode(old);old?.remove();const d=document.createElement('dialog');d.id='qw-dialog';d.className='qw-dialog';d.innerHTML='<header><strong>'+title+'</strong><button type="button" data-qw-close aria-label="Закрыть">'+qoWorkIcon('x')+'</button></header><div class="qw-dialog-body">'+body+'</div>'+(footer?'<footer>'+footer+'</footer>':'');d.addEventListener('close',()=>d.remove());d.querySelector('[data-qw-close]').onclick=()=>d.close();if(typeof inline==='string'){qwOpenMode(d,inline,modeHost);}else if(inline){const host=document.getElementById('qo-bank-root');if(!host)throw Error('Bank workspace unavailable');d.classList.add('qw-bank-inline');host.append(d);d.show();d.querySelector('[data-qw-close]').onclick=()=>route(qoBankReturnPage);}else{document.body.append(d);d.showModal();}return d;}
+function qwDialog(title,body,footer='',inline=false,modeHost,dialogId='qw-dialog'){const old=document.getElementById(dialogId);qwReleaseMode(old);old?.remove();const d=document.createElement('dialog');d.id=dialogId;d.className='qw-dialog';d.innerHTML='<header><strong>'+title+'</strong><button type="button" data-qw-close aria-label="Закрыть">'+qoWorkIcon('x')+'</button></header><div class="qw-dialog-body">'+body+'</div>'+(footer?'<footer>'+footer+'</footer>':'');d.addEventListener('close',()=>d.remove());d.querySelector('[data-qw-close]').onclick=()=>d.close();if(typeof inline==='string'){qwOpenMode(d,inline,modeHost);}else if(inline){const host=document.getElementById('qo-bank-root');if(!host)throw Error('Bank workspace unavailable');d.classList.add('qw-bank-inline');host.append(d);d.show();d.querySelector('[data-qw-close]').onclick=()=>route(qoBankReturnPage);}else{document.body.append(d);d.showModal();}return d;}
 function qwFormatOptions(current){return qwOptions([['booklet','Экзаменационный сборник'],['compact','Компактный сборник'],['practice','Лист для решения'],['worksheet','Обычная контрольная работа'],...(current==='exam'?[['exam','Прежний компактный макет (без проверки ФИПИ)']]:[])],current);}
 function qwPracticeControls(settings={},attribute='data-practice'){
  return '<label>Задач на странице<select '+attribute+'="perPage">'+qwOptions([[1,'Одна'],[2,'Две'],[3,'Три'],[4,'Четыре']],settings.perPage||2)+'</select></label><label>Пространство для решения<select '+attribute+'="grid">'+qwOptions([['none','Без разлиновки'],['fine','Мелкая светлая клетка'],['normal','Обычная клетка']],settings.grid||'fine')+'</select></label>';
@@ -29601,8 +29928,8 @@ function qwPrintLabelDiagnostics(doc,tasks){
   if(!task)continue;
   const id=svg.closest('[data-illustration-id]')?.dataset.illustrationId;
   const item=task.illustrations?.find(a=>a.id===id);
-  const number=item?task.illustrations.indexOf(item)+1:1;
-  const context={taskIndex,page:pageIndex+1,part:item?.part||'prompt',figure:item?.caption||'Рисунок '+number,id};
+  const number=item?task.illustrations.filter(a=>a.part===item.part).indexOf(item)+1:1;
+  const context={taskIndex,page:pageIndex+1,part:item?.part||'prompt',figure:item?.caption||(item?'Рисунок '+number:'Основной рисунок'),id};
   const {matrix,point,rect}=qwLabelGeometry(svg),segments=qwLabelSegments(svg,matrix,point,rect);
   const text=[...svg.querySelectorAll('text')].filter(e=>!e.closest('[data-qw-label],defs'));
   const boxes=[...labels,...text].map(e=>({label:e.textContent.trim()||e.dataset.qwLabel,box:rect(e)}));
@@ -29644,7 +29971,14 @@ function qwShowPrintWarnings(host,doc,tasks,dialog){
     const editor=document.querySelector('#qw-task-editor');
     editor?.querySelector('[data-bank-tab="'+tab+'"]')?.click();
     const target=w.id?[...editor.querySelectorAll('[data-edit-figure]')].find(e=>e.dataset.editFigure===w.id):editor.querySelector('[data-bank-live-figure] [data-edit-figure]');
-    if(target){target.click();target.scrollIntoView({block:'center'});}
+    if(target){
+     target.click();
+     editor.querySelector('[data-edit-figure].is-selected')?.scrollIntoView({block:'center'});
+    }else if(w.id){
+     const list=editor.querySelector('[data-picture-list]');
+     list.value=w.id;list.dispatchEvent(new Event('change'));
+     editor.querySelector('[data-match-editor]')?.scrollIntoView({block:'center'});
+    }
    };
    group.append(button);
   }
@@ -30090,7 +30424,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const examContext=()=>work?qwExamPublication(qwDoc):['ege','oge'].includes(draft.exam);
  const taskIndex=()=>work?Math.max(0,qwDoc.tasks.findIndex(q=>q.id===work.id)):/^[1-9]\d*$/.test(String(draft.slot||''))?Number(draft.slot)-1:0;
  const permanentNumber=()=>work?(task.source?.kind==='bank'?qwBankNumber(task.source.number):0):qwBankNumber(draft.bankNumber);
- const choices='<div data-bank-choices-wrap><label>Варианты ответа, по одному в строке<textarea data-bank-choices rows="4" maxlength="3600">'+qwEsc((task.choices||[]).join('\n'))+'</textarea></label><ol class="qw-choice-list qw-rich" data-bank-choice-preview></ol></div>';
+ const choices='<div data-bank-choices-wrap><label>Варианты ответа, по одному в строке<textarea data-bank-choices rows="4" maxlength="3600">'+qwEsc((task.choices||[]).join('\n'))+'</textarea></label><button type="button" data-choice-equation>Формула в варианте</button><ol class="qw-choice-list qw-rich" data-bank-choice-preview></ol></div>';
  const fields=QW_BANK_SECTIONS.map(([key,title])=>qwBankRichField(key,title,task[key],key==='prompt'?choices:'',!!work)).join('');
  const tabs='<div class="qw-bank-edit-tabs" role="tablist" aria-label="Содержание задания">'+
   QW_BANK_SECTIONS.map(([key,title])=>'<button type="button" role="tab" id="qw-bank-tab-'+key+'" data-bank-tab="'+key+'" aria-controls="qw-bank-field-'+key+'">'+title+'</button>').join('')+'</div>';
@@ -30122,11 +30456,6 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   '<button type="button" data-bank-visual="image">Изображение</button><select data-picture-list aria-label="Рисунки раздела" hidden></select>'+
   '<input type="file" id="qw-bank-edit-image" accept="image/png,image/jpeg,image/webp" hidden>'+
   '</div>';
- const equationBox='<div class="qw-bank-equation-box" hidden><label>Формула'+
-  '<textarea data-bank-equation-source rows="2" maxlength="600"></textarea></label>'+
-  '<div class="qw-bank-equation-preview" aria-live="polite"></div>'+
-  '<button type="button" data-bank-equation-apply>Применить</button>'+
-  '<button type="button" data-bank-equation-cancel>Отмена</button></div>';
  const workFields=work?
   qwField('part','Часть',task.part,'text','maxlength="120"')+qwField('points','Баллы',task.points,'number','min="0" max="100"')+
   qwGradeControl(task.grade,'data-bank-task-field="grade"')+['topic','subtopic'].map((k,i)=>'<label>'+['Тема','Подтема'][i]+
@@ -30171,7 +30500,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    qwPublishZoomControls()+'</div>'+
    '<div data-placement-note class="qw-placement-note" role="status" hidden></div>'+
    '<div class="qw-bank-edit-layout">'+
-   '<section class="qw-bank-edit-main"><div class="qw-bank-edit-commandbar"><div class="qw-tool-line">'+textTools+visualTools+'</div><div class="qw-style-line">'+qwEditorTextTools(work)+'<div class="qw-ill-context" data-ill-editor hidden></div></div></div>'+equationBox+
+   '<section class="qw-bank-edit-main"><div class="qw-bank-edit-commandbar"><div class="qw-tool-line">'+textTools+visualTools+'</div><div class="qw-style-line">'+qwEditorTextTools(work)+'<div class="qw-ill-context" data-ill-editor hidden></div></div></div>'+
    '<div class="qw-edit-scroll">'+fields+'<section data-match-editor hidden></section></div>'+publishing+qwEditorContextTools()+'</section>'+
    '<aside class="qw-bank-edit-side" aria-label="'+(work?'Свойства задания':'Метаданные задания')+'">'+(work?qwButton('close-panels','Закрыть','class="qw-drawer-close"'):'')+category+
    (work?'<details class="qw-work-publishing"><summary>Рисунки и таблицы</summary>'+inspector+'</details>':'')+'</aside>'+
@@ -30194,9 +30523,8 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const tabsList=[...d.querySelectorAll('[data-bank-tab]')];
  let saving=false,imagePending=false;
  const live=key=>d.querySelector('[data-bank-live="'+key+'"]');
- const equation=d.querySelector('.qw-bank-equation-box');
- const equationSource=equation.querySelector('textarea');
- const equationPreview=equation.querySelector('.qw-bank-equation-preview');
+ let equationDialog;
+ const focusFormula=()=>equationDialog?.querySelector('input:enabled,textarea')?.focus();
  const sourceButton=top.querySelector('[data-bank-source]');
  const publishingPane=d.querySelector('[data-bank-publishing]'),publishFrame=publishingPane.querySelector('[data-bank-publish-frame]');
  const publishToggle=top.querySelector('[data-bank-publish-toggle]'),orientation=publishingPane.querySelector('[data-bank-publish-orientation]');
@@ -30426,28 +30754,27 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   if(transaction.view.zoom?.fit==='page'||work&&qwWorkZoom.fit==='page')rezoom();
   rememberLive(surface);recordText(input,before);
  }
- function renderEquation(){
-  try{
-   qwMath(equationSource.value);
-   equationPreview.innerHTML=qwRichMath(equationSource.value,formula.display);
-   return true;
-  }catch(error){equationPreview.textContent=error.message;return false;}
+ function editEquation(value){
+  equationDialog=qwEquationEditor(value,next=>finishEquation(true,next),formula.display,()=>finishEquation(false),next=>{
+   const field=formula?.target;
+   if(field&&field.maxLength>=0&&field.value.length+next.length+4-field.selectionEnd+field.selectionStart>field.maxLength)
+    throw Error('Формула превышает длину поля');
+  });
  }
  function openEquation(surface,value,display=false,atom=null){
-  rememberLive(surface);
-  formula={surface,display,atom,initial:value};
-  equationSource.value=value;equation.hidden=false;
-  renderEquation();equationSource.focus();equationSource.select();
+  rememberLive(surface);formula={surface,display,atom,initial:value};editEquation(value);
  }
- function finishEquation(apply){
-  if(!formula||apply&&!renderEquation())return;
-  const {surface,display,atom,target}=formula,value=equationSource.value;
-  equation.hidden=true;formula=null;equation.querySelector('[data-simple-math]')?.remove();
+ function finishEquation(apply,value){
+  if(!formula)return;
+  const {surface,display,atom,target,initial}=formula;
+  if(atom&&value===initial)apply=false;
+  formula=null;equationDialog=null;
   if(target){
    if(apply&&target.isConnected){
     const text='\\('+value+'\\)';
     if(target.value.length+text.length-target.selectionEnd+target.selectionStart>target.maxLength){showError('Формула превышает длину элемента');return;}
     target.setRangeText(text,target.selectionStart,target.selectionEnd,'end');
+    target.dispatchEvent(new Event('input',{bubbles:true}));
     target.dispatchEvent(new Event('change',{bubbles:true}));
    }
    target.focus();return;
@@ -30473,28 +30800,22 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  }
  function matchEquation(target){
   if(formula)return;
-  const selected=target.value.slice(target.selectionStart,target.selectionEnd);
-  formula={target,display:false,initial:selected};
-  const controls=document.createElement('div');controls.dataset.simpleMath='';
-  controls.innerHTML='<select aria-label="Вид формулы"><option value="fraction">Дробь</option><option value="root">Корень</option><option value="power">Степень</option><option value="math">Своя формула</option></select><input aria-label="Первое выражение"><input aria-label="Второе выражение">';
-  const [first,second]=controls.querySelectorAll('input'),kind=controls.querySelector('select');
-  const explicit=selected.match(/^\\\(([\s\S]*)\\\)$/);
-  first.value=explicit?explicit[1]:selected||'a';second.value='2';
-  if(explicit)kind.value='math';
-  function refresh(){
-   const k=kind.value;first.hidden=k==='math';second.hidden=k==='math'||k==='root';
-   first.placeholder=k==='fraction'?'Числитель':k==='root'?'Под корнем':'Основание';
-   second.placeholder=k==='fraction'?'Знаменатель':'Показатель';
-   first.setAttribute('aria-label',first.placeholder);second.setAttribute('aria-label',second.placeholder);
-   if(k!=='math')equationSource.value=k==='root'?'\\sqrt{'+first.value+'}':k==='power'?'{'+first.value+'}^{'+second.value+'}':'\\frac{'+first.value+'}{'+second.value+'}';
-   renderEquation();
-  }
-  equationSource.value=first.value;controls.oninput=refresh;equation.prepend(controls);equation.hidden=false;refresh();
-  (explicit?equationSource:first).select();
+  let start=target.selectionStart,end=target.selectionEnd;
+  const tokens=[...target.value.matchAll(/\\\(([\s\S]*?)\\\)/g)];
+  const token=tokens.find(m=>m.index<=start&&end<=m.index+m[0].length);
+  if(token){start=token.index;end=start+token[0].length;target.setSelectionRange(start,end);}
+  const initial=token?token[1]:target.value.slice(start,end);
+  formula={target,display:false,initial};editEquation(initial);
  }
- equationSource.addEventListener('input',renderEquation);
- equation.querySelector('[data-bank-equation-apply]').onclick=()=>finishEquation(true);
- equation.querySelector('[data-bank-equation-cancel]').onclick=()=>finishEquation(false);
+ const choiceField=d.querySelector('[data-bank-choices]');
+ d.querySelector('[data-choice-equation]').onclick=()=>matchEquation(choiceField);
+ choiceField.ondblclick=()=>matchEquation(choiceField);
+ d.querySelector('[data-bank-choice-preview]').ondblclick=e=>{
+  const math=e.target.closest('math'),row=e.target.closest('li');if(!math||!row)return;
+  const lines=choiceField.value.split('\n'),line=[...row.parentElement.children].indexOf(row),token=math.dataset.qwMathSource||math.getAttribute('aria-label');
+  const offset=lines.slice(0,line).reduce((sum,s)=>sum+s.length+1,0),pos=lines[line]?.indexOf(token);
+  if(pos>=0){choiceField.setSelectionRange(offset+pos,offset+pos+token.length);matchEquation(choiceField);}
+ };
  function showError(message){error.hidden=!message;error.textContent=message||'';}
  function renderExamYears(){
   const root=d.querySelector('.qw-exam-years-editor');if(!root)return;
@@ -30690,10 +31011,18 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const commands={bold:'bold',italic:'italic',underline:'underline',strike:'strikeThrough',clear:'removeFormat',sup:'superscript',sub:'subscript',
    list:'insertUnorderedList',numbered:'insertOrderedList'};
   const align={left:'justifyLeft',center:'justifyCenter',right:'justifyRight',justify:'justifyFull'};
-  const templates={math:'F=ma',fraction:'\\frac{a}{b}',power:'x^{2}',root:'\\sqrt{x}',rootfrac:'\\sqrt{\\frac{a}{b}}',index:'x_{i}',vector:'\\vec{v}',greek:'\\alpha',cases:'\\begin{cases}\nx+y=5 \\\\\nx-y=1\n\\end{cases}'};
+  const templates={math:null,fraction:'frac',power:'sup',root:'sqrt',rootfrac:'sqrt',index:'sub',vector:'vec',greek:null,cases:'cases'};
   if(Object.hasOwn(templates,kind)){
    const selected=window.getSelection().toString().trim();
-   openEquation(surface,kind==='math'&&selected?selected:templates[kind],kind==='cases');return;
+   openEquation(surface,selected,kind==='cases');
+   const tool=templates[kind];
+   if(tool){
+    const input=equationDialog.querySelector('[data-eq-build] input');
+    input?.select();
+    equationDialog.querySelector('[data-eq-tool="'+tool+'"]').click();
+    if(kind==='rootfrac')equationDialog.querySelector('[data-eq-tool=frac]').click();
+   }
+   return;
   }
   const originalHTML=surface.innerHTML;
   history.before=currentSnapshot(input,surface);
@@ -30813,7 +31142,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    event.preventDefault();
    openEquation(surface,atom.querySelector("math")?.dataset.qwMathSource||atom.dataset.qwLiveValue,atom.dataset.qwLiveAtom==='display',atom);
   }
-  surface.addEventListener('click',editAtom);
+  surface.addEventListener('dblclick',editAtom);
   surface.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target!==surface)editAtom(event);});
  }
  d.querySelector('.qw-bank-rich-tools').addEventListener('pointerdown',()=>{
@@ -30881,11 +31210,11 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    return;
   }
   const tab=event.target.closest('[data-bank-tab]');
-  if(tab){if(formula)equationSource.focus();else{if(transaction.view.mode==='publish')transaction.view.mode=transaction.view.beforePublishing;selectSection(tab.dataset.bankTab);
+  if(tab){if(formula)focusFormula();else{if(transaction.view.mode==='publish')transaction.view.mode=transaction.view.beforePublishing;selectSection(tab.dataset.bankTab);
    if(transaction.view.mode==='visual')live(tab.dataset.bankTab).focus({preventScroll:true});
   }return;}
   if(event.target.closest('[data-bank-publish-toggle]')){
-   if(formula){equationSource.focus();return;}
+   if(formula){focusFormula();return;}
    collect();const view=transaction.view;
    if(view.mode==='publish')view.mode=view.beforePublishing;
    else{view.beforePublishing=view.mode;view.mode='publish';}
@@ -30900,7 +31229,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const action=event.target.closest('[data-bank-format]');
   if(action){format(action.dataset.bankFormat);return;}
   if(event.target.closest('[data-bank-source]')){
-   if(formula){equationSource.focus();return;}
+   if(formula){focusFormula();return;}
    transaction.view.mode=transaction.view.mode==='source'?'visual':'source';renderEditor();
   }
  });
@@ -30913,7 +31242,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    selectSection(tabsList[next].dataset.bankTab,true);return;
   }
   if(!(event.ctrlKey||event.metaKey)||event.altKey||event.isComposing)return;
-  if(event.code==='KeyS'){event.preventDefault();if(work){if(formula)equationSource.focus();else void qwSaveFile();}else save.click();return;}
+  if(event.code==='KeyS'){event.preventDefault();if(work){if(formula)focusFormula();else void qwSaveFile();}else save.click();return;}
   if(!event.target.closest('.qw-bank-rich-editor textarea[data-bank-task-field],[data-bank-live],.qw-bank-rich-tools,[data-edit-gallery],[data-ill-action],[data-edit-figure],[data-picture-list]'))return;
   const commands={KeyB:'bold',KeyI:'italic',KeyU:'underline',KeyZ:event.shiftKey?'redo':'undo',KeyY:'redo'};
   if(commands[event.code]){event.preventDefault();format(commands[event.code]);}
@@ -30973,7 +31302,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   }
  });
  d.querySelectorAll('[data-bank-visual]').forEach(button=>button.onclick=()=>{
-  if(formula){equationSource.focus();return;}
+  if(formula){focusFormula();return;}
   if(saving||imagePending)return;
   collect();illustrations.run(button.dataset.bankVisual);
  });
@@ -30982,7 +31311,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   history:Object.fromEntries(QW_BANK_SECTIONS.map(([key])=>[key,{undo:[],redo:[],before:null,current:qwBankTextState(fieldInput(key))}]))};
  transaction.pictures??={undo:[],redo:[]};
  if(work)transaction.workSource=JSON.stringify(task);
- d.qwDirty=()=>{collect();return tags.pending||transaction.workInvalid||(formula&&equationSource.value!==formula.initial)||!work&&JSON.stringify(draft)!==transaction.initialDraft;};
+ d.qwDirty=()=>{collect();return tags.pending||transaction.workInvalid||(formula&&equationDialog?.querySelector('textarea').value!==formula.initial)||!work&&JSON.stringify(draft)!==transaction.initialDraft;};
  d.qwCanLeave=()=>!saving&&!imagePending&&(!d.qwDirty()||confirm('Отменить несохранённые изменения задания?'));
  const scroll=d.querySelector('.qw-edit-scroll'),sheetView=publishFrame.parentElement;
  const zoom=work?qwWorkZoom:(transaction.view.zoom??={percent:100,fit:''});
@@ -31027,7 +31356,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  d.querySelector('[data-qw-close]').onclick=back;
  d.querySelector('[data-qw-action="bank-edit-back"]').onclick=back;
  save.onclick=async()=>{
-  if(formula){equationSource.focus();return;}
+  if(formula){focusFormula();return;}
   if(!active()||!d.isConnected||saving||imagePending)return;
   saving=true;save.disabled=true;layout.inert=true;top.inert=true;
   try{
@@ -32022,6 +32351,23 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  d.querySelector('[data-qw-action="visual-cancel"]').onclick=()=>{if(d.qwCanLeave())d.close();};
  if(onCancel)d.addEventListener('close',()=>{if(!visualCommitted)onCancel();});
  const stage=d.querySelector('#qw-visual-stage'),props=d.querySelector('#qw-visual-properties'),hint=d.querySelector('#qw-visual-state');
+ props.addEventListener('dblclick',event=>{
+  const field=event.target;
+  if(!field.matches('#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
+  const original=field.value;
+  const token=[...original.matchAll(/\\\((.+?)\\\)/g)].find(m=>m.index<=field.selectionStart&&field.selectionStart<=m.index+m[0].length);
+  const start=token?.index??0,end=token?start+token[0].length:original.length;
+  const initial=token?.[1]??original;
+  const replacement=value=>original.slice(0,start)+'\\('+value+'\\)'+original.slice(end);
+  qwEquationEditor(initial,value=>{
+   if(value===initial||!field.isConnected)return;
+   field.value=replacement(value);
+   field.dispatchEvent(new Event('change',{bubbles:true}));
+  },false,()=>field.focus(),value=>{
+   if(value!==initial&&field.maxLength>=0&&replacement(value).length>field.maxLength)
+    throw Error('Подпись допускает до '+field.maxLength+' символов вместе с разметкой');
+  });
+ });
  let inspectorSelection='';
  const point=e=>{const svg=stage.querySelector('svg'),box=svg.getBoundingClientRect(),v=svg.viewBox.baseVal,expanded=v.x!==0||v.y!==0||v.width!==520||v.height!==320,p=expanded?new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()):{x:(e.clientX-box.left)/box.width*520,y:(e.clientY-box.top)/box.height*320},x=qwNum(p.x,0,520,0),y=qwNum(p.y,0,320,0);return kind==='diagram'&&tool!=='select'&&snapGeometry&&!e.shiftKey?(tool==='select'&&!drag?{x:Math.round(x/geometryStep)*geometryStep,y:Math.round(y/geometryStep)*geometryStep}:qwSnapDiagramPoint({x,y},value,geometryStep,drag?selected:-1)):{x,y};};
   const gridPoint=p=>{const b=QW_PLOT;return qwSnapGraphPoint(value,value.xmin+(p.x-b.left)/(b.right-b.left)*(value.xmax-value.xmin),value.ymin+(b.bottom-p.y)/(b.bottom-b.top)*(value.ymax-value.ymin));};
@@ -32155,7 +32501,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     '<label>Отметки равных отрезков<select data-diagram-field="ticks">'+qwOptions([[0,'Без засечек'],[1,'Одна'],[2,'Две'],[3,'Три']],o.ticks||0)+'</select></label>'+
     (o.construction?'<p class="qw-muted">Связь: '+(o.construction.kind==='parallel'?'параллельно':'перпендикулярно')+' опорной линии. X/Y задают точку; направление вычисляется автоматически.</p>':'');
   }
-  const selectedPanel=o?'<section class="qw-inspector-section qw-selected-settings"><h2>Выбранный объект</h2><label>Подпись выбранной фигуры<input id="qw-object-label" title="Поддерживаются формулы, например \\vec{v}_0 или v_x" maxlength="80" value="'+qwEsc(o.label)+'"></label>'+parameters+'</section>':'';
+  const selectedPanel=o?'<section class="qw-inspector-section qw-selected-settings"><h2>Выбранный объект</h2><label>Подпись выбранной фигуры<input id="qw-object-label" title="Двойной щелчок открывает редактор формул" maxlength="80" value="'+qwEsc(o.label)+'"></label>'+parameters+'</section>':'';
   const vertexPanel=o?.vertices?'<details class="qw-inspector-section" open><summary>Вершины и обозначения</summary><div class="qw-vertex-list">'+o.vertices.map((p,i)=>'<div><label>Вершина '+(i+1)+'<input data-vertex-index="'+i+'" data-vertex-field="label" maxlength="20" value="'+qwEsc(p.label)+'"></label><label>X<input data-vertex-index="'+i+'" data-vertex-field="x" type="number" min="0" max="520" step="any" value="'+p.x+'"></label><label>Y<input data-vertex-index="'+i+'" data-vertex-field="y" type="number" min="0" max="320" step="any" value="'+p.y+'"></label></div>').join('')+'</div>'+
    (o.kind!=='polyline'?'<div class="qw-edge-list">'+o.vertices.map((p,i)=>'<label>Сторона '+qwEsc(p.label||String(i+1))+'–'+qwEsc(o.vertices[(i+1)%o.vertices.length].label||String((i+1)%o.vertices.length+1))+'<input data-edge-index="'+i+'" maxlength="40" placeholder="Длина / обозначение" value="'+qwEsc(o.edgeLabels?.[i]||'')+'"></label>').join('')+'</div>':'')+'</details>':'';
   const constructions=o&&['triangle','rightTriangle'].includes(o.kind)?'<section class="qw-inspector-section qw-constructions"><label>Из вершины<select id="qw-construction-vertex">'+qwOptions(o.vertices.map((p,i)=>[String(i),p.label||'Вершина '+(i+1)]),'0')+'</select></label><button type="button" data-construction="median">Провести медиану</button><button type="button" data-construction="altitude">Провести высоту</button></section>':'';
@@ -33743,19 +34089,10 @@ function materialScienceSettings(entry,host){
 }
 function materialFormula(el,atom=null,afterId=null){
  const s=materialSession,mark=s.bookmark;
- const dialog=qwDialog('Формула','<label>Математическая запись<textarea data-ms-formula rows="3" maxlength="600"></textarea></label><div data-ms-preview></div><small role="status"></small>', '<button data-ms-apply>Применить</button>');
- const input=dialog.querySelector('textarea'),preview=dialog.querySelector('[data-ms-preview]'),apply=dialog.querySelector('[data-ms-apply]');
  const display=atom?.dataset.qwLiveAtom==='display';
- input.value=atom?.querySelector('math')?.dataset.qwMathSource||atom?.dataset.qwLiveValue||'';
- function update(){
-  try{if(!input.value.trim())throw Error('Введите формулу');qwMath(input.value);
-   preview.innerHTML=qwRichMath(input.value,display);dialog.querySelector('small').textContent='';apply.disabled=false;
-  }catch(e){preview.replaceChildren();dialog.querySelector('small').textContent=e.message;apply.disabled=true;}
- }
- input.oninput=update;update();input.focus();
- apply.onclick=()=>{
-  const value=input.value,source=display?'$$\n'+value+'\n$$':'\\('+value+'\\)';
-  dialog.close();
+ const initial=atom?.querySelector('math')?.dataset.qwMathSource||atom?.dataset.qwLiveValue||'';
+ qwEquationEditor(initial,value=>{
+  const source=display?'$$\n'+value+'\n$$':'\\('+value+'\\)';
   if(afterId){materialInsert([{...materialText(),source}],afterId);return;}
   qwLiveRestore(el,mark);
   const temp=document.createElement('template');temp.innerHTML=qwLiveHTML(source);
@@ -33766,7 +34103,7 @@ function materialFormula(el,atom=null,afterId=null){
   range.setStartAfter(next);range.collapse(true);
   const sel=getSelection();sel.removeAllRanges();sel.addRange(range);
   el.dispatchEvent(new Event('input',{bubbles:true}));
- };
+ },display);
 }
 function materialRichInsert(kind,afterId=null){
  const s=materialSession,el=materialRoot().querySelector('[data-ms-text="'+s.active+'"]');
@@ -34477,7 +34814,7 @@ function materialContent(root,doc){
    el.setAttribute('role','textbox');el.setAttribute('aria-multiline','true');el.setAttribute('aria-label','Текст материала');wrap.append(el);
    if(entry.style)qwLiveApplyStyle(el,entry.style,true);
    qwLiveMount(el,entry.source);el.dataset.empty=String(!entry.source.trim());el.dataset.placeholder=entry.kind==='quote'?'Текст цитаты…':entry.kind==='note'?'Текст заметки…':entry===block.items[0]?'Начните писать…':'Продолжите текст…';
-   el.onclick=e=>{const atom=e.target.closest('[data-qw-live-atom]');if(atom){s.active=entry.id;s.bookmark=qwLiveBookmark(el);materialFormula(el,atom);}};
+   el.ondblclick=e=>{const atom=e.target.closest('[data-qw-live-atom]');if(atom){s.active=entry.id;s.bookmark=qwLiveBookmark(el);materialFormula(el,atom);}};
    el.onkeydown=e=>{const atom=e.target.closest('[data-qw-live-atom]');if(atom&&['Enter',' '].includes(e.key)){e.preventDefault();atom.click();}};
    el.onbeforeinput=e=>{
     if(!typing||typing.el!==el||!e.cancelable||e.isComposing||e.inputType!=='insertText'||!e.data)return;

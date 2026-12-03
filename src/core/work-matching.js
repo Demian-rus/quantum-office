@@ -59,6 +59,12 @@ function qwBindMatching(host,task,changed,onError,isVisible,insertFormula){
   }
   commit(m);
  };
+ host.ondblclick=e=>{
+  const row=e.target.closest('[data-match-id]');if(!row)return;
+  const field=row.querySelector('[data-match-text]'),math=e.target.closest('math');
+  if(math){const value=math.dataset.qwMathSource||math.getAttribute('aria-label'),index=field.value.indexOf(value);if(index>=0)field.setSelectionRange(index,index+value.length);}
+  if(math||e.target===field)insertFormula(field);
+ };
  host.onclick=e=>{
   const btn=e.target.closest('[data-match-action]');if(!btn)return;const op=btn.dataset.matchAction,m=structuredClone(task.matching);
   if(op==='preview'){preview=!preview;render();return;}

@@ -94,8 +94,8 @@ async function main(){
   await page.locator('[data-editor-callout] summary').click();
   await end(callout.locator('.qw-callout-body p'));
   await page.locator('[data-bank-format-select=formula]').selectOption('fraction');
-  await page.locator('[data-bank-equation-source]').fill('f=\\frac{1}{T}');
-  await page.locator('[data-bank-equation-apply]').click();
+  await page.locator('[data-eq-code] summary').click();await page.locator('[data-eq-code] textarea').fill('f=\\frac{1}{T}');
+  await page.locator('[data-eq-apply]').click();
   assert.equal(await callout.locator('mfrac').count(),1);
   const markup=await source().inputValue();
   assert.match(markup,/>\s+\[!definition icon=0 background=#e4f7fb pad=12\]/);
