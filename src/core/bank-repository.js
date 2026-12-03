@@ -1,7 +1,7 @@
 import {qwClassified,qwClassChange,qwTagKey,qwComparableTask} from './work-classification.js';
 import {createBankBackupV3,verifyBankBackupV3,bankStableJSON,bankExamYears,bankValidateExamYears,bankChangeExamYears} from './bank-backup.js';
 import {bankOrganization,bankEmptyOrganization} from './bank-backup.js';
-import {BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetValidate} from './bank-assets.js';
+import {bankExtraRefs,BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetValidate} from './bank-assets.js';
 /* TASK166.1 — one durable bank repository for browser HTML.
    Future native SQLite implements the same asynchronous contract; no mock
    SQLite adapter is shipped with this browser implementation. */
@@ -541,9 +541,9 @@ class BankRepository{
  async importBank(file,{signal}={}){
   const data=typeof file==='string'?JSON.parse(file):file;
   if(!data||data.format!=='quantum-work-bank'||!Array.isArray(data.items)||
-   ![1,2].includes(data.version)||data.items.length>(data.version===1?500:20000))
+   ![1,2,4].includes(data.version)||data.items.length>(data.version===1?500:20000))
    throw new BankStorageError('Требуется QWBANK v1 или расширенный QWBANK v2','BAD_IMPORT');
-  if(data.version===2&&(data.count!==data.items.length||data.checksum!==bankHash(JSON.stringify(data.items))))
+  if(data.version!==1&&(data.count!==data.items.length||data.checksum!==bankHash(JSON.stringify(data.items))))
    throw new BankStorageError('Контрольная сумма QWBANK v2 не совпадает. Импорт не выполнен.','BAD_CHECKSUM');
   if(signal?.aborted)throw new BankAssetError('Импорт отменён','ASSET_CANCELLED');
   if(this.assetMigrationError)throw new BankAssetError('Сначала завершите перенос изображений: '+this.assetMigrationError,'ASSET_MIGRATION');
@@ -761,6 +761,7 @@ class BankRepository{
 
  async exportBank(){
   const items=(await this._captureBackupSnapshot()).records.map(bankPortable);
+  if(items.some(e=>e.task.illustrations?.length))return {format:'quantum-work-bank',version:4,schema:1,count:items.length,checksum:bankHash(JSON.stringify(items)),items};
   if(items.length<=500)return {format:'quantum-work-bank',version:1,items};
   // QWBANK v2 is the preliminary large-bank interchange format. A complete
   // binary-attachment backup with cryptographic manifest belongs to TASK166.4.
@@ -778,7 +779,7 @@ class BankRepository{
    req.onsuccess=()=>{try{
     const c=req.result;
     if(c){const r=c.value;if(r.task?.image)report.inline++;
-     if(r.imageAsset){const ref=r.imageAsset;if(r.task?.image||typeof ref.key!=='string')throw new BankAssetError('Повреждена ссылка','ASSET_REFERENCE');
+     for(const ref of [...(r.imageAsset?[r.imageAsset]:[]),...bankExtraRefs(r)]){if(r.task?.image||typeof ref.key!=='string')throw new BankAssetError('Повреждена ссылка','ASSET_REFERENCE');
       const prior=refs.get(ref.key);
       if(prior&&(prior.mime!==ref.mime||prior.size!==ref.size||prior.sha256!==ref.sha256))throw new BankAssetError('Несогласованные ссылки','ASSET_CORRUPT');
       refs.set(ref.key,ref);report.references++;}

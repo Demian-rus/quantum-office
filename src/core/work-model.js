@@ -122,9 +122,20 @@ function qwTask(type='short'){
  return {id:qwId(),type:Object.hasOwn(QW_TYPES,type)?type:'short',...(type==='choice'?{choices:['Вариант 1','Вариант 2','Вариант 3','Вариант 4']}:{}),part:'Часть 1',prompt:'',answer:'',criteria:'',comment:'',grade:'',exam:'general',topic:'',subtopic:'',origin:'original',points:2,answerVisible:true,answerStyle:'line',boxes:6,solutionVisible:['extended','combined'].includes(type),solutionHeight:110,solutionStyle:'lines',figure:['graph','diagram','combined'].includes(type)?type==='diagram'?'diagram':'graph':'none',position:'auto',figureWidth:220,pageBreak:false,graph:qwGraphDefault(),diagram:[],image:''};
 }
 function qwQuickTask(preset){const q=qwTask(preset==='text'?'short':preset==='test'?'choice':preset);if(preset==='text')q.answerVisible=false;return q;}
+function qwIllustrations(raw){
+ if(!Array.isArray(raw)||raw.length>32)throw Error('До 32 иллюстраций в задании');
+ const ids=new Set();
+ return raw.map(a=>{
+  if(!a||typeof a.id!=='string'||!a.id||a.id.length>80||ids.has(a.id))throw Error('Некорректный ID иллюстрации');ids.add(a.id);
+  if(!['graph','diagram','image'].includes(a.kind)||!['prompt','solution','matching'].includes(a.part)||!['below','row','left','right'].includes(a.layout)||!['left','center','right'].includes(a.align))throw Error('Некорректные параметры иллюстрации');
+  if(!Number.isFinite(a.width)||a.width<10||a.width>100||typeof a.caption!=='string'||a.caption.length>300||typeof a.numbered!=='boolean')throw Error('Проверьте размер или подпись иллюстрации');
+  if(a.kind==='image'&&(typeof a.data!=='string'||a.data.length>6000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(a.data)))throw Error('Повреждён рисунок');
+  return {id:a.id,kind:a.kind,part:a.part,layout:a.layout,align:a.align,width:a.width,caption:a.caption,numbered:a.numbered,...(a.kind==='image'?{data:a.data}:{model:a.kind==='graph'?qwValidateGraph(a.model):qwValidateDiagram(a.model)})};
+ });
+}
 function qwProject(){return {format:'quantum-work',version:1,id:qwId(),title:'Новая работа',subject:'physics',grade:'8',topic:'',variant:'1',instructions:'',identity:false,layout:'worksheet',exam:'ege',tasks:[]};}
 function qwValidate(raw){
- if(!raw||raw.format!=='quantum-work'||raw.version!==1||!Array.isArray(raw.tasks)||raw.tasks.length>QW_LIMITS.tasks)throw Error('Неподдерживаемый проект QWORK');
+ if(!raw||raw.format!=='quantum-work'||![1,2].includes(raw.version)||!Array.isArray(raw.tasks)||raw.tasks.length>QW_LIMITS.tasks)throw Error('Неподдерживаемый проект QWORK');
  const d=qwProject(),ids=new Set();
  for(const key of ['title','grade','topic','variant','instructions'])d[key]=qwText(raw[key],key==='instructions'?4000:key==='title'||key==='topic'?160:24);
  d.title=d.title.trim()||'Новая работа';d.id=qwText(raw.id,80)||qwId();d.subject=Object.hasOwn(QW_SUBJECTS,raw.subject)?raw.subject:'physics';d.identity=raw.identity===true;d.layout=['compact','practice','booklet','exam'].includes(raw.layout)?raw.layout:'worksheet';d.exam=raw.exam==='oge'?'oge':'ege';
@@ -158,6 +169,7 @@ function qwValidate(raw){
   q.answerStyle=['line','box','boxes'].includes(raw.answerStyle)?raw.answerStyle:'line';q.boxes=Math.round(qwNum(raw.boxes,1,30,6));q.solutionHeight=qwNum(raw.solutionHeight,24,500,110);q.solutionStyle=['lines','grid','blank'].includes(raw.solutionStyle)?raw.solutionStyle:'lines';
   q.figure=['none','graph','diagram','image'].includes(raw.figure)?raw.figure:'none';q.position=['auto','left','right','below'].includes(raw.position)?raw.position:'right';q.figureWidth=qwNum(raw.figureWidth,120,470,220);if(raw.figureWidthMode==='manual'&&Number.isFinite(Number(raw.figureWidth))&&Number(raw.figureWidth)>0)q.figureWidthMode='manual';
   const g=raw.graph||qwGraphDefault();q.graph=qwValidateGraph(g);q.diagram=qwValidateDiagram(raw.diagram||[]);
+  if(raw.illustrations!==undefined)q.illustrations=qwIllustrations(raw.illustrations);
   if(raw.image){if(typeof raw.image!=='string'||raw.image.length>6000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(raw.image))throw Error('Недопустимое изображение');q.image=raw.image;}
   if(raw.source&&typeof raw.source==='object'){
    q.source={kind:qwText(raw.source.kind,30),id:qwText(raw.source.id,80)};
@@ -178,6 +190,7 @@ function qwValidate(raw){
   }
   return q;
  });
+ if(d.tasks.some(q=>q.illustrations?.length))d.version=2;
  if(new TextEncoder().encode(JSON.stringify(d)).length>QW_LIMITS.bytes)throw Error('Проект больше 18 МБ');return d;
 }
 function qwValidateGraph(raw){

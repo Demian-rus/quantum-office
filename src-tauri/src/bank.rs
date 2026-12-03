@@ -106,7 +106,7 @@ pub fn open(path:&Path,create:bool)->Result<Connection>{
  c.pragma_update(None,"synchronous","FULL")?;Ok(c)
 }
 struct Asset{key:String,mime:String,hash:String,bytes:Vec<u8>,suffix:String}
-fn pack(mut r:Value)->Result<(Value,Option<Asset>)>{
+fn pack(c:&Connection,mut r:Value)->Result<(Value,Option<Asset>)>{
  ensure!(r.is_object()&&r.get("imageAsset").is_none(),"INVALID_RECORD: object");
  let id=s(&r,"id")?;ensure!(!id.trim().is_empty()&&id.encode_utf16().count()<=80,"INVALID_RECORD: id");
  let task=r.get("task").and_then(Value::as_object).context("INVALID_RECORD: task")?;
@@ -118,14 +118,24 @@ fn pack(mut r:Value)->Result<(Value,Option<Asset>)>{
  let years=record_years(&r)?;
  if r.get("examYears").is_some(){r["examYears"]=json!(years);}
  let url=s(&r["task"],"image")?;
- let a=if url.is_empty(){ensure!(r["task"]["figure"]!="image","ASSET_MISSING: Пустое изображение");None}else{
+ let a=if url.is_empty(){ensure!(r["task"]["figure"]!="image","ASSET_MISSING: Пустое изображение");None}else{Some(parse_raster(url,r["task"]["figure"]=="image")?)};
+ if let Some(items)=r["task"].get_mut("illustrations"){
+  let items=items.as_array_mut().context("INVALID_RECORD: illustrations")?;ensure!(items.len()<=32,"LIMIT: illustrations");
+  for item in items{ensure!(item.get("asset").is_none(),"ASSET_REFERENCE: external");if item["kind"]=="image"{
+   let image=parse_raster(s(item,"data")?,true)?;store(c,&image)?;
+   item["data"]=json!("");item["asset"]=json!({"key":image.key,"suffix":image.suffix});
+  }}
+ }
+ r["task"]["image"]=json!("");ensure!(r.to_string().len()<=2_000_000,"INVALID_RECORD: too large");Ok((r,a))
+}
+fn parse_raster(url:&str,visible:bool)->Result<Asset>{
   let (prefix,body)=url.split_once(";base64,").context("ASSET_FORMAT: Base64")?;
   let mime=prefix.strip_prefix("data:").context("ASSET_FORMAT: MIME")?;
   ensure!(["image/png","image/jpeg","image/webp"].contains(&mime),"ASSET_FORMAT: MIME");
   let bytes=decoder().decode(body)?;ensure!(!bytes.is_empty()&&bytes.len()<=4_500_000,"ASSET_SIZE: image");
   let canonical=STANDARD.encode(&bytes);let split=canonical.len().saturating_sub(4);
   ensure!(body.len()>=split&&body.is_ascii()&&body[..split]==canonical[..split],"ASSET_FORMAT: spelling");
-  if r["task"]["figure"]=="image"{
+  if visible{
    let format=image::guess_format(&bytes)?;
    let expected=match mime{"image/png"=>image::ImageFormat::Png,"image/jpeg"=>image::ImageFormat::Jpeg,_=>image::ImageFormat::WebP};
    ensure!(format==expected,"ASSET_RASTER: MIME mismatch");
@@ -133,9 +143,7 @@ fn pack(mut r:Value)->Result<(Value,Option<Asset>)>{
    let mut limits=image::Limits::default();limits.max_image_width=Some(16000);limits.max_image_height=Some(16000);limits.max_alloc=Some(256*1024*1024);reader.limits(limits);
    reader.decode().context("ASSET_RASTER: invalid image")?;
   }
-  let hash=sha(&bytes);Some(Asset{key:format!("{}:{}",mime,hash),mime:mime.into(),hash,bytes,suffix:body[split..].into()})
- };
- r["task"]["image"]=json!("");ensure!(r.to_string().len()<=2_000_000,"INVALID_RECORD: too large");Ok((r,a))
+  let hash=sha(&bytes);Ok(Asset{key:format!("{}:{}",mime,hash),mime:mime.into(),hash,bytes,suffix:body[split..].into()})
 }
 fn signature(r:&Value,asset:&Value)->String{let mut v=r.clone();if let Some(o)=v.as_object_mut(){for k in ["id","bankNumber","revision","createdAt","updatedAt","examYears"]{o.remove(k);}}sha(json!([v,asset]).to_string().as_bytes())}
 fn asset_identity(c:&Connection,id:&str)->Result<Value>{
@@ -173,17 +181,23 @@ fn write(c:&Connection,r:&Value,a:Option<&Asset>,update:bool)->Result<()>{
   c.execute("UPDATE tasks SET number=?2,revision=?3,created_at=?4,updated_at=?5,body=?6,search_text=?7,signature=?8 WHERE id=?1",params![id,number,rev,created,updated,r.to_string(),search,sig])?;
   c.execute("DELETE FROM task_assets WHERE task_id=?1",[id])?;
  }else{c.execute("INSERT INTO tasks(id,number,revision,created_at,updated_at,body,search_text,signature) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![id,number,rev,created,updated,r.to_string(),search,sig])?;}
+ if let Some(items)=r["task"]["illustrations"].as_array(){for (i,item) in items.iter().enumerate(){if item["kind"]=="image"{let asset=&item["asset"];
+  c.execute("INSERT INTO task_assets(task_id,role,asset_key,suffix) VALUES(?1,?2,?3,?4)",params![id,format!("illustration-{i}"),s(asset,"key")?,s(asset,"suffix")?])?;}}}
  if let Some(a)=a{c.execute("INSERT INTO task_assets(task_id,role,asset_key,suffix) VALUES(?1,'image',?2,?3)",params![id,a.key,a.suffix])?;}Ok(())
 }
 fn hydrate(c:&Connection,mut r:Value)->Result<Value>{
- let id=s(&r,"id")?;
- let row=c.query_row("SELECT a.key,a.mime,a.sha256,a.size,a.bytes,t.suffix FROM task_assets t JOIN assets a ON a.key=t.asset_key WHERE t.task_id=?1 AND t.role='image'",[id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,i64>(3)?,r.get::<_,Vec<u8>>(4)?,r.get::<_,String>(5)?))).optional()?;
+ let id=s(&r,"id")?.to_owned();
+ if let Some(items)=r["task"].get_mut("illustrations").and_then(Value::as_array_mut){for (i,item) in items.iter_mut().enumerate(){if item["kind"]=="image"{let (key,url)=read_image(c,&id,&format!("illustration-{i}"))?.context("ASSET_MISSING: illustration")?;ensure!(item["asset"]["key"]==key,"ASSET_CHECKSUM: illustration");item.as_object_mut().unwrap().remove("asset");item["data"]=json!(url);}}}
+ if let Some((_,url))=read_image(c,&id,"image")?{r["task"]["image"]=json!(url);}else{ensure!(r["task"]["figure"]!="image","ASSET_MISSING: Изображение недоступно");}Ok(r)
+}
+fn read_image(c:&Connection,id:&str,role:&str)->Result<Option<(String,String)>>{
+ let row=c.query_row("SELECT a.key,a.mime,a.sha256,a.size,a.bytes,t.suffix FROM task_assets t JOIN assets a ON a.key=t.asset_key WHERE t.task_id=?1 AND t.role=?2",[id,role],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,i64>(3)?,r.get::<_,Vec<u8>>(4)?,r.get::<_,String>(5)?))).optional()?;
  if let Some((key,mime,hash,size,bytes,suffix))=row{
   ensure!(key==format!("{}:{}",mime,hash)&&size==bytes.len() as i64&&sha(&bytes)==hash,"ASSET_CHECKSUM: повреждённое вложение");
   let encoded=STANDARD.encode(&bytes);let split=encoded.len().saturating_sub(4);
   ensure!(suffix.len()<=4&&decoder().decode(&suffix)?==decoder().decode(&encoded[split..])?,"ASSET_CORRUPT: suffix");
-  r["task"]["image"]=json!(format!("data:{};base64,{}{}",mime,&encoded[..split],suffix));
- }else{ensure!(r["task"]["figure"]!="image","ASSET_MISSING: Изображение недоступно");}Ok(r)
+  Ok(Some((key,format!("data:{};base64,{}{}",mime,&encoded[..split],suffix))))
+ }else{Ok(None)}
 }
 fn get(c:&Connection,id:&str,images:bool)->Result<Option<Value>>{let body:Option<String>=c.query_row("SELECT body FROM tasks WHERE id=?1",[id],|r|r.get(0)).optional()?;body.map(|x|{let v=serde_json::from_str(&x)?;if images{hydrate(c,v)}else{Ok(v)}}).transpose()}
 fn count(c:&Connection)->Result<i64>{Ok(c.query_row("SELECT count(*) FROM tasks",[],|r|r.get(0))?)}
@@ -283,7 +297,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    json!({"changed":changed})
   },
   "create"|"update"=>{
-   let (mut r,a)=pack(p["record"].clone())?;let id=s(&r,"id")?.to_owned();let now=s(p,"now")?;
+   let (mut r,a)=pack(c,p["record"].clone())?;let id=s(&r,"id")?.to_owned();let now=s(p,"now")?;
    if op=="create"{ensure!(get(c,&id,false)?.is_none(),"DUPLICATE_ID: existing");let seq=next(c)?+1;alloc(&mut r,seq,1,now,now);set(c,"sequence",&json!(seq))?;}
    else{let old=get(c,&id,false)?.context("NOT_FOUND: Запись удалена")?;ensure!(n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Задание изменено");if old["exam"]==r["exam"]&&r.get("examYears").is_none(){if let Some(years)=old.get("examYears"){r["examYears"]=years.clone();}}
    ensure!(old["exam"]==r["exam"]||record_years(&old)?.is_empty()||p["confirmExamReset"]==true,"EXAM_RESET_REQUIRED: Подтвердите сброс годов");alloc(&mut r,n(&old,"bankNumber")?,n(&old,"revision")?.checked_add(1).context("revision overflow")?,s(&old,"createdAt")?,now);}
@@ -293,7 +307,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   "import"=>{
    let input=p["records"].as_array().context("INVALID_REQUEST: records")?;ensure!(input.len()<=20000,"LIMIT: import");
    let now=s(p,"now")?;let mut seq=next(c)?;let(mut imported,mut skipped,mut year_conflicts,mut classification_conflicts)=(0,0,0,0);
-   for v in input{cancel(f)?;let(mut r,a)=pack(v.clone())?;let asset=json!(a.as_ref().map(|x|(&x.key,&x.suffix)));let sig=signature(&r,&asset);
+   for v in input{cancel(f)?;let(mut r,a)=pack(c,v.clone())?;let asset=json!(a.as_ref().map(|x|(&x.key,&x.suffix)));let sig=signature(&r,&asset);
     let found:Option<String>=c.query_row("SELECT body FROM tasks WHERE signature=?1 ORDER BY number LIMIT 1",[sig],|r|r.get(0)).optional()?;let found=match found{Some(body)=>Some(serde_json::from_str(&body)?),None=>{let old=matching_content(c,&r,&asset)?;if old.is_some(){classification_conflicts+=1;}old}};if let Some(old)=found{if record_years(&old)?!=record_years(&r)?{year_conflicts+=1;}skipped+=1;continue;}
     let requested=r["bankNumber"].as_i64().unwrap_or(0);seq=if requested>seq&&requested<=99999{requested}else{seq+1};ensure!(seq<=99999,"BANK_NUMBERS_EXHAUSTED: limit");
     let id=s(&r,"id")?.to_owned();if get(c,&id,false)?.is_some(){r["id"]=json!(format!("b{}",uuid::Uuid::new_v4()));}
@@ -309,7 +323,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    let input=body["records"].as_array().context("BACKUP_FORMAT: rows")?;ensure!(input.len()<=20000&&n(&body,"count")?==input.len() as i64,"BACKUP_COUNT: count");
    let seq=n(&body["meta"],"sequence")?;ensure!((0..=99999).contains(&seq),"BACKUP_SEQUENCE: sequence");
    c.execute("DELETE FROM tasks",[])?;c.execute("DELETE FROM assets",[])?;
-   for v in input{cancel(f)?;let(r,a)=pack(v.clone())?;ensure!(n(&r,"bankNumber")?<=seq,"BACKUP_SEQUENCE: number");write(c,&r,a.as_ref(),false)?;ensure!(get(c,s(&r,"id")?,true)?.as_ref()==Some(v),"RESTORE_VERIFY: row mismatch");}
+   for v in input{cancel(f)?;let(r,a)=pack(c,v.clone())?;ensure!(n(&r,"bankNumber")?<=seq,"BACKUP_SEQUENCE: number");write(c,&r,a.as_ref(),false)?;ensure!(get(c,s(&r,"id")?,true)?.as_ref()==Some(v),"RESTORE_VERIFY: row mismatch");}
    for k in ["sequence","legacyMigration","legacyBackup","organization"]{set(c,k,&body["meta"][k])?;}
    ensure!(count(c)?==input.len() as i64,"RESTORE_VERIFY: count");json!({"restored":input.len(),"sequence":seq,"verified":true,"protectiveSnapshot":protective})
   },
@@ -330,6 +344,24 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  use super::*;
  fn record(id:&str)->Value{json!({"id":id,"bankNumber":0,"subject":"physics","grade":"8","exam":"general","year":"","part":"","slot":"","difficulty":"","type":"short","topic":"Механика","subtopic":"","origin":"original","task":{"id":id,"type":"short","figure":"none","image":"","prompt":"Скорость","answer":"2","comment":"решение","criteria":"1"}})}
 
+ #[test]
+ fn bank06_additional_raster_roundtrip()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  let mut task=record("figures");let pics=json!([{"id":"a","kind":"image","data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAE0lEQVR4nGP8//8/AxgwQSgUFgBUJAMDB977AAAAAABJRU5ErkJggg=="},{"id":"b","kind":"diagram","model":[]}]);
+  task["task"]["illustrations"]=pics.clone();call("create",json!({"record":task,"now":"2026-12-03"}))?;
+  assert_eq!(call("get",json!({"id":"figures"}))?["task"]["illustrations"],pics);
+  assert_eq!(call("coverage",json!({}))?[0]["illustrated"],1);
+  assert_eq!(call("diagnostics",json!({}))?["references"],1);
+  let snap=call("snapshot",json!({}))?;let canonical=json!({"format":"quantum-work-bank-backup","version":3,"schema":1,"count":1,"records":snap["records"],"meta":snap["meta"]}).to_string();
+  call("delete",json!({"id":"figures"}))?;call("diagnostics",json!({"clean":true}))?;
+  let generation=call("snapshot",json!({}))?["generation"].clone();
+  call("restore",json!({"mode":"empty","generation":generation,"canonical":canonical,"sha256":sha(canonical.as_bytes())}))?;
+  assert_eq!(call("get",json!({"id":"figures"}))?["task"]["illustrations"],pics);
+  task["task"]["illustrations"][0]["data"]=json!("data:image/png;base64,QUJD");assert!(call("update",json!({"record":task,"revision":1,"now":"2026-12-03"})).is_err());
+  assert_eq!(call("get",json!({"id":"figures"}))?["task"]["illustrations"],pics);Ok(())
+ }
  #[test]
  fn bank06_coverage()->Result<()>{
   let dir=tempfile::tempdir()?;let p=dir.path().join("bank.db");let flag=AtomicBool::new(false);

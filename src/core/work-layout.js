@@ -70,6 +70,15 @@ const QW_RADICAL_CSS=`
 }
 `;
 const QW_PUBLISH_CSS=QW_EDUCATION_TEXT_CSS+QW_RADICAL_CSS+`
+.qw-gallery-item{box-sizing:border-box;width:var(--fig-width);max-width:100%;margin:1.5mm 0;break-inside:avoid}
+.qw-gallery-item[data-align=center]{margin-inline:auto}.qw-gallery-item[data-align=right]{margin-left:auto}
+.qw-gallery-item[data-layout=below],.qw-gallery-row{clear:both}.qw-gallery-item[data-layout=left]{float:left;margin:1mm 3mm 1mm 0}.qw-gallery-item[data-layout=right]{float:right;margin:1mm 0 1mm 3mm}
+.qw-gallery-ink>svg,.qw-gallery-ink>img,.qw-ill-preview>svg,.qw-ill-preview>img{display:block;width:100%;height:auto;max-height:105mm;object-fit:contain}
+.qw-gallery-caption{text-align:center;font-size:.88em;overflow-wrap:anywhere}
+.qw-gallery-row{display:flex;flex-wrap:wrap;gap:2%;align-items:center}.qw-gallery-row>.qw-gallery-item{min-width:min(100%,23mm);margin:1mm 0}
+.qw-ill-editor{margin:8px 0;padding:8px;border:1px solid var(--qo-border);border-radius:5px}
+.qw-ill-tools,.qw-ill-settings{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.qw-ill-settings label{display:grid}.qw-ill-preview{max-width:260px}.qw-ill-preview>*{max-height:100px!important}
+
 :root{--qw-math-family:"QO Math","DejaVu Math TeX Gyre","Cambria Math",serif;--qw-task-marker:7mm;--qw-task-indent:2mm;--qw-task-text-leading:1.27;--qw-task-heading-gap:.8mm;--qw-task-paragraph-gap:.9mm}
 .qw-paper-task.qw-standard-task{display:grid;grid-template-columns:var(--qw-task-marker) minmax(0,1fr);column-gap:var(--qw-task-indent);row-gap:0;align-items:start}
 .qw-paper-task.qw-standard-task>.qw-task-heading{display:grid;grid-column:1/-1;grid-row:1;grid-template-columns:var(--qw-task-marker) minmax(0,1fr);column-gap:var(--qw-task-indent);align-items:center;margin:0 0 var(--qw-task-heading-gap);padding:0;width:auto;height:auto;border:0;min-width:0}
@@ -401,6 +410,7 @@ async function qwPreparePrintDocument(){
    const gray=Math.round(rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722);e.setAttribute(key,'#'+gray.toString(16).padStart(2,'0').repeat(3));
   }
 
+  for(const svg of section.querySelectorAll('.qw-gallery-ink svg')){const b=qwMeasureSVGInk(svg);svg.setAttribute('viewBox',[b.x,b.y,b.width,b.height].join(' '));}
   const flow=section.querySelector('.qw-task-flow'),figure=flow.querySelector('figure');
   const text=section.querySelector('.qw-task-text');
   // Tables are atomic blocks in the original condition, not extracted tails.
@@ -590,7 +600,7 @@ async function qwPreparePrintDocument(){
    // equations and inline blanks remain indivisible even inside styled text.
    const container=node.nodeType===1&&(splitKey?
     node.matches('.qw-answer-caption,.qw-format-block,p,ul,ol,li,blockquote,strong,b,em,i,s,del,u,span:not(.qw-inline-blank):not(.qw-formula-error)'):
-    (node.matches('.qw-format-block')||path.length&&node.matches('p,h3,h4,h5,h6,ul,ol,li,blockquote,strong,b,em,i,s,u,span,sup,sub')));
+    (node.matches('.qw-format-block,.qw-gallery-row')||path.length&&node.matches('p,h3,h4,h5,h6,ul,ol,li,blockquote,strong,b,em,i,s,u,span,sup,sub')));
    if(callout||container){
     const body=callout?node.querySelector(':scope>.qw-callout-body'):node;
     const first=items.length,trail=[...path,{source:node,body,first,callout,splitKey}];

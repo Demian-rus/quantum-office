@@ -300,7 +300,7 @@ function qwStudyFigureHTML(q,printing=false){
  return visual?'<figure data-figure-kind="'+q.figure+'" data-requested-width="'+legacy+'" data-width-mode="'+(q.figureWidthMode==='manual'?'manual':'auto')+'"'+attributes+' style="width:'+width+(settings?';--qw-figure-gap:'+settings.gapMm+'mm':'')+'">'+visual+'</figure>':'';
 }
 function qwPublishedFieldHTML(q,field,renderer=qwPrintFieldHTML){
- const html=renderer(q[field]||''),settings=q.publishing?.tables?.[field];
+ const html=qwIllustratedField(q,field,renderer(q[field]||'')),settings=q.publishing?.tables?.[field];
  const style=qwTextStyleAttrs(q.publishing?.text,true);
  const decorate=markup=>style?'<div class="qw-format-block"'+style+'>'+markup+'</div>':markup;
  if(!settings?.length)return decorate(html);
@@ -331,7 +331,7 @@ function qwStudyFonts(){
 }
 function qwStudySolution(q){
  const solutionTitle=/(^|\n)\s*#{1,4}\s*Решение(?=\s|$)/i.test(q.comment||'')?'':'<h3>Решение</h3>';
- const field=(key,placeholder)=>q[key]?.trim()?qwPublishedFieldHTML(q,key):'<p>'+placeholder+'</p>';
+ const field=(key,placeholder)=>(q[key]?.trim()||key==='comment'&&q.illustrations?.some(a=>a.part==='solution'))?qwPublishedFieldHTML(q,key):'<p>'+placeholder+'</p>';
  return '<details class="qw-bank-solution"><summary>Ответ и решение</summary><div class="qw-bank-solution-body qw-rich">'+
   '<section>'+solutionTitle+field('comment','Решение ещё не записано.')+'</section>'+
   '<section><h3>Ответ</h3>'+field('answer','Ответ не указан.')+'</section>'+
@@ -500,7 +500,7 @@ function qwAnswerSections(d,options={},exam=false){
   const withoutEnding=text=>text.replace(/(?:\*\*|__)?[.\s]*$/,'').trim();
   if(last&&value&&withoutEnding(last[1])===withoutEnding(value))lines.pop();
   const solution=lines.join('\n').trim();
-  const showSolution=(mode==='detailed'||options.includeComments===true)&&!!solution;
+  const showSolution=(mode==='detailed'||options.includeComments===true)&&(!!solution||q.illustrations?.some(a=>a.part==='solution'));
   const showCriteria=(exam?options.includeCriteria!==false:options.includeCriteria===true)&&!!q.criteria.trim();
   const body=(showSolution?section(q,'comment','Решение',solution):'')+
    '<div class="qw-answer-caption"><b>Ответ:</b> '+answer+'</div>'+
@@ -1070,7 +1070,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    '<div data-placement-note class="qw-placement-note" role="status" hidden></div>'+
    '<div class="qw-bank-edit-layout">'+
    '<section class="qw-bank-edit-main"><div class="qw-bank-edit-commandbar">'+textTools+visualTools+qwEditorTextTools(work)+'</div>'+equationBox+
-   '<div class="qw-edit-scroll">'+fields+'</div>'+publishing+qwEditorContextTools()+'</section>'+
+   '<div class="qw-edit-scroll">'+fields+'<details class="qw-ill-editor" data-ill-editor></details></div>'+publishing+qwEditorContextTools()+'</section>'+
    '<aside class="qw-bank-edit-side" aria-label="'+(work?'Свойства задания':'Метаданные задания')+'">'+(work?qwButton('close-panels','Закрыть','class="qw-drawer-close"'):'')+category+
    (work?'<details class="qw-work-publishing"><summary>Рисунки и таблицы</summary>'+inspector+'</details>':'')+'</aside>'+
    '</div><p id="qw-bank-edit-error" role="alert" class="qw-error" hidden></p>';
@@ -1758,6 +1758,12 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const commands={KeyB:'bold',KeyI:'italic',KeyU:'underline',KeyZ:event.shiftKey?'redo':'undo',KeyY:'redo'};
   if(commands[event.code]){event.preventDefault();format(commands[event.code]);}
  });
+ qwBindIllustrations(d.querySelector('[data-ill-editor]'),task,()=>{
+  fieldInput('figure').value=task.figure;if(work&&transaction)transaction.recorded=false;saveWorking();renderEditor();
+ },(kind,model,accept)=>{
+  collect();const reopen=()=>{if(!work&&active())qwBankEdit(id,draft,returnFilters,transaction);};
+  qwVisualEditor(kind,{[kind]:model},(_,validated)=>{if(active()){accept(validated);reopen();}},reopen,()=>true);
+ },showError);
  d.querySelectorAll('[data-bank-visual]').forEach(button=>button.onclick=()=>{
   collect();
   const kind=button.dataset.bankVisual;
@@ -1918,7 +1924,7 @@ async function qwBank(previousFilters={}){
    '<nav class="qw-bank-pages" aria-label="Страницы банка"><button type="button" data-bank-page="prev" aria-label="Назад" disabled>'+qoWorkIcon('arrow-left')+'</button><output id="qw-bank-page"></output><button type="button" data-bank-page="next" aria-label="Вперёд" disabled>'+qoWorkIcon('arrow-right')+'</button></nav></section>'+
   '<section class="qw-bank-catalogue-preview" aria-label="Подробный просмотр задания"><div id="qw-bank-preview"></div></section></div>';
  const operations='<details class="qw-bank-operations"><summary>'+qoWorkIcon('folder')+' Файлы и данные</summary><div>'+
-  qwButton('bank-import','Импорт QWBANK')+qwButton('bank-export','Экспорт QWBANK v1/v2')+
+  qwButton('bank-import','Импорт QWBANK')+qwButton('bank-export','Экспорт QWBANK')+
   qwButton('bank-backup','Создать резервную копию')+qwButton('bank-restore','Восстановить из копии')+
   qwButton('bank-clean-assets','Очистить вложения')+(qoNativeDesktop?
    '<button type="button" id="qw-native-folder">Открыть папку данных</button><button type="button" id="qw-native-snapshot">Снимок SQLite</button>':'')+
