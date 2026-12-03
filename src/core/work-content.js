@@ -1,4 +1,5 @@
 /* A bounded mathematical syntax shared by MathML preview and PDF canvas layout. */
+import {qwMeasureSVGInk} from './work-layout.js';
 import {qwIsSolid,qwSolidSVG} from './work-solids.js';
 import {qwGraphGridStep,qwEvaluateCurve,qwGeometryVertices,qwValidateStyle,qwResolveDiagram,QW_PLOT,qwPlotXY} from './work-model.js';
 import {qwArcPoints,qwLinearSegments,qwExtendedSegment} from './work-geometry.js';
@@ -631,6 +632,18 @@ function qwGeometryCaptionLocation(value,base,away,segments,points,placed,size=2
  if(best.box)placed.push(best.box);
  return {x:best.x,y:best.y};
 }
+function qwFrameDiagram(markup,mode){
+ if(!mode||typeof document==='undefined'||!document.body)return markup;
+ const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:520px;visibility:hidden';
+ host.innerHTML=markup;document.body.append(host);
+ try{
+  const svg=host.firstElementChild,b=qwMeasureSVGInk(svg),full=mode==='full';
+  const x=full?Math.min(0,b.x):b.x,y=full?Math.min(0,b.y):b.y;
+  const w=Math.max(full?520:0,b.x+b.width)-x,h=Math.max(full?320:0,b.y+b.height)-y;
+  svg.setAttribute('viewBox',[x,y,w,h].join(' '));svg.dataset.canvasFrame=mode;
+  return svg.outerHTML;
+ }finally{host.remove();}
+}
 function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
  objects=qwResolveDiagram(objects);
  const key=qwSVGKey(objects);
@@ -657,7 +670,7 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
  }
  const numeric=v=>Number(v.toFixed(3));
  const label=(value,x,y,size=18,anchor='middle',vector=false)=>qwScienceLabel(value,numeric(x),numeric(y),size,anchor,vector);
- return qwPlaceSVGLabels(qwSVG(guides+objects.map((o,i)=>{
+ const markup=qwPlaceSVGLabels(qwSVG(guides+objects.map((o,i)=>{
   const paint=o.style?qwValidateStyle(o.style):{}, {stroke,width}=qwEffectiveObjectPaint(o,'diagram'),fill=paint.fill||'none';
   const a=' stroke="'+stroke+'" stroke-width="'+width+'" fill="none"',
    vertices=['triangle','rightTriangle','quadrilateral','regularPolygon'].includes(o.kind)?qwGeometryVertices(o):null;
@@ -807,5 +820,6 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
   const center=o.kind==='regularPolygon'?{x:(o.x+o.x2)/2,y:(o.y+o.y2)/2}:{x:minX+w/2,y:minY+h/2},transform=o.rotation?' transform="rotate('+o.rotation+' '+numeric(center.x)+' '+numeric(center.y)+')"':'';
   return '<g data-qw-label-owner="d:'+i+'" '+(interactive?'data-qw-object="'+i+'"':'')+transform+'>'+shape+captions+'</g>';
  }).join('')));
+ return interactive?markup:qwFrameDiagram(markup,objects[0]?.canvasFrame);
 }
 export {qwLegacyFormula,qwEffectiveObjectPaint,qwGraphTemplateStroke,qwMath,qwMathML,qwMathBox,qwTokens,qwContentHTML,qwHasRichSyntax,qwPrintFieldHTML,qwRichMarkdownHTML,qwAxisLayout,qwGraphSVG,qwDiagramSVG,qwPlotXY,qwEsc};

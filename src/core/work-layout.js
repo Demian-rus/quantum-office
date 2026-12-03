@@ -44,6 +44,9 @@ function qwAlignSVGText(svg,options={}){
  }
 }
 function qwMeasureSVGInk(svg){
+ if(svg.dataset.canvasFrame&&svg.hasAttribute('viewBox')){
+  const {x,y,width,height}=svg.viewBox.baseVal;return {x,y,width,height};
+ }
  qwAlignSVGText(svg);
  // Independent graph objects are clipped to the grid, which already belongs to
  // the measured ink. getBBox itself includes their invisible off-range geometry.
@@ -87,7 +90,7 @@ const QW_PUBLISH_CSS=QW_EDUCATION_TEXT_CSS+QW_RADICAL_CSS+`
 .qw-gallery-item[data-layout=below],.qw-gallery-row{clear:both}.qw-gallery-item[data-layout=left]{float:left;margin:1mm 3mm 1mm 0}.qw-gallery-item[data-layout=right]{float:right;margin:1mm 0 1mm 3mm}
 .qw-gallery-ink>svg,.qw-gallery-ink>img,.qw-ill-preview>svg,.qw-ill-preview>img{display:block;width:100%;height:auto;max-height:105mm;object-fit:contain}
 .qw-gallery-caption{text-align:center;font-size:.88em;overflow-wrap:anywhere}
-.qw-gallery-row{display:flex;flex-wrap:wrap;gap:2%;align-items:center}.qw-gallery-row>.qw-gallery-item{min-width:min(100%,23mm);margin:1mm 0}
+.qw-gallery-row{display:flex;flex-wrap:wrap;gap:2%;align-items:center;justify-content:center;break-inside:avoid}.qw-gallery-row>.qw-gallery-item{min-width:min(100%,23mm);margin:1mm 0}
 .qw-ill-editor{margin:8px 0;padding:8px;border:1px solid var(--qo-border);border-radius:5px}
 .qw-ill-tools,.qw-ill-settings{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.qw-ill-settings label{display:grid}.qw-ill-preview{max-width:260px}.qw-ill-preview>*{max-height:100px!important}
 

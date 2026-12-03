@@ -82,7 +82,8 @@ const {chromium}=require('playwright');
   await page.setViewportSize({width:1500,height:500});
   const offset=await loc('.qw-edit-scroll').evaluate(e=>{e.scrollTop=75;return e.scrollTop;});assert.ok(offset>0);
   const beforeSelect=await loc('.qw-edit-scroll').evaluate(e=>[e.scrollTop,e.scrollHeight,e.getBoundingClientRect().top]);
-  await gallery.first().click();
+  // Click the visible centre. Locator.click scrolls a partially visible figure before pointerdown.
+  const visible=await gallery.first().boundingBox();await page.mouse.click(visible.x+visible.width/2,visible.y+visible.height/2);
   assert.deepEqual(await loc('.qw-edit-scroll').evaluate(e=>[e.scrollTop,e.scrollHeight,e.getBoundingClientRect().top]),beforeSelect);
   await tab('prompt');await tab('comment');assert.equal(await loc('.qw-edit-scroll').evaluate(e=>e.scrollTop),offset);
   await page.setViewportSize({width:1500,height:1010});await gallery.first().click();
@@ -172,7 +173,7 @@ const {chromium}=require('playwright');
   await page.bringToFront();
   await page.evaluate(async data=>navigator.clipboard.write([new ClipboardItem({'image/png':await (await fetch(data)).blob()})]),images[0]);
   await page.keyboard.press('Control+Home');await page.keyboard.press('Control+v');
-  await loc('[data-bank-live=comment] [data-inline-gallery] img').waitFor();
+  await loc('[data-bank-live=comment] [data-inline-gallery="0"] img').first().waitFor();
   assert.equal(await page.evaluate(()=>qwDoc.tasks.at(-1).illustrations.at(-1).afterBlock),0);
   assert.equal(await page.evaluate(()=>qwLiveSource(document.querySelector('[data-bank-live=comment]'))),initial.task.comment);
   await loc('[data-bank-format=undo]').click();await loc(solution).click();await page.keyboard.press('Control+End');

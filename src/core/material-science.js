@@ -21,7 +21,9 @@ function materialOpenScience(kind,item=null,afterId=null){
 async function materialScienceExport(item,format){
  const template=document.createElement('template');template.innerHTML=materialScienceSVG(item);
  const svg=template.content.firstElementChild;
- svg.setAttribute('width','1040');svg.setAttribute('height','640');
+ const view=svg.viewBox.baseVal,scale=1040/Math.max(view.width,view.height);
+ svg.setAttribute('width',String(Math.max(1,Math.round(view.width*scale))));
+ svg.setAttribute('height',String(Math.max(1,Math.round(view.height*scale))));
  if(format==='transparent'||(format==='svg'&&item.kind==='diagram'&&item.model.some(o=>qwIsSolid(o.kind)))){
   svg.style.background='transparent';
   if(item.kind==='graph')svg.querySelector('rect[fill="white"]')?.setAttribute('fill','none');
@@ -32,7 +34,7 @@ async function materialScienceExport(item,format){
  const url=URL.createObjectURL(blob);
  try{
   const img=new Image();img.src=url;await img.decode();
-  const canvas=document.createElement('canvas');canvas.width=1040;canvas.height=640;
+  const canvas=document.createElement('canvas');canvas.width=Number(svg.getAttribute('width'));canvas.height=Number(svg.getAttribute('height'));
   const ctx=canvas.getContext('2d');
   if(format!=='transparent'){ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);}
   ctx.drawImage(img,0,0,canvas.width,canvas.height);

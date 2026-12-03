@@ -158,6 +158,8 @@ function qwIllustrations(raw){
   if(!Number.isFinite(a.width)||a.width<10||a.width>100||typeof a.caption!=='string'||a.caption.length>300||typeof a.numbered!=='boolean')throw Error('Проверьте размер или подпись иллюстрации');
   if(a.kind==='image'&&(typeof a.data!=='string'||a.data.length>6000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(a.data)))throw Error('Повреждён рисунок');
   const item={id:a.id,kind:a.kind,part:a.part,layout:a.layout,align:a.align,width:a.width,caption:a.caption,numbered:a.numbered};
+  if(a.rowAlign!==undefined){if(!['flex-start','center','flex-end'].includes(a.rowAlign))throw Error('Проверьте выравнивание строки');item.rowAlign=a.rowAlign;}
+  if(a.rowGap!==undefined){if(!Number.isInteger(a.rowGap)||a.rowGap<0||a.rowGap>30)throw Error('Промежуток от 0 до 30%');item.rowGap=a.rowGap;}
   if(a.afterBlock!==undefined){
    if(!Number.isInteger(a.afterBlock)||a.afterBlock<0||a.afterBlock>QW_LIMITS.text)throw Error('Проверьте позицию рисунка');
    item.afterBlock=a.afterBlock;
@@ -374,6 +376,10 @@ function qwValidateDiagram(raw){
   if(!o||!['ray','infiniteLine','line','arrow','doubleArrow','dimension','polyline','arc','dashed','rect','circle','ellipse','regularPolygon','point','text','angle','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley','spring','ground','rope',...QW_MECHANICS,...QW_ELECTRICS,...QW_CONSTRUCTION_SYMBOLS,...Object.keys(QW_SOLIDS)].includes(o.kind))throw Error('Неизвестная фигура');
   for(const k of ['x','y','x2','y2'])if(!Number.isFinite(o[k]))throw Error('Повреждены координаты фигуры');
   const value={kind:o.kind,x:qwNum(o.x,0,520,0),y:qwNum(o.y,0,320,0),x2:qwNum(o.x2,0,520,0),y2:qwNum(o.y2,0,320,0),label:qwText(o.label,80)};
+  if(o.canvasFrame!==undefined){
+   if(!['ink','full'].includes(o.canvasFrame))throw Error('Неизвестная область схемы');
+   value.canvasFrame=o.canvasFrame;
+  }
   if(qwIsSolid(o.kind)){
    const size=o.x2-o.x;
    if(o.x<0||o.y<0||o.x2>520||o.y2>320||size<7.999999||Math.abs(o.y2-o.y-size)>1e-6)

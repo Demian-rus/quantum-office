@@ -12899,9 +12899,16 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 .qw-picture-settings label{display:grid;gap:3px;min-width:0}
 .qw-picture-settings label:has([data-ill-field=caption]){grid-column:1/-1}
 .qw-picture-settings label:has([type=checkbox]){display:flex;align-items:center;grid-column:1/-1}
-.qw-style-line{position:relative;min-height:36px}
+.qw-style-line{position:relative;min-height:42px;container-type:inline-size}
 .qw-style-line:has(.qw-ill-context:not([hidden])) .qw-editor-text-tools{visibility:hidden;pointer-events:none}
-.qw-ill-context:not([hidden]){position:absolute;inset:0;display:flex;align-items:center;align-content:start;gap:6px;flex-wrap:wrap;overflow:auto;border-top:1px solid var(--qo-border);padding-top:4px}
+.qw-ill-context:not([hidden]){position:absolute;inset:0;display:flex;align-items:center;align-content:center;gap:6px;flex-wrap:wrap;border-top:1px solid var(--qo-border);padding-block:4px}
+.qw-style-line .qw-editor-text-tools{padding-bottom:4px}
+.qw-style-line .qw-ill-context :is(button,input,select){box-sizing:border-box;min-height:30px;line-height:1.3;padding-block:4px}
+@container (max-width:720px){.qw-style-line .qw-editor-text-tools{min-height:80px}}
+@container (max-width:385px){.qw-style-line .qw-editor-text-tools{min-height:120px}}
+.qw-edit-scroll .qw-bank-live p[data-picture-slot]:has(>br:only-child){margin:0;min-height:0;line-height:10px}
+.qw-edit-scroll .qw-bank-live p[data-picture-slot]:focus-within{line-height:inherit}
+[data-inline-gallery]:has(>.qw-gallery-item:is([data-layout=left],[data-layout=right])){display:contents}
 .qw-ill-context>label{display:flex;align-items:center;gap:4px}
 .qw-ill-context [data-ill-field=width]{width:62px}
 .qw-ill-context [data-ill-action=close]{margin-left:auto;color:var(--qo-accent)}
@@ -12957,6 +12964,11 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 .qw-author-actions {display:flex;flex-wrap:wrap;gap:4px}
 .qw-author-library small:empty {display:none}
 .qw-editor-text-tools select[data-editor-style=font] {max-width:210px}
+
+.qw-editor-text-tools :is(select,input:not([type=checkbox],[type=color])){
+ box-sizing:border-box;height:30px;min-height:30px;line-height:1.3;padding-block:3px;
+}
+.qw-editor-text-tools .qw-author-library select{max-width:none}
 
 .material-studio{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;height:calc(100dvh - 54px);background:var(--bg,#f4f6f7);color:var(--text,#192c32);overflow:hidden;font:14px/1.45 system-ui,sans-serif}
 .material-studio *{box-sizing:border-box}
@@ -13304,7 +13316,7 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 .qw-gallery-item[data-layout=below],.qw-gallery-row{clear:both}.qw-gallery-item[data-layout=left]{float:left;margin:1mm 3mm 1mm 0}.qw-gallery-item[data-layout=right]{float:right;margin:1mm 0 1mm 3mm}
 .qw-gallery-ink>svg,.qw-gallery-ink>img,.qw-ill-preview>svg,.qw-ill-preview>img{display:block;width:100%;height:auto;max-height:105mm;object-fit:contain}
 .qw-gallery-caption{text-align:center;font-size:.88em;overflow-wrap:anywhere}
-.qw-gallery-row{display:flex;flex-wrap:wrap;gap:2%;align-items:center}.qw-gallery-row>.qw-gallery-item{min-width:min(100%,23mm);margin:1mm 0}
+.qw-gallery-row{display:flex;flex-wrap:wrap;gap:2%;align-items:center;justify-content:center;break-inside:avoid}.qw-gallery-row>.qw-gallery-item{min-width:min(100%,23mm);margin:1mm 0}
 .qw-ill-editor{margin:8px 0;padding:8px;border:1px solid var(--qo-border);border-radius:5px}
 .qw-ill-tools,.qw-ill-settings{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.qw-ill-settings label{display:grid}.qw-ill-preview{max-width:260px}.qw-ill-preview>*{max-height:100px!important}
 
@@ -24560,6 +24572,8 @@ function qwIllustrations(raw){
   if(!Number.isFinite(a.width)||a.width<10||a.width>100||typeof a.caption!=='string'||a.caption.length>300||typeof a.numbered!=='boolean')throw Error('Проверьте размер или подпись иллюстрации');
   if(a.kind==='image'&&(typeof a.data!=='string'||a.data.length>6000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(a.data)))throw Error('Повреждён рисунок');
   const item={id:a.id,kind:a.kind,part:a.part,layout:a.layout,align:a.align,width:a.width,caption:a.caption,numbered:a.numbered};
+  if(a.rowAlign!==undefined){if(!['flex-start','center','flex-end'].includes(a.rowAlign))throw Error('Проверьте выравнивание строки');item.rowAlign=a.rowAlign;}
+  if(a.rowGap!==undefined){if(!Number.isInteger(a.rowGap)||a.rowGap<0||a.rowGap>30)throw Error('Промежуток от 0 до 30%');item.rowGap=a.rowGap;}
   if(a.afterBlock!==undefined){
    if(!Number.isInteger(a.afterBlock)||a.afterBlock<0||a.afterBlock>QW_LIMITS.text)throw Error('Проверьте позицию рисунка');
    item.afterBlock=a.afterBlock;
@@ -24776,6 +24790,10 @@ function qwValidateDiagram(raw){
   if(!o||!['ray','infiniteLine','line','arrow','doubleArrow','dimension','polyline','arc','dashed','rect','circle','ellipse','regularPolygon','point','text','angle','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley','spring','ground','rope',...QW_MECHANICS,...QW_ELECTRICS,...QW_CONSTRUCTION_SYMBOLS,...Object.keys(QW_SOLIDS)].includes(o.kind))throw Error('Неизвестная фигура');
   for(const k of ['x','y','x2','y2'])if(!Number.isFinite(o[k]))throw Error('Повреждены координаты фигуры');
   const value={kind:o.kind,x:qwNum(o.x,0,520,0),y:qwNum(o.y,0,320,0),x2:qwNum(o.x2,0,520,0),y2:qwNum(o.y2,0,320,0),label:qwText(o.label,80)};
+  if(o.canvasFrame!==undefined){
+   if(!['ink','full'].includes(o.canvasFrame))throw Error('Неизвестная область схемы');
+   value.canvasFrame=o.canvasFrame;
+  }
   if(qwIsSolid(o.kind)){
    const size=o.x2-o.x;
    if(o.x<0||o.y<0||o.x2>520||o.y2>320||size<7.999999||Math.abs(o.y2-o.y-size)>1e-6)
@@ -25851,6 +25869,18 @@ function qwGeometryCaptionLocation(value,base,away,segments,points,placed,size=2
  if(best.box)placed.push(best.box);
  return {x:best.x,y:best.y};
 }
+function qwFrameDiagram(markup,mode){
+ if(!mode||typeof document==='undefined'||!document.body)return markup;
+ const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:520px;visibility:hidden';
+ host.innerHTML=markup;document.body.append(host);
+ try{
+  const svg=host.firstElementChild,b=qwMeasureSVGInk(svg),full=mode==='full';
+  const x=full?Math.min(0,b.x):b.x,y=full?Math.min(0,b.y):b.y;
+  const w=Math.max(full?520:0,b.x+b.width)-x,h=Math.max(full?320:0,b.y+b.height)-y;
+  svg.setAttribute('viewBox',[x,y,w,h].join(' '));svg.dataset.canvasFrame=mode;
+  return svg.outerHTML;
+ }finally{host.remove();}
+}
 function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
  objects=qwResolveDiagram(objects);
  const key=qwSVGKey(objects);
@@ -25877,7 +25907,7 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
  }
  const numeric=v=>Number(v.toFixed(3));
  const label=(value,x,y,size=18,anchor='middle',vector=false)=>qwScienceLabel(value,numeric(x),numeric(y),size,anchor,vector);
- return qwPlaceSVGLabels(qwSVG(guides+objects.map((o,i)=>{
+ const markup=qwPlaceSVGLabels(qwSVG(guides+objects.map((o,i)=>{
   const paint=o.style?qwValidateStyle(o.style):{}, {stroke,width}=qwEffectiveObjectPaint(o,'diagram'),fill=paint.fill||'none';
   const a=' stroke="'+stroke+'" stroke-width="'+width+'" fill="none"',
    vertices=['triangle','rightTriangle','quadrilateral','regularPolygon'].includes(o.kind)?qwGeometryVertices(o):null;
@@ -26027,6 +26057,7 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
   const center=o.kind==='regularPolygon'?{x:(o.x+o.x2)/2,y:(o.y+o.y2)/2}:{x:minX+w/2,y:minY+h/2},transform=o.rotation?' transform="rotate('+o.rotation+' '+numeric(center.x)+' '+numeric(center.y)+')"':'';
   return '<g data-qw-label-owner="d:'+i+'" '+(interactive?'data-qw-object="'+i+'"':'')+transform+'>'+shape+captions+'</g>';
  }).join('')));
+ return interactive?markup:qwFrameDiagram(markup,objects[0]?.canvasFrame);
 }
 
 
@@ -26547,6 +26578,9 @@ function qwAlignSVGText(svg,options={}){
  }
 }
 function qwMeasureSVGInk(svg){
+ if(svg.dataset.canvasFrame&&svg.hasAttribute('viewBox')){
+  const {x,y,width,height}=svg.viewBox.baseVal;return {x,y,width,height};
+ }
  qwAlignSVGText(svg);
  // Independent graph objects are clipped to the grid, which already belongs to
  // the measured ink. getBBox itself includes their invisible off-range geometry.
@@ -26590,7 +26624,7 @@ const QW_PUBLISH_CSS=QW_EDUCATION_TEXT_CSS+QW_RADICAL_CSS+`
 .qw-gallery-item[data-layout=below],.qw-gallery-row{clear:both}.qw-gallery-item[data-layout=left]{float:left;margin:1mm 3mm 1mm 0}.qw-gallery-item[data-layout=right]{float:right;margin:1mm 0 1mm 3mm}
 .qw-gallery-ink>svg,.qw-gallery-ink>img,.qw-ill-preview>svg,.qw-ill-preview>img{display:block;width:100%;height:auto;max-height:105mm;object-fit:contain}
 .qw-gallery-caption{text-align:center;font-size:.88em;overflow-wrap:anywhere}
-.qw-gallery-row{display:flex;flex-wrap:wrap;gap:2%;align-items:center}.qw-gallery-row>.qw-gallery-item{min-width:min(100%,23mm);margin:1mm 0}
+.qw-gallery-row{display:flex;flex-wrap:wrap;gap:2%;align-items:center;justify-content:center;break-inside:avoid}.qw-gallery-row>.qw-gallery-item{min-width:min(100%,23mm);margin:1mm 0}
 .qw-ill-editor{margin:8px 0;padding:8px;border:1px solid var(--qo-border);border-radius:5px}
 .qw-ill-tools,.qw-ill-settings{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.qw-ill-settings label{display:grid}.qw-ill-preview{max-width:260px}.qw-ill-preview>*{max-height:100px!important}
 
@@ -28476,6 +28510,10 @@ function qwIllustratedField(task,key,html){
  qwPlaceIllustrations(template.content,items,false);
  return template.innerHTML;
 }
+function qwPictureTextBlock(n){
+ if(n.hasAttribute?.('data-inline-gallery'))return false;
+ return !!(n.textContent.trim()||n.matches?.('hr,table')||n.querySelector?.('math,hr,table,[data-qw-live-atom]'));
+}
 function qwPlaceIllustrations(container,items,editing,sequence=items){
  const blocks=[...container.childNodes],groups=new Map();
  items.forEach(a=>{
@@ -28490,12 +28528,14 @@ function qwPlaceIllustrations(container,items,editing,sequence=items){
    const fig=document.createElement('template');fig.innerHTML=qwGalleryItem(a,i);
    if(editing){const node=fig.content.firstElementChild;node.dataset.editFigure=a.id;node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label',a.caption||'Рисунок '+(i+1));}
    if(a.layout!=='row')row=null;
-   else if(!row){row=document.createElement('div');row.className='qw-gallery-row';fragment.append(row);}
+   else if(!row){row=document.createElement('div');row.className='qw-gallery-row';row.style.alignItems=a.rowAlign||'center';row.style.columnGap=(a.rowGap??2)+'%';fragment.append(row);}
    (row||fragment).append(fig.content);
   }
   if(editing&&container.hasAttribute('data-bank-live')){
-   const wrapper=document.createElement('div');wrapper.dataset.inlineGallery=String(index);
-   wrapper.contentEditable='false';wrapper.append(fragment);container.insertBefore(wrapper,blocks[index]||null);
+   for(const child of [...fragment.children]){
+    const wrapper=document.createElement('div');wrapper.dataset.inlineGallery=String(index);
+    wrapper.contentEditable='false';wrapper.append(child);container.insertBefore(wrapper,blocks[index]||null);
+   }
   }else container.insertBefore(fragment,blocks[index]||null);
  }
 }
@@ -28530,6 +28570,7 @@ function qwBindIllustrations(host,task,options){
   Object.assign(task,structuredClone(state.legacy));
   if(state.style){task.publishing??={};task.publishing.figure=structuredClone(state.style);}
   else if(task.publishing)delete task.publishing.figure;
+  if(state.textKey)options.text(state.textKey,state.source);
   selected=state.selected;changed();
  }
  function removePrimary(){
@@ -28552,7 +28593,15 @@ function qwBindIllustrations(host,task,options){
   const item=extend(a);
   if(key==='afterBlock'&&value==='end')delete item.afterBlock;
   else item[key]=value;
-  if(key==='part'||key==='layout')delete item.afterBlock;
+  if(key==='part'||key==='layout'&&['left','right'].includes(value))delete item.afterBlock;
+  if(['rowGap','rowAlign'].includes(key))for(const peer of rowPeers(item))peer[key]=value;
+ }
+ function rowPeers(item){
+  const group=(task.illustrations||[]).filter(o=>o.part===item.part&&o.afterBlock===item.afterBlock);
+  const i=group.indexOf(item);let lo=i,hi=i;
+  while(lo>0&&group[lo-1].layout==='row')lo--;
+  while(hi+1<group.length&&group[hi+1].layout==='row')hi++;
+  return group.slice(lo,hi+1);
  }
  function render(){
   const items=(task.illustrations||[]).filter(visible);
@@ -28568,8 +28617,19 @@ function qwBindIllustrations(host,task,options){
   surface.querySelectorAll('[data-inline-gallery]').forEach(node=>node.remove());
   const figures=options.mode()==='visual'?items.filter(o=>o.part===part()):[];
   area.replaceChildren();
-  qwPlaceIllustrations(surface,figures.filter(o=>o.afterBlock!==undefined),true,figures);
-  qwPlaceIllustrations(area,figures.filter(o=>o.afterBlock===undefined),true,figures);
+  for(const slot of surface.querySelectorAll(':scope > [data-picture-slot]')){
+   if(qwPictureTextBlock(slot))delete slot.dataset.pictureSlot;else slot.remove();
+  }
+  if(figures.length){
+   if(!options.text(tab()).trim())surface.replaceChildren();
+   qwPlaceIllustrations(surface,figures,true,figures);
+   // Empty caret targets are editor-only. They never become stored paragraphs.
+   const slot=()=>{const p=document.createElement('p');p.dataset.pictureSlot='';p.append(document.createElement('br'));return p;};
+   for(const group of surface.querySelectorAll(':scope > [data-inline-gallery]')){
+    if(!group.previousSibling||group.previousSibling.hasAttribute?.('data-inline-gallery'))group.before(slot());
+    if(!group.nextSibling)group.after(slot());
+   }
+  }else if(!surface.firstChild)surface.innerHTML='<p><br></p>';
   area.hidden=!area.childElementCount;
   const main=pane.querySelector('[data-bank-live-figure] figure');
   if(main&&primary){
@@ -28586,14 +28646,19 @@ function qwBindIllustrations(host,task,options){
   }
   const parts=task.type==='matching'?[...sections,['matching','Соответствие']]:sections;
   const positions=[['end','По размещению'],['0','Перед текстом']];
-  const blocks=surface.querySelectorAll(':scope > :not([data-inline-gallery])');
+  const blocks=[...surface.childNodes].filter(qwPictureTextBlock);
   for(let i=0;i<blocks.length;i++)positions.push([String(i+1),'После блока '+(i+1)]);
-  const control=(k,title,values)=>'<label>'+title+'<select data-ill-field="'+k+'">'+qwOptions(values,String(a[k]??'end'))+'</select></label>';
+  const control=(k,title,values)=>'<label>'+title+'<select data-ill-field="'+k+'">'+qwOptions(values,String(a[k]??(k==='rowAlign'?'center':'end')))+'</select></label>';
   host.innerHTML=button('edit','Редактировать')+
    '<label>Ширина <input type="number" min="10" max="100" data-ill-field="width" value="'+a.width+'"> %</label>'+
    '<button type="button" data-picture-settings>Размещение и подпись ▾</button>'+
    '<div popover="auto" class="qw-picture-settings">'+
-    control('layout','Размещение',[['below','Под текстом'],['row','В общей строке'],['left','Слева от текста'],['right','Справа от текста']])+
+    (a.part!=='matching'&&choices.filter(o=>o.part===a.part).length>1?
+     (a.layout==='row'?button('stack','Друг под другом')+button('swap','Поменять местами')+
+      control('rowAlign','По вертикали',[['center','По центру'],['flex-start','По верху'],['flex-end','По низу']])+
+      '<label>Промежуток, %<input type="number" min="0" max="30" step="1" data-ill-field="rowGap" value="'+(a.rowGap??2)+'"></label>':
+      button('beside','Расположить рядом')):'')+
+    control('layout','Размещение',[['below','Отдельным блоком'],['row','В общей строке'],['left','Слева от текста'],['right','Справа от текста']])+
     control('align','Выравнивание',[['left','Слева'],['center','По центру'],['right','Справа']])+
     control('afterBlock','Место',positions)+control('part','Раздел',parts)+
     '<label>Подпись<input maxlength="300" data-ill-field="caption" value="'+qwEsc(a.caption)+'"></label>'+
@@ -28601,12 +28666,25 @@ function qwBindIllustrations(host,task,options){
     button('up','Выше')+button('down','Ниже')+'</div>'+
    button('copy','Копия')+(a.kind==='image'?button('replace','Заменить файл'):'')+button('delete','Удалить')+button('close','Готово');
  }
- function newItem(kind,key=tab(),position=anchor()){
-  return {id:qwId(),kind,part:qwFigurePart(key),layout:'below',align:'center',width:46,caption:'',numbered:false,...(position==null?{}:{afterBlock:position})};
+ function newItem(kind,key=tab(),position=null){
+  return {id:qwId(),kind,part:qwFigurePart(key),layout:'below',align:'center',width:46,caption:'',numbered:false,...(position==null?{}:{afterBlock:position.index})};
  }
- function insert(items,key=tab()){
+ function insert(items,key=tab(),position=null){
+  if(position?.source!==undefined){
+   if(options.text(key)!==position.original)throw Error('Текст изменился. Выберите место вставки ещё раз.');
+   if(position.source.length>QW_LIMITS.text)throw Error('Превышена допустимая длина поля');
+  }
   if((task.illustrations?.length||0)+items.length>32)throw Error('До 32 иллюстраций');
-  update(()=>{task.illustrations=[...(task.illustrations||[]),...items];selected=items.at(-1).id;},key);
+  const before=snapshot(),offset=scroll.scrollTop;
+  task.illustrations??=[];
+  if(position?.source!==undefined){
+   before.textKey=key;before.source=position.original;options.text(key,position.source);
+   for(const a of task.illustrations)if(a.part===qwFigurePart(key)&&a.afterBlock>=position.index)a.afterBlock++;
+  }
+  const i=task.illustrations.findIndex(a=>a.id===position?.before);
+  task.illustrations.splice(i<0?task.illustrations.length:i,0,...items);selected=items.at(-1).id;
+  const after=snapshot();if(before.textKey){after.textKey=key;after.source=position.source;}
+  remember(key,before,after);changed();scroll.scrollTop=offset;onError('');
  }
  async function loadImages(files,target){
   if(!files.length||!pending(true))return;
@@ -28621,10 +28699,11 @@ function qwBindIllustrations(host,task,options){
    if(target.id){
     const a=target.id===primaryId?primaryItem():task.illustrations?.find(o=>o.id===target.id);if(!a)throw Error('Рисунок уже удалён');
     update(()=>{if(a.id===primaryId)task.image=items[0].data;else{a.data=items[0].data;delete a.illustration;}},target.key);
-   }else insert(items,target.key);
+   }else insert(items,target.key,target.position);
   }catch(err){onError(err.message);}finally{pending(false);}
  }
- file.onchange=()=>{const files=[...file.files];file.value='';if(fileTarget)void loadImages(files,fileTarget);};
+ file.addEventListener('cancel',e=>{e.stopPropagation();fileTarget=null;});
+ file.onchange=()=>{const files=[...file.files],target=fileTarget;fileTarget=null;file.value='';if(target&&files.length)void loadImages(files,target);};
  function pick(id=null){fileTarget={key:tab(),position:anchor(),id};file.multiple=!id;file.click();}
  function receive(event){
   if(!event.target.closest('[data-bank-rich],[data-bank-tab],[data-edit-figure]')||options.mode()==='publish'||options.mode()==='preview')return;
@@ -28651,9 +28730,9 @@ function qwBindIllustrations(host,task,options){
     }).catch(err=>onError(err.message));return;
    }
    if(op==='graph'||op==='diagram'||op==='edit'){
-    const editing=op==='edit',item=editing?a:newItem(op);
+    const editing=op==='edit',position=editing?null:anchor(),item=editing?a:newItem(op,key,position);
     openScience(item.kind,editing?item.model:item.kind==='graph'?qwGraphDefault():[],model=>{
-     if(editing)update(()=>{if(item.id===primaryId)task[item.kind]=model;else item.model=model;},key);else insert([{...item,model}],key);
+     if(editing)update(()=>{if(item.id===primaryId)task[item.kind]=model;else item.model=model;},key);else insert([{...item,model}],key,position);
     });return;
    }
    if(op==='copy'){insert([{...structuredClone(a),id:qwId()}]);return;}
@@ -28661,6 +28740,23 @@ function qwBindIllustrations(host,task,options){
     if(referenced(a))throw Error('Сначала снимите ссылку в списке соответствий');
     if(a.id===primaryId){update(removePrimary);return;}
     update(()=>{items.splice(items.indexOf(a),1);if(!items.length)delete task.illustrations;});return;
+   }
+   if(op==='beside'){
+    const group=items.filter(o=>o.part===a.part);
+    if(a.part==='prompt'&&task.figure!=='none')group.unshift(primaryItem());
+    const i=group.findIndex(o=>o.id===a.id),peer=group[i+1]||group[i-1];if(!peer)return;
+    if((peer.id===primaryId||a.id===primaryId)&&items.length>=32)throw Error('До 32 иллюстраций');
+    update(()=>{
+     const one=extend(a),two=extend(peer),at=one.afterBlock??two.afterBlock;
+     for(const o of [one,two]){o.layout='row';o.afterBlock=at;o.rowAlign='center';o.rowGap=2;}
+     if(one.width+two.width>98){one.width=Math.max(10,Math.min(88,Math.round(98*one.width/(one.width+two.width))));two.width=98-one.width;}
+     selected=one.id;
+    });return;
+   }
+   if(op==='stack'){update(()=>{for(const o of rowPeers(a))o.layout='below';});return;}
+   if(op==='swap'){
+    const peers=rowPeers(a),i=peers.indexOf(a),other=peers[i+1]||peers[i-1];if(!other)return;
+    update(()=>{const j=items.indexOf(a),k=items.indexOf(other);[items[j],items[k]]=[other,a];});return;
    }
    if(op==='up'||op==='down'){
     const group=items.filter(o=>o.part===a.part);
@@ -28687,20 +28783,28 @@ function qwBindIllustrations(host,task,options){
   const el=e.target,a=current();
 
   const k=el.dataset.illField;if(!k||!a)return;
-  if(k==='width'&&(!el.value||!el.checkValidity())){el.reportValidity();render();return;}
+  if(['width','rowGap'].includes(k)&&(!el.value||!el.checkValidity())){el.reportValidity();render();return;}
   if(k==='part'&&referenced(a)){onError('Сначала снимите ссылку в списке соответствий');render();return;}
-  const value=el.type==='checkbox'?el.checked:k==='width'||k==='afterBlock'&&el.value!=='end'?Number(el.value):el.value;
+  const value=el.type==='checkbox'?el.checked:['width','rowGap'].includes(k)||k==='afterBlock'&&el.value!=='end'?Number(el.value):el.value;
   try{update(()=>setField(a,k,value));}catch(err){onError(err.message);render();}
  };
  function select(event){
   const frame=event.target.closest('[data-edit-figure]');if(!frame||event.target.dataset.resizeFigure)return;
-  selected=frame.dataset.editFigure;render();
+  const offset=scroll.scrollTop;selected=frame.dataset.editFigure;render();scroll.scrollTop=offset;
   root.querySelector('[data-bank-rich]:not([hidden]) [data-edit-figure].is-selected')?.focus({preventScroll:true});
  }
  root.addEventListener('pointerdown',e=>{
-  if(selected&&e.target.closest('.qw-edit-scroll')&&!e.target.closest('[data-edit-figure]')){selected='';render();}
+  if(e.target.closest('[data-edit-figure]')&&!e.target.closest('[data-resize-figure]'))e.preventDefault();
+  if(selected&&e.target.closest('.qw-edit-scroll')&&!e.target.closest('[data-edit-figure]')){selected='';host.hidden=true;list.value='';root.querySelectorAll('[data-edit-figure].is-selected').forEach(n=>n.classList.remove('is-selected'));root.querySelectorAll('[data-resize-figure]').forEach(n=>n.remove());}
  });
  root.addEventListener('keydown',e=>{if(selected&&e.key==='Escape'&&!host.querySelector(':popover-open')){e.preventDefault();e.stopPropagation();selected='';render();}});
+ root.addEventListener('keydown',e=>{
+  if(!selected||e.isComposing||e.defaultPrevented||!['Delete','Backspace'].includes(e.key))return;
+  if(e.target.closest('input,textarea,select,[contenteditable=true]')&&!e.target.closest('[data-edit-figure]'))return;
+  if(e.target.closest('input,textarea,select')||!e.target.closest('[data-edit-figure],.qw-ill-context,[data-picture-list]'))return;
+  e.preventDefault();e.stopPropagation();run('delete');list.focus({preventScroll:true});
+  if(list.disabled)root.querySelector('[data-bank-live="'+tab()+'"]').focus({preventScroll:true});
+ });
  root.addEventListener('click',select);
  root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-edit-figure]'))select(e);});
  root.addEventListener('pointerdown',event=>{
@@ -28717,17 +28821,24 @@ function qwBindIllustrations(host,task,options){
   handle.onpointercancel=changed;
   handle.onpointerup=()=>{if(width!==a.width)update(()=>setField(a,'width',width));else changed();};
  });
+ function anchors(){return Object.fromEntries((task.illustrations||[]).filter(a=>a.part===part()).map(a=>[a.id,a.afterBlock]));}
+ function restoreAnchors(map){if(map)for(const a of task.illustrations||[])if(Object.hasOwn(map,a.id))a.afterBlock=map[a.id];}
  function syncAnchors(surface){
-  const expected=(task.illustrations||[]).filter(a=>a.part===part()&&a.afterBlock!==undefined);
-  if(!expected.length)return;
-  const blocks=[...surface.childNodes].filter(n=>!n.hasAttribute?.('data-inline-gallery'));
-  const nodes=[...surface.querySelectorAll('[data-inline-gallery] [data-edit-figure]')];
-  if(nodes.length!==expected.length||nodes.some(node=>{
-   const item=expected.find(a=>a.id===node.dataset.editFigure),wrapper=node.closest('[data-inline-gallery]');
-   return !item||wrapper.parentNode!==surface||wrapper.nextSibling!==(blocks[item.afterBlock]||null);
-  }))render();
+  const items=(task.illustrations||[]).filter(a=>a.part===part());
+  if(!items.length)return;
+  let index=0,seen=0;
+  for(const node of surface.childNodes){
+   if(qwPictureTextBlock(node)){index++;continue;}
+   if(!node.hasAttribute?.('data-inline-gallery'))continue;
+   for(const frame of node.querySelectorAll('[data-edit-figure]')){
+    const item=items.find(a=>a.id===frame.dataset.editFigure);if(!item)continue;
+    if(item.afterBlock!==undefined||item.layout==='below'||item.layout==='row')item.afterBlock=index;
+    seen++;
+   }
+  }
+  if(seen!==items.length)render();
  }
- return {render,run,restore,syncAnchors};
+ return {render,run,restore,syncAnchors,anchors,restoreAnchors};
 }
 
 
@@ -30125,6 +30236,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  }
  function currentSnapshot(input,surface){
   const state=qwBankTextState(input);
+  if(surface)state.anchors=illustrations?.anchors();
   if(surface)state.bookmark=qwLiveBookmark(surface)||bookmarks.get(surface);
   return state;
  }
@@ -30139,7 +30251,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    history.undo.push({...before,order:performance.now()});transaction.pictures.redo.length=0;if(history.undo.length>60)history.undo.shift();
    history.redo.length=0;
   }
-  history.current=current;history.before=null;
+  current.anchors=illustrations?.anchors();history.current=current;history.before=null;
   collect();updateHistoryButtons();preview();
  }
  function commitLive(surface){
@@ -30380,7 +30492,8 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   if(task.type==='choice')renderChoices();
   const graphic=d.querySelector('[data-bank-live-figure]');
   graphic.hidden=mode!=='visual'||tab!=='prompt'||task.figure==='none';
-  if(!graphic.hidden){
+  if(graphic.hidden)graphic.replaceChildren();
+  else{
    updateFigurePlacement(live(tab));
    graphic.innerHTML=qwStudyFigureHTML(task);qwRefreshLiveGraphText(graphic);
   }
@@ -30398,12 +30511,13 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    const ids=new Set(state.illustrations.filter(a=>a.part==='matching').map(a=>a.id));
    if(task.matching&&[...task.matching.left,...task.matching.right].some(r=>r.figure&&!ids.has(r.figure))){showError('Сначала снимите ссылку на рисунок в соответствии');return;}
    images.pop();(redo?pictures.undo:pictures.redo).push({...step,order:performance.now()});
-   transaction.view.tab=step.key;illustrations.restore(state);selectSection(step.key);return;
+   transaction.view.tab=step.key;illustrations.restore(state);selectSection(step.key);
+   (d.querySelector('[data-bank-rich]:not([hidden]) [data-edit-figure].is-selected')||live(step.key)).focus({preventScroll:true});return;
   }
   if(!from.length)return;
   to.push({...currentSnapshot(input,surface),order:performance.now()});
   const restored=from.pop();
-  input.value=restored.value;
+  input.value=restored.value;illustrations.restoreAnchors(restored.anchors);
   if(surface){mountLive(surface,input);illustrations.render();qwLiveRestore(surface,restored.bookmark);}
   else{input.focus();input.setSelectionRange(restored.start,restored.end);}
   history.current=restored;history.before=null;
@@ -30641,7 +30755,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   }
   if(!(event.ctrlKey||event.metaKey)||event.altKey||event.isComposing)return;
   if(event.code==='KeyS'){event.preventDefault();if(work){if(formula)equationSource.focus();else void qwSaveFile();}else save.click();return;}
-  if(!event.target.closest('.qw-bank-rich-editor textarea[data-bank-task-field],[data-bank-live],.qw-bank-rich-tools,[data-edit-gallery],[data-ill-action]'))return;
+  if(!event.target.closest('.qw-bank-rich-editor textarea[data-bank-task-field],[data-bank-live],.qw-bank-rich-tools,[data-edit-gallery],[data-ill-action],[data-edit-figure],[data-picture-list]'))return;
   const commands={KeyB:'bold',KeyI:'italic',KeyU:'underline',KeyZ:event.shiftKey?'redo':'undo',KeyY:'redo'};
   if(commands[event.code]){event.preventDefault();format(commands[event.code]);}
  });
@@ -30649,21 +30763,37 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   fieldInput('answer').value=task.answer;delete live('answer').qwRenderedSource;if(work&&transaction)transaction.recorded=false;saveWorking();renderEditor();
  },showError,()=>!transaction||transaction.view.tab==='prompt'&&['visual','source'].includes(transaction.view.mode),matchEquation);
  function pictureAnchor(event){
-  const key=transaction.view.tab,surface=live(key);
+  const key=transaction.view.tab,surface=live(key),input=fieldInput(key);
+  if(!input.value.trim())return {index:0};
   if(transaction.view.mode==='source'){
-   const input=fieldInput(key),prefix=input.value.slice(0,input.selectionStart);
-   if(!input.selectionStart||input.selectionStart===input.value.length)return null;
-   const template=document.createElement('template');template.innerHTML=qwRichMarkdownHTML(prefix);
-   return template.content.childNodes.length;
+   const prefix=input.value.slice(0,input.selectionStart),template=document.createElement('template');
+   template.innerHTML=qwRichMarkdownHTML(prefix);return {index:template.content.childNodes.length};
   }
-  const range=event?.type==='drop'?document.caretRangeFromPoint(event.clientX,event.clientY):qwLiveRange(surface);
-  if(!range||!surface.contains(range.startContainer))return null;
-  const blocks=[...surface.childNodes].filter(n=>!n.hasAttribute?.('data-inline-gallery'));
-  if(range.startContainer===surface)return [...surface.childNodes].slice(0,range.startOffset).filter(n=>blocks.includes(n)).length;
+  const range=(event?.type==='drop'&&document.caretRangeFromPoint(event.clientX,event.clientY))||qwLiveRange(surface);
+  const blocks=[...surface.childNodes].filter(qwPictureTextBlock);
+  if(!range||!surface.contains(range.startContainer))return {index:blocks.length};
+  if(range.startContainer===surface)return {index:[...surface.childNodes].slice(0,range.startOffset).filter(qwPictureTextBlock).length};
   let block=range.startContainer;while(block.parentNode!==surface)block=block.parentNode;
-  const index=blocks.indexOf(block);if(index<0)return Number(block.dataset.inlineGallery)||0;
-  if(!index&&!range.startOffset&&range.startContainer===block.firstChild&&surface.textContent.trim())return 0;
-  return index===blocks.length-1?null:index+1;
+  const index=[...surface.childNodes].slice(0,[...surface.childNodes].indexOf(block)).filter(qwPictureTextBlock).length;
+  if(!qwPictureTextBlock(block))return {index,before:block.nextElementSibling?.querySelector('[data-edit-figure]')?.dataset.editFigure};
+  const left=document.createRange(),right=document.createRange();
+  left.selectNodeContents(block);right.selectNodeContents(block);
+  left.setEnd(range.startContainer,range.startOffset);right.setStart(range.startContainer,range.startOffset);
+  const has=r=>r.toString().trim()||r.cloneContents().querySelector('math,table,hr,[data-qw-live-atom]');
+  if(!has(left))return {index};
+  if(!has(right)||!block.matches?.('p,h1,h2,h3,h4,h5,h6,div')||block.querySelector('table,ul,ol,aside'))return {index:index+1};
+  // Defer a paragraph split until the file has decoded. Cancellation leaves the source untouched.
+  const box=document.createElement('div');box.qwSourceBlocks=new WeakMap();
+  for(const node of blocks){
+   if(node===block){for(const r of [left,right]){const half=block.cloneNode(false);half.append(r.cloneContents());box.append(half);}}
+   else{const copy=node.cloneNode(true);box.append(copy);const known=surface.qwSourceBlocks.get(node);if(known)box.qwSourceBlocks.set(copy,known);}
+  }
+  return {index:index+1,source:qwLiveSource(box),original:input.value};
+ }
+ function pictureText(key,value){
+  const input=fieldInput(key);
+  if(value!==undefined){input.value=value;historyFor(input).current=qwBankTextState(input);delete live(key).qwRenderedSource;}
+  return input.value;
  }
  function pictureChanged(){
   fieldInput('figure').value=task.figure;renderMatching();
@@ -30675,7 +30805,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   qwVisualEditor(kind,{[kind]:model},(_,validated)=>{if(active()){accept(validated);reopen();}},reopen,()=>true);
  }
  illustrations=qwBindIllustrations(d.querySelector('[data-ill-editor]'),task,{
-  tab:()=>transaction.view.tab,mode:()=>transaction.view.mode,anchor:pictureAnchor,changed:pictureChanged,openScience,onError:showError,
+  tab:()=>transaction.view.tab,mode:()=>transaction.view.mode,anchor:pictureAnchor,text:pictureText,changed:pictureChanged,openScience,onError:showError,
   pending(value){if(value&&(saving||imagePending))return false;imagePending=value;if(save)save.disabled=value;return true;},
   remember(key,before,after){
    const history=transaction.pictures;
@@ -30733,7 +30863,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   return;
  }
  const back=()=>{if(!d.qwCanLeave())return;d.close();if(active())void qwBank(returnFilters);};
- d.addEventListener('cancel',event=>{event.preventDefault();back();});
+ d.addEventListener('cancel',event=>{if(event.target!==d)return;event.preventDefault();back();});
  d.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();if(formula)finishEquation(false);else back();}});
  d.querySelector('[data-qw-close]').onclick=back;
  d.querySelector('[data-qw-action="bank-edit-back"]').onclick=back;
@@ -31714,12 +31844,13 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   '<aside class="qw-visual-tools" id="qw-visual-tools" aria-label="Инструменты">'+
   (kind==='graph'?qwGraphSidebar(tool,value.coordinateMode):qwVisualPalette(tool))+'</aside>'+
   '<section class="qw-visual-canvas" aria-label="Рабочий холст"><div class="qw-visual-stage-space"><div id="qw-visual-stage" tabindex="0" aria-label="Поле редактирования '+(kind==='graph'?'графика':'схемы')+'"></div></div>'+
-  (kind==='diagram'?'<div class="qw-visual-canvas-footer"><label class="qw-check"><input id="qw-snap-geometry" type="checkbox" checked>Сетка и привязка</label><label class="qw-grid-step-label">Шаг<select id="qw-grid-step-geometry" aria-label="Шаг сетки">'+qwOptions([['10','10 px'],['20','20 px'],['40','40 px']],'20')+'</select></label></div>':'')+'</section>'+
+  (kind==='diagram'?'<div class="qw-visual-canvas-footer"><label class="qw-check"><input id="qw-snap-geometry" type="checkbox" checked>Сетка и привязка</label><label class="qw-grid-step-label">Шаг<select id="qw-grid-step-geometry" aria-label="Шаг сетки">'+qwOptions([['10','10 px'],['20','20 px'],['40','40 px']],'20')+'</select></label><label>В документе <select id="qw-canvas-frame">'+qwOptions([['','Как в профиле'],['ink','По границам содержимого'],['full','Полный холст']],value[0]?.canvasFrame||'')+'</select></label></div>':'')+'</section>'+
   '<aside class="qw-visual-inspector" aria-label="Свойства и действия"><div id="qw-visual-properties" aria-label="Свойства выбранного объекта" tabindex="0"></div><div class="qw-visual-actions" aria-label="Действия с выделением"><button type="button" id="qw-visual-undo" aria-label="Отменить" title="Отменить последнее изменение" disabled>'+qwVisualIcon('undo')+'<span>Отменить</span></button><button type="button" id="qw-visual-redo" aria-label="Повторить" title="Повторить отменённое" disabled>'+qwVisualIcon('undo')+'<span>Повторить</span></button><button type="button" id="qw-visual-copy" aria-label="Копировать выбранное" title="Дублировать выделение" disabled>'+qwVisualIcon('rect')+'<span>Копия</span></button><button type="button" id="qw-visual-delete" aria-label="Удалить выбранное" title="Удалить выбранный объект" disabled>'+qwVisualIcon('trash')+'<span>Удалить</span></button></div></aside>',
   '<span id="qw-visual-state" role="status"></span>'+qwButton('visual-cancel','Отменить редактирование')+qwButton('visual-apply','Применить','class="qw-primary"'),'visual',modeHost||undefined);
  d.classList.add('qw-visual-dialog','qw-visual-'+kind);d.querySelector('.qw-dialog-body').classList.add('qw-visual-body');
  qwInstallPanels(d.querySelector('.qw-visual-body'),'visual',d.querySelector('header'),{left:['.qw-visual-tools','Инструменты'],right:['.qw-visual-inspector','Свойства']});
- let visualCommitted=false;const initialVisual=JSON.stringify(value);d.qwDirty=()=>!visualCommitted&&(JSON.stringify(value)!==initialVisual||polyline.length>0||!!drag);d.qwCanLeave=()=>!d.qwDirty()||confirm('Отменить несохранённые изменения рисунка?');d.qwParentDirty=parentDirty;
+ const canvasFrame=d.querySelector('#qw-canvas-frame'),initialFrame=canvasFrame?.value;
+ let visualCommitted=false;const initialVisual=JSON.stringify(value);d.qwDirty=()=>!visualCommitted&&(JSON.stringify(value)!==initialVisual||canvasFrame?.value!==initialFrame||polyline.length>0||!!drag);d.qwCanLeave=()=>!d.qwDirty()||confirm('Отменить несохранённые изменения рисунка?');d.qwParentDirty=parentDirty;
  d.querySelector('[data-qw-action="visual-cancel"]').onclick=()=>{if(d.qwCanLeave())d.close();};
  if(onCancel)d.addEventListener('close',()=>{if(!visualCommitted)onCancel();});
  const stage=d.querySelector('#qw-visual-stage'),props=d.querySelector('#qw-visual-properties'),hint=d.querySelector('#qw-visual-state');
@@ -31778,6 +31909,51 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  function rotationPanel(){
   const o=value[selected];if(!o||multi.size!==1||['point','ray','infiniteLine'].includes(o.kind))return '';
   return '<section class="qw-object-rotation"><label>'+(o.kind==='block'?'Поворот бруска, °':qwIsSolid(o.kind)?'Поворот на листе, °':'Поворот, °')+'<input id="qw-block-rotation" type="number" min="-180" max="180" step="1" value="'+Number((o.rotation||0).toFixed(2))+'"></label><div class="qw-row">'+[15,45,90,-90].map(n=>'<button type="button" data-rotate="'+n+'">'+(n>0?'+':'')+n+'°</button>').join('')+'</div>'+(o.kind==='block'&&value.some(p=>p.kind==='incline')?'<label>Наклонная плоскость<select id="qw-align-plane">'+value.map((p,i)=>p.kind==='incline'?'<option value="'+i+'">Плоскость '+(i+1)+'</option>':'').join('')+'</select></label><button type="button" id="qw-align-block">Выровнять брусок по плоскости</button>':'')+'</section>';
+ }
+ function alignmentPanel(){
+  if(multi.size<2)return '';
+  const commands=[['left','По левому краю'],['right','По правому краю'],['top','По верху'],['bottom','По низу'],['cx','По центру X'],['cy','По центру Y'],['beside','Рядом по центру']];
+  if(multi.size>=3)commands.push(['dx','Распределить по X'],['dy','Распределить по Y']);
+  return '<section class="qw-inspector-section"><h2>Выравнивание</h2><div class="qw-primitive-settings">'+commands.map(([op,title])=>'<button type="button" data-arrange="'+op+'">'+title+'</button>').join('')+'</div></section>';
+ }
+ function arrange(op){
+  const svg=stage.querySelector('svg'),m=svg.getScreenCTM().inverse();
+  const boxes=selectedIndices().map(i=>{
+   const node=svg.querySelector('[data-qw-object="'+i+'"]'),handles=node.querySelectorAll('[data-qw-vertex]');
+   handles.forEach(h=>h.style.display='none');
+   const b=node.getBoundingClientRect(),pad=(value[i].style?.width||2)/2;
+   handles.forEach(h=>h.style.removeProperty('display'));
+   const a=new DOMPoint(b.left,b.top).matrixTransform(m),z=new DOMPoint(b.right,b.bottom).matrixTransform(m);
+   return {i,x:a.x-pad,y:a.y-pad,w:z.x-a.x+2*pad,h:z.y-a.y+2*pad,dx:0,dy:0};
+  });
+  if(boxes.length<2)return;
+  for(const [axis,size,start,end] of [['x','w','left','right'],['y','h','top','bottom']]){
+   const min=Math.min(...boxes.map(b=>b[axis])),max=Math.max(...boxes.map(b=>b[axis]+b[size]));
+   const total=boxes.reduce((s,b)=>s+b[size],0),pack=op==='beside'&&axis==='x';
+   const gap=pack?14:(max-min-total)/(boxes.length-1);
+   let cursor=pack?(min+max-total-gap*(boxes.length-1))/2:min;
+   for(const b of boxes.sort((a,b)=>a[axis]-b[axis])){
+    let pos=b[axis];
+    if(op===start)pos=min;
+    if(op===end)pos=max-b[size];
+    if(op==='c'+axis||op==='beside'&&axis==='y')pos=(min+max-b[size])/2;
+    if(pack||op==='d'+axis){pos=cursor;cursor+=b[size]+gap;}
+    b['d'+axis]=pos-b[axis];
+   }
+  }
+  try{
+   const next=structuredClone(value);
+   for(const b of boxes)next[b.i]=qwTranslateObject(value[b.i],b.dx,b.dy);
+   // Shift the whole selection together if an outer frame reaches the canvas.
+   for(const [axis,limit] of [['x',520],['y',320]]){
+    const coords=boxes.flatMap(({i})=>[next[i][axis],next[i][axis+'2'],...(next[i].vertices||[]).map(p=>p[axis])]);
+    const lo=Math.min(...coords),hi=Math.max(...coords);
+    if(hi-lo>limit+1e-7)throw Error('Для размещения не хватает места на холсте');
+    const delta=lo<0?-lo:hi>limit?limit-hi:0;
+    if(delta)for(const {i} of boxes)next[i]=qwTranslateObject(next[i],axis==='x'?delta:0,axis==='y'?delta:0);
+   }
+   const validated=qwValidateDiagram(next);remember();value=validated;draw();
+  }catch(error){hint.textContent=error.message;}
  }
  function diagramProperties(){
   const o=multi.size===1?value[selected]:null;
@@ -31901,7 +32077,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     (curve?'<details class="qw-inspector-section" open><summary>Параметры функции</summary><div class="qw-function-settings">'+curve+'</div></details>':'')+
     (value.points.length?'<details class="qw-inspector-section" open><summary>Точки шаблона ('+value.points.length+')</summary><div class="qw-point-list">'+points+'</div></details>':'')+extra.templateColor+extra.independent;
   }
-  else props.innerHTML=diagramProperties();
+  else props.innerHTML=alignmentPanel()+diagramProperties();
   if(kind==='graph')d.querySelector('#qw-graph-mode').innerHTML='<label>Тип графика<select id="qw-curve-family">'+qwOptions([['points','По точкам'],['quadratic','Парабола'],['trigonometric','Тригонометрия']],value.curveFamily)+'</select></label>';
   const signature=selectedIndices().join(',');
   props.scrollTop=signature===inspectorSelection?scroll:0;inspectorSelection=signature;
@@ -32146,7 +32322,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  };
  d.querySelector('#qw-visual-copy').onclick=copySelection;
  d.querySelector('#qw-visual-delete').onclick=remove;
- d.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.tool){polyline=[];tool=t.dataset.tool;constructionReference=kind==='diagram'&&['parallel','perpendicular'].includes(tool)&&linear(value[selected])?selected:-1;for(const b of d.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b===t));if(matchMedia('(max-width:1000px)').matches)showPanel('');draw();}
+ d.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.arrange){arrange(t.dataset.arrange);return;}if(t.dataset.tool){polyline=[];tool=t.dataset.tool;constructionReference=kind==='diagram'&&['parallel','perpendicular'].includes(tool)&&linear(value[selected])?selected:-1;for(const b of d.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b===t));if(matchMedia('(max-width:1000px)').matches)showPanel('');draw();}
   if(t.id==='qw-label-reset'&&labelSelected){const info=labelInfo(labelSelected);if(info&&!info.free){remember();info.set({mode:'auto',dx:0,dy:0});draw();}return;}
   if(t.id==='qw-finish-polyline'){finishPolyline();return;}
   if(t.dataset.graphObject!==undefined){const i=Number(t.dataset.graphObject);if(e.shiftKey){if(multi.has(i))multi.delete(i);else multi.add(i);selected=[...multi].at(-1)??-1;}else selectOnly(i);tool='select';draw();return;}
@@ -32259,7 +32435,9 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     value.coordinateMode=value.xmin<0&&value.ymin<0?'math':value.xmin===0&&value.ymin<0?'positiveX':'first';
     selected=-1;draw();
    }if(t instanceof HTMLInputElement)t.defaultValue=t.value;}catch(error){draw();hint.textContent=error.message;hint.className='qw-error';}});
- d.querySelector('[data-qw-action="visual-apply"]').onclick=()=>{try{if(polyline.length){hint.textContent='Завершите ломаную или отмените её клавишей Escape';return;}const validated=kind==='graph'?qwValidateGraph(value):qwValidateDiagram(value);if(onCommit){visualCommitted=true;d.close();onCommit(kind,validated);}else{visualCommitted=true;qwChange(()=>{q[kind]=validated;q.figure=kind;});d.close();}}catch(e){hint.textContent=e.message;}};draw();
+ d.querySelector('[data-qw-action="visual-apply"]').onclick=()=>{try{if(polyline.length){hint.textContent='Завершите ломаную или отмените её клавишей Escape';return;}const validated=kind==='graph'?qwValidateGraph(value):qwValidateDiagram(value);
+ if(canvasFrame&&validated.length){for(const o of validated)delete o.canvasFrame;if(canvasFrame.value)validated[0].canvasFrame=canvasFrame.value;}
+ if(onCommit){visualCommitted=true;d.close();onCommit(kind,validated);}else{visualCommitted=true;qwChange(()=>{q[kind]=validated;q.figure=kind;});d.close();}}catch(e){hint.textContent=e.message;}};draw();
 }
 function qwNew(){if((qwDoc.tasks.length||qwCorrupt)&&!confirm('Создать новую работу? Для резервной копии сохраните QWORK.'))return;qwRemember();if(qwDoc.tasks.length)qwRecentWork=structuredClone(qwDoc);qwCorrupt='';qwDoc=qwProject();qwDoc.layout='booklet';qwDoc.printSettings=qwPrintSettings({profile:'exam'});qwSelected='';qwPersist();qwRender();}
 function qwAction(action,button){
@@ -33317,7 +33495,9 @@ function materialOpenScience(kind,item=null,afterId=null){
 async function materialScienceExport(item,format){
  const template=document.createElement('template');template.innerHTML=materialScienceSVG(item);
  const svg=template.content.firstElementChild;
- svg.setAttribute('width','1040');svg.setAttribute('height','640');
+ const view=svg.viewBox.baseVal,scale=1040/Math.max(view.width,view.height);
+ svg.setAttribute('width',String(Math.max(1,Math.round(view.width*scale))));
+ svg.setAttribute('height',String(Math.max(1,Math.round(view.height*scale))));
  if(format==='transparent'||(format==='svg'&&item.kind==='diagram'&&item.model.some(o=>qwIsSolid(o.kind)))){
   svg.style.background='transparent';
   if(item.kind==='graph')svg.querySelector('rect[fill="white"]')?.setAttribute('fill','none');
@@ -33328,7 +33508,7 @@ async function materialScienceExport(item,format){
  const url=URL.createObjectURL(blob);
  try{
   const img=new Image();img.src=url;await img.decode();
-  const canvas=document.createElement('canvas');canvas.width=1040;canvas.height=640;
+  const canvas=document.createElement('canvas');canvas.width=Number(svg.getAttribute('width'));canvas.height=Number(svg.getAttribute('height'));
   const ctx=canvas.getContext('2d');
   if(format!=='transparent'){ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);}
   ctx.drawImage(img,0,0,canvas.width,canvas.height);
