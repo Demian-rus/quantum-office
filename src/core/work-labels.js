@@ -60,19 +60,19 @@ function qwChooseLabelBox(anchor,initial,bounds,segments,occupied,contour=null,o
   }
  }return best;
 }
-function qwPlaceSVGLabels(source){
- if(typeof document==='undefined'||!document.body||(!source.includes('data-qw-label=')&&!source.includes('data-axis-tip-x=')))return source;
- const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:520px;height:320px;visibility:hidden;pointer-events:none';host.innerHTML=source;document.body.append(host);
- try{
-  const svg=host.querySelector('svg'),labels=[...svg.querySelectorAll('[data-qw-label]')],inverse=svg.getCTM().inverse();
+function qwLabelGeometry(svg){
+  const inverse=svg.getCTM().inverse();
   const matrix=e=>inverse.multiply(e.getCTM()),point=(m,x,y)=>({x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f});
   const rect=e=>{const b=e.getBBox(),m=matrix(e),ps=[[b.x,b.y],[b.x+b.width,b.y],[b.x+b.width,b.y+b.height],[b.x,b.y+b.height]].map(([x,y])=>point(m,x,y));return {x:Math.min(...ps.map(p=>p.x)),y:Math.min(...ps.map(p=>p.y)),w:Math.max(...ps.map(p=>p.x))-Math.min(...ps.map(p=>p.x)),h:Math.max(...ps.map(p=>p.y))-Math.min(...ps.map(p=>p.y))};};
-  const anchor=e=>{const owner=e.closest('[data-qw-label-owner]')||svg;return point(matrix(owner),Number(e.dataset.labelAnchorX),Number(e.dataset.labelAnchorY));};
-  const move=(e,dx,dy)=>{const m=matrix(e.parentElement),det=m.a*m.d-m.b*m.c;e.setAttribute('transform','translate('+((m.d*dx-m.c*dy)/det)+' '+((-m.b*dx+m.a*dy)/det)+')');};
+  return {matrix,point,rect};
+}
+function qwLabelSegments(svg,matrix,point,rect){
   const segments=[];
-  const add=(a,b,pad)=>segments.push({a,b,pad,minX:Math.min(a.x,b.x),maxX:Math.max(a.x,b.x),minY:Math.min(a.y,b.y),maxY:Math.max(a.y,b.y)});
+  let owner='';
+  const add=(a,b,pad)=>segments.push({owner,a,b,pad,minX:Math.min(a.x,b.x),maxX:Math.max(a.x,b.x),minY:Math.min(a.y,b.y),maxY:Math.max(a.y,b.y)});
   for(const e of svg.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse')){
    if(e.closest('defs,[data-qw-label],[data-qw-editor-only]')||e.hasAttribute('data-qw-vertex'))continue;
+   owner=e.closest('[data-qw-label-owner]')?.dataset.qwLabelOwner||e.getAttribute('class')||e.localName;
    const style=getComputedStyle(e),stroke=style.stroke;
    if(e.hasAttribute('data-qw-grid-line')||['rgb(217, 222, 228)','rgb(220, 230, 236)'].includes(stroke))continue; // construction/grid lines are background
    const radius=Number(e.getAttribute('r'))||0,filledPoint=e.tagName==='circle'&&radius<=7&&style.fill!=='none';
@@ -90,17 +90,28 @@ function qwPlaceSVGLabels(source){
     const p=e.getPointAtLength(end==='start'?0:length),at=point(m,p.x,p.y),r=width*5;add({x:at.x-r,y:at.y},{x:at.x+r,y:at.y},r);
    }
   }
+  return segments;
+}
+function qwPlaceSVGLabels(source){
+ if(typeof document==='undefined'||!document.body||(!source.includes('data-qw-label=')&&!source.includes('data-axis-tip-x=')))return source;
+ const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:520px;height:320px;visibility:hidden;pointer-events:none';host.innerHTML=source;document.body.append(host);
+ try{
+  const svg=host.querySelector('svg'),labels=[...svg.querySelectorAll('[data-qw-label]')];
+  const {matrix,point,rect}=qwLabelGeometry(svg);
+  const anchor=e=>{const owner=e.closest('[data-qw-label-owner]')||svg;return point(matrix(owner),Number(e.dataset.labelAnchorX),Number(e.dataset.labelAnchorY));};
+  const move=(e,dx,dy)=>{const m=matrix(e.parentElement),det=m.a*m.d-m.b*m.c;e.setAttribute('transform','translate('+((m.d*dx-m.c*dy)/det)+' '+((-m.b*dx+m.a*dy)/det)+')');};
+  const segments=qwLabelSegments(svg,matrix,point,rect);
   qwAlignSVGText(svg,{manual:false});
   const occupied=[...svg.querySelectorAll('text')].filter(e=>!e.closest('[data-qw-label],defs')).map(rect);
   // Explicit positions and free text are obstacles, never targets for automatic nudging.
   for(const e of labels.filter(e=>e.dataset.labelMode!=='auto')){
    const a=anchor(e),r=rect(e);
    if(e.dataset.labelMode==='manual')move(e,a.x+Number(e.dataset.labelDx)-r.x-r.w/2,a.y+Number(e.dataset.labelDy)-r.y-r.h/2);
-   occupied.push(rect(e));
+   occupied.push({...rect(e),element:e});
   }
   for(const e of labels){
    const a=anchor(e),r=rect(e),bounds=e.dataset.labelPlot?{x:82,y:46,w:369,h:216}:{x:3,y:3,w:514,h:314};
-   const ownFixed=e.dataset.labelMode!=='auto',others=ownFixed?occupied.filter(b=>!(Math.abs(b.x-r.x)<.01&&Math.abs(b.y-r.y)<.01&&Math.abs(b.w-r.w)<.01&&Math.abs(b.h-r.h)<.01)):occupied;
+   const ownFixed=e.dataset.labelMode!=='auto',others=ownFixed?occupied.filter(b=>b.element!==e):occupied;
    const contour=!ownFixed&&e.dataset.labelContour?JSON.parse(e.dataset.labelContour):null,outward=contour?JSON.parse(e.dataset.labelOutward):null;
    const placement=qwChooseLabelBox(a,r,bounds,segments,others,contour,outward);
    if(!ownFixed){move(e,placement.box.x-r.x,placement.box.y-r.y);occupied.push(rect(e));}

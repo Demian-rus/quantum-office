@@ -6,7 +6,7 @@ function qwGalleryInk(item,print=false){
 }
 function qwGalleryItem(item,index){
  const label=[item.numbered?'Рис. '+(index+1):'',item.caption].filter(Boolean).join('. ');
- return '<div class="qw-gallery-item" data-layout="'+item.layout+'" data-align="'+item.align+'" style="--fig-width:'+item.width+'%"><div class="qw-gallery-ink">'+qwGalleryInk(item,true)+'</div>'+(label?'<div class="qw-gallery-caption">'+qwEsc(label)+'</div>':'')+'</div>';
+ return '<div class="qw-gallery-item" data-illustration-id="'+qwEsc(item.id)+'" data-layout="'+item.layout+'" data-align="'+item.align+'" style="--fig-width:'+item.width+'%"><div class="qw-gallery-ink">'+qwGalleryInk(item,true)+'</div>'+(label?'<div class="qw-gallery-caption">'+qwEsc(label)+'</div>':'')+'</div>';
 }
 function qwFigurePart(key){return key==='comment'?'solution':key;}
 function qwIllustratedField(task,key,html){

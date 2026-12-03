@@ -576,6 +576,69 @@ function qwPrintTextPDF(teacher=false,options){
 }
 async function qwSaveFile(){try{const data=qwValidate(qwDoc),snapshot=JSON.stringify(qwDoc);const saved=await download((typeof safeFile==='function'?safeFile(data.title):'Работа')+'.qwork',JSON.stringify(data),'application/json');if(qoNativeDesktop&&!saved)return;if(JSON.stringify(qwDoc)===snapshot){qwExported=snapshot;qwPersist();}if(!qoNativeDesktop)status('QWORK подготовлен для скачивания');}catch(e){status(e.message,true);}}
 async function qwExportPDF(teacher=false,options){if(teacher||['compact','practice','booklet','worksheet','exam'].includes(qwDoc.layout)){qwPrintTextPDF(teacher,options);return;}if(qwBusy)return;qwBusy=true;try{status('Подготовка страниц PDF…');const bytes=await qwPDFBytes(qwDoc,false,options);await download(safeFile(qwDoc.title)+'_ученик.pdf',bytes,'application/pdf');if(!qoNativeDesktop)status('PDF подготовлен для скачивания');}catch(e){status('PDF: '+e.message,true);}finally{qwBusy=false;}}
+function qwPrintLabelDiagnostics(doc,tasks){
+ const warnings=[];
+ const sheets=doc.querySelectorAll('.qw-print-document > :is(.qw-print-sheet,.qw-print-page)');
+ for(const [pageIndex,sheet] of Array.from(sheets).entries())for(const svg of sheet.querySelectorAll('.qw-print-section svg')){
+  const labels=[...svg.querySelectorAll('[data-qw-label]')];
+  if(!labels.length||!svg.getBoundingClientRect().width)continue;
+  const taskIndex=Number(svg.closest('[data-answer-number]')?.dataset.answerNumber||svg.closest('[data-task]')?.dataset.task)-1,task=tasks[taskIndex];
+  if(!task)continue;
+  const id=svg.closest('[data-illustration-id]')?.dataset.illustrationId;
+  const item=task.illustrations?.find(a=>a.id===id);
+  const number=item?task.illustrations.indexOf(item)+1:1;
+  const context={taskIndex,page:pageIndex+1,part:item?.part||'prompt',figure:item?.caption||'Рисунок '+number,id};
+  const {matrix,point,rect}=qwLabelGeometry(svg),segments=qwLabelSegments(svg,matrix,point,rect);
+  const text=[...svg.querySelectorAll('text')].filter(e=>!e.closest('[data-qw-label],defs'));
+  const boxes=[...labels,...text].map(e=>({label:e.textContent.trim()||e.dataset.qwLabel,box:rect(e)}));
+  for(const [i,e] of labels.entries()){
+   const {label,box}=boxes[i];
+   for(const other of boxes.slice(i+1))if(qwLabelBoxOverlap(box,other.box)>0)
+    warnings.push({...context,reason:'Пересекаются подписи «'+label+'» и «'+other.label+'»'});
+   const hits=new Set();
+   for(const s of segments){
+    if(s.maxX<box.x-s.pad||s.minX>box.x+box.w+s.pad||s.maxY<box.y-s.pad||s.minY>box.y+box.h+s.pad)continue;
+    if(qwLabelSegmentHits(s.a,s.b,box,Math.max(0,s.pad-2)))hits.add(s.owner);
+   }
+   for(const owner of hits){
+    const object=/^d:(\d+)$/.exec(owner);
+    warnings.push({...context,reason:'Подпись «'+label+'» пересекает контур ('+(object?'объект '+(Number(object[1])+1):owner)+')'});
+   }
+   if(e.dataset.labelConflict==='true'&&!hits.size&&!boxes.some((b,j)=>j!==i&&qwLabelBoxOverlap(box,b.box)>0))
+    warnings.push({...context,reason:'Проверьте положение подписи «'+label+'» — малый зазор, граница области или направление выноски'});
+  }
+ }
+ return warnings;
+}
+function qwShowPrintWarnings(host,doc,tasks,dialog){
+ const warnings=qwPrintLabelDiagnostics(doc,tasks),groups=new Map();
+ for(const w of warnings){if(!groups.has(w.taskIndex))groups.set(w.taskIndex,[]);groups.get(w.taskIndex).push(w);}
+ host.replaceChildren();host.hidden=!groups.size;
+ if(!groups.size)return;
+ const title=document.createElement('summary');title.textContent='Проверка оформления · предупреждений: '+warnings.length+' · заданий: '+groups.size;host.append(title);
+ const parts={prompt:['Условие','prompt'],answer:['Ответ','answer'],solution:['Решение','comment'],criteria:['Критерии','criteria'],matching:['Соответствия','prompt']};
+ for(const [index,list] of groups){
+  const task=tasks[index],group=document.createElement('section'),heading=document.createElement('strong');
+  heading.textContent=qwExamNumberText(index,task.source?.number);group.append(heading);host.append(group);
+  for(const w of list){
+   const [part,tab]=parts[w.part]||parts.prompt;
+   const button=document.createElement('button');button.type='button';
+   button.textContent='Стр. '+w.page+' · '+part+' · '+w.figure+' — '+w.reason;
+   button.onclick=()=>{
+    dialog.close();qwSelected=task.id;qwRender();
+    const editor=document.querySelector('#qw-task-editor');
+    editor?.querySelector('[data-bank-tab="'+tab+'"]')?.click();
+    const target=w.id?[...editor.querySelectorAll('[data-edit-figure]')].find(e=>e.dataset.editFigure===w.id):editor.querySelector('[data-bank-live-figure] [data-edit-figure]');
+    if(target){target.click();target.scrollIntoView({block:'center'});}
+   };
+   group.append(button);
+  }
+  if(task.source?.kind==='bank'&&task.source.id){
+   const bank=document.createElement('button');bank.type='button';bank.textContent='Открыть исходное задание в банке';
+   bank.onclick=()=>{dialog.close();qwBankEdit(task.source.id);};group.append(bank);
+  }
+ }
+}
 async function qwPreview(output='tasks'){
  if(!qwEnsureEducationMode())return;
  const key=output==='answers',prefs=qwPrintSettings(qwDoc.printSettings||{}),hasAnswers=qwDoc.tasks.some(q=>q.answer.trim()||q.comment.trim()||q.criteria.trim());
@@ -616,7 +679,7 @@ async function qwPreview(output='tasks'){
   '<div class="qw-pdf-controls">'+(key?answers:qwLayoutSelect(qwDoc.layout))+qwPublishZoomControls()+'</div>'+
   '<div class="qw-pdf-workspace">'+design+
   '<div id="qw-pages"><iframe id="qw-print-preview-frame" title="Макет PDF" loading="eager"></iframe></div></div>'+
-  '<p id="qw-label-warnings" class="qw-error" hidden></p>',
+  '<details id="qw-label-warnings" hidden></details>',
   '<output id="qw-page-count" role="status">Расчёт страниц…</output>'+
   (key?qwButton('preview-tasks','К макету'):qwButton('preview-answers','Скачать ответы PDF',hasAnswers?'':'disabled'))+
   qwButton('preview-pdf',key?'Скачать ответы PDF':'Скачать PDF','class="qw-primary"'),'pdf');
@@ -630,7 +693,7 @@ async function qwPreview(output='tasks'){
  let renderRevision=0,typingTimer=0;
  const refresh=()=>{
   const revision=++renderRevision;
-  delete preview.dataset.ready;
+  delete preview.dataset.ready;d.querySelector('#qw-label-warnings').hidden=true;
   printButton.disabled=true;d.querySelector('#qw-pages').setAttribute('aria-busy','true');const effective=d.querySelector('#qw-layout-figure-effective');if(effective)effective.textContent='';
   d.querySelector('#qw-page-count').textContent='Расчёт страниц…';
   const practice=d.querySelector('[data-practice-controls]');if(practice)practice.hidden=qwDoc.layout!=='practice';
@@ -654,8 +717,7 @@ async function qwPreview(output='tasks'){
    printButton.disabled=!!win.__qwPrintError;
    d.querySelector('#qw-page-count').textContent=win.__qwPrintError?'Ошибка: '+win.__qwPrintError:win.__qwPrintLayout.layout==='spread'?'Листов A4: '+win.__qwPrintLayout.sheets+' · полос: '+win.__qwPrintLayout.pages.length:'Страниц: '+win.__qwPrintLayout.pages.length;
    updateEffectiveWidth();
-   const n=win.document.querySelectorAll('[data-label-conflict="true"]').length,w=d.querySelector('#qw-label-warnings');
-   w.hidden=!n;w.textContent=n?'Пересечение подписей на рисунке: '+n:'';
+   qwShowPrintWarnings(d.querySelector('#qw-label-warnings'),win.document,qwDoc.tasks,d);
   };
   try{preview.srcdoc=qwPrintDocumentHTML(qwDoc,false,options()).replace('<html lang="ru">','<html lang="ru" data-qw-render="'+revision+'">');}
   catch(error){preview.srcdoc='<p role="alert">'+qwEsc(error.message)+'</p>';d.querySelector('#qw-page-count').textContent=error.message;d.querySelector('#qw-pages').setAttribute('aria-busy','false');}
