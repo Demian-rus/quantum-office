@@ -7,7 +7,7 @@ const QW_TYPES={short:'Краткий ответ',extended:'Развёрнуты
 const QW_SUBJECTS={math:'Математика',geometry:'Геометрия',algebra:'Алгебра',physics:'Физика',mixed:'Математика и физика',other:'Авторская подборка'};
 const QW_PLOT={left:82,right:451,top:46,bottom:262};
 function qwPlotXY(g,p){return {x:QW_PLOT.left+(p.x-g.xmin)/(g.xmax-g.xmin)*(QW_PLOT.right-QW_PLOT.left),y:QW_PLOT.bottom-(p.y-g.ymin)/(g.ymax-g.ymin)*(QW_PLOT.bottom-QW_PLOT.top)};}
-const QW_LIMITS={tasks:80,text:16000,points:40,objects:60,pages:80,bytes:18000000};
+const QW_LIMITS={text:16000,points:40,objects:60,pages:100,bytes:18000000};
 function qwId(){return 'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
 function qwText(v,max=16000){return typeof v==='string'?v.slice(0,max):'';}
 function qwLabelPosition(raw){
@@ -173,7 +173,7 @@ function qwIllustrations(raw){
 }
 function qwProject(){return {format:'quantum-work',version:1,id:qwId(),title:'Новая работа',subject:'physics',grade:'8',topic:'',variant:'1',instructions:'',identity:false,layout:'worksheet',exam:'ege',tasks:[]};}
 function qwValidate(raw){
- if(!raw||raw.format!=='quantum-work'||![1,2].includes(raw.version)||!Array.isArray(raw.tasks)||raw.tasks.length>QW_LIMITS.tasks)throw Error('Неподдерживаемый проект QWORK');
+ if(!raw||raw.format!=='quantum-work'||![1,2].includes(raw.version)||!Array.isArray(raw.tasks))throw Error('Неподдерживаемый проект QWORK');
  const d=qwProject(),ids=new Set();
  for(const key of ['title','grade','topic','variant','instructions'])d[key]=qwText(raw[key],key==='instructions'?4000:key==='title'||key==='topic'?160:24);
  d.title=d.title.trim()||'Новая работа';d.id=qwText(raw.id,80)||qwId();d.subject=Object.hasOwn(QW_SUBJECTS,raw.subject)?raw.subject:'physics';d.identity=raw.identity===true;d.layout=['compact','practice','booklet','exam'].includes(raw.layout)?raw.layout:'worksheet';d.exam=raw.exam==='oge'?'oge':'ege';
@@ -536,6 +536,6 @@ function qwResolveDiagram(objects){
 }
 function qwReorder(d,id,gap,part){const i=d.tasks.findIndex(q=>q.id===id);if(i<0||!Number.isInteger(gap)||gap<0||gap>d.tasks.length)return false;const j=gap>i?gap-1:gap,q=d.tasks[i],nextPart=part===undefined?q.part:qwText(part,120);if(i===j&&q.part===nextPart)return false;d.tasks.splice(i,1);q.part=nextPart;d.tasks.splice(j,0,q);return true;}
 function qwMove(d,id,delta){const i=d.tasks.findIndex(q=>q.id===id),j=i+delta;if(i<0||j<0||j>=d.tasks.length)return false;return qwReorder(d,id,delta>0?j+1:j,d.tasks[j].part);}
-function qwDuplicate(d,id){if(d.tasks.length>=QW_LIMITS.tasks)return null;const i=d.tasks.findIndex(q=>q.id===id);if(i<0)return null;const q=structuredClone(d.tasks[i]);q.id=qwId();d.tasks.splice(i+1,0,q);return q;}
+function qwDuplicate(d,id){const i=d.tasks.findIndex(q=>q.id===id);if(i<0)return null;const q=structuredClone(d.tasks[i]);q.id=qwId();d.tasks.splice(i+1,0,q);return q;}
 function qwFromDiagnostic(q){const t=qwTask(q.type==='practice'?'extended':q.type==='numeric'?'short':'short');t.prompt=qwText(q.prompt);t.answer=qwText(q.answer);t.criteria=qwText(q.criteria);t.points=qwNum(q.points,0,100,2);t.source={kind:'diagnostic',id:qwText(q.id,80)};return t;}
 export {qwFigurePosition,qwExamPublication,qwExamVariant,qwExamNumberText,qwSetFigureWidth,qwPublishSettings,qwPublishStyle,qwLabelPosition,qwPrintSettings,QW_TYPES,QW_SUBJECTS,QW_LIMITS,qwProject,qwTask,qwQuickTask,qwValidate,qwValidateGraph,qwValidateDiagram,qwMove,qwReorder,qwResolveDiagram,qwDuplicate,qwFromDiagnostic,qwGraphGridStep,qwSnapGraphPoint,qwEvaluateCurve,qwGeometryVertices,qwRegularPolygonVertices,qwTriangleConstruction,qwSnapDiagramPoint,qwValidateStyle,qwValidateGraphElements,qwCoordinatePreset,QW_PLOT,qwPlotXY,QW_MECHANICS,QW_ELECTRICS,qwDiagramPorts,qwNearestDiagramPort};

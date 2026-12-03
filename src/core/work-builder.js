@@ -412,7 +412,7 @@ function qwRender(){
   qwButton('delete',qoWorkIcon('trash-2'),'aria-label="Удалить задание" title="Удалить задание"')+'</div>':'';
  host.className='qw-frame qw-author-workspace'+(qwLeft?' qw-left-open':'')+(qwRight?' qw-right-open':'');
  host.innerHTML='<aside class="qw-left" aria-label="Структура работы">'+qwButton('close-panels','Закрыть','class="qw-drawer-close"')+
-  '<header><strong>Задания</strong><span>'+qwDoc.tasks.length+' / 80</span></header>'+qwQuickButtons()+
+  '<header><strong>Задания</strong><span>'+qwDoc.tasks.length+'</span></header>'+qwQuickButtons()+
   '<div class="qw-row">'+qwButton('part',qoWorkIcon('plus')+'<span>Часть</span>')+'</div>'+
   '<nav aria-label="Порядок заданий">'+qwTaskNavigation()+'</nav>'+actions+
   '<div class="qw-row">'+qwButton('from-diag','Из диагностики')+'</div></aside>'+
@@ -561,6 +561,7 @@ function qwPrintPreparedFrame(frame){
  win.focus();win.print();status('В окне печати выберите «Сохранить как PDF»');
 }
 function qwPrintTextPDF(teacher=false,options){
+ status('Подготовка PDF и подсчёт страниц…');
  let html;try{html=qwPrintDocumentHTML(qwDoc,teacher,options);}catch(e){status('PDF: '+e.message,true);return;}
  const frame=document.createElement('iframe');frame.title='Подготовка PDF';
  const landscape=qwPrintSettings(qwDoc.printSettings||{}).orientation==='landscape';
@@ -573,7 +574,7 @@ function qwPrintTextPDF(teacher=false,options){
  };
  frame.srcdoc=html;
 }
-async function qwSaveFile(){try{const data=qwValidate(qwDoc),snapshot=JSON.stringify(qwDoc);const saved=await download((typeof safeFile==='function'?safeFile(data.title):'Работа')+'.qwork',JSON.stringify(data,null,2),'application/json');if(qoNativeDesktop&&!saved)return;if(JSON.stringify(qwDoc)===snapshot){qwExported=snapshot;qwPersist();}if(!qoNativeDesktop)status('QWORK подготовлен для скачивания');}catch(e){status(e.message,true);}}
+async function qwSaveFile(){try{const data=qwValidate(qwDoc),snapshot=JSON.stringify(qwDoc);const saved=await download((typeof safeFile==='function'?safeFile(data.title):'Работа')+'.qwork',JSON.stringify(data),'application/json');if(qoNativeDesktop&&!saved)return;if(JSON.stringify(qwDoc)===snapshot){qwExported=snapshot;qwPersist();}if(!qoNativeDesktop)status('QWORK подготовлен для скачивания');}catch(e){status(e.message,true);}}
 async function qwExportPDF(teacher=false,options){if(teacher||['compact','practice','booklet','worksheet','exam'].includes(qwDoc.layout)){qwPrintTextPDF(teacher,options);return;}if(qwBusy)return;qwBusy=true;try{status('Подготовка страниц PDF…');const bytes=await qwPDFBytes(qwDoc,false,options);await download(safeFile(qwDoc.title)+'_ученик.pdf',bytes,'application/pdf');if(!qoNativeDesktop)status('PDF подготовлен для скачивания');}catch(e){status('PDF: '+e.message,true);}finally{qwBusy=false;}}
 async function qwPreview(output='tasks'){
  if(!qwEnsureEducationMode())return;
@@ -2515,14 +2516,21 @@ async function qwBank(previousFilters={}){
  const canAdd=()=>d.isConnected&&d.open&&sameWorkspace();
  async function loadAndAdd(ids,{replace=false,single=false}={}){
   if(addPending||!canAdd()||!ids.length)return;
-  if(ids.length+(replace?0:qwDoc.tasks.length)>80){reportStatus('В одной работе не более 80 заданий',true);return;}
   const filterYear=pick('examYear'),filterExam=pick('exam');
   const modelYear=/^\d{4}$/.test(filterYear)?Number(filterYear):!replace?qwDoc.examYear:undefined;
   const modelExam=filterExam==='all'?(qwDoc.examYear&&!replace?qwDoc.exam:null):filterExam;
   addPending=true;d.setAttribute('aria-busy','true');markSelection();
   reportStatus('Загрузка выбранных заданий и изображений…');
   try{
-   const found=await Promise.all(ids.map(id=>qwBankRepository.getTask(id)));
+   const found=[];let size=0;
+   for(let i=0;i<ids.length;i+=12){
+    if(!canAdd())return;
+    const batch=await Promise.all(ids.slice(i,i+12).map(id=>qwBankRepository.getTask(id)));
+    for(const row of batch)size+=new TextEncoder().encode(JSON.stringify(row?.task)||'').length;
+    if(size>QW_LIMITS.bytes)throw Error('Выбранные задания превышают 18 МБ. Разделите проект на части.');
+    found.push(...batch);
+    if(ids.length>12)reportStatus('Загружено заданий '+found.length+' из '+ids.length+'…');
+   }
    if(!canAdd())return;
    if(found.some((entry,i)=>!entry||entry.id!==ids[i]||!entry.task))
     throw Error('Выбранное задание недоступно. Ничего не добавлено.');
@@ -2561,7 +2569,6 @@ async function qwBank(previousFilters={}){
  function addTasks(choices,replace=false,single=false,modelYear){
   if(!canAdd())return;
   if(!choices.length)return;
-  if(choices.length+(replace?0:qwDoc.tasks.length)>80){status('В одной работе не более 80 заданий',true);return;}
   if(replace&&qwDoc.tasks.length&&!confirm('Заменить текущую работу выбранными заданиями? Сначала сохраните QWORK при необходимости.'))return;
   const copies=choices.map(entry=>{
    const t=structuredClone(entry.task);t.id=qwId();
@@ -2571,8 +2578,9 @@ async function qwBank(previousFilters={}){
    t.part=entry.part?'Часть '+entry.part:'';
    return t;
   });
-  qwChange(()=>{
-   if(replace){
+  // Validate the combined project before touching the draft or its undo history.
+  let next;
+  if(replace){
     const result=qwProject();result.layout='booklet';
     const subject=choices.every(x=>x.subject===choices[0].subject)?choices[0].subject:'mixed';
     result.subject=Object.hasOwn(QW_SUBJECTS,subject)?subject:'mixed';
@@ -2583,10 +2591,10 @@ async function qwBank(previousFilters={}){
     result.title=(exam==='ege'?'Аналоги ЕГЭ':exam==='oge'?'Аналоги ОГЭ':'Сборник заданий')+(year?' '+year:'');
     result.printSettings={...qwPrintSettings(),profile:'exam',fontPt:10.5,showTitle:true,titleText:result.title,
       showMeta:false,showVariant:false,bodyFont:'serif',titleFont:'sans'};
-    result.tasks=copies;qwDoc=result;
-   }else {if(modelYear){qwDoc.examYear=modelYear;qwDoc.exam=choices[0].exam;}qwDoc.tasks.push(...copies);}
-   qwSelected=copies[0].id;
-  });
+    result.tasks=copies;next=result;
+  }else next={...qwDoc,...(modelYear?{examYear:modelYear,exam:choices[0].exam}:{}),tasks:[...qwDoc.tasks,...copies]};
+  qwValidate(next);
+  qwChange(()=>{qwDoc=next;qwSelected=copies[0].id;});
   d.close();
   if(bankPage==='bank')route('work');
   if(replace)qwPreview();
@@ -2727,7 +2735,7 @@ async function qwBank(previousFilters={}){
    if(pick('examYear')!=='all'||qwDoc.examYear){reportStatus('Задание диагностики не подтверждено для выбранной модели',true);return;}
    const item=diagnostic.find(x=>x.id===add.dataset.diagBank);
    const task=item?qwFromDiagnostic(item.question||item):null;
-   if(task&&qwDoc.tasks.length<80){qwChange(()=>{const copy=structuredClone(task);copy.id=qwId();qwDoc.tasks.push(copy);qwSelected=copy.id;});d.close();if(bankPage==='bank')route('work');}
+   if(task){qwChange(()=>{const copy=structuredClone(task);copy.id=qwId();qwDoc.tasks.push(copy);qwSelected=copy.id;});d.close();if(bankPage==='bank')route('work');}
    else status('Не удалось добавить задание',true);
   }
   if(del&&confirm('Удалить задание из личного банка?')){
@@ -3526,13 +3534,13 @@ function qwAction(action,button){
  if(!qwCanNavigate())return;
  if(action==='new'){qwNew();return;}if(action==='open'){document.getElementById('qw-file')?.click();return;}if(action==='save'){qwSaveFile();return;}if(action==='settings'){qwSettings();return;}if(action==='preview'){qwPreview();return;}if(action==='answers'){qwPreview('answers');return;}if(action==='pdf'||action==='pdf-text'){qwPrintTextPDF();return;}if(action==='pdf-student'||action==='pdf-teacher'){if(action==='pdf-teacher')qwPreview('answers');else qwPrintTextPDF();return;}
  if(action==='left'||action==='right'||action==='close-panels'){qwLeft=action==='left'?!qwLeft:false;qwRight=action==='right'?!qwRight:false;qwRender();return;}
- if(action==='quick-add'||action==='add'||action==='part'){if(qwDoc.tasks.length>=80){status('Максимум 80 заданий',true);return;}const name=action==='part'?prompt('Название части','Часть '+(new Set(qwDoc.tasks.map(q=>q.part)).size+1)):null;if(action==='part'&&name===null)return;qwChange(()=>{const t=qwQuickTask(button?.dataset.type||'short');t.part=name||q?.part||'Часть 1';if(['math','geometry','algebra'].includes(qwDoc.subject)&&t.figure==='graph')Object.assign(t.graph,qwCoordinatePreset('math'),{coordinateMode:'math',xlabel:'x',ylabel:'y'});let at=qwDoc.tasks.length;if(action!=='part'&&q){at=qwDoc.tasks.map(t=>t.part).lastIndexOf(q.part)+1;}qwDoc.tasks.splice(at,0,t);qwSelected=t.id;qwLeft=false;});const surface=document.querySelector('#qw-task-editor [data-bank-live=prompt]');if(surface)qwFocusCondition(surface);return;}
+ if(action==='quick-add'||action==='add'||action==='part'){const name=action==='part'?prompt('Название части','Часть '+(new Set(qwDoc.tasks.map(q=>q.part)).size+1)):null;if(action==='part'&&name===null)return;qwChange(()=>{const t=qwQuickTask(button?.dataset.type||'short');t.part=name||q?.part||'Часть 1';if(['math','geometry','algebra'].includes(qwDoc.subject)&&t.figure==='graph')Object.assign(t.graph,qwCoordinatePreset('math'),{coordinateMode:'math',xlabel:'x',ylabel:'y'});let at=qwDoc.tasks.length;if(action!=='part'&&q){at=qwDoc.tasks.map(t=>t.part).lastIndexOf(q.part)+1;}qwDoc.tasks.splice(at,0,t);qwSelected=t.id;qwLeft=false;});const surface=document.querySelector('#qw-task-editor [data-bank-live=prompt]');if(surface)qwFocusCondition(surface);return;}
  if(action==='recent'&&qwRecentWork){qwChange(()=>{qwDoc=structuredClone(qwRecentWork);qwSelected='';});return;}
  if(action==='select'){qwSelected=button.dataset.id;qwLeft=false;qwRender();return;}
  if(action==='undo'||action==='redo'){const from=action==='undo'?qwUndo:qwRedo,to=action==='undo'?qwRedo:qwUndo;while(from.length&&from.at(-1)===JSON.stringify(qwDoc))from.pop();if(from.length){to.push(JSON.stringify(qwDoc));qwDoc=qwValidate(JSON.parse(from.pop()));qwPersist();qwRender();}return;}
  if(action==='example'){if(qwDoc.tasks.length&&!confirm('Заменить текущую работу примером? Сохраните QWORK для резервной копии.'))return;qwChange(()=>{qwDoc=qwExample(qwDoc.subject);qwSelected=qwDoc.tasks[0].id;});return;}
  if(action==='recovery'){download('QuantumOffice-work-recovery.json',qwCorrupt||JSON.stringify(qwDoc),'application/json');return;}
- if(action==='bank'){qwBank();return;}if(action==='from-diag'){const tasks=typeof qdWorkingDoc==='function'?qdWorkingDoc().sections.flatMap(s=>s.questions.map(q=>({...qwFromDiagnostic(q),part:s.title}))):[];if(!tasks.length){status('В диагностике нет заданий',true);return;}if(tasks.length+qwDoc.tasks.length>80){status('В работе может быть не более 80 заданий',true);return;}qwChange(()=>{qwDoc.tasks.push(...tasks);qwSelected=tasks[0].id;});return;}
+ if(action==='bank'){qwBank();return;}if(action==='from-diag'){const tasks=typeof qdWorkingDoc==='function'?qdWorkingDoc().sections.flatMap(s=>s.questions.map(q=>({...qwFromDiagnostic(q),part:s.title}))):[];if(!tasks.length){status('В диагностике нет заданий',true);return;}qwChange(()=>{qwDoc.tasks.push(...tasks);qwSelected=tasks[0].id;});return;}
  if(!q)return;
  if(action==='up'||action==='down'){qwChange(()=>qwMove(qwDoc,q.id,action==='up'?-1:1));return;}
  if(action==='duplicate'){qwChange(()=>{const copy=qwDuplicate(qwDoc,q.id);if(copy)qwSelected=copy.id;});return;}

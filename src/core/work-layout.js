@@ -404,7 +404,9 @@ async function qwPreparePrintDocument(){
  const existing=document.getElementById('qw-print-layout-report');
  if(existing){window.__qwPrintLayout=JSON.parse(existing.textContent);return window.__qwPrintLayout;}
  // Include task identity in image failures; never silently drop a bad asset.
- await Promise.all([...document.images].map(async(img,index)=>{
+ const images=[...document.images];
+ for(let i=0;i<images.length;i+=12)await Promise.all(images.slice(i,i+12).map(async(img,j)=>{
+  const index=i+j;
   try{await img.decode();if(!img.naturalWidth||!img.naturalHeight)throw Error('zero dimensions');}
   catch(error){const task=img.closest('[data-task]')?.dataset.task||'?';throw Error('Иллюстрация задания '+task+' (#'+(index+1)+', '+(img.getAttribute('src')||'').slice(0,40)+'): '+error.message);}
  }));
@@ -556,7 +558,6 @@ async function qwPreparePrintDocument(){
  }
  const brand=header.querySelector('.qw-print-brand');brand?.remove();
  function newPage(){
-  if(pages.length>=80)throw Error('Работа превышает 80 страниц');
   const page=document.createElement('section');page.className='qw-print-page';
   const content=document.createElement('div');content.className='qw-page-content';page.append(content);
   if(spread){
@@ -795,6 +796,9 @@ async function qwPreparePrintDocument(){
  }
  source.remove();
  const physical=spread?[...host.querySelectorAll(':scope>.qw-print-sheet')]:pages.map(p=>p.page);
+ // Count physical A4 sheets after splitting and balancing the final columns.
+ // This function is also serialized into the standalone print frame.
+ if(physical.length>100)throw Error('Документ содержит '+physical.length+' стр. Максимальный размер одного PDF — 100 страниц. Разделите документ на несколько частей.');
  for(const [i,sheet] of physical.entries()){
   const footer=document.createElement('footer');footer.className='qw-page-footer';
   footer.textContent=format==='booklet'?String(i+1):(i+1)+' / '+physical.length;
