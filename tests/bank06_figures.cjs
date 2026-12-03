@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
 (async()=>{const browser=await chromium.launch();
  try{const p=await browser.newPage({offline:true,colorScheme:'light',viewport:{width:1540,height:940}});p.setDefaultTimeout(5000);
- const errors=[];p.on('pageerror',e=>errors.push(e.message));const out='evidence/bank-06';fs.mkdirSync(out,{recursive:true});
+ const errors=[];p.on('pageerror',e=>errors.push(e.message));const out=process.env.QW_EVIDENCE||'evidence/bank-06';fs.mkdirSync(out,{recursive:true});
  await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);
  const doc=await p.evaluate(async()=>{
   const task=qwTask('short');task.prompt='На рисунках показана зависимость скорости двух тел от времени. Сравните их ускорения.';task.answer='Ускорение второго тела вдвое больше.';task.comment='Сравним наклоны прямых.';
@@ -35,6 +35,8 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   const printed=paper.locator('.qw-print-page .qw-gallery-item');const all=paper.locator('.qw-print-section .qw-gallery-item');
   assert.ok(await all.count()>=2);const text=await paper.locator('body').innerText();assert.equal(text.includes('Контрольный растр'),format==='answers');
   if(format==='booklet'){
+   assert.equal(await paper.locator('.qw-exam-number-line').first().innerText(),'№ 1.');
+   assert.equal(await paper.locator('[data-qw-bank-number]').count(),0);
    const rects=await all.evaluateAll(ns=>ns.slice(-2).map(n=>n.getBoundingClientRect().toJSON()));assert.ok(Math.abs(rects[0].x-rects[1].x)>5);assert.ok(Math.abs(rects[0].y-rects[1].y)<20);
   }
   await paper.pdf({path:out+'/'+format+'-'+orientation+'.pdf',preferCSSPageSize:true,printBackground:true});

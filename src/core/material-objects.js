@@ -201,6 +201,13 @@ function materialBindInsertion(body){
  };
 }
 
+function illustrationResizePercent(box,available,corner,align,dx,dy){
+ const ratio=box.height/box.width;
+ const horizontal=(corner.endsWith('e')?1:-1)*(align==='center' ? 0.5 : 1);
+ const vertical=corner.startsWith('s')?ratio:-ratio;
+ const delta=(dx*horizontal+dy*vertical)/(horizontal*horizontal+vertical*vertical);
+ return Math.min(100,Math.max(10,Math.round(100*(box.width+delta)/available)));
+}
 function materialResizeHandles(entry,figure,art){
  const frame=document.createElement('div');frame.className='ms-resize-frame';art.replaceWith(frame);frame.append(art);
  for(const corner of ['nw','ne','sw','se']){
@@ -212,13 +219,10 @@ function materialResizeHandles(entry,figure,art){
    const box=art.getBoundingClientRect(),available=figure.parentElement.getBoundingClientRect().width;
    if(!box.width||!available)return;
    const field=materialControl('object-properties').querySelector('[data-img=width],[data-science=width]');
-   const original=figure.style.width,oldValue=field.value,x=e.clientX,y=e.clientY,ratio=box.height/box.width;
-   const dx=corner.endsWith('e')?1:-1,dy=corner.startsWith('s')?1:-1;
+   const original=figure.style.width,oldValue=field.value,x=e.clientX,y=e.clientY;
    let percent=null;
    const move=event=>{
-    const horizontal=dx*(((entry.align||'center')==='center') ? 0.5 : 1);
-    const delta=((event.clientX-x)*horizontal+(event.clientY-y)*dy*ratio)/(horizontal*horizontal+ratio*ratio);
-    percent=Math.min(100,Math.max(10,Math.round(100*(box.width+delta)/available)));
+    percent=illustrationResizePercent(box,available,corner,entry.align||'center',event.clientX-x,event.clientY-y);
     field.value=percent;figure.style.width=percent+'%';
    };
    const finish=event=>{

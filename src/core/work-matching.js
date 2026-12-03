@@ -6,7 +6,8 @@ function qwMatchHTML(task){
  const m=task.matching;if(task.type!=='matching'||!m)return '';
  const side=(key)=>'<div class="qw-match-side">'+(m[key+'Title']?'<strong>'+qwEsc(m[key+'Title'])+'</strong>':'')+m[key].map((r,i)=>{
   const fig=task.illustrations?.find(a=>a.id===r.figure);
-  return '<div class="qw-match-item"><b>'+(key==='left'?qwMatchLetter(i):i+1)+')</b><div>'+qwPrintFieldHTML(r.text)+(fig?qwGalleryItem(fig,i):'')+'</div></div>';
+  const style=fig?' class="qw-match-item qw-match-picture" style="--match-width:'+fig.width+'%"':' class="qw-match-item"';
+  return '<div'+style+'><b>'+(key==='left'?qwMatchLetter(i):i+1)+')</b><div>'+qwPrintFieldHTML(r.text)+(fig?qwGalleryItem(fig,i):'')+'</div></div>';
  }).join('')+'</div>';
  return '<div class="qw-match-lists" data-order="'+m.layout+'">'+side('left')+side('right')+'</div>';
 }
@@ -14,20 +15,23 @@ function qwMatchTable(task){
  if(task.type!=='matching'||task.matching?.response!=='table'||!task.answerVisible)return '';
  return '<div class="qw-match-answer" aria-label="Таблица ответа">'+task.matching.left.map((_,i)=>'<span><b>'+qwMatchLetter(i)+'</b><i></i></span>').join('')+'</div>';
 }
-function qwBindMatching(host,task,changed,onError,isVisible){
- const option=qwOptions;let last='';
+function qwBindMatching(host,task,changed,onError,isVisible,insertFormula){
+ const option=qwOptions;let last='',preview=false;
+ const stampFor=(m,figs)=>JSON.stringify([m,figs.map(f=>[f.id,f.caption]),preview]);
+ const example=text=>qwHasRichSyntax(text)||text.includes('\\(')?qwPrintFieldHTML(text):'';
  function render(){
   host.hidden=task.type!=='matching'||!isVisible();if(host.hidden){last='';return;}
   const m=task.matching,figs=(task.illustrations||[]).filter(a=>a.part==='matching');
-  const stamp=JSON.stringify([m,figs.map(f=>[f.id,f.caption])]);if(last===stamp)return;last=stamp;
+  const stamp=stampFor(m,figs);if(last===stamp)return;last=stamp;
+  if(preview){host.innerHTML='<button type="button" data-match-action="preview">К редактированию</button><div class="qw-rich">'+qwMatchHTML(task)+qwMatchTable(task)+'</div>';return;}
   const btn=(k,label)=>'<button type="button" data-match-action="'+k+'">'+label+'</button>';
   const list=k=>'<section data-side="'+k+'"><label>Заголовок '+(k==='left'?'утверждений':'вариантов')+'<input maxlength="120" data-match-setting="'+k+'Title" value="'+qwEsc(m[k+'Title'])+'"></label>'+
-   m[k].map((r,i)=>'<div class="qw-match-edit-row" data-match-id="'+qwEsc(r.id)+'"><b>'+(k==='left'?qwMatchLetter(i):i+1)+')</b><textarea maxlength="4000" rows="2" data-match-text aria-label="Текст элемента">'+qwEsc(r.text)+'</textarea>'+
-    (qwHasRichSyntax(r.text)||r.text.includes('\\(')?'<div class="qw-rich qw-match-example">'+qwPrintFieldHTML(r.text)+'</div>':'')+
+   m[k].map((r,i)=>'<div class="qw-match-edit-row" data-match-id="'+qwEsc(r.id)+'"><b>'+(k==='left'?qwMatchLetter(i):i+1)+')</b><textarea maxlength="4000" rows="1" data-match-text aria-label="Текст элемента">'+qwEsc(r.text)+'</textarea>'+
+    '<div class="qw-rich qw-match-example">'+example(r.text)+'</div>'+
     (k==='left'?'<label>Верный вариант<select data-match-target>'+option(m.right.map((v,j)=>[v.id,String(j+1)]),r.target)+'</select></label>':'')+
     (figs.length?'<label>Рисунок<select data-match-figure>'+option([['','Без рисунка'],...figs.map((f,j)=>[f.id,f.caption||'Рисунок '+(j+1)])],r.figure)+'</select></label>':'')+
-    '<div>'+btn('up','↑')+btn('down','↓')+btn('remove','Удалить')+'</div></div>').join('')+btn('add',k==='left'?'+ Утверждение':'+ Вариант')+'</section>';
-  host.innerHTML='<h3>Соответствия</h3><div class="qw-ill-settings"><label>Списки<select data-match-setting="layout">'+option([['parallel','Рядом'],['stacked','Последовательно']],m.layout)+'</select></label><label>Поле ответа<select data-match-setting="response">'+option([['table','Таблица'],['line','Строка']],m.response)+'</select></label><label><input type="checkbox" data-match-setting="repeat" '+(m.repeat?'checked':'')+'> Повтор вариантов</label></div><div class="qw-match-editor-lists">'+list('left')+list('right')+'</div><p>Ключ: <b data-match-key>'+qwEsc(qwMatchingKey(m))+'</b></p>';
+    '<div class="qw-match-ops"><button type="button" data-match-action="formula" title="Вставить формулу">ƒx</button><button type="button" data-match-action="up" title="Выше">↑</button><button type="button" data-match-action="down" title="Ниже">↓</button><button type="button" data-match-action="remove" title="Удалить элемент">×</button></div></div>').join('')+btn('add',k==='left'?'+ Утверждение':'+ Вариант')+'</section>';
+  host.innerHTML='<header><strong>Соответствия</strong>'+btn('preview','Как увидит ученик')+'</header><div class="qw-ill-settings"><label>Списки<select data-match-setting="layout">'+option([['parallel','Рядом'],['stacked','Последовательно']],m.layout)+'</select></label><label>Поле ответа<select data-match-setting="response">'+option([['table','Таблица'],['line','Строка']],m.response)+'</select></label><label><input type="checkbox" data-match-setting="repeat" '+(m.repeat?'checked':'')+'> Повтор вариантов</label></div><div class="qw-match-editor-lists">'+list('left')+list('right')+'</div><p>Ключ: <b data-match-key>'+qwEsc(qwMatchingKey(m))+'</b></p>';
  }
  function commit(next){
   try{task.matching=qwValidateMatching(next,task.illustrations);task.answer=qwMatchingKey(task.matching);changed();onError('');}
@@ -44,10 +48,21 @@ function qwBindMatching(host,task,changed,onError,isVisible){
     const prior=r.target,other=m.left.find(o=>o!==r&&o.target===el.value);if(other&&!m.repeat)other.target=prior;r.target=el.value;
    }else if(el.hasAttribute('data-match-figure'))r.figure=el.value;
   }
+  if(el.matches('[data-match-text],input[type=text],input[data-match-setting]:not([type=checkbox])')){
+   try{
+    task.matching=qwValidateMatching(m,task.illustrations);
+    last=stampFor(task.matching,(task.illustrations||[]).filter(a=>a.part==='matching'));
+    const row=el.closest('[data-match-id]');if(row)row.querySelector('.qw-match-example').innerHTML=example(el.value);
+    changed();onError('');
+   }catch(err){onError(err.message);last='';render();}
+   return;
+  }
   commit(m);
  };
  host.onclick=e=>{
   const btn=e.target.closest('[data-match-action]');if(!btn)return;const op=btn.dataset.matchAction,m=structuredClone(task.matching);
+  if(op==='preview'){preview=!preview;render();return;}
+  if(op==='formula'){insertFormula(btn.closest('[data-match-id]').querySelector('[data-match-text]'));return;}
   const side=btn.closest('[data-side]').dataset.side,rows=m[side],index=rows.findIndex(o=>o.id===btn.closest('[data-match-id]')?.dataset.matchId);
   if(op==='add'){const item={id:qwId(),text:(side==='left'?'Утверждение ':'Вариант ')+(rows.length+1),figure:''};
    if(side==='left'){let r=m.right.find(o=>m.repeat||!m.left.some(l=>l.target===o.id));if(!r){r={id:qwId(),text:'Вариант '+(m.right.length+1),figure:''};m.right.push(r);}item.target=r.id;}rows.push(item);

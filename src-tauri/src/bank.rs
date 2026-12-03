@@ -124,6 +124,11 @@ fn pack(c:&Connection,mut r:Value)->Result<(Value,Option<Asset>)>{
   for item in items{ensure!(item.get("asset").is_none(),"ASSET_REFERENCE: external");if item["kind"]=="image"{
    let image=parse_raster(s(item,"data")?,true)?;store(c,&image)?;
    item["data"]=json!("");item["asset"]=json!({"key":image.key,"suffix":image.suffix});
+   if let Some(edit)=item.get_mut("illustration"){
+    ensure!(edit.get("asset").is_none(),"ASSET_REFERENCE: original");
+    let original=parse_raster(s(edit,"original")?,true)?;store(c,&original)?;
+    edit["original"]=json!("");edit["asset"]=json!({"key":original.key,"suffix":original.suffix});
+   }
   }}
  }
  r["task"]["image"]=json!("");ensure!(r.to_string().len()<=2_000_000,"INVALID_RECORD: too large");Ok((r,a))
@@ -182,12 +187,23 @@ fn write(c:&Connection,r:&Value,a:Option<&Asset>,update:bool)->Result<()>{
   c.execute("DELETE FROM task_assets WHERE task_id=?1",[id])?;
  }else{c.execute("INSERT INTO tasks(id,number,revision,created_at,updated_at,body,search_text,signature) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![id,number,rev,created,updated,r.to_string(),search,sig])?;}
  if let Some(items)=r["task"]["illustrations"].as_array(){for (i,item) in items.iter().enumerate(){if item["kind"]=="image"{let asset=&item["asset"];
-  c.execute("INSERT INTO task_assets(task_id,role,asset_key,suffix) VALUES(?1,?2,?3,?4)",params![id,format!("illustration-{i}"),s(asset,"key")?,s(asset,"suffix")?])?;}}}
+  c.execute("INSERT INTO task_assets(task_id,role,asset_key,suffix) VALUES(?1,?2,?3,?4)",params![id,format!("illustration-{i}"),s(asset,"key")?,s(asset,"suffix")?])?;
+   if let Some(original)=item.get("illustration"){
+    let source=&original["asset"];
+    c.execute("INSERT INTO task_assets(task_id,role,asset_key,suffix) VALUES(?1,?2,?3,?4)",params![id,format!("original-{i}"),s(source,"key")?,s(source,"suffix")?])?;
+   }
+  }}}
  if let Some(a)=a{c.execute("INSERT INTO task_assets(task_id,role,asset_key,suffix) VALUES(?1,'image',?2,?3)",params![id,a.key,a.suffix])?;}Ok(())
 }
 fn hydrate(c:&Connection,mut r:Value)->Result<Value>{
  let id=s(&r,"id")?.to_owned();
- if let Some(items)=r["task"].get_mut("illustrations").and_then(Value::as_array_mut){for (i,item) in items.iter_mut().enumerate(){if item["kind"]=="image"{let (key,url)=read_image(c,&id,&format!("illustration-{i}"))?.context("ASSET_MISSING: illustration")?;ensure!(item["asset"]["key"]==key,"ASSET_CHECKSUM: illustration");item.as_object_mut().unwrap().remove("asset");item["data"]=json!(url);}}}
+ if let Some(items)=r["task"].get_mut("illustrations").and_then(Value::as_array_mut){for (i,item) in items.iter_mut().enumerate(){if item["kind"]=="image"{let (key,url)=read_image(c,&id,&format!("illustration-{i}"))?.context("ASSET_MISSING: illustration")?;ensure!(item["asset"]["key"]==key,"ASSET_CHECKSUM: illustration");item.as_object_mut().unwrap().remove("asset");item["data"]=json!(url);
+   if let Some(edit)=item.get_mut("illustration"){
+    let (key,source)=read_image(c,&id,&format!("original-{i}"))?.context("ASSET_MISSING: original")?;
+    ensure!(edit["asset"]["key"]==key,"ASSET_CHECKSUM: original");
+    edit.as_object_mut().unwrap().remove("asset");edit["original"]=json!(source);
+   }
+  }}}
  if let Some((_,url))=read_image(c,&id,"image")?{r["task"]["image"]=json!(url);}else{ensure!(r["task"]["figure"]!="image","ASSET_MISSING: Изображение недоступно");}Ok(r)
 }
 fn read_image(c:&Connection,id:&str,role:&str)->Result<Option<(String,String)>>{
@@ -236,7 +252,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  let result=match op{
   "state"=>json!({"generation":gen(c)?,"count":count(c)?}),
   "statistics"=>{let pages:i64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let free:i64=c.pragma_query_value(None,"freelist_count",|r|r.get(0))?;let page_size:i64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;let bytes=fs::metadata(path)?.len()+fs::metadata(format!("{}-wal",path.display())).map(|m|m.len()).unwrap_or(0);json!({"count":count(c)?,"storage":"SQLite","path":path,"estimatedBytes":bytes,"usedPageBytes":(pages-free)*page_size,"freePageBytes":free*page_size,"migration":"none","assetMigrationError":null,"lastBackupAt":null})},
-  "coverage"=>json!(rows(c,"SELECT json_object('subject',body->>'$.subject','grade',body->>'$.grade','exam',body->>'$.exam','topic',body->>'$.topic','subtopic',body->>'$.subtopic','difficulty',body->>'$.difficulty','illustrated',coalesce(body->>'$.task.figure','none')!='none' OR coalesce(json_array_length(body,'$.task.illustrations'),0)>0,'solution',length(trim(coalesce(body->>'$.task.comment','')))>0,'criteria',length(trim(coalesce(body->>'$.task.criteria','')))>0,'olympiad',coalesce(body->>'$.task.olympiad',0)) FROM tasks",&[],false,f)?),
+  "coverage"=>json!(rows(c,"SELECT json_object('subject',body->>'$.subject','grade',body->>'$.grade','exam',body->>'$.exam','topic',body->>'$.topic','subtopic',body->>'$.subtopic','difficulty',body->>'$.difficulty','illustrated',coalesce(body->>'$.task.figure','none')!='none' OR coalesce(json_array_length(body,'$.task.illustrations'),0)>0,'solution',length(trim(coalesce(body->>'$.task.comment','')))>0 OR EXISTS(SELECT 1 FROM json_each(body,'$.task.illustrations') WHERE value->>'$.part'='solution'),'criteria',length(trim(coalesce(body->>'$.task.criteria','')))>0 OR EXISTS(SELECT 1 FROM json_each(body,'$.task.illustrations') WHERE value->>'$.part'='criteria'),'olympiad',coalesce(body->>'$.task.olympiad',0)) FROM tasks",&[],false,f)?),
   "organization"=>organization(c)?,
   "save_organization"=>{let mut old=organization(c)?;if old.is_null(){old=json!({"favorites":[],"recent":[],"collections":[]});}ensure!(old==p["before"],"REVISION_CONFLICT: Подборки изменились");let previous=organization_ids(&old)?;
    let mut exists=c.prepare("SELECT EXISTS(SELECT 1 FROM tasks WHERE id=?)")?;
@@ -359,16 +375,26 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
   let call=|op:&str,p:Value|run(&path,op,&p,&flag);
   call("open",json!({}))?;
-  let mut task=record("figures");let pics=json!([{"id":"a","kind":"image","data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAE0lEQVR4nGP8//8/AxgwQSgUFgBUJAMDB977AAAAAABJRU5ErkJggg=="},{"id":"b","kind":"diagram","model":[]}]);
+  let mut task=record("figures");let mut pics=json!([{"id":"a","kind":"image","data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAE0lEQVR4nGP8//8/AxgwQSgUFgBUJAMDB977AAAAAABJRU5ErkJggg=="},{"id":"b","kind":"diagram","model":[]}]);
+  let original=pics[0]["data"].clone();
+  pics[0]["part"]=json!("solution");
+  pics[0]["illustration"]=json!({"version":1,"original":original,"crop":{"x":0,"y":0,"w":1,"h":1},"layers":[]});
+  pics[1]["part"]=json!("criteria");
+  pics.as_array_mut().unwrap().push(json!({"id":"c","part":"answer","kind":"image","data":original}));
+  task["task"]["figure"]=json!("graph");task["task"]["graph"]=json!({"points":[{"x":0,"y":2},{"x":4,"y":6}]});
+  task["task"]["comment"]=json!("");task["task"]["criteria"]=json!("");
   task["task"]["illustrations"]=pics.clone();call("create",json!({"record":task,"now":"2026-12-03"}))?;
   assert_eq!(call("get",json!({"id":"figures"}))?["task"]["illustrations"],pics);
-  assert_eq!(call("coverage",json!({}))?[0]["illustrated"],1);
-  assert_eq!(call("diagnostics",json!({}))?["references"],1);
-  let snap=call("snapshot",json!({}))?;let canonical=json!({"format":"quantum-work-bank-backup","version":3,"schema":1,"count":1,"records":snap["records"],"meta":snap["meta"]}).to_string();
+  let coverage=call("coverage",json!({}))?;
+  for key in ["illustrated","solution","criteria"]{assert_eq!(coverage[0][key],1);}
+  let diag=call("diagnostics",json!({}))?;assert_eq!(diag["references"],3);
+  let db=open(&path,false)?;assert_eq!(db.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0))?,1);drop(db);
+  let snap=call("snapshot",json!({}))?;let canonical=json!({"format":"quantum-work-bank-backup","version":3,"schema":2,"count":1,"records":snap["records"],"meta":snap["meta"]}).to_string();
   call("delete",json!({"id":"figures"}))?;call("diagnostics",json!({"clean":true}))?;
   let generation=call("snapshot",json!({}))?["generation"].clone();
   call("restore",json!({"mode":"empty","generation":generation,"canonical":canonical,"sha256":sha(canonical.as_bytes())}))?;
   assert_eq!(call("get",json!({"id":"figures"}))?["task"]["illustrations"],pics);
+  assert_eq!(call("get",json!({"id":"figures"}))?["task"]["graph"],task["task"]["graph"]);
   task["task"]["illustrations"][0]["data"]=json!("data:image/png;base64,QUJD");assert!(call("update",json!({"record":task,"revision":1,"now":"2026-12-03"})).is_err());
   assert_eq!(call("get",json!({"id":"figures"}))?["task"]["illustrations"],pics);Ok(())
  }

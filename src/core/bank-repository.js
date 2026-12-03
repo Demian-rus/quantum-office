@@ -331,7 +331,7 @@ class BankRepository{
   return bankTransaction(this._db(),'tasks','readonly',(tx,set)=>{
    const rows=[],r=tx.objectStore('tasks').openCursor();
    r.onsuccess=()=>{const cursor=r.result;if(!cursor){set(rows);return;}const {subject,grade,exam,topic,subtopic,difficulty,task}=cursor.value;
-    rows.push({subject,grade,exam,topic,subtopic,difficulty,illustrated:task.figure!=='none'||!!task.illustrations?.length,solution:!!task.comment?.trim(),criteria:!!task.criteria?.trim(),olympiad:!!task.olympiad});cursor.continue();};
+    rows.push({subject,grade,exam,topic,subtopic,difficulty,illustrated:task.figure!=='none'||!!task.illustrations?.length,solution:!!task.comment?.trim()||!!task.illustrations?.some(a=>a.part==='solution'),criteria:!!task.criteria?.trim()||!!task.illustrations?.some(a=>a.part==='criteria'),olympiad:!!task.olympiad});cursor.continue();};
   });
  }
  async organization(){

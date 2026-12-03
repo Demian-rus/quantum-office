@@ -37,9 +37,9 @@ async function illustrationExport(kind,image,entry,model){
  if(kind==='clipboard'){await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]);return;}
  await download(name+'-обработано.'+(kind==='jpeg'?'jpg':'png'),blob,mime);
 }
-async function materialEditImage(entry){
+async function materialEditImage(entry,applyExternal=null){
  if(document.querySelector('.ms-illustration'))return;
- materialCloseMenu();
+ if(!applyExternal)materialCloseMenu();
  const initial=entry.illustration||{version:1,original:entry.data,crop:illustrationFullCrop(),layers:[]};
  const model=structuredClone(initial),image=new Image();
  image.src=model.original;
@@ -48,6 +48,7 @@ async function materialEditImage(entry){
  '<div class="ie-work"><aside class="ie-tools"><button data-ie="crop" title="Обрезка" aria-label="Обрезка">'+qoWorkIcon('fit')+'<span>Обрезка</span></button><button data-ie="preview" title="Предпросмотр" aria-label="Предпросмотр">'+qoWorkIcon('eye')+'<span>Предпросмотр</span></button></aside>'+
  '<div class="ie-stage"><div class="ie-surface"><canvas></canvas><div class="ie-crop"></div></div></div>'+
  '<aside class="ie-properties"><strong>Обрезка</strong><label>Пропорции<select data-ie="ratio"><option value="0">Свободные</option><option value="1">1:1</option><option value="1.3333333333333333">4:3</option><option value="1.7777777777777777">16:9</option><option value="0.5625">9:16</option></select></label><button data-ie="reset">Сбросить обрезку</button><output data-ie="size"></output></aside></div><output class="ie-status" role="status"></output>';
+ if(applyExternal){dialog.querySelector('[data-save=project]').remove();dialog.querySelector('.ie-export small').textContent='Файл задания содержит оригинал, включая скрытые области. Для публикации используйте обработанный PNG или JPEG.';}
  document.body.append(dialog);dialog.showModal();
  const el=k=>dialog.querySelector('[data-ie="'+k+'"]');
  const stage=dialog.querySelector('.ie-stage'),surface=dialog.querySelector('.ie-surface'),frame=dialog.querySelector('.ie-crop'),statusLine=dialog.querySelector('.ie-status');
@@ -137,10 +138,11 @@ async function materialEditImage(entry){
  el('apply').onclick=()=>{
   try{
    if(JSON.stringify(model)===JSON.stringify(initial)){close();return;}
-   if(materialObjectLocation(entry.id)?.item!==entry)throw Error('Исходный документ изменился');
+   if(!applyExternal&&materialObjectLocation(entry.id)?.item!==entry)throw Error('Исходный документ изменился');
    const cropped=model.layers.length>0||JSON.stringify(model.crop)!==JSON.stringify(illustrationFullCrop());
    const next={...entry,data:cropped?illustrationCanvas(image,model).toDataURL('image/png'):model.original};
    if(cropped)next.illustration=structuredClone(model);else delete next.illustration;
+   if(applyExternal){applyExternal(next);close();return;}
    const candidate=materialSnapshot(materialSession.doc);
    for(const b of candidate.blocks)b.items=b.items.map(i=>i.id===next.id?next:i);
    materialValidate(candidate);

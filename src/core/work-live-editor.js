@@ -56,6 +56,7 @@ function qwLiveInline(node) {
  if(!node)return '';
  if(node.nodeType===Node.TEXT_NODE)return qwLiveEscape(node.data);
  if(node.nodeType!==Node.ELEMENT_NODE)return '';
+ if(node.hasAttribute('data-inline-gallery'))return '';
  if(node.hasAttribute('data-qw-live-atom'))return qwLiveAtomSource(node);
  if(node.tagName==='BR')return '\n';
  if(node.tagName==='CODE'&&!node.textContent.includes('\x60'))return '\x60'+node.textContent+'\x60';
@@ -125,6 +126,7 @@ function qwLiveSource(surface) {
  const parts=[];
  let inline='';
  for(const node of surface.childNodes){
+  if(node.hasAttribute?.('data-inline-gallery'))continue;
   const known=surface.qwSourceBlocks?.get(node);
   if(node.nodeType===Node.ELEMENT_NODE&&node.matches('p,div,section,aside,h1,h2,h3,h4,h5,h6,ul,ol,blockquote,table,pre,hr')){
    if(inline.trim())parts.push(inline);inline='';

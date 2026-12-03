@@ -38,7 +38,7 @@ async function bankAssetValidateRaster(asset){
   finally{URL.revokeObjectURL(url);}
  }
 }
-function bankExtraRefs(record){return (record.task?.illustrations||[]).filter(a=>a.kind==='image'&&a.asset).map(a=>a.asset);}
+function bankExtraRefs(record){return (record.task?.illustrations||[]).flatMap(a=>[a.asset,a.illustration?.asset].filter(Boolean));}
 async function bankAssetPrepareMany(records){
  const flat=[],slots=[];
  const base=records.map(record=>{
@@ -46,7 +46,13 @@ async function bankAssetPrepareMany(records){
   const task={...record.task,illustrations:record.task.illustrations.map(a=>{
    if(a.asset)throw new BankAssetError('Внешняя ссылка на рисунок','ASSET_REFERENCE');
    if(a.kind!=='image')return a;
-   const item={...a,data:''};slots.push(item);flat.push({task:{figure:'image',image:a.data}});return item;
+   const item={...a,data:''};slots.push(item);flat.push({task:{figure:'image',image:a.data}});
+   if(a.illustration){
+    if(a.illustration.asset)throw new BankAssetError('Внешняя ссылка на оригинал','ASSET_REFERENCE');
+    item.illustration={...a.illustration,original:''};slots.push(item.illustration);
+    flat.push({task:{figure:'image',image:a.illustration.original}});
+   }
+   return item;
   })};return {...record,task};
  });
  const result=await bankPackRasterRecords([...base,...flat]);
@@ -87,7 +93,13 @@ async function bankPackRasterRecords(records){
 function bankAssetUnpack(record,assets,urls=new Map()){
  if(bankExtraRefs(record).length){
   record={...record,task:{...record.task,illustrations:record.task.illustrations.map(a=>{
-   if(!a.asset)return a;const {asset,...copy}=a;copy.data=bankAssetUnpack({task:{image:''},imageAsset:asset},assets,urls).task.image;return copy;
+   if(!a.asset)return a;const {asset,...copy}=a;copy.data=bankAssetUnpack({task:{image:''},imageAsset:asset},assets,urls).task.image;
+   if(a.illustration){
+    const {asset:originalRef,...edit}=a.illustration;
+    if(!originalRef)throw new BankAssetError('Нет оригинала иллюстрации','ASSET_MISSING');
+    edit.original=bankAssetUnpack({task:{image:''},imageAsset:originalRef},assets,urls).task.image;copy.illustration=edit;
+   }
+   return copy;
   })}};
  }
  if(!record.imageAsset)return record;

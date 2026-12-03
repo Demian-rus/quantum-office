@@ -301,7 +301,8 @@ function qwStudyFigureHTML(q,printing=false){
  return visual?'<figure data-figure-kind="'+q.figure+'" data-requested-width="'+legacy+'" data-width-mode="'+(q.figureWidthMode==='manual'?'manual':'auto')+'"'+attributes+' style="width:'+width+(settings?';--qw-figure-gap:'+settings.gapMm+'mm':'')+'">'+visual+'</figure>':'';
 }
 function qwPublishedFieldHTML(q,field,renderer=qwPrintFieldHTML){
- const html=qwIllustratedField(q,field,renderer(q[field]||''))+(field==='prompt'?qwMatchHTML(q)+qwMatchTable(q):''),settings=q.publishing?.tables?.[field];
+ const positioned=q.illustrations?.some(a=>a.part===qwFigurePart(field)&&a.afterBlock!==undefined);
+ const html=qwIllustratedField(q,field,(positioned?qwRichMarkdownHTML:renderer)(q[field]||''))+(field==='prompt'?qwMatchHTML(q)+qwMatchTable(q):''),settings=q.publishing?.tables?.[field];
  const style=qwTextStyleAttrs(q.publishing?.text,true);
  const decorate=markup=>style?'<div class="qw-format-block"'+style+'>'+markup+'</div>':markup;
  if(!settings?.length)return decorate(html);
@@ -332,7 +333,7 @@ function qwStudyFonts(){
 }
 function qwStudySolution(q){
  const solutionTitle=/(^|\n)\s*#{1,4}\s*Решение(?=\s|$)/i.test(q.comment||'')?'':'<h3>Решение</h3>';
- const field=(key,placeholder)=>(q[key]?.trim()||key==='comment'&&q.illustrations?.some(a=>a.part==='solution'))?qwPublishedFieldHTML(q,key):'<p>'+placeholder+'</p>';
+ const field=(key,placeholder)=>(q[key]?.trim()||q.illustrations?.some(a=>a.part===qwFigurePart(key)))?qwPublishedFieldHTML(q,key):'<p>'+placeholder+'</p>';
  return '<details class="qw-bank-solution"><summary>Ответ и решение</summary><div class="qw-bank-solution-body qw-rich">'+
   '<section>'+solutionTitle+field('comment','Решение ещё не записано.')+'</section>'+
   '<section><h3>Ответ</h3>'+field('answer','Ответ не указан.')+'</section>'+
@@ -340,7 +341,7 @@ function qwStudySolution(q){
 }
 function qwConstructorStudyTask(q,index){
  if(qwDoc.printSettings?.text)q={...q,publishing:{...q.publishing,text:{...qwDoc.printSettings.text,...q.publishing?.text}}};
- return qwTaskPreview(q,index)+([q.comment,q.answer,q.criteria].some(value=>value?.trim())?qwStudySolution(q):'');
+ return qwTaskPreview(q,index)+([q.comment,q.answer,q.criteria].some(value=>value?.trim())||q.illustrations?.some(a=>['answer','solution','criteria'].includes(a.part))?qwStudySolution(q):'');
 }
 function qwPrintBankLabel(number){
  if(!qwBankNumber(number))return '';
@@ -502,7 +503,7 @@ function qwAnswerSections(d,options={},exam=false){
   if(last&&value&&withoutEnding(last[1])===withoutEnding(value))lines.pop();
   const solution=lines.join('\n').trim();
   const showSolution=(mode==='detailed'||options.includeComments===true)&&(!!solution||q.illustrations?.some(a=>a.part==='solution'));
-  const showCriteria=(exam?options.includeCriteria!==false:options.includeCriteria===true)&&!!q.criteria.trim();
+  const showCriteria=(exam?options.includeCriteria!==false:options.includeCriteria===true)&&(!!q.criteria.trim()||q.illustrations?.some(a=>a.part==='criteria'));
   const body=(showSolution?section(q,'comment','Решение',solution):'')+
    '<div class="qw-answer-caption"><b>Ответ:</b> '+answer+'</div>'+
    (showCriteria?section(q,'criteria','Критерии оценивания',q.criteria):'');
@@ -744,7 +745,7 @@ function qwBankSource(entry){
  return {kind:'bank',id:entry.id,number:entry.bankNumber,...(entry.slot?{slot:entry.slot}:{}),...(entry.createdAt?{createdAt:entry.createdAt}:{})};
 }
 function qwSameBankContent(a,b){
- return ['type','prompt','answer','comment','criteria','choices','points','figure','graph','diagram','image'].every(key=>JSON.stringify(a[key])===JSON.stringify(b[key]));
+ return ['type','prompt','answer','comment','criteria','choices','points','figure','graph','diagram','image','illustrations','matching'].every(key=>JSON.stringify(a[key])===JSON.stringify(b[key]));
 }
 async function qwCheckWorkBankLinks(project){
  const candidates=project.tasks.filter(q=>['bank','external-bank'].includes(q.source?.kind));
@@ -858,7 +859,7 @@ function qwBankRichField(key,title,value,extra='',work=false){
   '<textarea '+(work&&key==='prompt'?'id="qw-prompt" ':'')+'data-bank-task-field="'+key+'" maxlength="'+QW_LIMITS.text+'" spellcheck="true" aria-label="'+title+'">'+qwEsc(value)+'</textarea>'+
   '<div class="qw-bank-live qw-study-text qw-rich" data-bank-live="'+key+'" contenteditable="true" role="textbox" aria-multiline="true" aria-label="'+title+'" spellcheck="true" hidden></div>'+
   (key==='prompt'?'<div class="qw-bank-live-figure" data-bank-live-figure hidden></div>':'')+
-  extra+'<div '+(key==='prompt'?'id="qw-bank-edit-preview" ':'')+'class="qw-bank-rich-render qw-rich'+(key==='prompt'?'':' qw-study-text')+'" data-bank-render="'+key+'" aria-label="Предпросмотр: '+title+'" hidden></div></section>';
+  extra+'<div data-edit-gallery hidden></div><div '+(key==='prompt'?'id="qw-bank-edit-preview" ':'')+'class="qw-bank-rich-render qw-rich'+(key==='prompt'?'':' qw-study-text')+'" data-bank-render="'+key+'" aria-label="Предпросмотр: '+title+'" hidden></div></section>';
 }
 function qwBankMarkup(source,start,end,kind,argument=''){
  const selected=source.slice(start,end);
@@ -985,7 +986,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const titles={subject:'Предмет',exam:'Экзамен',part:'Часть',difficulty:'Сложность',origin:'Происхождение'};
  const opts=(k,items)=>'<label>'+(titles[k]||k)+'<select data-bank-edit-field="'+k+'">'+qwOptions(items,draft[k])+'</select></label>';
  const field=(k,title,max=120)=>'<label>'+title+'<input data-bank-edit-field="'+k+'" maxlength="'+max+'" value="'+qwEsc(draft[k]||'')+'"></label>';
- const task=draft.task;let renderMatching;
+ const task=draft.task;let renderMatching,illustrations;
  const examContext=()=>work?qwExamPublication(qwDoc):['ege','oge'].includes(draft.exam);
  const taskIndex=()=>work?Math.max(0,qwDoc.tasks.findIndex(q=>q.id===work.id)):/^[1-9]\d*$/.test(String(draft.slot||''))?Number(draft.slot)-1:0;
  const permanentNumber=()=>work?(task.source?.kind==='bank'?qwBankNumber(task.source.number):0):qwBankNumber(draft.bankNumber);
@@ -1304,7 +1305,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const history=historyFor(input),current=qwBankTextState(input);
   before??=history.before||history.current;
   if(current.value!==before.value){
-   history.undo.push(before);if(history.undo.length>60)history.undo.shift();
+   history.undo.push({...before,order:performance.now()});transaction.pictures.redo.length=0;if(history.undo.length>60)history.undo.shift();
    history.redo.length=0;
   }
   history.current=current;history.before=null;
@@ -1317,7 +1318,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    mountLive(surface,input);qwLiveRestore(surface,before.bookmark);
    history.before=null;showError('Превышена допустимая длина поля');return;
   }
-  input.value=next;surface.qwRenderedSource=next;
+  input.value=next;surface.qwRenderedSource=next;illustrations?.syncAnchors(surface);
   surface.toggleAttribute('data-empty',!next.trim());
   if(surface.dataset.bankLive==='prompt')updateFigurePlacement(surface);
   if(transaction.view.zoom?.fit==='page'||work&&qwWorkZoom.fit==='page')rezoom();
@@ -1338,8 +1339,17 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  }
  function finishEquation(apply){
   if(!formula||apply&&!renderEquation())return;
-  const {surface,display,atom}=formula,value=equationSource.value;
-  equation.hidden=true;formula=null;
+  const {surface,display,atom,target}=formula,value=equationSource.value;
+  equation.hidden=true;formula=null;equation.querySelector('[data-simple-math]')?.remove();
+  if(target){
+   if(apply&&target.isConnected){
+    const text='\\('+value+'\\)';
+    if(target.value.length+text.length-target.selectionEnd+target.selectionStart>target.maxLength){showError('Формула превышает длину элемента');return;}
+    target.setRangeText(text,target.selectionStart,target.selectionEnd,'end');
+    target.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+   target.focus();return;
+  }
   qwLiveRestore(surface,bookmarks.get(surface));
   if(!apply)return;
   const input=fieldInput(surface.dataset.bankLive),history=historyFor(input);
@@ -1358,6 +1368,27 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    document.execCommand('insertHTML',false,display?html+'<p><br></p>':html.replace(/^<p>|<\/p>$/g,''));
    if(history.before)commitLive(surface);
   }
+ }
+ function matchEquation(target){
+  if(formula)return;
+  const selected=target.value.slice(target.selectionStart,target.selectionEnd);
+  formula={target,display:false,initial:selected};
+  const controls=document.createElement('div');controls.dataset.simpleMath='';
+  controls.innerHTML='<select aria-label="Вид формулы"><option value="fraction">Дробь</option><option value="root">Корень</option><option value="power">Степень</option><option value="math">Своя формула</option></select><input aria-label="Первое выражение"><input aria-label="Второе выражение">';
+  const [first,second]=controls.querySelectorAll('input'),kind=controls.querySelector('select');
+  const explicit=selected.match(/^\\\(([\s\S]*)\\\)$/);
+  first.value=explicit?explicit[1]:selected||'a';second.value='2';
+  if(explicit)kind.value='math';
+  function refresh(){
+   const k=kind.value;first.hidden=k==='math';second.hidden=k==='math'||k==='root';
+   first.placeholder=k==='fraction'?'Числитель':k==='root'?'Под корнем':'Основание';
+   second.placeholder=k==='fraction'?'Знаменатель':'Показатель';
+   first.setAttribute('aria-label',first.placeholder);second.setAttribute('aria-label',second.placeholder);
+   if(k!=='math')equationSource.value=k==='root'?'\\sqrt{'+first.value+'}':k==='power'?'{'+first.value+'}^{'+second.value+'}':'\\frac{'+first.value+'}{'+second.value+'}';
+   renderEquation();
+  }
+  equationSource.value=first.value;controls.oninput=refresh;equation.prepend(controls);equation.hidden=false;refresh();
+  (explicit?equationSource:first).select();
  }
  equationSource.addEventListener('input',renderEquation);
  equation.querySelector('[data-bank-equation-apply]').onclick=()=>finishEquation(true);
@@ -1451,8 +1482,8 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const historyFor=input=>transaction.history[input.dataset.bankTaskField];
  function updateHistoryButtons(){
   const history=historyFor(fieldInput(transaction.view.tab));
-  d.querySelector('[data-bank-format="undo"]').disabled=!history.undo.length;
-  d.querySelector('[data-bank-format="redo"]').disabled=!history.redo.length;
+  d.querySelector('[data-bank-format="undo"]').disabled=!history.undo.length&&!transaction.pictures.undo.length;
+  d.querySelector('[data-bank-format="redo"]').disabled=!history.redo.length&&!transaction.pictures.redo.length;
  }
  function selectSection(key,focus=false){
   transaction.view.tab=key;
@@ -1520,7 +1551,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    updateFigurePlacement(live(tab));
    graphic.innerHTML=qwStudyFigureHTML(task);qwRefreshLiveGraphText(graphic);
   }
-  updateEditorExamHeading();updateHistoryButtons();preview();updateEducationSelection();
+  illustrations.render();updateEditorExamHeading();updateHistoryButtons();preview();updateEducationSelection();
   if(work||publish)syncPublishing();
   rezoom();
   if(publish){if(transaction.view.orientation)orientation.value=transaction.view.orientation;refreshPublishing();}
@@ -1528,11 +1559,19 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  function historyStep(input,redo,surface=null){
   const history=historyFor(input);
   const from=redo?history.redo:history.undo,to=redo?history.undo:history.redo;
+  const pictures=transaction.pictures,images=redo?pictures.redo:pictures.undo;
+  if(images.length&&(!from.length||images.at(-1).order>from.at(-1).order)){
+   const step=images.at(-1),state=redo?step.after:step.before;
+   const ids=new Set(state.illustrations.filter(a=>a.part==='matching').map(a=>a.id));
+   if(task.matching&&[...task.matching.left,...task.matching.right].some(r=>r.figure&&!ids.has(r.figure))){showError('Сначала снимите ссылку на рисунок в соответствии');return;}
+   images.pop();(redo?pictures.undo:pictures.redo).push({...step,order:performance.now()});
+   transaction.view.tab=step.key;illustrations.restore(state,step.before.figure!==step.after.figure);selectSection(step.key);return;
+  }
   if(!from.length)return;
-  to.push(currentSnapshot(input,surface));
+  to.push({...currentSnapshot(input,surface),order:performance.now()});
   const restored=from.pop();
   input.value=restored.value;
-  if(surface){mountLive(surface,input);qwLiveRestore(surface,restored.bookmark);}
+  if(surface){mountLive(surface,input);illustrations.render();qwLiveRestore(surface,restored.bookmark);}
   else{input.focus();input.setSelectionRange(restored.start,restored.end);}
   history.current=restored;history.before=null;
   collect();updateHistoryButtons();preview();
@@ -1556,10 +1595,15 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   if(commands[kind])document.execCommand(commands[kind],false,null);
   else if(kind==='align'&&align[argument])document.execCommand(align[argument],false,null);
   else if(kind==='heading'||kind==='quote')document.execCommand('formatBlock',false,kind==='quote'?'blockquote':'h'+(2+Number(argument)));
-  else if(kind==='callout'||kind==='rule'){
+  else if(kind==='callout'||kind==='rule'||kind==='table'){
    const range=qwLiveRange(surface),selected=range&&!range.collapsed?qwLiveSource(range.cloneContents()):'';
    const snippet=qwBankMarkup(selected,0,selected.length,kind,argument);
-   if(snippet)qwLiveInsertBlock(surface,qwLiveHTML(snippet.text));
+   if(snippet){
+    const block=qwLiveInsertBlock(surface,qwLiveHTML(snippet.text));
+    if(kind==='table'&&block){
+     const cell=block.querySelector('td');if(cell){const cursor=document.createRange();cursor.selectNodeContents(cell);window.getSelection().removeAllRanges();window.getSelection().addRange(cursor);}
+    }
+   }
   }
   else if(kind==='symbol'||kind==='blank'){
    const range=qwLiveRange(surface);
@@ -1700,7 +1744,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    select.value='';return;
   }
   if(['type','figure'].includes(event.target.dataset.bankTaskField)){
-   if(event.target.dataset.bankTaskField==='type'&&['graph','diagram'].includes(event.target.value)){
+   if(event.target.dataset.bankTaskField==='type'&&fieldInput('figure').value==='none'&&['graph','diagram'].includes(event.target.value)){
     fieldInput('figure').value=event.target.value;
    }
    collect();renderEditor();return;
@@ -1731,7 +1775,9 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    return;
   }
   const tab=event.target.closest('[data-bank-tab]');
-  if(tab){if(formula)equationSource.focus();else{if(transaction.view.mode==='publish')transaction.view.mode=transaction.view.beforePublishing;selectSection(tab.dataset.bankTab);}return;}
+  if(tab){if(formula)equationSource.focus();else{if(transaction.view.mode==='publish')transaction.view.mode=transaction.view.beforePublishing;selectSection(tab.dataset.bankTab);
+   if(transaction.view.mode==='visual')live(tab.dataset.bankTab).focus({preventScroll:true});
+  }return;}
   if(event.target.closest('[data-bank-publish-toggle]')){
    if(formula){equationSource.focus();return;}
    collect();const view=transaction.view;
@@ -1762,52 +1808,64 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   }
   if(!(event.ctrlKey||event.metaKey)||event.altKey||event.isComposing)return;
   if(event.code==='KeyS'){event.preventDefault();if(work){if(formula)equationSource.focus();else void qwSaveFile();}else save.click();return;}
-  if(!event.target.closest('.qw-bank-rich-editor textarea[data-bank-task-field],[data-bank-live],.qw-bank-rich-tools'))return;
+  if(!event.target.closest('.qw-bank-rich-editor textarea[data-bank-task-field],[data-bank-live],.qw-bank-rich-tools,[data-edit-gallery],[data-ill-action]'))return;
   const commands={KeyB:'bold',KeyI:'italic',KeyU:'underline',KeyZ:event.shiftKey?'redo':'undo',KeyY:'redo'};
   if(commands[event.code]){event.preventDefault();format(commands[event.code]);}
  });
  renderMatching=qwBindMatching(d.querySelector('[data-match-editor]'),task,()=>{
   fieldInput('answer').value=task.answer;delete live('answer').qwRenderedSource;if(work&&transaction)transaction.recorded=false;saveWorking();renderEditor();
- },showError,()=>!transaction||transaction.view.tab==='prompt'&&['visual','source'].includes(transaction.view.mode));
- qwBindIllustrations(d.querySelector('[data-ill-editor]'),task,()=>{
-  fieldInput('figure').value=task.figure;renderMatching();if(work&&transaction)transaction.recorded=false;saveWorking();renderEditor();
- },(kind,model,accept)=>{
+ },showError,()=>!transaction||transaction.view.tab==='prompt'&&['visual','source'].includes(transaction.view.mode),matchEquation);
+ function pictureAnchor(event){
+  const key=transaction.view.tab,surface=live(key);
+  if(transaction.view.mode==='source'){
+   const input=fieldInput(key),prefix=input.value.slice(0,input.selectionStart);
+   if(!input.selectionStart||input.selectionStart===input.value.length)return null;
+   const template=document.createElement('template');template.innerHTML=qwRichMarkdownHTML(prefix);
+   return template.content.childNodes.length;
+  }
+  const range=event?.type==='drop'?document.caretRangeFromPoint(event.clientX,event.clientY):qwLiveRange(surface);
+  if(!range||!surface.contains(range.startContainer))return null;
+  const blocks=[...surface.childNodes].filter(n=>!n.hasAttribute?.('data-inline-gallery'));
+  if(range.startContainer===surface)return [...surface.childNodes].slice(0,range.startOffset).filter(n=>blocks.includes(n)).length;
+  let block=range.startContainer;while(block.parentNode!==surface)block=block.parentNode;
+  const index=blocks.indexOf(block);if(index<0)return Number(block.dataset.inlineGallery)||0;
+  if(!index&&!range.startOffset&&range.startContainer===block.firstChild&&surface.textContent.trim())return 0;
+  return index===blocks.length-1?null:index+1;
+ }
+ function pictureChanged(){
+  fieldInput('figure').value=task.figure;renderMatching();
+  if(work)transaction.recorded=false;
+  saveWorking();renderEditor();
+ }
+ function openScience(kind,model,accept){
   collect();const reopen=()=>{if(!work&&active())qwBankEdit(id,draft,returnFilters,transaction);};
   qwVisualEditor(kind,{[kind]:model},(_,validated)=>{if(active()){accept(validated);reopen();}},reopen,()=>true);
- },showError);
+ }
+ illustrations=qwBindIllustrations(d.querySelector('[data-ill-editor]'),task,{
+  tab:()=>transaction.view.tab,mode:()=>transaction.view.mode,anchor:pictureAnchor,changed:pictureChanged,openScience,onError:showError,
+  pending(value){if(value&&(saving||imagePending))return false;imagePending=value;if(save)save.disabled=value;return true;},
+  remember(key,before,after){
+   const history=transaction.pictures;
+   history.undo.push({key,before,after,order:performance.now()});if(history.undo.length>30)history.undo.shift();
+   history.redo.length=0;for(const h of Object.values(transaction.history))h.redo.length=0;
+  }
+ });
  d.querySelectorAll('[data-bank-visual]').forEach(button=>button.onclick=()=>{
-  collect();
-  const kind=button.dataset.bankVisual;
   if(formula){equationSource.focus();return;}
   if(saving||imagePending)return;
-  if(kind==='image'){d.querySelector('#qw-bank-edit-image').click();return;}
-  qwVisualEditor(kind,task,(updatedKind,validated)=>{
-   if(!active())return;
-   task[updatedKind]=validated;task.figure=updatedKind;
-   if(work){
-     // Each accepted modal edit is a separate project undo transaction.
-     transaction.recorded=false;fieldInput('figure').value=updatedKind;saveWorking();transaction.recorded=false;renderEditor();
-    }
-   else qwBankEdit(id,draft,returnFilters,transaction);
-  },()=>{if(!work&&active())qwBankEdit(id,draft,returnFilters,transaction);},()=>!work&&JSON.stringify(draft)!==transaction.initialDraft);
+  collect();illustrations.run(button.dataset.bankVisual);
  });
- d.querySelector('#qw-bank-edit-image').onchange=async(event)=>{
-  const file=event.target.files?.[0];event.target.value='';if(!file||saving||imagePending)return;
-  imagePending=true;if(save)save.disabled=true;
-  try{
-   if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>4_000_000)throw Error('Изображение: PNG/JPEG/WebP, не более 4 МБ');
-   const data=await new Promise((resolve,reject)=>{
-    const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Файл не прочитан'));reader.readAsDataURL(file);
-   });
-   if(typeof data!=='string'||data.length>6_000_000)throw Error('Изображение слишком велико');
-   await qwImage(data);if(!active()||!d.isConnected)return;
-   task.image=data;task.figure='image';fieldInput('figure').value='image';saveWorking();renderEditor();showError('');
-  }catch(e){showError(e.message);}
-  finally{imagePending=false;if(save)save.disabled=false;}
+ const primary=d.querySelector('[data-bank-live-figure]');
+ primary.title='Редактировать основной рисунок';primary.tabIndex=0;primary.setAttribute('role','button');
+ primary.onclick=()=>{
+  if(task.figure==='image'){d.querySelector('[data-ill-editor]').open=true;d.querySelector('[data-ill-action=primary]')?.focus();return;}
+  const kind=task.figure;if(['graph','diagram'].includes(kind))openScience(kind,task[kind],model=>{task[kind]=model;pictureChanged();});
  };
+ primary.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();primary.click();}};
  collect();
  transaction??={initialDraft:JSON.stringify(draft),stored,view:{tab:'prompt',mode:'visual',previousMode:'visual'},
   history:Object.fromEntries(QW_BANK_SECTIONS.map(([key])=>[key,{undo:[],redo:[],before:null,current:qwBankTextState(fieldInput(key))}]))};
+ transaction.pictures??={undo:[],redo:[]};
  if(work)transaction.workSource=JSON.stringify(task);
  d.qwDirty=()=>{collect();return tags.pending||transaction.workInvalid||(formula&&equationSource.value!==formula.initial)||!work&&JSON.stringify(draft)!==transaction.initialDraft;};
  d.qwCanLeave=()=>!saving&&!imagePending&&(!d.qwDirty()||confirm('Отменить несохранённые изменения задания?'));
@@ -2008,13 +2066,18 @@ async function qwBank(previousFilters={}){
  const scopeIds=()=>scope==='favorites'?org.favorites:scope==='recent'?org.recent:group()?.ids;
  const star=id=>'<button type="button" class="qw-bank-star" data-star="'+qwEsc(id)+'" aria-label="Избранное" aria-pressed="'+org.favorites.includes(id)+'">'+(org.favorites.includes(id)?'★':'☆')+'</button>';
  const directory=d.querySelector('[data-bank-directory]');
+ let naming=null,menuId=null;
+ function startNaming(id){
+  naming=id;menuId=null;drawDirectory();const input=directory.querySelector('[data-group-name]');input.focus();input.select();
+ }
  function drawDirectory(){
   const link=(key,label)=>'<button type="button" data-scope="'+qwEsc(key)+'" aria-pressed="'+(key===scope)+'">'+qwEsc(label)+'</button>';
   const command=(key,label)=>'<button type="button" data-org="'+key+'">'+label+'</button>';
   directory.innerHTML=link('favorites','★ Избранное')+link('recent','Недавние')+'<button type="button" data-bank-stat>Статистика</button>'+(scope==='recent'?command('clear','Очистить историю'):'')+
-   '<details open><summary>Подборки</summary>'+org.collections.map(c=>link(c.id,c.name)).join('')+
-   '<label>Название<input data-group-name maxlength="150" value="'+qwEsc(group()?.name||'')+'"></label><div class="qw-org-buttons">'+command('create','Создать')+
-   (group()?command('rename','Переименовать')+command('copy','Копировать')+command('delete','Удалить подборку'):'')+'</div></details>'+
+   '<div class="qw-collection-head"><strong>Подборки</strong><button type="button" data-org="new" aria-label="Создать подборку">+</button></div>'+
+   (naming!==null?'<form data-group-editor><input data-group-name aria-label="Название подборки" placeholder="Название подборки" maxlength="150" required value="'+qwEsc(org.collections.find(c=>c.id===naming)?.name||'')+'">'+command(naming?'rename':'create','Сохранить')+command('cancel','Отмена')+'</form>':'')+
+   org.collections.map(c=>'<div class="qw-collection" data-collection="'+qwEsc(c.id)+'"><div><button type="button" data-scope="'+qwEsc(c.id)+'" aria-pressed="'+(scope===c.id)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h7l2 3h9v11H3z"/></svg><span>'+qwEsc(c.name)+'</span></button><button type="button" data-org="menu" aria-expanded="'+(menuId===c.id)+'" aria-label="Меню подборки '+qwEsc(c.name)+'">⋯</button></div>'+
+    (menuId===c.id?'<div class="qw-group-menu">'+command('add-here','Добавить выбранные')+command('edit-name','Переименовать')+command('copy','Дублировать')+command('delete','Удалить')+'</div>':'')+'</div>').join('')+
    '<details><summary>Действия с заданиями</summary><div class="qw-org-buttons">'+command('favorite','В избранное')+command('unfavorite','Из избранного')+
    (org.collections.length?'<label>Подборка<select data-group-target>'+qwOptions(org.collections.map(c=>[c.id,c.name]),scope)+'</select></label>'+command('include','В подборку'):'')+
    (group()?command('exclude','Исключить из подборки')+command('append','Добавить всю подборку в работу')+command('variant','Новый вариант из подборки'):'')+'</div></details>';
@@ -2030,17 +2093,22 @@ async function qwBank(previousFilters={}){
   }).catch(e=>reportStatus(e.message,true));
   return orgQueue;
  }
- function goScope(key){closeStatistics();scope=key;selected.clear();drawDirectory();previewId='';filterChanged();}
+ function goScope(key){menuId=naming=null;closeStatistics();scope=key;selected.clear();drawDirectory();previewId='';filterChanged();}
  function ordered(ids){const order=scopeIds();if(!order)return ids;const wanted=new Set(ids);return order.filter(id=>wanted.has(id));}
  directory.onclick=e=>{
   if(e.target.closest('[data-bank-stat]')){void showStatistics().catch(err=>reportStatus(err.message,true));return;}
   const nav=e.target.closest('[data-scope]');if(nav){goScope(nav.dataset.scope);return;}
   const op=e.target.closest('[data-org]')?.dataset.org;if(!op)return;
-  const name=directory.querySelector('[data-group-name]').value.trim(),key=scope,target=directory.querySelector('[data-group-target]')?.value;
+  const owner=e.target.closest('[data-collection]')?.dataset.collection;
+  if(op==='menu'){menuId=menuId===owner?null:owner;naming=null;drawDirectory();return;}
+  if(op==='new'||op==='edit-name'){startNaming(owner||'');return;}
+  if(op==='cancel'){naming=null;drawDirectory();return;}
+  const name=directory.querySelector('[data-group-name]')?.value.trim(),key=owner||naming||scope,target=owner||directory.querySelector('[data-group-target]')?.value;
   const ids=selected.size?[...selected.keys()]:(activeId?[activeId]:[]);
   if(['append','variant'].includes(op)){void loadAndAdd(group().ids,{replace:op==='variant'});return;}
   if(['create','rename'].includes(op)&&!name){directory.querySelector('[data-group-name]').focus();return;}
-  if(op==='delete'&&!confirm('Удалить подборку «'+group().name+'»?'))return;
+  if(op==='delete'&&!confirm('Удалить подборку «'+org.collections.find(c=>c.id===key).name+'»?'))return;
+  menuId=naming=null;
   changeOrg(next=>{
    const g=next.collections.find(c=>c.id===key);
    if(op==='clear')next.recent=[];
@@ -2049,13 +2117,30 @@ async function qwBank(previousFilters={}){
    if(op==='create'||op==='copy'){const id=qwId();next.collections.push({id,name:op==='copy'?g.name.slice(0,142)+' (копия)':name,ids:op==='copy'?[...g.ids]:[]});scope=id;selected.clear();pageOffset=0;}
    if(op==='rename')g.name=name;
    if(op==='delete')next.collections=next.collections.filter(c=>c.id!==key);
-   if(op==='include'){const to=next.collections.find(c=>c.id===target);to.ids=[...new Set([...to.ids,...ids])];}
+   if(op==='include'||op==='add-here'){const to=next.collections.find(c=>c.id===target);to.ids=[...new Set([...to.ids,...ids])];}
    if(op==='exclude')g.ids=g.ids.filter(id=>!ids.includes(id));
   });
  };
- list.ondragstart=e=>{const row=e.target.closest('[data-bank-entry]');if(row&&group())e.dataTransfer.setData('application/x-qw-collection',row.dataset.bankEntry);};
- list.ondragover=e=>{if(group()&&e.dataTransfer.types.includes('application/x-qw-collection'))e.preventDefault();};
- list.ondrop=e=>{const from=e.dataTransfer.getData('application/x-qw-collection'),to=e.target.closest('[data-bank-entry]')?.dataset.bankEntry,key=scope;
+ directory.onsubmit=e=>{e.preventDefault();directory.querySelector('[data-org="'+(naming?'rename':'create')+'"]').click();};
+ directory.onkeydown=e=>{if(e.key==='Escape'&&(menuId||naming!==null)){e.preventDefault();e.stopPropagation();menuId=naming=null;drawDirectory();}};
+ function highlightDrop(node){
+  d.querySelectorAll('.qw-drop-target').forEach(el=>el.classList.remove('qw-drop-target'));node?.classList.add('qw-drop-target');
+ }
+ directory.ondragover=e=>{
+  if(!e.dataTransfer.types.includes('application/x-qw-collection'))return;
+  const dest=e.target.closest('[data-collection]');highlightDrop(dest);if(dest)e.preventDefault();
+ };
+ directory.ondragleave=e=>{if(!directory.contains(e.relatedTarget))highlightDrop(null);};
+ directory.ondrop=e=>{
+  highlightDrop(null);const key=e.target.closest('[data-collection]')?.dataset.collection,id=e.dataTransfer.getData('application/x-qw-collection');
+  if(!key||!id)return;e.preventDefault();
+  const ids=selected.has(id)?ordered([...selected.keys()]):[id];
+  changeOrg(next=>{const dest=next.collections.find(c=>c.id===key);dest.ids=[...new Set([...dest.ids,...ids])];});
+ };
+ list.ondragend=()=>highlightDrop(null);
+ list.ondragstart=e=>{const row=e.target.closest('[data-bank-entry]');if(row)e.dataTransfer.setData('application/x-qw-collection',row.dataset.bankEntry);};
+ list.ondragover=e=>{if(group()&&e.dataTransfer.types.includes('application/x-qw-collection')){e.preventDefault();highlightDrop(e.target.closest('[data-bank-entry]'));}};
+ list.ondrop=e=>{highlightDrop(null);const from=e.dataTransfer.getData('application/x-qw-collection'),to=e.target.closest('[data-bank-entry]')?.dataset.bankEntry,key=scope;
   if(!group()||!from||!to||from===to)return;e.preventDefault();
   changeOrg(next=>{const ids=next.collections.find(c=>c.id===key).ids;const a=ids.indexOf(from),b=ids.indexOf(to);if(a>=0&&b>=0){ids.splice(a,1);ids.splice(b,0,from);}});
  };
@@ -2074,23 +2159,26 @@ async function qwBank(previousFilters={}){
    for(const name of path){if(!nodes.has(name))nodes.set(name,{count:0,children:new Map()});const item=nodes.get(name);item.count+=n;nodes=item.children;}
   }
   registry.forEach(r=>add(r,0));rows.forEach(r=>add(r,1));
-  const bar=(name,count,max)=>'<span class="qw-stat-line"><span>'+qwEsc(name)+'</span><b>'+count+'</b><i style="width:'+100*count/(max||1)+'%"></i></span>';
-  function branch(nodes,parent=[]){
-   const max=Math.max(1,...Array.from(nodes.values(),n=>n.count));
+  const bar=(name,count,parent=rows.length)=>{
+   const share=rows.length?100*count/rows.length:0;
+   const ratio=parent?Math.round(100*count/parent)+'%':'—';
+   return '<span class="qw-stat-line" data-empty="'+(!count)+'"><span>'+qwEsc(name)+'</span><small title="Доля внутри группы">'+ratio+'</small><b>'+count+'</b><i style="--share:'+share+'%"></i></span>';
+  };
+  function branch(nodes,parent=[],total=rows.length){
    return [...nodes].sort(([a],[b])=>String(a).localeCompare(String(b),'ru')).map(([name,node])=>{
     const path=[...parent,name],level=parent.length,label=level===0?(QW_SUBJECTS[name]||name):name;
-    const line=bar(label||['Без предмета','Без раздела','Без темы','Без подтемы'][level],node.count,max);
+    const line=bar(label||['Без предмета','Без раздела','Без темы','Без подтемы'][level],node.count,total);
     const idx=drills.push({subject:path[0],topic:path[2],subtopic:path[3]})-1;
     const button='<button type="button" data-drill="'+idx+'">Открыть задания ('+node.count+')</button>';
-    return node.children.size?'<details '+(!level?'open':'')+'><summary>'+line+'</summary>'+(level===2?button:'')+branch(node.children,path)+'</details>':'<button type="button" data-drill="'+idx+'">'+line+'</button>';
+    return node.children.size?'<details data-level="'+level+'" '+(!level?'open':'')+'><summary>'+line+'</summary>'+(level===2?button:'')+branch(node.children,path,node.count)+'</details>':'<button type="button" data-drill="'+idx+'">'+line+'</button>';
    }).join('');
   }
   const metrics=[['Всего заданий',rows.length],['С иллюстрациями',rows.filter(r=>r.illustrated).length],['С решением',rows.filter(r=>r.solution).length],['С критериями',rows.filter(r=>r.criteria).length],['Олимпиадные',rows.filter(r=>r.olympiad).length],['Подборки',org.collections.length]];
   const distribution=(key,title,labels={})=>{
    const counts=new Map();for(const r of rows){const values=key==='grade'?qwGradeList(r.grade):[r[key]];for(const value of values.length?values:[''])counts.set(value,(counts.get(value)||0)+1);}
-   const max=Math.max(1,...counts.values());return '<details><summary>'+title+'</summary>'+[...counts].sort(([a],[b])=>String(a).localeCompare(String(b),'ru',{numeric:true})).map(([k,n])=>bar(labels[k]||k||'Не указано',n,max)).join('')+'</details>';
+   return '<details><summary>'+title+'</summary>'+[...counts].sort(([a],[b])=>String(a).localeCompare(String(b),'ru',{numeric:true})).map(([k,n])=>bar(labels[k]||k||'Не указано',n)).join('')+'</details>';
   };
-  statsPanel.innerHTML='<header><h2>Статистика банка</h2><button data-back-list>К заданиям</button></header><div class="qw-stat-metrics">'+metrics.map(([k,n])=>'<div>'+k+'<strong>'+n+'</strong></div>').join('')+'</div><h3>Предметы, разделы и темы</h3>'+branch(tree)+distribution('grade','Классы')+distribution('exam','Экзамены',bankExams)+distribution('difficulty','Сложность',{basic:'Базовая',advanced:'Повышенная',high:'Высокая'})+
+  statsPanel.innerHTML='<header><h2>Статистика банка</h2><button data-back-list>К заданиям</button></header><div class="qw-stat-metrics">'+metrics.map(([k,n])=>'<div>'+k+'<strong>'+n+'</strong></div>').join('')+'</div><h3>Предметы, разделы и темы</h3><p class="qw-stat-help">Длина полосы показывает долю всего банка. Процент справа относится к родительской группе.</p>'+branch(tree)+distribution('grade','Классы')+distribution('exam','Экзамены',bankExams)+distribution('difficulty','Сложность',{basic:'Базовая',advanced:'Повышенная',high:'Высокая'})+
    '<details><summary>Зарегистрировать тему</summary><form><select name="subject">'+qwOptions(bankSubjects,'physics')+'</select>'+['section','topic','subtopic'].map((k,i)=>'<label>'+['Раздел','Тема','Подтема'][i]+'<input name="'+k+'" maxlength="120" '+(k==='topic'?'required':'')+'></label>').join('')+'<button>Сохранить</button></form></details>';
   statsPanel.querySelector('form').onsubmit=async ev=>{ev.preventDefault();const item=Object.fromEntries(new FormData(ev.target));for(const k in item)item[k]=item[k].trim();if(!item.topic)return;
    await changeOrg(next=>{next.taxonomy??=[];for(const r of next.taxonomy)if(r.subject===item.subject&&r.topic===item.topic)r.section=item.section;if(!next.taxonomy.some(r=>r.subject===item.subject&&r.topic===item.topic&&r.subtopic===item.subtopic))next.taxonomy.push(item);});await showStatistics();};
@@ -2219,7 +2307,7 @@ async function qwBank(previousFilters={}){
    const number=String(x.bankNumber).padStart(5,'0');
    const label=summary(x.task.title||x.task.prompt)||QW_TYPES[x.task.type];
    const tags=[QW_SUBJECTS[x.subject]||x.subject,x.grade?qwGradeList(x.grade).join(', ')+' кл.':'',x.task.olympiad?'Олимпиадная':'',bankExams[x.exam],x.year,x.topic,x.subtopic,...(x.task.tags||[])].filter(Boolean).join(' · ');
-   return '<div class="qw-bank-item qw-bank-choice" data-bank-entry="'+id+'" draggable="'+!!group()+'">'+
+   return '<div class="qw-bank-item qw-bank-choice" data-bank-entry="'+id+'" draggable="true">'+
     '<input type="checkbox" data-bank-select="'+id+'" '+(selected.has(x.id)?'checked':'')+' aria-label="Выбрать задание № '+number+'">'+
     '<button type="button" data-bank-view="'+id+'" title="'+qwEsc(label)+'">'+
      '<span class="qw-bank-row-main"><b class="qw-bank-number">№ '+number+'.</b><span class="qw-bank-summary">'+qwEsc(label)+'</span></span><small>'+qwEsc(tags)+'</small>'+qwYearTagHTML(x)+'</button>'+star(x.id)+'</div>';
@@ -2440,7 +2528,7 @@ async function qwBank(previousFilters={}){
   if(replace&&qwDoc.tasks.length&&!confirm('Заменить текущую работу выбранными заданиями? Сначала сохраните QWORK при необходимости.'))return;
   const copies=choices.map(entry=>{
    const t=structuredClone(entry.task);t.id=qwId();
-   if(single&&!modelYear&&!qwExamPublication(qwDoc)){if(qwGradeList(entry.grade).length>1)t.grade=entry.grade;return t;} // Preserve the historical single-copy QWORK semantics.
+   if(single&&!modelYear&&!qwExamPublication(qwDoc)){t.source=qwBankSource(entry);if(qwGradeList(entry.grade).length>1)t.grade=entry.grade;return t;}
    t.source=qwBankSource(entry);
    t.grade=entry.grade;t.exam=entry.exam;t.topic=entry.topic;t.subtopic=entry.subtopic;
    t.part=entry.part?'Часть '+entry.part:'';
@@ -3334,7 +3422,7 @@ if(typeof document!=='undefined'){
  document.addEventListener('focusin',e=>{if(qwActive()&&e.target.matches('#qo-work-root textarea,#qo-work-root input[data-qw-field]'))qwRemember();});
  document.addEventListener('input',e=>{if(!qwActive())return;const t=e.target,k=t.dataset.qwField,q=qwCurrent();if(!q||!['prompt','answer','criteria','comment','part','title'].includes(k))return;q[k]=qwText(t.value,k==='part'||k==='title'?120:16000);qwPersist();qwPreviewSelected();});
  document.addEventListener('change',async e=>{if(!qwActive())return;const t=e.target;
-  if(t.id==='qw-file'){const file=t.files?.[0];t.value='';if(!file)return;try{if(file.size>QW_LIMITS.bytes)throw Error('Файл больше 18 МБ');const next=qwValidate(JSON.parse(await file.text()));for(const image of new Set(next.tasks.flatMap(q=>[q.image,...(q.illustrations||[]).filter(f=>f.kind==='image').map(f=>f.data)]).filter(Boolean)))await qwImage(image);if((qwDoc.tasks.length||qwCorrupt)&&!confirm('Открыть работу вместо текущей? Сохраните текущую в QWORK.'))return;const links=await qwCheckWorkBankLinks(next);qwRemember();qwDoc=next;qwRecentWork=structuredClone(next);qwCorrupt='';qwSelected='';qwPersist();qwRender();status('Работа открыта'+(links.rebound?' · Уточнены номера банка: '+links.rebound:'')+(links.external?' · Внешние ссылки без локального подтверждения: '+links.external:''));}catch(e){status('Не удалось открыть QWORK: '+e.message,true);}return;}
+  if(t.id==='qw-file'){const file=t.files?.[0];t.value='';if(!file)return;try{if(file.size>QW_LIMITS.bytes)throw Error('Файл больше 18 МБ');const next=qwValidate(JSON.parse(await file.text()));for(const image of new Set(next.tasks.flatMap(q=>[q.image,...(q.illustrations||[]).filter(f=>f.kind==='image').flatMap(f=>[f.data,f.illustration?.original])]).filter(Boolean)))await qwImage(image);if((qwDoc.tasks.length||qwCorrupt)&&!confirm('Открыть работу вместо текущей? Сохраните текущую в QWORK.'))return;const links=await qwCheckWorkBankLinks(next);qwRemember();qwDoc=next;qwRecentWork=structuredClone(next);qwCorrupt='';qwSelected='';qwPersist();qwRender();status('Работа открыта'+(links.rebound?' · Уточнены номера банка: '+links.rebound:'')+(links.external?' · Внешние ссылки без локального подтверждения: '+links.external:''));}catch(e){status('Не удалось открыть QWORK: '+e.message,true);}return;}
 
   const k=t.dataset.qwField,q=qwCurrent();if(!q||!k||['prompt','answer','criteria','comment','part','title'].includes(k))return;if(k==='choices'){try{const choices=t.value.split(/\n/).map(s=>s.trim()).filter(Boolean);qwValidate({...qwDoc,tasks:qwDoc.tasks.map(a=>a===q?{...q,choices}:a)});qwRemember();q.choices=choices;t.defaultValue=t.value;qwPersist();qwPreviewSelected();}catch(error){status(error.message,true);}return;}qwRemember();if(t.type==='checkbox')q[k]=t.checked;else if(t.type==='number'){const ranges={points:[0,100],boxes:[1,30],solutionHeight:[24,500],figureWidth:[120,470]};const [min,max]=ranges[k]||[0,100];q[k]=qwNum(t.value,min,max,min);t.value=q[k];}else q[k]=t.value;
   if(k==='type'){if(q.type==='choice')q.choices??=qwTask('choice').choices;if(['extended','combined'].includes(q.type))q.solutionVisible=true;if(q.type==='graph')q.figure='graph';if(q.type==='diagram')q.figure='diagram';}

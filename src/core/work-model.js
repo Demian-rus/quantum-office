@@ -153,10 +153,19 @@ function qwIllustrations(raw){
  const ids=new Set();
  return raw.map(a=>{
   if(!a||typeof a.id!=='string'||!a.id||a.id.length>80||ids.has(a.id))throw Error('Некорректный ID иллюстрации');ids.add(a.id);
-  if(!['graph','diagram','image'].includes(a.kind)||!['prompt','solution','matching'].includes(a.part)||!['below','row','left','right'].includes(a.layout)||!['left','center','right'].includes(a.align))throw Error('Некорректные параметры иллюстрации');
+  if(!['graph','diagram','image'].includes(a.kind)||!['prompt','answer','solution','criteria','matching'].includes(a.part)||!['below','row','left','right'].includes(a.layout)||!['left','center','right'].includes(a.align))throw Error('Некорректные параметры иллюстрации');
   if(!Number.isFinite(a.width)||a.width<10||a.width>100||typeof a.caption!=='string'||a.caption.length>300||typeof a.numbered!=='boolean')throw Error('Проверьте размер или подпись иллюстрации');
   if(a.kind==='image'&&(typeof a.data!=='string'||a.data.length>6000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(a.data)))throw Error('Повреждён рисунок');
-  return {id:a.id,kind:a.kind,part:a.part,layout:a.layout,align:a.align,width:a.width,caption:a.caption,numbered:a.numbered,...(a.kind==='image'?{data:a.data}:{model:a.kind==='graph'?qwValidateGraph(a.model):qwValidateDiagram(a.model)})};
+  const item={id:a.id,kind:a.kind,part:a.part,layout:a.layout,align:a.align,width:a.width,caption:a.caption,numbered:a.numbered};
+  if(a.afterBlock!==undefined){
+   if(!Number.isInteger(a.afterBlock)||a.afterBlock<0||a.afterBlock>QW_LIMITS.text)throw Error('Проверьте позицию рисунка');
+   item.afterBlock=a.afterBlock;
+  }
+  if(a.kind==='image'){
+   item.data=a.data;
+   if(a.illustration!==undefined){illustrationValidate(a.illustration);item.illustration=structuredClone(a.illustration);}
+  }else item.model=a.kind==='graph'?qwValidateGraph(a.model):qwValidateDiagram(a.model);
+  return item;
  });
 }
 function qwProject(){return {format:'quantum-work',version:1,id:qwId(),title:'Новая работа',subject:'physics',grade:'8',topic:'',variant:'1',instructions:'',identity:false,layout:'worksheet',exam:'ege',tasks:[]};}
