@@ -1018,3 +1018,9 @@
 .qw-bank-edit-categories label>select{width:100%;min-width:0}
 .qw-bank-edit-side{container-type:inline-size}
 @container (max-width:235px){.qw-bank-edit-categories{grid-template-columns:minmax(0,1fr)}}
+
+.qw-visual-diagram .qw-tool-group:has([data-tool=solidCube]) .qw-tool-tile svg{width:22px;height:22px}
+.qw-visual-diagram .qw-tool-group:has([data-tool=solidCube]) span{overflow-wrap:anywhere}
+.qw-visual-diagram .qw-selected-settings .qw-solid-hidden{display:flex;align-items:center;gap:6px}
+.qw-visual-diagram .qw-solid-hidden input[type=checkbox]{width:auto}
+.qw-visual-dialog .qw-object-style .qw-palette button[data-style-color]{background-color:var(--qw-swatch)}

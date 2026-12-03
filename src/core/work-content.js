@@ -1,4 +1,5 @@
 /* A bounded mathematical syntax shared by MathML preview and PDF canvas layout. */
+import {qwIsSolid,qwSolidSVG} from './work-solids.js';
 import {qwGraphGridStep,qwEvaluateCurve,qwGeometryVertices,qwValidateStyle,qwResolveDiagram,QW_PLOT,qwPlotXY} from './work-model.js';
 import {qwArcPoints,qwLinearSegments,qwExtendedSegment} from './work-geometry.js';
 import {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,qwPhysicsShape,qwArrowSVG} from './work-physics.js';
@@ -563,7 +564,7 @@ function qwSVGKey(value){let hash=2166136261;for(const c of JSON.stringify(value
 // Effective visual defaults are shared with the object inspector, not stored in QWORK.
 function qwEffectiveObjectPaint(object,kind){
  const paint=object?.style?qwValidateStyle(object.style):{};
- const stroke=paint.stroke||'#222222';
+ const stroke=paint.stroke||(qwIsSolid(object?.kind)?'#000000':'#222222');
  return {...paint,stroke,width:paint.width||(kind==='graph-element'?2.5:2),
   text:paint.text||(kind==='graph-element'?stroke:'#000000')};
 }
@@ -703,6 +704,7 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
   if(QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)||QW_CONSTRUCTION_SYMBOLS.includes(o.kind)){
    shape=qwPhysicsShape(o,interactive);
   }
+  if(qwIsSolid(o.kind))shape=qwSolidSVG(o,stroke,width);
   if(o.kind==='block'){
    shape='<rect x="'+minX+'" y="'+minY+'" width="'+Math.max(w,3)+'" height="'+Math.max(h,3)+'" fill="#f2f2f2" stroke="#222222" stroke-width="2"/>';
   }

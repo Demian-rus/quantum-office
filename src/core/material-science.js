@@ -22,7 +22,7 @@ async function materialScienceExport(item,format){
  const template=document.createElement('template');template.innerHTML=materialScienceSVG(item);
  const svg=template.content.firstElementChild;
  svg.setAttribute('width','1040');svg.setAttribute('height','640');
- if(format==='transparent'){
+ if(format==='transparent'||(format==='svg'&&item.kind==='diagram'&&item.model.some(o=>qwIsSolid(o.kind)))){
   svg.style.background='transparent';
   if(item.kind==='graph')svg.querySelector('rect[fill="white"]')?.setAttribute('fill','none');
  }

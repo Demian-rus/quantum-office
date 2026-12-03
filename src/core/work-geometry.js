@@ -1,4 +1,5 @@
 /* Shared geometric operations. Model coordinates never depend on viewport size. */
+import {qwIsSolid,qwSolidPaths} from './work-solids.js';
 import {qwGeometryVertices,qwPlotXY,qwEvaluateCurve,QW_PLOT} from './work-model.js';
 import {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,qwArrowGeometry} from './work-physics.js';
 function qwRotatePoint(p,center,degrees){
@@ -29,6 +30,7 @@ function qwSpringPoints(o){
  return [...ps,{x:o.x2,y:o.y2}];
 }
 function qwObjectBounds(o){
+ if(qwIsSolid(o.kind))return {x:o.x,y:o.y,x2:o.x2,y2:o.y2};
  if(['ray','infiniteLine'].includes(o.kind)){
   const ps=qwExtendedSegment(o).map(p=>qwRotatePoint(p,qwObjectCenter(o),o.rotation||0));
   if(!ps.length)return {x:o.x,y:o.y,x2:o.x,y2:o.y};
@@ -72,6 +74,7 @@ function qwExtendedSegment(o){
 }
 function qwHitObject(o,point,tolerance=6){
  const p=qwRotatePoint(point,qwObjectCenter(o),-(o.rotation||0)),a={x:o.x,y:o.y},b={x:o.x2,y:o.y2},t=tolerance+(o.style?.width||2)/2;
+ if(qwIsSolid(o.kind))return qwSolidPaths(o).some(({points})=>points.some((v,i)=>i&&qwSegmentDistance(p,points[i-1],v)<=t));
  if(o.kind==='point')return Math.hypot(p.x-o.x,p.y-o.y)<=t+3;
  if(['forceVector','velocityVector','accelerationVector','wireOrth'].includes(o.kind)){
   if(o.kind==='wireOrth'){
@@ -119,6 +122,14 @@ function qwHitObject(o,point,tolerance=6){
 }
 function qwHitDiagram(objects,p,tolerance=6){
  for(let i=objects.length-1;i>=0;i--)if(qwHitObject(objects[i],p,tolerance))return i;
+ // The projected bodies are convex. An interior point sees their contour
+ // in every half-plane. Give hand-drawn lines priority over this fallback.
+ for(let i=objects.length-1;i>=0;i--){
+  const o=objects[i];if(!qwIsSolid(o.kind))continue;
+  const q=qwRotatePoint(p,qwObjectCenter(o),-(o.rotation||0));
+  const angles=qwSolidPaths(o).flatMap(path=>path.points.map(v=>Math.atan2(v.y-q.y,v.x-q.x))).sort((a,b)=>a-b);
+  if(angles.every((a,j)=>a-(j?angles[j-1]:angles.at(-1)-2*Math.PI)<=Math.PI))return i;
+ }
  // Empty interiors remain convenient drag targets only when no visible object is hit.
  for(let i=objects.length-1;i>=0;i--)if(['rect','triangle','rightTriangle','quadrilateral','regularPolygon'].includes(objects[i].kind)&&qwInPolygon(qwRotatePoint(p,qwObjectCenter(objects[i]),-(objects[i].rotation||0)),qwObjectPolygon(objects[i])))return i;
  return -1;

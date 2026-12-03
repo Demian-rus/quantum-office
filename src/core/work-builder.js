@@ -2744,7 +2744,19 @@ function qwExample(subject='physics'){
  const data=subject==='math'?[['short','Вычислите \\(\\frac{3}{4}+\\frac{1}{8}\\).','7/8'],['extended','Решите уравнение \\(x^{2}-5x+6=0\\). Обоснуйте ответ.','2; 3'],['graph','По графику определите значение y при x = 4.','6'],['diagram','На рисунке изображён прямоугольный треугольник ABC. Катеты AB = 6 см и AC = 4 см. Найдите его площадь.','12 см²'],['blanks','Заполните: \\(\\sqrt{81}\\) = [[blank:3]], \\(2^{5}\\) = [[blank:4]].','9; 32'],['combined','По графику функции определите промежутки возрастания и убывания, найдите наибольшее значение. Обоснуйте ответ.','Возрастает на [0; 2], убывает на [6; 9], наибольшее значение — 6.']]:[['short','Тело прошло 120 м за 15 с. Найдите среднюю скорость \\(v=\\frac{s}{t}\\), м/с.','8'],['extended','Воду массой 2 кг нагрели от 20 °C до 30 °C. Удельная теплоёмкость воды 4200 Дж/(кг·°C). Найдите количество теплоты и запишите формулу \\(Q=cm\\Delta t\\).','84 000 Дж'],['graph','На рисунке приведена зависимость скорости от времени. Найдите путь за первые 6 с.','30 м'],['diagram','На тело действуют две силы. Изобразите и опишите направление равнодействующей.','Вдоль большей силы'],['blanks','Заполните обозначения: сила — [[blank:3]], энергия — [[blank:3]], единица давления — [[blank:4]].','F; E; Па'],['combined','Ученик исследовал движение тележки по горизонтальной дорожке. Датчик регистрировал скорость через равные промежутки времени, а программа построила график зависимости v(t). Направление движения тележки приняли за положительное. Во время опыта тележка разгонялась, затем некоторое время двигалась с постоянной скоростью и наконец тормозила. Масса тележки и состояние поверхности дорожки не менялись.\n\nПеред началом работы ученик проверил показания датчика на неподвижной тележке. Опыт повторили три раза при одинаковых настройках привода. Полученные графики имели одинаковую форму, однако отдельные показания скорости немного различались. На рисунке приведён один из результатов измерений; значения времени указаны в секундах, скорости — в метрах в секунду.\n\nа) Укажите интервал равномерного движения и значение скорости на нём. б) Сравните модули ускорения при разгоне и торможении. в) Найдите путь тележки за весь показанный промежуток времени и объясните геометрический смысл расчёта. г) Предложите способ оценки погрешности результата по повторным измерениям.','Равномерное движение от 2 до 6 с; скорость 6 м/с. Модули ускорения: 3 м/с² при разгоне и 2 м/с² при торможении. Площадь под графиком — путь; за 9 с путь равен 39 м. Погрешность можно оценить по разбросу повторных измерений.']];
  d.tasks=data.map(([type,prompt,answer],i)=>{const q=qwTask(type);q.prompt=prompt;q.answer=answer;q.criteria='1 балл — правильная зависимость; 1 балл — обоснование.';q.comment='Допустим другой обоснованный способ решения.';q.graph.points=[{x:0,y:0,label:'A'},{x:2,y:6,label:'B'},{x:6,y:6,label:'C'},{x:9,y:0,label:'D'}];if(subject==='math'){q.graph.xlabel='x';q.graph.ylabel='y';}q.diagram=[{kind:'rect',x:180,y:120,x2:330,y2:220,label:'Тело'},{kind:'arrow',x:330,y:170,x2:470,y2:170,label:'F₁'},{kind:'arrow',x:180,y:170,x2:80,y2:170,label:'F₂'}];if(subject==='math'){q.diagram=qwValidateDiagram([{kind:'rightTriangle',x:130,y:70,x2:390,y2:260,label:'',vertices:[{x:130,y:260,label:'A'},{x:390,y:260,label:'B'},{x:130,y:70,label:'C'}],edgeLabels:['6 см','','4 см']}]);if(type==='graph'){Object.assign(q.graph,{xmin:-5,xmax:5,ymin:0,ymax:10,curveFamily:'quadratic',xlabel:'x',ylabel:'y',points:[]});q.graph.curve={...q.graph.curve,a:.375,b:0,c:0};}}if(i>3)q.part='Часть 2';if(type==='combined'){q.position='below';q.figureWidth=360;q.solutionHeight=170;}return q;});return d;
 }
+function qwSolidSettings(o){
+ const labels={length:'Длина',width:'Ширина',height:'Высота',side:o.kind==='solidCube'?'Ребро':'Сторона основания',radius:'Радиус'};
+ const field=(key,label,val,min,max)=>'<label>'+label+'<input type="number" step="any" min="'+min+'" max="'+max+'" data-solid="'+key+'" value="'+Number(val.toFixed(5))+'"></label>';
+ const p=o.solid,dimensions=Object.keys(QW_SOLIDS[o.kind][1]);
+ return '<h2>'+QW_SOLIDS[o.kind][0]+'</h2><label>Размер на листе'+
+  '<input type="number" data-solid="size" min="8" max="320" step="any" value="'+Number((o.x2-o.x).toFixed(4))+'"></label>'+
+  (dimensions.length>1?'<div>Пропорции</div><div class="qw-primitive-settings">'+dimensions.map(k=>field(k,labels[k],p[k],0.1,100)).join('')+'</div>':'')+
+  '<div>Ракурс · ортогональная проекция</div><div class="qw-primitive-settings">'+
+  (p.radius?'':field('azimuth','Азимут, °',p.azimuth,-180,180))+field('elevation','Подъём, °',p.elevation,-90,90)+'</div>'+
+  '<label class="qw-solid-hidden"><input type="checkbox" data-solid="hidden" '+(p.hidden?'checked':'')+'>Невидимые линии</label>';
+}
 const QW_VISUAL_TOOLS=[
+ ...Object.entries(QW_SOLIDS).map(([kind,[title]])=>[kind,title]),
  ['ray','Луч'],['infiniteLine','Прямая'],['parallel','Параллельная прямая'],['perpendicular','Перпендикуляр'],['midpoint','Середина отрезка'],['angleBisector','Биссектриса угла'],['perpendicularBisector','Серединный перпендикуляр'],['equalMarks','Равные отрезки'],
  ['select','Выбрать и переместить'],['point','Точка'],['line','Отрезок'],
  ['polyline','Ломаная'],['arc','Дуга окружности'],['dimension','Размерная линия'],['doubleArrow','Двусторонняя стрелка'],
@@ -2760,6 +2772,7 @@ const QW_VISUAL_TOOLS=[
  ['ammeter','Амперметр'],['voltmeter','Вольтметр'],['wireOrth','Проводник'],['junction','Узел']
 ];
 function qwVisualIcon(kind){
+ if(qwIsSolid(kind))return '<svg aria-hidden="true" viewBox="0 0 100 100">'+qwSolidSVG({kind,x:3,y:3,x2:97,y2:97,solid:qwSolidDefaults(kind)},'currentColor',4.5)+'</svg>';
  const paths={
  ray:'<circle cx="4" cy="18" r="2"/><path d="M4 18L23 2"/>',
  infiniteLine:'<path d="M1 22L23 2"/>',parallel:'<path d="M2 15L15 2M9 22L22 9"/>',
@@ -2869,10 +2882,10 @@ function qwPhysicsPreset(kind){
 }
 function qwVisualPalette(selected){
  const titles={select:'Выделение',point:'Точка',line:'Отрезок',arrow:'Стрелка',text:'Подпись',rightTriangle:'Прям. треугольник',quadrilateral:'4-угольник',dashed:'Вспом. линия',pulley:'Неподвижный блок',movablePulley:'Подвижный блок',rope:'Нить'};
- return [['Основные',['select','point','line','dashed','arrow','text']],['Геометрия',['coordinateAxes','rightAngleMark','rect','circle','ellipse','regularPolygon','polyline','arc','dimension','doubleArrow','angle','triangle','rightTriangle','quadrilateral','ray','infiniteLine','parallel','perpendicular','midpoint','angleBisector','perpendicularBisector','equalMarks']],['Механика',['block','incline','pulley','movablePulley','rope','spring','ground','forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet']],['Оптика',['mirror','convergingLens','divergingLens','opticalAxis','focusMark']],['Электричество',['capacitor','inductor','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction']]].map(([title,keys])=>
+ return [['Основные',['select','point','line','dashed','arrow','text']],['Геометрия',['coordinateAxes','rightAngleMark','rect','circle','ellipse','regularPolygon','polyline','arc','dimension','doubleArrow','angle','triangle','rightTriangle','quadrilateral','ray','infiniteLine','parallel','perpendicular','midpoint','angleBisector','perpendicularBisector','equalMarks']],['Стереометрия',Object.keys(QW_SOLIDS)],['Механика',['block','incline','pulley','movablePulley','rope','spring','ground','forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet']],['Оптика',['mirror','convergingLens','divergingLens','opticalAxis','focusMark']],['Электричество',['capacitor','inductor','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction']]].map(([title,keys])=>
   '<details class="qw-tool-group" open><summary>'+title+'</summary><div>'+keys.map(kind=>{
    const title=titles[kind]||Object.fromEntries(QW_VISUAL_TOOLS)[kind];
-   return '<button type="button" class="qw-tool-tile" data-tool="'+kind+'" title="'+qwEsc(title)+'" aria-label="'+qwEsc(title)+'" aria-pressed="'+(selected===kind)+'">'+qwVisualIcon(kind)+'<span>'+qwEsc(kind==='rect'?'Прямоуг.':title)+'</span></button>';
+   return '<button type="button" class="qw-tool-tile" data-tool="'+kind+'" title="'+qwEsc(title)+'" aria-label="'+qwEsc(title)+'" aria-pressed="'+(selected===kind)+'">'+qwVisualIcon(kind)+'<span>'+qwEsc(({rect:'Прямоуг.',solidBox:'Параллеле\u00adпипед',solidPyramid:'Пирамида'})[kind]||title)+'</span></button>';
   }).join('')+'</div>'+(title==='Геометрия'?'<button type="button" id="qw-finish-polyline" disabled>Завершить ломаную (Enter)</button>':'')+'</details>').join('');
 }
 /* Desktop-first graph tools: drawing, axes and templates have distinct purposes. */
@@ -2956,13 +2969,14 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  }
  function rotationPanel(){
   const o=value[selected];if(!o||multi.size!==1||['point','ray','infiniteLine'].includes(o.kind))return '';
-  return '<section class="qw-object-rotation"><label>'+(o.kind==='block'?'Поворот бруска, °':'Поворот, °')+'<input id="qw-block-rotation" type="number" min="-180" max="180" step="1" value="'+Number((o.rotation||0).toFixed(2))+'"></label><div class="qw-row">'+[15,45,90,-90].map(n=>'<button type="button" data-rotate="'+n+'">+'+n+'°</button>').join('')+'</div>'+(o.kind==='block'&&value.some(p=>p.kind==='incline')?'<label>Наклонная плоскость<select id="qw-align-plane">'+value.map((p,i)=>p.kind==='incline'?'<option value="'+i+'">Плоскость '+(i+1)+'</option>':'').join('')+'</select></label><button type="button" id="qw-align-block">Выровнять брусок по плоскости</button>':'')+'</section>';
+  return '<section class="qw-object-rotation"><label>'+(o.kind==='block'?'Поворот бруска, °':qwIsSolid(o.kind)?'Поворот на листе, °':'Поворот, °')+'<input id="qw-block-rotation" type="number" min="-180" max="180" step="1" value="'+Number((o.rotation||0).toFixed(2))+'"></label><div class="qw-row">'+[15,45,90,-90].map(n=>'<button type="button" data-rotate="'+n+'">'+(n>0?'+':'')+n+'°</button>').join('')+'</div>'+(o.kind==='block'&&value.some(p=>p.kind==='incline')?'<label>Наклонная плоскость<select id="qw-align-plane">'+value.map((p,i)=>p.kind==='incline'?'<option value="'+i+'">Плоскость '+(i+1)+'</option>':'').join('')+'</select></label><button type="button" id="qw-align-block">Выровнять брусок по плоскости</button>':'')+'</section>';
  }
  function diagramProperties(){
   const o=multi.size===1?value[selected]:null;
   const presets='<section class="qw-inspector-section qw-diagram-presets"><label>Готовые физические схемы<select id="qw-diagram-preset">'+qwOptions([['none','Выбрать схему'],['surface','Брусок на опоре'],['incline','Брусок на наклонной плоскости'],['pulley','Система с неподвижным блоком'],['movable','Система с подвижным блоком'],['spring','Брусок и пружина']],'none')+'</select></label></section>';
   let parameters='';
-  if(o?.kind==='regularPolygon'){
+  if(qwIsSolid(o?.kind))parameters=qwSolidSettings(o);
+  else if(o?.kind==='regularPolygon'){
    parameters='<label>Количество сторон<select data-polygon-sides>'+qwOptions(Array.from({length:10},(_,i)=>[String(i+3),String(i+3)]),o.sides)+'</select></label>'+
     '<div class="qw-primitive-settings">'+['x','y','x2','y2'].map((key,i)=>'<label>'+['Граница X1','Граница Y1','Граница X2','Граница Y2'][i]+'<input data-diagram-field="'+key+'" type="number" min="0" max="'+(key[0]==='x'?520:320)+'" step="any" value="'+o[key]+'"></label>').join('')+'</div>'+
     '<p class="qw-muted">Все стороны равны. Изменяйте размеры, положение и количество сторон.</p>';
@@ -2995,6 +3009,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   const constructions=o&&['triangle','rightTriangle'].includes(o.kind)?'<section class="qw-inspector-section qw-constructions"><label>Из вершины<select id="qw-construction-vertex">'+qwOptions(o.vertices.map((p,i)=>[String(i),p.label||'Вершина '+(i+1)]),'0')+'</select></label><button type="button" data-construction="median">Провести медиану</button><button type="button" data-construction="altitude">Провести высоту</button></section>':'';
   const layers=multi.size?'<section class="qw-inspector-section qw-row"><button type="button" data-layer="front">На передний план</button><button type="button" data-layer="back">На задний план</button></section>':'';
   const list='<section class="qw-inspector-section qw-objects-section"><h2>Объекты ('+value.length+')</h2><div class="qw-object-list">'+value.map((item,i)=>'<button type="button" aria-pressed="'+multi.has(i)+'" data-object-select="'+i+'">'+(i+1)+'. '+qwEsc(Object.fromEntries(QW_VISUAL_TOOLS)[item.kind]||item.kind)+' '+qwEsc(item.label)+'</button>').join('')+'</div>'+(value.length?'':'<p class="qw-muted">Нарисуйте фигуру или выберите готовую схему.</p>')+'</section>';
+  if(qwIsSolid(o?.kind))return selectedPanel+rotationPanel()+stylePanel()+layers+list+presets;
   return labelProperties()+presets+selectedPanel+stylePanel()+rotationPanel()+vertexPanel+constructions+layers+list;
  }
  function decorateSelection(){
@@ -3005,6 +3020,10 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    const a=drag.start,b=drag.end||a;svg.insertAdjacentHTML('beforeend','<rect data-qw-marquee x="'+Math.min(a.x,b.x)+'" y="'+Math.min(a.y,b.y)+'" width="'+Math.abs(a.x-b.x)+'" height="'+Math.abs(a.y-b.y)+'" fill="#1686ed18" stroke="#136bb1" stroke-dasharray="5 3" pointer-events="none"/>');
   }else if(kind==='diagram'&&!labelSelected&&multi.size===1&&value[selected]&&tool==='select'){
    const o=value[selected],c=qwObjectCenter(o),b=qwObjectBounds(o),p={x:c.x,y:b.y-22};
+   if(qwIsSolid(o.kind)){
+    p.y=Math.max(8,p.y);
+    svg.insertAdjacentHTML('beforeend','<rect data-qw-editor-only data-solid-resize x="'+(o.x2-10)+'" y="'+(o.y2-10)+'" width="10" height="10" rx="2" fill="white" stroke="#136bb1" style="cursor:nwse-resize"><title>Изменить размер</title></rect>');
+   }
    svg.insertAdjacentHTML('beforeend','<g data-qw-editor-only><line x1="'+c.x+'" y1="'+c.y+'" x2="'+p.x+'" y2="'+p.y+'" stroke="#136bb1" stroke-dasharray="3 3" pointer-events="none"/><circle data-rotation-handle cx="'+p.x+'" cy="'+p.y+'" r="7" fill="white" stroke="#136bb1" stroke-width="2" style="cursor:grab" aria-label="Повернуть объект"><title>Повернуть · Shift — шаг 90°</title></circle></g>');
   }
   if(labelNode()){const r=labelBox(labelNode());svg.insertAdjacentHTML('beforeend','<rect data-qw-editor-only x="'+(r.x-2)+'" y="'+(r.y-2)+'" width="'+(r.w+4)+'" height="'+(r.h+4)+'" fill="none" stroke="#136bb1" stroke-width="1" stroke-dasharray="3 2" pointer-events="none"/>');}
@@ -3037,6 +3056,10 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    idMap.set(originals[i].id,qwId());copies[i].id=idMap.get(originals[i].id);
   }
   if(kind==='diagram')for(const c of copies){
+   if(qwIsSolid(c.kind)){
+    const center=qwObjectCenter(c);
+    Object.assign(c,qwSolidFrame(center.x,center.y,c.x2-c.x));
+   }
    if(c.construction?.reference&&idMap.has(c.construction.reference))c.construction.reference=idMap.get(c.construction.reference);
    if(c.links)for(const p of Object.values(c.links))if(idMap.has(p.id))p.id=idMap.get(p.id);
   }
@@ -3150,6 +3173,9 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   }else if(tool==='polyline'){
    if(value.length>=60)return;if(polyline.length<40&&(!polyline.length||Math.hypot(polyline.at(-1).x-p.x,polyline.at(-1).y-p.y)>.01))polyline.push(p);draw(false);return;
   }else if(tool==='select'){
+   if(e.target.closest('[data-solid-resize]')){
+    drag={before,previous,selection:prior,solidResize:true,start:p};stage.setPointerCapture(e.pointerId);return;
+   }
    if(e.target.closest('[data-rotation-handle]')&&selected>=0){
     const o=value[selected],c=qwObjectCenter(o);
     const axial=['line','arrow','doubleArrow','dashed','ground','rope','spring','dimension','forceVector','velocityVector','accelerationVector','opticalAxis'].includes(o.kind);
@@ -3166,7 +3192,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     remember();value.push({kind:tool,x:p.x,y:p.y,x2:p.x,y2:p.y,label,...(tool==='junction'?{id:qwId()}: {})});
     selectOnly(value.length-1);draw();return;
    }
-   creating=true;draft={kind:tool,x:p.x,y:p.y,x2:p.x,y2:p.y,label:'',...(tool==='arc'?{startAngle:0,endAngle:90}:tool==='regularPolygon'?{sides:6}:{})};
+   creating=true;draft={kind:tool,x:p.x,y:p.y,x2:p.x,y2:p.y,label:'',...(qwIsSolid(tool)?{solid:qwSolidDefaults(tool)}:tool==='arc'?{startAngle:0,endAngle:90}:tool==='regularPolygon'?{sides:6}:{})};
   }
   let handle=kind==='diagram'&&multi.size===1&&tool==='select'?e.target.closest('[data-qw-vertex]'):null;
   if(handle&&Number(handle.closest('[data-qw-object]').dataset.qwObject)!==selected)handle=null;
@@ -3185,11 +3211,19 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    const info=labelInfo(drag.label);if(info){if(info.free){const original=labelInfo(drag.label,drag.before);setObject(info.ownerIndex,kind==='graph'?qwTranslateGraphObject(original.object,dx/(QW_PLOT.right-QW_PLOT.left)*(value.xmax-value.xmin),-dy/(QW_PLOT.bottom-QW_PLOT.top)*(value.ymax-value.ymin)):qwTranslateObject(original.object,dx,dy));}else info.set({mode:'manual',dx:Number((drag.initial.dx+dx).toFixed(3)),dy:Number((drag.initial.dy+dy).toFixed(3))});}
    draw(false);return;
   }
+  if(drag.solidResize){
+   const o=drag.before[selected],c=qwObjectCenter(o);
+   const size=o.x2-o.x+p.x-drag.start.x+p.y-drag.start.y;
+   Object.assign(value[selected],qwSolidFrame(c.x,c.y,size));draw(false);return;
+  }
   if(drag.marquee){drag.end=p;draw(false);return;}
   if(drag.rotating){const angle=Math.atan2(p.y-drag.center.y,p.x-drag.center.x);drag.rawAngle=drag.angle+(angle-drag.startAngle)*180/Math.PI;dragRotation(e.shiftKey);draw(false);return;}
   drag.pixels=Math.hypot(e.clientX-drag.screen.x,e.clientY-drag.screen.y);
   if(drag.creating){
-   if(kind==='diagram'&&drag.draft.kind==='arc'){
+   if(kind==='diagram'&&qwIsSolid(drag.draft.kind)){
+    const a=drag.start,size=Math.max(Math.abs(p.x-a.x),Math.abs(p.y-a.y));
+    Object.assign(drag.draft,qwSolidFrame((p.x+a.x)/2,(p.y+a.y)/2,size));
+   }else if(kind==='diagram'&&drag.draft.kind==='arc'){
     const c=drag.start,r=Math.min(Math.hypot(p.x-c.x,p.y-c.y),c.x,520-c.x,c.y,320-c.y);
     Object.assign(drag.draft,{x:c.x-r,y:c.y-r,x2:c.x+r,y2:c.y+r});
    }else{drag.draft.x2=coordinate.x;drag.draft.y2=coordinate.y;}
@@ -3232,6 +3266,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   if(pending.creating&&(kind==='graph'?pending.pixels>=4&&Math.hypot(pending.draft.x2-pending.draft.x,pending.draft.y2-pending.draft.y)>1e-9:qwValidDrag(pending.draft,pending.pixels))){
    const o=pending.draft;
    if(kind==='diagram'){
+    if(qwIsSolid(o.kind))tool='select';
     if(['triangle','rightTriangle','quadrilateral'].includes(o.kind))o.vertices=qwGeometryVertices(o);
     if(QW_ELECTRICS.includes(o.kind)){
      o.id=qwId();
@@ -3341,6 +3376,15 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     else if(t.dataset.elementCurve){const k=t.dataset.elementCurve;o.curve[k]=k==='trig'?t.value:Number(t.value);}
     else o.vertices[Number(t.dataset.polylineVertex)][t.dataset.coordinate]=Number(t.value);
     const validated=qwValidateGraph(next);remember();value=validated;t.defaultValue=t.value;draw();return;
+   }
+   if(t.dataset.solid!==undefined){
+    const next=structuredClone(value),o=next[selected],key=t.dataset.solid;
+    if(!o?.solid)return;
+    if(key==='size'){
+     if(!Number.isFinite(t.valueAsNumber)||!t.checkValidity())throw Error('Размер от 8 до 320');
+     const c=qwObjectCenter(o);Object.assign(o,qwSolidFrame(c.x,c.y,t.valueAsNumber));
+    }else o.solid[key]=key==='hidden'?t.checked:t.valueAsNumber;
+    const validated=qwValidateDiagram(next);remember();value=validated;draw();return;
    }
    if(t.dataset.physicsField!==undefined){
     const next=structuredClone(value),o=next[selected];if(!o)return;

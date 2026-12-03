@@ -1,4 +1,5 @@
 /* TASK144: independent, portable work projects. No diagnostic/student mutations. */
+import {QW_SOLIDS,qwIsSolid,qwValidateSolid} from './work-solids.js';
 import {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,QW_ELECTRIC_TERMINALS,qwDiagramPorts,qwNearestDiagramPort,qwPhysicsPortPoint} from './work-physics.js';
 import {qwGradeList,qwTags} from './work-classification.js';
 import {QW_PUBLISH_PROFILES,qwTextStyle} from './work-text-style.js';
@@ -370,9 +371,15 @@ function qwValidateStyle(raw){
 function qwValidateDiagram(raw){
  if(!Array.isArray(raw)||raw.length>QW_LIMITS.objects)throw Error('Максимум 60 фигур');
  const ids=new Set(),result=raw.map(o=>{
-  if(!o||!['ray','infiniteLine','line','arrow','doubleArrow','dimension','polyline','arc','dashed','rect','circle','ellipse','regularPolygon','point','text','angle','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley','spring','ground','rope',...QW_MECHANICS,...QW_ELECTRICS,...QW_CONSTRUCTION_SYMBOLS].includes(o.kind))throw Error('Неизвестная фигура');
+  if(!o||!['ray','infiniteLine','line','arrow','doubleArrow','dimension','polyline','arc','dashed','rect','circle','ellipse','regularPolygon','point','text','angle','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley','spring','ground','rope',...QW_MECHANICS,...QW_ELECTRICS,...QW_CONSTRUCTION_SYMBOLS,...Object.keys(QW_SOLIDS)].includes(o.kind))throw Error('Неизвестная фигура');
   for(const k of ['x','y','x2','y2'])if(!Number.isFinite(o[k]))throw Error('Повреждены координаты фигуры');
   const value={kind:o.kind,x:qwNum(o.x,0,520,0),y:qwNum(o.y,0,320,0),x2:qwNum(o.x2,0,520,0),y2:qwNum(o.y2,0,320,0),label:qwText(o.label,80)};
+  if(qwIsSolid(o.kind)){
+   const size=o.x2-o.x;
+   if(o.x<0||o.y<0||o.x2>520||o.y2>320||size<7.999999||Math.abs(o.y2-o.y-size)>1e-6)
+    throw Error('Задайте квадратную область фигуры внутри холста');
+   value.solid=qwValidateSolid(o);
+  }
   if(o.kind==='regularPolygon'){
    if(!Number.isInteger(o.sides)||o.sides<3||o.sides>12)throw Error('Правильный многоугольник: 3–12 сторон');
    value.sides=o.sides;
