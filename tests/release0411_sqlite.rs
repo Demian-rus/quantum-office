@@ -21,6 +21,12 @@ fn main()->Result<()>{
     let original=old("get",json!({"id":"legacy"}))?;
     assert_eq!(original["bankNumber"],1);
     assert_eq!(original["task"]["image"],record["task"]["image"]);
+    let organization=json!({"favorites":["legacy"],"recent":["legacy"],"collections":[{"id":"optics","name":"Оптика","ids":["legacy"]}]});
+    if seed["previous"]=="0.4.11" {
+        let empty=json!({"favorites":[],"recent":[],"collections":[]});
+        old("save_organization",json!({"before":empty,"value":organization}))?;
+        assert_eq!(original["task"]["illustrations"],record["task"]["illustrations"]);
+    }
     let mut doc=seed["doc"].clone();
     let mut meta=doc.clone();meta.as_object_mut().unwrap().remove("blocks");
     old::materials::command(&m,"put",&json!({"id":doc["id"],"revision":0,"doc":doc,"meta":meta}))?;
@@ -37,9 +43,13 @@ fn main()->Result<()>{
     let drafts=old::drafts::load(&d)?;
     new("open",json!({}))?;
     assert_eq!(new("get",json!({"id":"legacy"}))?,original);
+    if seed["previous"]=="0.4.11" {
+        assert_eq!(new("organization",json!({}))?,organization);
+        println!("PASS saved collections, favorites and recent IDs");
+    }
     assert_eq!(new::materials::command(&m,"snapshot",&opts)?,studio);
     assert_eq!(new::drafts::load(&d)?,drafts);
-    println!("PASS 0.4.10 -> 0.4.11 exact bank row, image, classification, Studio directory and script, drafts and settings");
+    println!("PASS bank row, images, classification, Studio directory and script, drafts and settings");
 
     record["id"]=json!("solids");
     record["task"]=seed["task"].clone();
