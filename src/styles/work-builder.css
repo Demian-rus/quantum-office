@@ -926,6 +926,9 @@ body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="
 .qw-frame .qw-center{max-width:none;padding:6px 12px 16px}
 .qw-frame .qw-center-head{gap:5px;margin-bottom:6px;padding-bottom:6px}
 .qw-frame .qw-center-head h1{font-size:16px}
+.qw-author-workspace .qw-center-head{flex-wrap:wrap}
+.qw-work-identity small{font-size:12px;color:var(--qo-muted)}
+.qw-bank-edit-dialog footer [data-bank-edit-state]{margin-inline-end:auto;color:var(--qo-muted)}
 .qw-frame .qw-editor{border:0;border-radius:0;padding:8px 0;background:transparent}
 .qw-frame .qw-left,.qw-frame .qw-right{border-radius:0;border-block:0;padding:8px;gap:8px}
 .qw-frame .qw-left{border-left:0}.qw-frame .qw-right{border-right:0}

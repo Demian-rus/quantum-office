@@ -212,6 +212,14 @@ function qwValidate(raw){
   if(raw.image){if(typeof raw.image!=='string'||raw.image.length>6000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(raw.image))throw Error('Недопустимое изображение');q.image=raw.image;}
   if(raw.source&&typeof raw.source==='object'){
    q.source={kind:qwText(raw.source.kind,30),id:qwText(raw.source.id,80)};
+   if(raw.source.textBase!==undefined){
+    q.source.textBase={};
+    for(const key of ['prompt','answer','comment','criteria']){
+     const digest=raw.source.textBase?.[key];
+     if(typeof digest!=='string'||!/^[0-9a-f]{64}$/.test(digest))throw Error('Повреждены сведения об исходном тексте задания');
+     q.source.textBase[key]=digest;
+    }
+   }
    const number=raw.source.number,slot=raw.source.slot;
    if(raw.source.createdAt!==undefined){
     const stamp=raw.source.createdAt;

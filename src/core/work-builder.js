@@ -423,7 +423,9 @@ function qwRender(){
   '<div class="qw-row">'+qwButton('part',qoWorkIcon('plus')+'<span>Часть</span>')+'</div>'+
   '<nav aria-label="Порядок заданий">'+qwTaskNavigation()+'</nav>'+actions+
   '<div class="qw-row">'+qwButton('from-diag','Из диагностики')+'</div></aside>'+
-  '<main class="qw-center"><div class="qw-center-head"><h1>'+qwEsc(qwDoc.title)+'</h1><div class="qw-row">'+
+  '<main class="qw-center"><div class="qw-center-head"><div class="qw-work-identity"><h1>'+qwEsc(qwDoc.title)+'</h1>'+
+  (q?'<small>Задание '+(qwDoc.tasks.indexOf(q)+1)+' из '+qwDoc.tasks.length+(q.source?.kind==='bank'?' · копия № '+String(q.source.number||'').padStart(5,'0')+' из банка':' · в документе')+'</small>':'')+'</div><div class="qw-row">'+
+  (q?.source?.kind==='bank'?'<button type="button" data-work-update-original>Обновить текст оригинала…</button>':'')+
   qwButton('left','Задания','class="qw-mobile"')+qwButton('right','Свойства','class="qw-mobile"')+
   (qwBankWorkReturn===qwDoc.id?qwButton('return-bank','В банк'):'')+
   qwButton('settings',qoWorkIcon('settings')+'<span>Параметры</span>','title="Параметры работы"')+
@@ -896,6 +898,10 @@ async function qwBankOpen(){await qwBankRepository.open({onProgress:count=>statu
 function qwBankSource(entry){
  return {kind:'bank',id:entry.id,number:entry.bankNumber,...(entry.slot?{slot:entry.slot}:{}),...(entry.createdAt?{createdAt:entry.createdAt}:{})};
 }
+async function qwBankTextBase(task){
+ const encoder=new TextEncoder();
+ return Object.fromEntries(await Promise.all(QW_BANK_SECTIONS.map(async ([key])=>[key,await bankAssetSHA(encoder.encode(task[key]||''))])));
+}
 function qwSameBankContent(a,b){
  return ['type','prompt','answer','comment','criteria','choices','points','figure','graph','diagram','image','illustrations','matching'].every(key=>JSON.stringify(a[key])===JSON.stringify(b[key]));
 }
@@ -1207,7 +1213,8 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   (task.answerStyle==='boxes'?qwField('boxes','Количество ячеек',task.boxes,'number','min="1" max="30"'):'')+
   qwCheck('solutionVisible','Место для решения',task.solutionVisible)+(task.solutionVisible?qwField('solutionHeight','Высота, пт',task.solutionHeight,'number','min="24" max="500"')+
   qwSelect('solutionStyle','Разлиновка',[['lines','Строки'],['grid','Клетка'],['blank','Без разлиновки']],task.solutionStyle):'')+
-  qwCheck('pageBreak','С новой страницы',task.pageBreak)+qwButton('bank-save','Сохранить задание в банк','class="qw-bank-publish-meta"'):'';
+  qwCheck('pageBreak','С новой страницы',task.pageBreak)+
+  qwButton('bank-save',task.source?.kind==='bank'?'Создать отдельное задание в банке':'Сохранить задание в банк','class="qw-bank-publish-meta"'):'';
  const category='<div class="qw-bank-edit-categories">'+
   '<label class="qw-bank-publish-meta">Название для каталога<input data-bank-task-field="title" maxlength="120" value="'+qwEsc(task.title||'')+'"></label>'+
   '<button type="button" class="qw-bank-publish-meta" data-bank-move-title>Перенести первый заголовок</button>'+
@@ -1250,8 +1257,8 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  if(work){
   d=work.mount;d.id='qw-task-editor';d.className='qw-inline-task-editor';d.innerHTML=markup;
  }else{
-  d=qwDialog(creating?'Новое задание':'Задание № '+String(draft.bankNumber).padStart(5,'0'),markup,
-   qwButton('bank-edit-back','В банк')+qwButton('bank-edit-save','Сохранить изменения','class="qw-primary"'),originPage==='bank'?true:'bank-edit');
+  d=qwDialog(creating?'Новое задание в банке':'Оригинал банка № '+String(draft.bankNumber).padStart(5,'0'),markup,
+   '<span data-bank-edit-state role="status"></span>'+qwButton('bank-edit-back','К списку')+qwButton('bank-edit-save','Сохранить и вернуться','class="qw-primary"'),originPage==='bank'?true:'bank-edit');
   d.classList.add('qw-bank-edit-dialog');
  }
  const layout=d.querySelector('.qw-bank-edit-layout'),top=d.querySelector('.qw-bank-edit-top');
@@ -1609,6 +1616,11 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   task.subtopic=draft.subtopic;task.origin=draft.origin;
   if(draft.part)task.part='Часть '+draft.part;
   updateEditorExamHeading();renderExamYears();
+  if(transaction){
+   const state=d.querySelector('[data-bank-edit-state]');
+   const label=tags.pending||JSON.stringify(draft)!==transaction.initialDraft?'Есть несохранённые изменения':creating?'Новое задание':'Сохранено в банке';
+   if(state.textContent!==label)state.textContent=label;
+  }
  }
  function renderChoices(){
   const list=d.querySelector('[data-bank-choice-preview]');if(!list)return;
@@ -2055,7 +2067,8 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   history:Object.fromEntries(QW_BANK_SECTIONS.map(([key])=>[key,{undo:[],redo:[],before:null,current:qwBankTextState(fieldInput(key))}]))};
  transaction.pictures??={undo:[],redo:[]};
  if(work)transaction.workSource=JSON.stringify(task);
- d.qwDirty=()=>{collect();return tags.pending||transaction.workInvalid||(formula&&equationDialog?.querySelector('textarea').value!==formula.initial)||!work&&JSON.stringify(draft)!==transaction.initialDraft;};
+ else collect();
+ d.qwDirty=()=>{collect();return tags.pending||transaction.workInvalid||work&&!!qwStorageError||(formula&&equationDialog?.querySelector('textarea').value!==formula.initial)||!work&&JSON.stringify(draft)!==transaction.initialDraft;};
  d.qwCanLeave=()=>!saving&&!imagePending&&(!d.qwDirty()||confirm('Отменить несохранённые изменения задания?'));
  const scroll=d.querySelector('.qw-edit-scroll'),sheetView=publishFrame.parentElement;
  const zoom=work?qwWorkZoom:(transaction.view.zoom??={percent:100,fit:''});
@@ -2098,6 +2111,47 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   requestAnimationFrame(()=>{if(d.isConnected&&!live('prompt').hidden)qwFocusCondition(live('prompt'));});
  }
  if(work){
+  const updateOriginal=d.closest('#qo-work-root').querySelector('[data-work-update-original]');
+  if(updateOriginal){
+   const opening=task.source.textBase&&task.source.createdAt?null:structuredClone(task);
+   updateOriginal.onclick=async()=>{
+    if(saving||imagePending||formula)return;
+    collect();if(transaction.workInvalid||tags.pending){showError('Завершите редактирование полей задания.');return;}
+    const current=qwCurrent(),sameEditor=()=>d.isConnected&&qwCurrent()===current;
+    if(!current||current.id!==work.id)return;
+    saving=true;updateOriginal.disabled=true;layout.inert=true;top.inert=true;showError('');
+    try{
+     const source=current.source,base=source.textBase||await qwBankTextBase(opening);
+     const wanted=await qwBankTextBase(current);
+     const changes=QW_BANK_SECTIONS.filter(([key])=>wanted[key]!==base[key]);
+     if(!changes.length){status(source.textBase?'Текст документа не содержит новых правок.':'Для этой копии доступны правки текущего сеанса редактирования.');return;}
+     const repo=await qwBankOpen(),record=await repo.getTask(source.id);
+     if(!record||record.bankNumber!==source.number||(source.createdAt?source.createdAt!==record.createdAt:!qwSameBankContent(opening,record.task)))
+      throw Error('Оригинал отсутствует или связь с ним не подтверждена.');
+     const fresh=await qwBankTextBase(record.task);
+     for(const [key,title] of changes){
+      if(fresh[key]!==base[key]&&fresh[key]!==wanted[key])throw Error('В банке уже изменён раздел «'+title+'». Откройте оригинал для сверки.');
+      if(key==='answer'&&(record.task.type==='matching'||current.type==='matching'))throw Error('Ответ для соответствий меняется вместе с таблицей. Откройте оригинал в банке.');
+     }
+     if(!sameEditor()||!confirm('Обновить оригинал № '+String(source.number).padStart(5,'0')+' в банке?\n\n'+changes.map(([,title])=>title).join(', ')))return;
+     if(!qwPersist())throw Error('Черновик документа не записан. Банк не обновлён.');
+     if(qoNativeDesktop)await globalThis.qoDraftStorage.flush();
+     if(!sameEditor())return;
+     if(changes.some(([key])=>fresh[key]!==wanted[key])){
+      for(const [key] of changes)record.task[key]=current[key];
+      await repo.updateTask(record.id,record,record.revision);
+     }
+     if(!sameEditor())return;
+     // Unedited sections retain their original common ancestor, including concurrent bank edits.
+     task.source.textBase=current.source.textBase={...base,...Object.fromEntries(changes.map(([key])=>[key,wanted[key]]))};
+     task.source.createdAt=current.source.createdAt=record.createdAt;
+     if(!qwPersist())throw Error('Банк обновлён. Не удалось записать сведения об обновлении в документ.');
+     if(qoNativeDesktop)await globalThis.qoDraftStorage.flush();
+     status('Текст сохранён в оригинале и документе.');
+    }catch(error){showError(error.message||String(error));}
+    finally{saving=false;updateOriginal.disabled=false;layout.inert=false;top.inert=false;}
+   };
+  }
   d.addEventListener('keydown',e=>{
    if(e.key!=='Escape'||e.defaultPrevented)return;
    if(formula){e.stopPropagation();e.preventDefault();finishEquation(false);}
@@ -2129,7 +2183,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    await qwBankSnapshotSmall();
    if(!active()||!d.isConnected)return;
    d.close();qwBank({...returnFilters,__view:saved.id});
-   status(creating?'Задание добавлено в '+qwBankStorageName:'Изменения сохранены в '+qwBankStorageName);
+   status(creating?'Задание добавлено в банк':'Изменения сохранены в банке');
   }catch(e){showError('Не удалось сохранить: '+e.message);}
   finally{saving=false;save.disabled=false;layout.inert=false;top.inert=false;}
  };
@@ -2721,9 +2775,14 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
     if(stale)throw Error('Актуальность или содержание изменились: '+stale+'. Ничего не добавлено.');
     if(!replace&&qwDoc.tasks.some(t=>t.source?.kind!=='bank'||!fresh.has(t.source.id)))throw Error('В текущей работе есть задания без подтверждения актуальности. Создайте новый вариант.');
    }
+   const sources=await Promise.all(found.map(async entry=>{
+    const source=qwBankSource(entry);
+    if(globalThis.crypto?.subtle)source.textBase=await qwBankTextBase(entry.task);
+    return source;
+   }));
    if(canAdd()){
     if(pick('examYear')!==filterYear||pick('exam')!==filterExam)throw Error('Фильтр изменился. Повторите выбор.');
-    addTasks(found,replace,single,modelYear);
+    addTasks(found,sources,replace,single,modelYear);
    }
   }catch(error){
    if(canAdd())reportStatus('Добавление не выполнено: '+error.message,true);
@@ -2732,14 +2791,13 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
    if(d.isConnected&&d.open)markSelection();
   }
  }
- function addTasks(choices,replace=false,single=false,modelYear){
+ function addTasks(choices,sources,replace=false,single=false,modelYear){
   if(!canAdd())return;
   if(!choices.length)return;
   if(replace&&qwDoc.tasks.length&&!confirm('Заменить текущую работу выбранными заданиями? Сначала сохраните QWORK при необходимости.'))return;
-  const copies=choices.map(entry=>{
-   const t=structuredClone(entry.task);t.id=qwId();
-   if(single&&!modelYear&&!qwExamPublication(qwDoc)){t.source=qwBankSource(entry);if(qwGradeList(entry.grade).length>1)t.grade=entry.grade;return t;}
-   t.source=qwBankSource(entry);
+  const copies=choices.map((entry,i)=>{
+   const t=structuredClone(entry.task);t.id=qwId();t.source=sources[i];
+   if(single&&!modelYear&&!qwExamPublication(qwDoc)){if(qwGradeList(entry.grade).length>1)t.grade=entry.grade;return t;}
    t.grade=entry.grade;t.exam=entry.exam;t.topic=entry.topic;t.subtopic=entry.subtopic;
    t.part=entry.part?'Часть '+entry.part:'';
    return t;
