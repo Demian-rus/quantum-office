@@ -71,7 +71,9 @@ async function run(){
   await page.waitForFunction(()=>document.querySelector('#qw-dialog #qw-print-preview-frame[data-ready]')||document.querySelector('#qw-visual-state.qw-error')?.textContent.includes('в банке'));
   assert.equal(await page.locator('.qw-visual-dialog:visible').count(),0,await page.locator('#qw-visual-state').allTextContents());
   await ready();assert.equal(await page.locator('#qw-label-warnings section').count(),0);
+  await page.evaluate(async()=>{globalThis.qoFlushForClose();await qoDraftStorage.flush();});
   await browser.close();await launch();
+  await ready();assert.equal(await page.evaluate(()=>page),'work');
   const after=await page.evaluate(async()=>{const r=await qwBankOpen();return {record:await r.getTask('native-ux'),work:qwDoc,organization:await r.organization()};});
   const expected=structuredClone(before.task);expected.comment='Новое решение';
   expected.illustrations[0].model.points[0].labelPosition={mode:'auto',dx:0,dy:0};

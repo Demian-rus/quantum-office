@@ -70,6 +70,6 @@ async function run(){
   });
   assert.deepEqual(state,{conflict:true,unchanged:true});assert.deepEqual(errors,[]);
   console.log('PASS four types, independent copy, tags/filter, styles, download/import, corruption rejection, restart, IndexedDB CAS and layout');
- }finally{await ctx?.close();await fs.rm(profile,{recursive:true,force:true});}
+ }finally{await ctx?.close();await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:150});}
 }
 run().catch(e=>{console.error(e);process.exitCode=1;});

@@ -702,7 +702,7 @@ function qwPrintCorrection(task,warning,part,preview,returned){
   label:warning.labelId,linked,save,back,changed:model=>!same(writtenModel||original,model)
  });
 }
-async function qwPreview(output='tasks'){
+async function qwPreview(output='tasks',restored=null){
  if(!qwEnsureEducationMode())return;
  const key=output==='answers',prefs=qwPrintSettings(qwDoc.printSettings||{}),hasAnswers=qwDoc.tasks.some(q=>q.answer.trim()||q.comment.trim()||q.criteria.trim());
  const selected=(name,on)=>'<label class="qw-check"><input type="checkbox" data-print-setting="'+name+'" '+(on?'checked':'')+'>'+({
@@ -753,7 +753,9 @@ async function qwPreview(output='tasks'){
   const flags=Object.fromEntries([...d.querySelectorAll('[data-key-option]')].map(e=>[e.dataset.keyOption,e.checked]));
   return {format:key?'answers':qwDoc.layout,...flags,...(key?{keyMode:flags.includeComments?'detailed':'brief'}:{})};
  };
- const rezoom=qwBindPublishZoom(d,preview);
+ const zoom={percent:Math.max(50,Math.min(200,Number(restored?.percent)||100)),fit:['width','page'].includes(restored?.fit)?restored.fit:''};
+ const rezoom=qwBindZoom(d.querySelector('.qw-zoom'),zoom,[preview.parentElement],()=>qwFrameZoomGeometry(preview),scale=>{preview.style.zoom=scale;});
+ d.qwView=()=>({output,percent:zoom.percent,fit:zoom.fit,top:preview.parentElement.scrollTop});
  let renderRevision=0,typingTimer=0,returnAnchor=null,editedTask=false;
  d.addEventListener('close',()=>{
   if(editedTask&&qwActive())document.querySelector('.qw-nav-task[aria-current="true"]')?.scrollIntoView({block:'nearest'});
@@ -789,6 +791,7 @@ async function qwPreview(output='tasks'){
    await win.qwPrintReady;
    if(revision!==renderRevision||preview.contentDocument!==atLoad)return;
    preview.dataset.ready=String(revision);d.querySelector('#qw-pages').setAttribute('aria-busy','false');rezoom();
+   if(restored){preview.parentElement.scrollTop=Number(restored.top)||0;restored=null;}
    printButton.disabled=!!win.__qwPrintError;
    d.querySelector('#qw-page-count').textContent=win.__qwPrintError?'Ошибка: '+win.__qwPrintError:win.__qwPrintLayout.layout==='spread'?'Листов A4: '+win.__qwPrintLayout.sheets+' · полос: '+win.__qwPrintLayout.pages.length:'Страниц: '+win.__qwPrintLayout.pages.length;
    updateEffectiveWidth();
@@ -2317,7 +2320,8 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  const previousPage=d.querySelector('[data-bank-page="prev"]');
  const nextPage=d.querySelector('[data-bank-page="next"]');
  let previewSequence=0,previewId='',catalogueScroll=0,searchTimer,queryError='',paperView=false,rezoomPreview=()=>{};
- const previewZoom={percent:100,fit:''};
+ const previewZoom={percent:Math.min(200,Math.max(50,Number(previousFilters.__zoom)||100)),fit:['width','page'].includes(previousFilters.__fit)?previousFilters.__fit:''};
+ let restorePreviewTop=previousFilters.__previewTop||0;
  function setQueryPending(on){
   results.setAttribute('aria-busy',String(on));
   workspace.classList.toggle('qw-bank-query-pending',on);
@@ -2471,7 +2475,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  get('tag-mode').value=previousFilters.tagMode==='any'?'any':'all';
  const readFilters=()=>({...Object.fromEntries(filterKeys.map(key=>[key,pick(key)])),tags:filterTags.values,tagMode:pick('tag-mode')});
  const viewState=()=>({...readFilters(),search:pick('search'),__scope:scope,__view:activeId,__offset:pageOffset,__sort:pick('sort'),
-  __scroll:list.scrollTop,__navScroll:get('filters').scrollTop,__selected:[...selected.keys()],
+  __scroll:list.scrollTop,__navScroll:get('filters').scrollTop,__selected:[...selected.keys()],__zoom:previewZoom.percent,__fit:previewZoom.fit,__previewTop:previewPane.scrollTop,
   __advanced:d.querySelector('.qw-bank-extra-filters').open});
  d.qwViewState=viewState;
  const markSelection=()=>{
@@ -2492,6 +2496,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   if(!on)list.scrollTop=catalogueScroll;
   rezoomPreview();
   qwRefreshLiveGraphText(preview);
+  if(restorePreviewTop){if(id===previousFilters.__view)previewPane.scrollTop=restorePreviewTop;restorePreviewTop=0;}
  }
  function setPaperView(on){
   paperView=on;
@@ -2993,7 +2998,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   if(action==='bank-assemble'){void loadAndAdd(ordered([...selected.keys()]),{replace:true});return;}
   if(action==='bank-add-selection'){void loadAndAdd(ordered([...selected.keys()]));return;}
   const edit=e.target.closest('[data-bank-edit]');
-  if(edit){qwBankEdit(edit.dataset.bankEdit,null,viewState());return;}
+  if(edit){const view=viewState();if(bankPage==='bank')qwBankViewState=view;qwBankEdit(edit.dataset.bankEdit,null,view);return;}
   const add=e.target.closest('[data-bank-add],[data-diag-bank]'),del=e.target.closest('[data-bank-delete]');
   if(add){
    if(addPending||!canAdd())return;

@@ -6,10 +6,12 @@ async function main(){
  let ctx,p;const results=[],errors=[];
  const ms=k=>p.locator('[data-ms="'+k+'"]'),obj=id=>p.locator('[data-ms-object="'+id+'"]');
  const sample=id=>p.evaluate(id=>window.measureStudio(id),id);
- async function enter(){
+ async function enter(resume=false){
   ctx=await chromium.launchPersistentContext(dir,{offline:true,viewport:{width:1600,height:900},permissions:['clipboard-read','clipboard-write']});p=ctx.pages()[0];
   p.setDefaultTimeout(6500);p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
-  await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);await p.locator('.global-bar [data-target=studio]').click();await ms('list').waitFor();
+  await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);
+  if(resume)await ms('outline').waitFor();
+  else{await p.locator('.global-bar [data-target=studio]').click();await ms('list').waitFor();}
   await p.evaluate(()=>{window.measureStudio=id=>{
    const sc=document.querySelector('.ms-scroll'),box=sc?.getBoundingClientRect(),el=sc?.querySelector('[data-ms-object="'+id+'"]');
    const visible=sc&&[...sc.querySelectorAll('[data-ms-object]')].find(n=>n.getBoundingClientRect().bottom>box.top+4);
@@ -113,7 +115,8 @@ async function main(){
   await p.keyboard.press('Tab');const current=await p.evaluate(()=>materialObjectLocation(materialSession.active).block.id);
   await p.locator('[data-section="'+current+'"] [data-ms-text]').fill('Остановить секундомер.');
   await p.evaluate(()=>materialFlush());const saved=await p.evaluate(()=>structuredClone(materialSession.doc));
-  await ctx.close();await enter();await p.locator('[data-material-id="'+script+'"]').click();await ms('outline').waitFor();assert.deepEqual(await p.evaluate(()=>structuredClone(materialSession.doc)),saved);
+  const closed=p.waitForEvent('close');await p.close({runBeforeUnload:true});await closed;
+  await ctx.close();await enter(true);assert.deepEqual(await p.evaluate(()=>structuredClone(materialSession.doc)),saved);
   assert.deepEqual(errors,[]);console.log('PASS',results.length,'measured edits, separate catalog, insertion, persistence after process restart');
  }finally{await ctx?.close();fs.rmSync(dir,{recursive:true,force:true});}
 }

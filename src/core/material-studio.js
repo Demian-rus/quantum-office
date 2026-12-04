@@ -203,6 +203,7 @@ async function materialMount(){
   s.directory=await materialStore('directory');s.rows=await materialStore('list');
   s.rows.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
   s.screen='catalog';
+  await qoRestoreStudioView();
   s.ready=true;materialDraw();
  }catch(e){if(root.isConnected){root.textContent='Не удалось открыть каталог. '+String(e.message||e);}}
 }

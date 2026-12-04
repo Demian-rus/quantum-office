@@ -215,7 +215,6 @@ async function main() {
     await authorGraphTask(page);
     await authorSystemTask(page);
     await page.reload();
-    await page.locator('[data-action="launcher-bank"]').click();
     await page.locator('[data-bank-view]').nth(1).waitFor();
     await page.locator('[data-bank-view]').first().click();
     await page.locator('.qw-bank-video-canvas svg[viewBox]').first().waitFor();
