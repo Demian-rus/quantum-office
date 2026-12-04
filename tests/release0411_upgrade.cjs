@@ -6,7 +6,8 @@ const target=require('../package.json').version;
 const baselines={
  '0.4.11':['0.4.10','9b84510a6d844d01deba3242f99117de4d307b35'],
  '0.4.12':['0.4.11','f6040382f956054acfbbeaa7be27d6162dc17c12'],
- '0.4.13':['0.4.12','b78a1287a1d635f528deccbd88b4a15d2fe1797d']
+ '0.4.13':['0.4.12','b78a1287a1d635f528deccbd88b4a15d2fe1797d'],
+ '0.4.14':['0.4.13','dd67dec6c9b41b907b83134f96c6cb439c816336']
 };
 const [previous,base]=baselines[target];
 const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence','release-'+target.replaceAll('.',''));
@@ -38,14 +39,21 @@ async function run(){
    if(previous!=='0.4.10')task.illustrations=[{id:'sample-image',kind:'image',part:'solution',layout:'below',align:'center',width:40,caption:'Оптическая схема',numbered:true,data:image}];
    work.tasks=[task];
    const doc=materialNew('script');doc.blocks[0].items.push({id:materialId(),kind:'image',data:image,width:40,align:'center',caption:'Образец'},{id:materialId(),kind:'diagram',model});
-   if(previous==='0.4.12'){
+   if(['0.4.12','0.4.13'].includes(previous)){
     task.prompt+=' при \\(f=\\frac{1}{D}\\)';
     task.comment+=' \\(\\vec{v}_{x}=\\sqrt{a^{2}}\\)';
     doc.blocks[0].items.unshift({...materialText(),source:task.comment});
    }
+   if(previous==='0.4.13'){
+    const graph=qwGraphDefault();
+    graph.points=[{x:1,y:2,label:'A',labelPosition:{mode:'manual',dx:7,dy:-19}},{x:3,y:6,label:'B'}];
+    task.illustrations.push({id:'sample-graph',kind:'graph',part:'prompt',layout:'below',align:'center',
+     width:60,caption:'Зависимость пути от времени',numbered:true,model:graph});
+    doc.blocks[0].items.push({id:materialId(),kind:'graph',model:graph});
+   }
    return {work:qwValidate(work),doc:materialValidate(doc)};
   },previous);
-  if(target==='0.4.13'){
+  if(['0.4.13','0.4.14'].includes(target)){
    const pack=await page.evaluate(async task=>{
     const r=await qwBankOpen();await r.createTask({id:'old-optics',subject:'physics',task});
     return r.exportBank();
@@ -54,7 +62,7 @@ async function run(){
     write('legacy.'+ext,JSON.stringify(value));
   }
   await page.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);
-  if(target==='0.4.13'){
+  if(['0.4.13','0.4.14'].includes(target)){
    page.setDefaultTimeout(6000);page.on('dialog',d=>d.accept());
    const open=async(routeName,id,ext)=>{
     await page.evaluate(k=>route(k),routeName);
@@ -72,7 +80,7 @@ async function run(){
    assert.equal(entry.task.prompt,legacy.work.tasks[0].prompt);
    assert.equal(entry.task.comment,legacy.work.tasks[0].comment);
    assert.deepEqual(entry.task.diagram,legacy.work.tasks[0].diagram);
-   console.log('PASS 0.4.12 QWORK, QMATERIAL, QWBANK file inputs, formulas and lens');
+   console.log('PASS '+previous+' QWORK, QMATERIAL, QWBANK file inputs, formulas and lens');
   }
   const science=await page.evaluate(target=>{
    if(QO_RELEASE_VERSION!==target)throw Error('Wrong target');
@@ -81,7 +89,7 @@ async function run(){
     return {kind,x,y,x2:x+96,y2:y+96,label:'',rotation:15,solid:{...qwSolidDefaults(kind),elevation:-25}};
    }));
    const task=qwTask('diagram');task.prompt='Назовите тела';task.diagram=model;
-   if(target==='0.4.13')task.comment='\\(\\sum_{i=1}^{n}\\sqrt[3]{\\frac{x_{i}^{2}}{y}}\\)';
+   if(['0.4.13','0.4.14'].includes(target))task.comment='\\(\\sum_{i=1}^{n}\\sqrt[3]{\\frac{x_{i}^{2}}{y}}\\)';
    return {task,item:{id:materialId(),kind:'diagram',model}};
   },target);
   assert.equal(science.item.model.length,12);
