@@ -1533,18 +1533,15 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   if(!apply)return;
   const input=fieldInput(surface.dataset.bankLive),history=historyFor(input);
   history.before=currentSnapshot(input,surface);
-  if(atom){
+  if(atom||!display){
    const replacement=document.createElement('template');
    replacement.innerHTML=qwLiveHTML(display?'$$\n'+value+'\n$$':'\\('+value+'\\)');
    const next=replacement.content.querySelector('[data-qw-live-atom]');
-   atom.replaceWith(next);
-   const cursor=document.createRange();
-   cursor.setStartAfter(next);cursor.collapse(true);
-   window.getSelection().removeAllRanges();window.getSelection().addRange(cursor);
+   qwLivePlaceFormula(surface,next,atom);
    commitLive(surface);
   }else{
    const html=qwLiveHTML(display?'$$\n'+value+'\n$$':'\\('+value+'\\)');
-   document.execCommand('insertHTML',false,display?html+'<p><br></p>':html.replace(/^<p>|<\/p>$/g,''));
+   document.execCommand('insertHTML',false,html+'<p><br></p>');
    if(history.before)commitLive(surface);
   }
  }
@@ -2045,8 +2042,26 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   saveWorking();renderEditor();
  }
  function openScience(kind,model,accept){
-  collect();const reopen=()=>{if(!work&&active())qwBankEdit(id,draft,returnFilters,transaction);};
-  qwVisualEditor(kind,{[kind]:model},(_,validated)=>{if(active()){accept(validated);reopen();}},reopen,()=>true);
+  collect();
+  const key=transaction.view.tab,surface=live(key),input=fieldInput(key);
+  const mark=qwLiveBookmark(surface)||bookmarks.get(surface),offset=scroll.scrollTop;
+  const start=input.selectionStart,end=input.selectionEnd;
+  const parentDirty=!!d.qwDirty();
+  // Keep the actual parent and its history mounted under the drawing workspace.
+  if(!work)d.id='qw-parent-task';
+  const resume=()=>{
+   if(!d.isConnected||!active())return;
+   if(!work)d.id='qw-dialog';
+   if(transaction.view.mode==='source'){
+    input.focus({preventScroll:true});input.setSelectionRange(start,end);
+   }else if(transaction.view.mode==='visual'&&mark)qwLiveRestore(surface,mark);
+   scroll.scrollTop=offset;
+  };
+  qwVisualEditor(kind,{[kind]:model},(_,validated)=>{
+   if(!active()||!d.isConnected)return;
+   if(!work)d.id='qw-dialog';
+   accept(validated);collect();resume();
+  },resume,()=>parentDirty);
  }
  illustrations=qwBindIllustrations(d.querySelector('[data-ill-editor]'),task,{
   tab:()=>transaction.view.tab,mode:()=>transaction.view.mode,anchor:pictureAnchor,text:pictureText,changed:pictureChanged,openScience,onError:showError,

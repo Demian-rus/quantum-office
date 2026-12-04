@@ -27,10 +27,14 @@ function materialFocusText(id,start=false){
  if(start){const range=document.createRange();range.selectNodeContents(el.firstElementChild||el);range.collapse(true);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}
  materialSession.active=id;materialSession.bookmark=qwLiveBookmark(el);if(start){const r=qwLiveRange(el)?.getBoundingClientRect(),v=materialRoot()?.querySelector('.ms-scroll');if(r?.height&&v){const box=v.getBoundingClientRect();if(r.top<box.top)v.scrollTop+=r.top-box.top;else if(r.bottom>box.bottom)v.scrollTop+=r.bottom-box.bottom;}}
 }
+// Reuse the empty continuation created by the previous illustration.
+const materialContinuations=new WeakSet();
 function materialInsert(items,afterId=null){
  const s=materialSession,loc=materialObjectLocation(afterId||s.active);
  if(!loc)return;
  const {block,index,item}=loc,added=[...items];
+ const visual=['image','graph','diagram'].includes(items.at(-1).kind);
+ const reuse=!afterId&&visual&&materialContinuations.has(item)&&!item.source;
  if(block.collapsed)block.collapsed=false;
  if(items.some(i=>i.kind==='note'))s.hideNotes=false;
  const el=materialRoot().querySelector('[data-ms-text="'+item.id+'"]');
@@ -49,12 +53,12 @@ function materialInsert(items,afterId=null){
   item.source=left;
  }
  let focus=items.at(-1);
- if(!afterId&&['image','graph','diagram'].includes(focus.kind)){
-  const next=added[items.length]||block.items[index+1];
+ if(!afterId&&visual){
+  const next=reuse?item:added[items.length]||block.items[index+1];
   if(next?.kind==='text')focus=next;
-  else{focus=materialText();added.splice(items.length,0,focus);}
+  else{focus=materialText();materialContinuations.add(focus);added.splice(items.length,0,focus);}
  }
- block.items.splice(index+1,0,...added);
+ block.items.splice(reuse?index:index+1,0,...added);
  s.active=focus.id;s.bookmark=null;materialChanged();materialDraw();
  const resume=()=>{if(s.active!==focus.id)return;
   const figure=materialRoot()?.querySelector('[data-ms-object="'+focus.id+'"] figure');

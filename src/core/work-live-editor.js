@@ -145,6 +145,24 @@ function qwLiveRange(surface) {
  return surface.contains(range.startContainer)&&surface.contains(range.endContainer)?range:null;
 }
 
+function qwLivePlaceFormula(surface,next,atom){
+ const range=qwLiveRange(surface);
+ if(atom)atom.replaceWith(next);
+ else{
+  // A bookmark at the end of the editor belongs inside its last text paragraph.
+  if(range.collapsed&&range.startContainer===surface){
+   const previous=surface.childNodes[range.startOffset-1];
+   if(previous?.matches?.('p,h1,h2,h3,h4,h5,h6')){
+    range.selectNodeContents(previous);range.collapse(false);
+   }
+  }
+  range.deleteContents();range.insertNode(next);
+ }
+ const cursor=document.createRange();
+ cursor.setStartAfter(next);cursor.collapse(true);
+ const selection=getSelection();selection.removeAllRanges();selection.addRange(cursor);
+}
+
 function qwLiveBookmark(surface) {
  const range=qwLiveRange(surface);
  if(!range)return null;

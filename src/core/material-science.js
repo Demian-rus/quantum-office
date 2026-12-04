@@ -83,12 +83,9 @@ function materialFormula(el,atom=null,afterId=null){
   const temp=document.createElement('template');temp.innerHTML=qwLiveHTML(source);
   const next=temp.content.querySelector('[data-qw-live-atom]');
   if(!next)return;
-  const range=qwLiveRange(el);
-  if(atom)atom.replaceWith(next);else{range.deleteContents();range.insertNode(next);}
-  range.setStartAfter(next);range.collapse(true);
-  const sel=getSelection();sel.removeAllRanges();sel.addRange(range);
+  qwLivePlaceFormula(el,next,atom);
   el.dispatchEvent(new Event('input',{bubbles:true}));
- },display);
+ },display,()=>{if(el?.isConnected&&!afterId)qwLiveRestore(el,mark);});
 }
 function materialRichInsert(kind,afterId=null){
  const s=materialSession,el=materialRoot().querySelector('[data-ms-text="'+s.active+'"]');

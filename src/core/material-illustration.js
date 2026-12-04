@@ -123,15 +123,18 @@ async function materialEditImage(entry,applyExternal=null){
    catch(e){statusLine.textContent=e.message;}
   };
  }
- el('cancel').onclick=close;dialog.oncancel=e=>{e.preventDefault();close();};
+ const leave=()=>{if(JSON.stringify(model)===JSON.stringify(initial)||confirm('Отменить несохранённые изменения изображения?'))close();};
+ el('cancel').onclick=leave;dialog.oncancel=e=>{e.preventDefault();leave();};
  dialog.onkeydown=e=>{
-  e.stopPropagation();if(e.target.matches('input,textarea,select,[contenteditable]'))return;
+  e.stopPropagation();
+  if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();e.target.blur();if(loaded)el('apply').click();return;}
+  if(e.target.matches('input,textarea,select,[contenteditable]')&&e.key!=='Escape')return;
   const key=e.key.toLowerCase(),ctrl=e.ctrlKey||e.metaKey;
   if(ctrl&&key==='z')restore(e.shiftKey?1:-1);
   else if(ctrl&&key==='y')restore(1);
   else if(ctrl&&key==='d')annotations.objectAction('copy');
   else if(key==='delete')annotations.objectAction('delete');
-  else if(key==='escape'){if(exportMenu.open)exportMenu.open=false;else if(annotations.cancel()){e.preventDefault();return;}else if(drag){model.crop=drag.crop;drag=null;geometry();}else if(annotations.current())annotations.clear();else close();}
+  else if(key==='escape'){if(exportMenu.open)exportMenu.open=false;else if(annotations.cancel()){e.preventDefault();return;}else if(drag){model.crop=drag.crop;drag=null;geometry();}else if(annotations.current())annotations.clear();else leave();}
   else return;
   e.preventDefault();
  };
