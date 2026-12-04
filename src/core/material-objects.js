@@ -27,10 +27,14 @@ function materialFocusText(id,start=false){
  if(start){const range=document.createRange();range.selectNodeContents(el.firstElementChild||el);range.collapse(true);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}
  materialSession.active=id;materialSession.bookmark=qwLiveBookmark(el);if(start){const r=qwLiveRange(el)?.getBoundingClientRect(),v=materialRoot()?.querySelector('.ms-scroll');if(r?.height&&v){const box=v.getBoundingClientRect();if(r.top<box.top)v.scrollTop+=r.top-box.top;else if(r.bottom>box.bottom)v.scrollTop+=r.bottom-box.bottom;}}
 }
+// Reuse the empty continuation created by the previous illustration.
+const materialContinuations=new WeakSet();
 function materialInsert(items,afterId=null){
  const s=materialSession,loc=materialObjectLocation(afterId||s.active);
  if(!loc)return;
  const {block,index,item}=loc,added=[...items];
+ const visual=['image','graph','diagram'].includes(items.at(-1).kind);
+ const reuse=!afterId&&visual&&materialContinuations.has(item)&&!item.source;
  if(block.collapsed)block.collapsed=false;
  if(items.some(i=>i.kind==='note'))s.hideNotes=false;
  const el=materialRoot().querySelector('[data-ms-text="'+item.id+'"]');
@@ -49,12 +53,12 @@ function materialInsert(items,afterId=null){
   item.source=left;
  }
  let focus=items.at(-1);
- if(!afterId&&['image','graph','diagram'].includes(focus.kind)){
-  const next=added[items.length]||block.items[index+1];
+ if(!afterId&&visual){
+  const next=reuse?item:added[items.length]||block.items[index+1];
   if(next?.kind==='text')focus=next;
-  else{focus=materialText();added.splice(items.length,0,focus);}
+  else{focus=materialText();materialContinuations.add(focus);added.splice(items.length,0,focus);}
  }
- block.items.splice(index+1,0,...added);
+ block.items.splice(reuse?index:index+1,0,...added);
  s.active=focus.id;s.bookmark=null;materialChanged();materialDraw();
  const resume=()=>{if(s.active!==focus.id)return;
   const figure=materialRoot()?.querySelector('[data-ms-object="'+focus.id+'"] figure');
@@ -161,7 +165,7 @@ function materialImageSettings(entry,fig,host){
  };
  host.append(settings);
 }
-const materialKinds=[['text','Текст'],['image','Изображение'],['formula','Формула'],['quote','Цитата'],['table','Таблица'],['graph','График'],['diagram','Схема или чертёж'],['note','Заметка'],['callout','Определение'],['section','Раздел']];
+const materialKinds=[['text','Текст'],['image','Изображение'],['formula','Формула'],['quote','Цитата'],['table','Таблица'],['graph','График'],['diagram','Физическая схема'],['geometry','Геометрический чертёж'],['note','Заметка'],['callout','Определение'],['section','Раздел']];
 function materialGap(entry){
  const gap=document.createElement('details');gap.className='ms-gap';
  gap.innerHTML='<summary title="Вставить после объекта" aria-label="Вставить после объекта">'+qoWorkIcon('plus')+'</summary><div>'+materialKinds.filter(([k])=>k!=='section').map(([k,label])=>'<button data-insert-here="'+k+'">'+label+'</button>').join('')+'</div>';
@@ -175,7 +179,7 @@ function materialInsertionTools(){
 function materialChooseInsertion(kind,afterId=null){
  const s=materialSession;
  if(kind==='section'){materialBlockOperation(materialObjectLocation(s.active)?.block||s.doc.blocks.at(-1),'add');return;}
- if(['graph','diagram'].includes(kind)){materialOpenScience(kind,null,afterId);return;}
+ if(['graph','diagram','geometry'].includes(kind)){materialOpenScience(kind,null,afterId);return;}
  if(['formula','table','callout'].includes(kind)){materialRichInsert(kind,afterId);return;}
  if(kind==='image'){const field=materialControl('images');field.dataset.after=afterId||'';field.click();return;}
  materialInsert([{...materialText(),kind}],afterId);
@@ -201,6 +205,13 @@ function materialBindInsertion(body){
  };
 }
 
+function illustrationResizePercent(box,available,corner,align,dx,dy){
+ const ratio=box.height/box.width;
+ const horizontal=(corner.endsWith('e')?1:-1)*(align==='center' ? 0.5 : 1);
+ const vertical=corner.startsWith('s')?ratio:-ratio;
+ const delta=(dx*horizontal+dy*vertical)/(horizontal*horizontal+vertical*vertical);
+ return Math.min(100,Math.max(10,Math.round(100*(box.width+delta)/available)));
+}
 function materialResizeHandles(entry,figure,art){
  const frame=document.createElement('div');frame.className='ms-resize-frame';art.replaceWith(frame);frame.append(art);
  for(const corner of ['nw','ne','sw','se']){
@@ -212,13 +223,10 @@ function materialResizeHandles(entry,figure,art){
    const box=art.getBoundingClientRect(),available=figure.parentElement.getBoundingClientRect().width;
    if(!box.width||!available)return;
    const field=materialControl('object-properties').querySelector('[data-img=width],[data-science=width]');
-   const original=figure.style.width,oldValue=field.value,x=e.clientX,y=e.clientY,ratio=box.height/box.width;
-   const dx=corner.endsWith('e')?1:-1,dy=corner.startsWith('s')?1:-1;
+   const original=figure.style.width,oldValue=field.value,x=e.clientX,y=e.clientY;
    let percent=null;
    const move=event=>{
-    const horizontal=dx*((entry.align==='center'||entry.kind!=='image') ? 0.5 : 1);
-    const delta=((event.clientX-x)*horizontal+(event.clientY-y)*dy*ratio)/(horizontal*horizontal+ratio*ratio);
-    percent=Math.min(100,Math.max(10,Math.round(100*(box.width+delta)/available)));
+    percent=illustrationResizePercent(box,available,corner,entry.align||'center',event.clientX-x,event.clientY-y);
     field.value=percent;figure.style.width=percent+'%';
    };
    const finish=event=>{

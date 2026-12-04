@@ -38,7 +38,28 @@ async function bankAssetValidateRaster(asset){
   finally{URL.revokeObjectURL(url);}
  }
 }
+function bankExtraRefs(record){return (record.task?.illustrations||[]).flatMap(a=>[a.asset,a.illustration?.asset].filter(Boolean));}
 async function bankAssetPrepareMany(records){
+ const flat=[],slots=[];
+ const base=records.map(record=>{
+  if(!record.task?.illustrations?.length)return record;
+  const task={...record.task,illustrations:record.task.illustrations.map(a=>{
+   if(a.asset)throw new BankAssetError('Внешняя ссылка на рисунок','ASSET_REFERENCE');
+   if(a.kind!=='image')return a;
+   const item={...a,data:''};slots.push(item);flat.push({task:{figure:'image',image:a.data}});
+   if(a.illustration){
+    if(a.illustration.asset)throw new BankAssetError('Внешняя ссылка на оригинал','ASSET_REFERENCE');
+    item.illustration={...a.illustration,original:''};slots.push(item.illustration);
+    flat.push({task:{figure:'image',image:a.illustration.original}});
+   }
+   return item;
+  })};return {...record,task};
+ });
+ const result=await bankPackRasterRecords([...base,...flat]);
+ slots.forEach((item,i)=>{const ref=result.records[base.length+i].imageAsset;if(!ref)throw Error('Пустой рисунок');item.asset=ref;});
+ result.records.length=base.length;return result;
+}
+async function bankPackRasterRecords(records){
  const cache=new Map(),assets=new Map(),packed=[];
  for(const record of records){
   if(record.imageAsset!==undefined)throw new BankAssetError('Внешняя запись содержит внутреннюю ссылку','ASSET_REFERENCE');
@@ -70,6 +91,17 @@ async function bankAssetPrepareMany(records){
  return {records:packed,assets};
 }
 function bankAssetUnpack(record,assets,urls=new Map()){
+ if(bankExtraRefs(record).length){
+  record={...record,task:{...record.task,illustrations:record.task.illustrations.map(a=>{
+   if(!a.asset)return a;const {asset,...copy}=a;copy.data=bankAssetUnpack({task:{image:''},imageAsset:asset},assets,urls).task.image;
+   if(a.illustration){
+    const {asset:originalRef,...edit}=a.illustration;
+    if(!originalRef)throw new BankAssetError('Нет оригинала иллюстрации','ASSET_MISSING');
+    edit.original=bankAssetUnpack({task:{image:''},imageAsset:originalRef},assets,urls).task.image;copy.illustration=edit;
+   }
+   return copy;
+  })}};
+ }
  if(!record.imageAsset)return record;
  const ref=record.imageAsset,asset=assets.get(ref.key);bankAssetValidate(asset,ref);
  if(record.task?.image)throw new BankAssetError('Запись содержит две версии изображения','ASSET_REFERENCE');
@@ -90,7 +122,7 @@ async function bankAssetVerifyMap(assets){
 }
 function bankAssetCollect(tx,records,done,fail,assets=new Map()){
  try{
-  const keys=[...new Set(records.filter(r=>r?.imageAsset).map(r=>r.imageAsset.key))].filter(k=>!assets.has(k));
+  const keys=[...new Set(records.flatMap(r=>[...(r.imageAsset?[r.imageAsset]:[]),...bankExtraRefs(r)]).map(a=>a.key))].filter(k=>!assets.has(k));
   if(!keys.length){done(assets);return;}
   let left=keys.length;
   for(const key of keys){
@@ -122,4 +154,4 @@ function bankAssetWriteSet(tx,assets,fail){
  }catch(e){fail(e);}
 }
 function bankAssetWithoutImage(record){const {imageAsset,...portable}=record;return {...portable,task:{...record.task,image:''}};}
-export {BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetSHA,bankAssetB64,bankAssetValidate};
+export {bankExtraRefs,BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetSHA,bankAssetB64,bankAssetValidate};

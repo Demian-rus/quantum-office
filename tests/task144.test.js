@@ -3,12 +3,18 @@ import assert from 'node:assert/strict';
 import {qwProject,qwTask,qwValidate,qwValidateGraph,qwValidateDiagram,qwMove,qwDuplicate,qwFromDiagnostic,QW_TYPES} from '../src/core/work-model.js';
 import {qwMath,qwMathML,qwTokens,qwContentHTML,qwGraphSVG,qwDiagramSVG,qwPlotXY} from '../src/core/work-content.js';
 test('TASK144 six task kinds roundtrip formulas, blanks, graph, diagram and teacher metadata',()=>{
- const d=qwProject();d.tasks=Object.keys(QW_TYPES).map(type=>{const q=qwTask(type);q.prompt='α и \\(\\frac{x^{2}}{\\sqrt{y}}\\) [[blank:4]]';q.answer='Скрытый ключ';q.criteria='Критерий';q.comment='Комментарий';q.graph.points=[{x:0,y:1,label:'A'},{x:4,y:1,label:'B'},{x:4,y:7,label:'C'}];q.diagram=[{kind:'arrow',x:0,y:5,x2:50,y2:60,label:'F'}];q.source={kind:'diagnostic',id:'q1'};return q;});
+ const d=qwProject();d.tasks=Object.keys(QW_TYPES).filter(type=>type!=='matching').map(type=>{const q=qwTask(type);q.prompt='α и \\(\\frac{x^{2}}{\\sqrt{y}}\\) [[blank:4]]';q.answer='Скрытый ключ';q.criteria='Критерий';q.comment='Комментарий';q.graph.points=[{x:0,y:1,label:'A'},{x:4,y:1,label:'B'},{x:4,y:7,label:'C'}];q.diagram=[{kind:'arrow',x:0,y:5,x2:50,y2:60,label:'F'}];q.source={kind:'diagnostic',id:'q1'};return q;});
  assert.deepEqual(qwValidate(JSON.parse(JSON.stringify(d))),d);
+});
+test('matching uses QWORK v2 and derives the answer from the pairs',()=>{
+ const d=qwProject(),q=qwTask('matching');q.answer='stale';d.tasks=[q];
+ const work=qwValidate(d);
+ assert.equal(work.version,2);assert.equal(work.tasks[0].answer,'12');
+ assert.deepEqual(qwValidate(JSON.parse(JSON.stringify(work))),work);
 });
 test('TASK144 import rejects duplicate identities, invalid graphs and version without mutating source',()=>{
  const d=qwProject();d.tasks=[qwTask()];const before=JSON.stringify(d);
- for(const alter of [x=>x.version=2,x=>x.tasks.push(structuredClone(x.tasks[0])),x=>x.tasks[0].graph.xmax=-1,x=>x.tasks[0].graph.points.push({x:100,y:2}),x=>x.tasks[0].type='unknown']){const bad=structuredClone(d);alter(bad);assert.throws(()=>qwValidate(bad));}
+ for(const alter of [x=>x.version=3,x=>x.tasks.push(structuredClone(x.tasks[0])),x=>x.tasks[0].graph.xmax=-1,x=>x.tasks[0].graph.points.push({x:100,y:2}),x=>x.tasks[0].type='unknown']){const bad=structuredClone(d);alter(bad);assert.throws(()=>qwValidate(bad));}
  assert.equal(JSON.stringify(d),before);
 });
 test('TASK144 untrusted image URLs and script-like figures are rejected',()=>{

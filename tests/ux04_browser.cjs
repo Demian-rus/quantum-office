@@ -6,10 +6,12 @@ async function main(){
  let ctx,p;const results=[],errors=[];
  const ms=k=>p.locator('[data-ms="'+k+'"]'),obj=id=>p.locator('[data-ms-object="'+id+'"]');
  const sample=id=>p.evaluate(id=>window.measureStudio(id),id);
- async function enter(){
+ async function enter(resume=false){
   ctx=await chromium.launchPersistentContext(dir,{offline:true,viewport:{width:1600,height:900},permissions:['clipboard-read','clipboard-write']});p=ctx.pages()[0];
   p.setDefaultTimeout(6500);p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());
-  await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);await p.locator('.global-bar [data-target=studio]').click();await ms('list').waitFor();
+  await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);
+  if(resume)await ms('outline').waitFor();
+  else{await p.locator('.global-bar [data-target=studio]').click();await ms('list').waitFor();}
   await p.evaluate(()=>{window.measureStudio=id=>{
    const sc=document.querySelector('.ms-scroll'),box=sc?.getBoundingClientRect(),el=sc?.querySelector('[data-ms-object="'+id+'"]');
    const visible=sc&&[...sc.querySelectorAll('[data-ms-object]')].find(n=>n.getBoundingClientRect().bottom>box.top+4);
@@ -33,7 +35,7 @@ async function main(){
   await obj(id).evaluate(n=>{const s=n.closest('.ms-scroll');s.scrollTop+=n.getBoundingClientRect().top-s.getBoundingClientRect().top-160;});
  }
  async function gap(id,kind){
-  await obj(id).locator('.ms-gap summary').click();await obj(id).locator('[data-insert-here="'+kind+'"]').click();
+  await obj(id).locator('+ .ms-gap summary').click();await obj(id).locator('+ .ms-gap [data-insert-here="'+kind+'"]').click();
  }
  const source=JSON.parse(fs.readFileSync('evidence/studio-02/lecture.qmaterial','utf8'));
  const script='ux04-script';
@@ -78,8 +80,15 @@ async function main(){
   await measure('move section above',id,()=>sectionCommand(outlineRow,'down'));
   await measure('undo movement',id,()=>ms('undo').click());
   await measure('undo duplication',id,()=>ms('undo').click());
-  await obj(id).locator('.ms-gap summary').hover();await p.screenshot({path:path.join(out,'insert.png')});
-  await measure('formula between blocks',id,async()=>{await gap(id,'formula');await p.locator('[data-ms-formula]').fill('T=t/N');await p.locator('[data-ms-apply]').click();});
+  await obj(id).locator('+ .ms-gap summary').hover();await p.screenshot({path:path.join(out,'insert.png')});
+  for(const [label,object] of [['note','t6-4'],['image','picture']]){
+   const lane=obj(object).locator('+ .ms-gap');await lane.scrollIntoViewIfNeeded();
+   const metrics=()=>lane.evaluate(n=>({y:n.getBoundingClientRect().y,height:n.offsetHeight,scroll:n.closest('.ms-scroll').scrollTop}));
+   const before=await metrics();await lane.locator('summary').hover();assert.deepEqual(await metrics(),before);assert.equal(before.height,24);
+   await p.screenshot({path:path.join(out,'long-'+label+'.png')});
+  }
+  await locate(id);
+  await measure('formula between blocks',id,async()=>{await gap(id,'formula');await p.locator('[data-eq-code] summary').click();await p.locator('[data-eq-code] textarea').fill('T=t/N');await p.locator('[data-eq-apply]').click();});
   const inserted=await p.evaluate(id=>{const l=materialObjectLocation(id);return l.block.items[l.index+1];},id);assert.match(inserted.source,/T=t\/N/);
   await measure('remove formula block',id,async()=>{const w=obj(inserted.id);await w.locator('.ms-object-menu summary').click();await w.locator('[data-ms-object-action=remove]').click();});
   await measure('properties',id,()=>ms('right').click(),null);
@@ -106,7 +115,8 @@ async function main(){
   await p.keyboard.press('Tab');const current=await p.evaluate(()=>materialObjectLocation(materialSession.active).block.id);
   await p.locator('[data-section="'+current+'"] [data-ms-text]').fill('Остановить секундомер.');
   await p.evaluate(()=>materialFlush());const saved=await p.evaluate(()=>structuredClone(materialSession.doc));
-  await ctx.close();await enter();await p.locator('[data-material-id="'+script+'"]').click();await ms('outline').waitFor();assert.deepEqual(await p.evaluate(()=>structuredClone(materialSession.doc)),saved);
+  const closed=p.waitForEvent('close');await p.close({runBeforeUnload:true});await closed;
+  await ctx.close();await enter(true);assert.deepEqual(await p.evaluate(()=>structuredClone(materialSession.doc)),saved);
   assert.deepEqual(errors,[]);console.log('PASS',results.length,'measured edits, separate catalog, insertion, persistence after process restart');
  }finally{await ctx?.close();fs.rmSync(dir,{recursive:true,force:true});}
 }

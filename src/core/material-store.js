@@ -7,7 +7,7 @@ const materialText = () => ({id:materialId(),kind:'text',source:''});
 const materialBlock = () => ({id:materialId(),title:'',items:[materialText()]});
 function materialNew(type) {
  return {format:'quantum-office-material',version:1,id:materialId(),type,title:MATERIAL_TYPES[type],
-  tags:[],updatedAt:new Date().toISOString(),blocks:[materialBlock()]};
+  tags:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),blocks:[materialBlock()]};
 }
 function materialValidate(doc) {
  const invalid = message => {throw Error('Материал не открыт. '+message);};
@@ -15,6 +15,7 @@ function materialValidate(doc) {
  if(!Object.hasOwn(MATERIAL_TYPES,doc.type) || typeof doc.title!=='string' || !doc.title.trim() || doc.title.length>240)invalid('Проверьте тип и название.');
  if(!Array.isArray(doc.tags)||doc.tags.length>32||doc.tags.some(t=>typeof t!=='string'||t.length>64))invalid('Некорректные теги.');
  if(typeof doc.updatedAt!=='string'||!Number.isFinite(Date.parse(doc.updatedAt)))invalid('Некорректная дата.');
+ if(doc.createdAt!==undefined&&(typeof doc.createdAt!=='string'||!Number.isFinite(Date.parse(doc.createdAt))))invalid('Некорректная дата создания.');
  for(const [key,max] of [['subject',120],['grade',40],['topic',240]])if(doc[key]!==undefined&&(typeof doc[key]!=='string'||doc[key].length>max))invalid('Некорректные свойства материала.');
  const ids=new Set();
  function identify(obj) {
@@ -31,6 +32,8 @@ function materialValidate(doc) {
    identify(item);
    if(item.kind==='graph'||item.kind==='diagram'){
     if(item.width!==undefined&&(!Number.isFinite(item.width)||item.width<10||item.width>100))invalid('Повреждена ширина рисунка.');
+    if(item.align!==undefined&&!['left','right','center'].includes(item.align))invalid('Повреждено выравнивание рисунка.');
+    if(item.caption!==undefined&&(typeof item.caption!=='string'||item.caption.length>500))invalid('Повреждена подпись рисунка.');
     if(item.kind==='graph')qwValidateGraph(item.model);else qwValidateDiagram(item.model);
    }else if(item.kind==='image'){
     materialRasterParts(item.data);if(item.illustration!==undefined)illustrationValidate(item.illustration);
@@ -51,17 +54,19 @@ function materialCopyItem(item){
 }
 function materialCopy(original) {
  const copy=structuredClone(materialValidate(original));
- copy.id=materialId();
+ copy.id=materialId();copy.createdAt=new Date().toISOString();
  for(const block of copy.blocks){block.id=materialId();block.items=block.items.map(materialCopyItem);}
  return copy;
 }
-function materialMeta({id,type,title,tags,updatedAt}) {return {id,type,title,tags,updatedAt};}
+function materialMeta({id,type,title,tags,updatedAt,createdAt}) {return {id,type,title,tags,updatedAt,...(createdAt?{createdAt}:{})};}
 
 let materialConnection;
 function materialIDB() {
  if(!materialConnection)materialConnection=new Promise((resolve,reject)=>{
-  const request=indexedDB.open('quantum-office-materials',1);
-  request.onupgradeneeded=()=>{
+  const request=indexedDB.open('quantum-office-materials',2);
+  request.onupgradeneeded=e=>{
+   request.result.createObjectStore('organization');
+   if(e.oldVersion>=1)return;
    request.result.createObjectStore('documents');
    request.result.createObjectStore('catalog');
   };
@@ -72,15 +77,17 @@ function materialIDB() {
 }
 async function materialStore(op,p={}) {
  if(op==='put') {materialValidate(p.doc);p={...p,meta:materialMeta(p.doc)};}
+ if(p.change)materialCheckDirectory(p.change.data);
  if(op==='restore')materialArchiveSize(p.documents);
  if(qoNativeDesktop)return globalThis.__TAURI__.core.invoke('material_command',{operation:op,payload:p});
  const db=await materialIDB();
- if(op==='snapshot'||op==='restore')return materialArchiveIDB(db,op,p.documents);
+ if(op==='snapshot'||op==='restore'||op==='directory'||op==='organize')return materialArchiveIDB(db,op,p);
  const write=op==='put'||op==='delete';
  return new Promise((resolve,reject)=>{
-  const tx=db.transaction(['documents','catalog'],write?'readwrite':'readonly');
+  const tx=db.transaction(p.change?['documents','catalog','organization']:['documents','catalog'],write?'readwrite':'readonly');
   const docs=tx.objectStore('documents'),catalog=tx.objectStore('catalog');
   let result=null,problem;
+  if(p.change)materialOrganizationIDB(tx,p.change,e=>{problem=e;tx.abort();});
   tx.oncomplete=()=>resolve(result);
   tx.onabort=()=>reject(problem||tx.error||Error('Транзакция Studio прервана'));
   const req=op==='list'?catalog.getAll():docs.get(p.id);

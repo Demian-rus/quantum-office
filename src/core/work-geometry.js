@@ -1,6 +1,7 @@
 /* Shared geometric operations. Model coordinates never depend on viewport size. */
+import {qwIsSolid,qwSolidPaths} from './work-solids.js';
 import {qwGeometryVertices,qwPlotXY,qwEvaluateCurve,QW_PLOT} from './work-model.js';
-import {QW_MECHANICS,QW_ELECTRICS,qwArrowGeometry} from './work-physics.js';
+import {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,qwArrowGeometry} from './work-physics.js';
 function qwRotatePoint(p,center,degrees){
  const a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=p.x-center.x,y=p.y-center.y;
  return {...p,x:center.x+x*c-y*s,y:center.y+x*s+y*c};
@@ -29,6 +30,23 @@ function qwSpringPoints(o){
  return [...ps,{x:o.x2,y:o.y2}];
 }
 function qwObjectBounds(o){
+ if(qwIsSolid(o.kind)){
+  const c=qwObjectCenter(o),angle=(o.rotation||0)*Math.PI/180,cos=Math.cos(angle),sin=Math.sin(angle);
+  const pts=[],pad=(o.style?.width||2)/2;
+  for(const path of qwSolidPaths(o)){
+   pts.push(path.points[0],path.points.at(-1));
+   if(!path.arc)continue;
+   // Extrema of the rotated parametric ellipse in the visible angular interval.
+   const {cx,cy,rx,ry,t,end}=path.arc;
+   for(const start of [Math.atan2(-ry*sin,rx*cos),Math.atan2(ry*cos,rx*sin)]){
+    for(let a=start+Math.ceil((t-start)/Math.PI)*Math.PI;a<=end;a+=Math.PI)
+     pts.push({x:cx+rx*Math.cos(a),y:cy+ry*Math.sin(a)});
+   }
+  }
+  const rotated=pts.map(p=>qwRotatePoint(p,c,o.rotation||0));
+  const xs=rotated.map(p=>p.x),ys=rotated.map(p=>p.y);
+  return {x:Math.min(...xs)-pad,y:Math.min(...ys)-pad,x2:Math.max(...xs)+pad,y2:Math.max(...ys)+pad};
+ }
  if(['ray','infiniteLine'].includes(o.kind)){
   const ps=qwExtendedSegment(o).map(p=>qwRotatePoint(p,qwObjectCenter(o),o.rotation||0));
   if(!ps.length)return {x:o.x,y:o.y,x2:o.x,y2:o.y};
@@ -72,6 +90,7 @@ function qwExtendedSegment(o){
 }
 function qwHitObject(o,point,tolerance=6){
  const p=qwRotatePoint(point,qwObjectCenter(o),-(o.rotation||0)),a={x:o.x,y:o.y},b={x:o.x2,y:o.y2},t=tolerance+(o.style?.width||2)/2;
+ if(qwIsSolid(o.kind))return qwSolidPaths(o).some(({points})=>points.some((v,i)=>i&&qwSegmentDistance(p,points[i-1],v)<=t));
  if(o.kind==='point')return Math.hypot(p.x-o.x,p.y-o.y)<=t+3;
  if(['forceVector','velocityVector','accelerationVector','wireOrth'].includes(o.kind)){
   if(o.kind==='wireOrth'){
@@ -82,6 +101,14 @@ function qwHitObject(o,point,tolerance=6){
    return segments.some(([a,b])=>qwSegmentDistance(p,a,b)<=t+2);
   }
   return qwSegmentDistance(p,a,b)<=t+3;
+ }
+ if(o.kind==='opticalAxis')return qwSegmentDistance(p,a,b)<=t;
+ if(QW_CONSTRUCTION_SYMBOLS.includes(o.kind)){
+  const c=qwObjectCenter(o),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
+  if(o.kind==='rightAngleMark')return qwSegmentDistance(p,{x:a.x,y:b.y},b)<=t||qwSegmentDistance(p,b,{x:b.x,y:a.y})<=t;
+  if(o.kind==='coordinateAxes'&&qwSegmentDistance(p,{x:a.x,y:c.y},{x:b.x,y:c.y})<=t)return true;
+  const tip=o.kind==='mirror'?8:['convergingLens','divergingLens'].includes(o.kind)?Math.min(12,Math.abs(a.x-b.x)/2):0;
+  return qwSegmentDistance(p,{x:c.x,y:top},{x:c.x,y:bottom})<=t+tip;
  }
  if(QW_ELECTRICS.includes(o.kind)||QW_MECHANICS.includes(o.kind)){
   return p.x>=Math.min(o.x,o.x2)-t&&p.x<=Math.max(o.x,o.x2)+t&&
@@ -111,6 +138,14 @@ function qwHitObject(o,point,tolerance=6){
 }
 function qwHitDiagram(objects,p,tolerance=6){
  for(let i=objects.length-1;i>=0;i--)if(qwHitObject(objects[i],p,tolerance))return i;
+ // The projected bodies are convex. An interior point sees their contour
+ // in every half-plane. Give hand-drawn lines priority over this fallback.
+ for(let i=objects.length-1;i>=0;i--){
+  const o=objects[i];if(!qwIsSolid(o.kind))continue;
+  const q=qwRotatePoint(p,qwObjectCenter(o),-(o.rotation||0));
+  const angles=qwSolidPaths(o).flatMap(path=>path.points.map(v=>Math.atan2(v.y-q.y,v.x-q.x))).sort((a,b)=>a-b);
+  if(angles.every((a,j)=>a-(j?angles[j-1]:angles.at(-1)-2*Math.PI)<=Math.PI))return i;
+ }
  // Empty interiors remain convenient drag targets only when no visible object is hit.
  for(let i=objects.length-1;i>=0;i--)if(['rect','triangle','rightTriangle','quadrilateral','regularPolygon'].includes(objects[i].kind)&&qwInPolygon(qwRotatePoint(p,qwObjectCenter(objects[i]),-(objects[i].rotation||0)),qwObjectPolygon(objects[i])))return i;
  return -1;

@@ -173,7 +173,35 @@ function replaceBook(fromHistory,toHistory,verb){
 function syncHistoryButtons(){const id=book()?.id;for(const [action,stack] of [['undo',undoStacks],['redo',redoStacks]]){for(const el of document.querySelectorAll('.ribbon [data-action="'+action+'"]')){const available=!!id&&(stack.get(id)?.length||0)>0;el.disabled=!available;el.setAttribute('aria-disabled',String(!available));}}}
 function undo(){return replaceBook(undoStacks,redoStacks,'undo');}
 function redo(){return replaceBook(redoStacks,undoStacks,'redo');}
-function route(target){if(page==='studio'&&materialSession.busy&&target!==page){status('Дождитесь завершения операции Studio');return;}if(target===page&&(document.querySelector('.qw-mode-host')||(target==='bank'&&document.querySelector('#qw-dialog.qw-bank-inline.qw-bank-edit-dialog'))))return;if(target!==page){if(!qwCanNavigate())return;qwReleaseMode(document.getElementById('qw-dialog'));if(target==='bank')qoBankReturnPage=page==='work'?'work':'home';qoRouteRevision++;document.getElementById('qw-dialog')?.remove();}qoPhotoStopPicker(false);if(page==='photo')qoPhotoCancelCrop(false);if(page==='writer')qoPersistWriter();if(page==='slides')qoPersistSlides();commitEditor();if(target==='home'){page='home';render();return;}if(target==='sheet'){page='sheet';if(!book()){if(!workspace.books.length){createBook();return;}workspace.active=workspace.books[0].id;}render();return;}page=target;render();}
+let qoRouteRequest=0;
+function route(target){
+ const request=++qoRouteRequest;
+ if(target===page&&qoEducationAreas.includes(page))return;
+ if(target!==page){
+  if(document.querySelector('.qw-equation-editor:modal,.ms-illustration:modal')){
+   status('Примените изменения или закройте вложенный редактор.');return;
+  }
+  if(page==='studio'&&materialSession.busy){status('Дождитесь завершения операции Studio');return;}
+  if(page==='work'&&qwStorageError&&!qwCorrupt&&!qwPersist()){status(qwStorageError,true);return;}
+  const nativeDraft=page==='work'&&qoNativeDesktop&&globalThis.qoDraftStorage;
+  const save=page==='studio'&&(materialSession.pending||materialSession.dirty)?materialFlush():
+   nativeDraft&&(nativeDraft.pending||nativeDraft.error)?nativeDraft.flush():null;
+  if(save){
+   const from=page;
+   void save.then(()=>{
+    if(nativeDraft?.error)throw Error(nativeDraft.error);
+    if(request===qoRouteRequest&&page===from)route(target);
+   }).catch(error=>{if(request===qoRouteRequest)status('Переход остановлен. Не удалось сохранить изменения: '+(error.message||error),true);});
+   return;
+  }
+  if(!qwCanNavigate())return;
+  qoRememberEducationView();
+  if(page==='studio')materialRememberPosition();
+  qwReleaseMode(document.getElementById('qw-dialog'));
+  if(target==='bank')qoBankReturnPage=page==='work'?'work':'home';
+  qoRouteRevision++;document.getElementById('qw-dialog')?.remove();
+ }
+ qoPhotoStopPicker(false);if(page==='photo')qoPhotoCancelCrop(false);if(page==='writer')qoPersistWriter();if(page==='slides')qoPersistSlides();commitEditor();if(target==='home'){page='home';render();return;}if(target==='sheet'){page='sheet';if(!book()){if(!workspace.books.length){createBook();return;}workspace.active=workspace.books[0].id;}render();return;}page=target;render();}
 function createBook(example=false){const b=example==='schedule'?createScheduleTemplate():example==='journal'?createJournalTemplate():example==='budget'?createBudgetTemplate():example?createExample():newWorkbook();workspace.books.unshift(b);workspace.active=b.id;page='sheet';activeCell=rangeEnd='A1';scrollLeft=scrollTop=0;persist();render();}
 function openBook(id){const b=workspace.books.find(x=>x.id===id);if(!b)return;commitEditor();workspace.active=id;page='sheet';activeCell=rangeEnd='A1';scrollLeft=scrollTop=0;persist();render();}
 function removeBook(id){const b=workspace.books.find(x=>x.id===id);if(!b||!confirm(`Удалить «${b.name}» из рабочего пространства? Скачанные файлы не будут удалены.`))return;directFiles.delete(id);dirtyFiles.delete(id);workspace.books=workspace.books.filter(x=>x.id!==id);workspace.active=workspace.books[0]?.id||null;if(!workspace.books.length)page='home';persist();render();}
@@ -1194,7 +1222,7 @@ function templatesPage(){
 }
 function homepage(){
  const cards=workspace.books.map(b=>`<article class="file-card"><button class="file-open" data-action="open" data-id="${esc(b.id)}"><span class="file-emoji" aria-hidden="true">▦</span><span class="file-card-name">${esc(b.name)}</span><small>${b.sheets.length} ${b.sheets.length===1?'лист':'листов'} · ${niceDate(b.updated)}</small></button><div class="file-card-actions"><button data-action="rename-book" data-id="${esc(b.id)}" aria-label="Переименовать книгу ${esc(b.name)}">Переименовать</button><button data-action="clone" data-id="${esc(b.id)}">Дублировать</button><button data-action="delete" data-id="${esc(b.id)}">Удалить</button></div></article>`).join('');
- return `<main class="home-main office-launcher"><h2 class="qo-launcher-heading">Офисные редакторы</h2><div class="launcher-tools" aria-label="Офисные редакторы">
+ return `<main class="home-main office-launcher"><h2 class="qo-launcher-heading">Офисные редакторы</h2>${qoEducationView.version?'<button type="button" data-action="reset-education-view">Сбросить рабочее место</button>':' '}<div class="launcher-tools" aria-label="Офисные редакторы">
  <section class="launcher-editor" aria-label="Таблицы">
   <button class="launcher-tile sheets" data-action="new"><span class="launcher-art">${launcherIcon('sheet')}</span><span class="launcher-name">Таблицы</span><span class="launcher-description">Данные, расчёты и расписания</span><span class="launcher-state available">Доступен</span></button>
   <div class="launcher-insets">
@@ -3037,7 +3065,7 @@ app.addEventListener('click',async e=>{const target=e.target.closest('[data-acti
  if(t.startsWith('writer-')){qoReplaceWriter(qoNewWriter());if(t==='writer-lesson')qoWriter.html='<h1>Конспект занятия</h1><h2>Цель занятия</h2><p>Описание цели.</p><h2>Материалы</h2><ul><li>Материал 1</li></ul><h2>Ход занятия</h2><p>План работы.</p>';if(t==='writer-letter')qoWriter.html='<p>Дата</p><h2>Тема письма</h2><p>Уважаемые коллеги!</p><p>Текст письма.</p><p>С уважением,</p>';page='writer';render();qoPersistWriter();break;}
  if(t.startsWith('slides-')){qoSlides=qoNewSlides();if(t==='slides-lesson'){qoSlides.name='Учебная презентация';qoSlides.slides.push(qoNewSlide(2));}if(t==='slides-report')qoSlides.name='Доклад';page='slides';render();qoPersistSlides();break;}
  createBook(t==='new'?false:t);break;}case 'select-row':{if(headerIgnoreClick?.axis==='row'&&performance.now()<headerIgnoreClick.until){headerIgnoreClick=null;break;}const index=Number(target.dataset.index),a=cellName(index,0),b=cellName(index,LIMITS.columns-1);if(e.ctrlKey||e.metaKey)addSelection(a,b);else setSelection(a,b);break;}case 'select-col':{if(headerIgnoreClick?.axis==='col'&&performance.now()<headerIgnoreClick.until){headerIgnoreClick=null;break;}const index=Number(target.dataset.index),a=cellName(0,index),b=cellName(LIMITS.rows-1,index);if(e.ctrlKey||e.metaKey)addSelection(a,b);else setSelection(a,b);break;}case 'select-all':setSelection('A1',cellName(LIMITS.rows-1,LIMITS.columns-1));break;case 'route':route(target.dataset.target);break;case 'new':createBook();break;case 'schedule':createBook('schedule');break;case 'example':createBook(true);break;case 'open':openBook(id);break;case 'clone':cloneBook(id);break;case 'rename-book':renameBookInline(id,target);break;case 'delete':removeBook(id);break;
- case 'import':if(page==='studio'){if(materialRoot()?.classList.contains('ms-reading'))materialDraw();document.querySelector('#material-file')?.click();break;}if(page==='photo'){document.getElementById('qo-photo-file')?.click();break;}if(page==='writer'){document.getElementById('qo-writer-file')?.click();break;}if(page==='diagnostics'){document.getElementById('qo-diag-file')?.click();break;}if(page==='work'){document.getElementById('qw-file')?.click();break;}if(page==='bank'){document.getElementById('qw-bank-import-file')?.click();break;}if(page==='slides'){document.getElementById('qo-slide-import-picker')?.click();break;}document.querySelector('#file-picker')?.click();break;case 'open-disk':await openBookFromDisk();break;case 'backup':backup();break;case 'save':if(page==='studio'){await materialExport();break;}if(page==='writer'){qoWriterExport('qdoc');break;}if(page==='diagnostics'){qdExport();break;}if(page==='work'){qwSaveFile();break;}if(page==='bank'){(document.querySelector('[data-qw-action="bank-edit-save"]')||document.querySelector('[data-qw-action="bank-export"]'))?.click();break;}if(page==='slides'){qoSlidesDownload();break;}if(page==='photo'){qoPhotoExportProject();break;}await saveBook();break;case 'save-as':await saveBook(true);break;
+ case 'import':if(page==='studio'){if(materialRoot()?.classList.contains('ms-reading'))materialDraw();document.querySelector('#material-file')?.click();break;}if(page==='photo'){document.getElementById('qo-photo-file')?.click();break;}if(page==='writer'){document.getElementById('qo-writer-file')?.click();break;}if(page==='diagnostics'){document.getElementById('qo-diag-file')?.click();break;}if(page==='work'){document.getElementById('qw-file')?.click();break;}if(page==='bank'){document.getElementById('qw-bank-import-file')?.click();break;}if(page==='slides'){document.getElementById('qo-slide-import-picker')?.click();break;}document.querySelector('#file-picker')?.click();break;case 'reset-education-view':qoResetEducationView();break;case 'open-disk':await openBookFromDisk();break;case 'backup':backup();break;case 'save':if(page==='studio'){await materialSaveLibrary();break;}if(page==='writer'){qoWriterExport('qdoc');break;}if(page==='diagnostics'){qdExport();break;}if(page==='work'){qwSaveFile();break;}if(page==='bank'){(document.querySelector('[data-qw-action="bank-edit-save"]')||document.querySelector('[data-qw-action="bank-export"]'))?.click();break;}if(page==='slides'){qoSlidesDownload();break;}if(page==='photo'){qoPhotoExportProject();break;}await saveBook();break;case 'save-as':await saveBook(true);break;
  case 'xlsx':if(book()){try{commitEditor();const data=await exportXLSX(book());await download(`${safeFile(book().name)}.xlsx`,data,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');if(!qoNativeDesktop)status('Скачивание XLSX запрошено: диаграммы, проверки данных, условное форматирование, области и параметры печати включены. Совместимость с Excel остаётся частичной; сохраните .qbook.');}catch(err){status(err.message||'Ошибка экспорта XLSX',true);}}break;
  case 'csv':if(sheet()){await download(`${safeFile(book().name)}-${safeFile(sheet().name)}.csv`,'\uFEFF'+exportCSV(sheet(),book()),'text/csv;charset=utf-8');if(!qoNativeDesktop)status('Скачивание CSV запрошено (текущий лист).');}break;
  case 'size-context-close':sizeContext=null;document.getElementById('size-context-menu')?.remove();break;
@@ -3580,10 +3608,16 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('beforeunload',()=>{if(editing)commitEditor();});
 qoWriterNavigationInstall();
+qoReadEducationView();
+page=qoEducationView.area||'home';
 render();
+if(page==='work')qoRestoreWorkView();
+for(const event of ['click','change','scroll','input'])document.addEventListener(event,qoScheduleEducationView,{capture:true,passive:true});
+window.addEventListener('pagehide',qoRememberEducationView);
+window.addEventListener('beforeunload',qoRememberEducationView);
 qoMiniSheetInstall();
 if(qoNativeDesktop){
- globalThis.qoFlushForClose=()=>{if(editing)commitEditor();};
+ globalThis.qoFlushForClose=()=>{qoRememberEducationView();if(editing)commitEditor();};
  globalThis.qoDraftStatusChanged=()=>{updateSaveIndicator();const label=document.getElementById('qw-save-state');if(label)label.textContent=qwStorageError||(globalThis.qoDraftStatusSummary?.()||globalThis.qoDraftStatus());const studio=document.querySelector('.qs-saved-indicator');if(studio)studio.textContent=(globalThis.qoDraftStatusSummary?.()||globalThis.qoDraftStatus());};
  globalThis.qoDraftStatusChanged();
  void qwBankOpen().catch(error=>status('Банк SQLite: '+error.message,true));

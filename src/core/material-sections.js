@@ -86,7 +86,7 @@ function materialOutline(){
 }
 function materialStaticItem(item,images=true,notes=false){
  if(item.kind==='note'&&!notes)return '';
- if(['graph','diagram'].includes(item.kind))return images?'<figure class="ms-scientific"'+(Number.isFinite(item.width)?' style="width:'+item.width+'%"':'')+'>'+materialScienceSVG(item)+'</figure>':'';
+ if(['graph','diagram'].includes(item.kind))return images?'<figure class="ms-scientific" data-align="'+(item.align||'center')+'"'+(Number.isFinite(item.width)?' style="width:'+item.width+'%"':'')+'>'+materialScienceSVG(item)+(item.caption?'<figcaption>'+esc(item.caption)+'</figcaption>':'')+'</figure>':'';
  if(item.kind==='image')return images?'<figure data-align="'+item.align+'" style="width:'+item.width+'%"><img alt="'+esc(item.caption)+'" src="'+item.data+'"><figcaption>'+esc(item.caption)+'</figcaption></figure>':'';
  const html=qwRichMarkdownHTML(item.source);
  const tag=item.kind==='quote'?'blockquote':item.kind==='note'?'aside':'div';

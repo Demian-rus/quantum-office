@@ -61,7 +61,7 @@ async function main(){
   const png=await fixture.locator('div').screenshot();await fixture.close();await p.bringToFront();
   const chooser=p.waitForEvent('filechooser');await gap.locator('[data-insert-here=image]').click();
   await(await chooser).setFiles({name:'measurement.png',mimeType:'image/png',buffer:png});await p.locator('.ms-image-object figure').waitFor();
-  await gap.locator('summary').click();await gap.locator('[data-insert-here=formula]').click();await p.locator('[data-ms-formula]').fill('T=t/n');await p.locator('[data-ms-apply]').click();
+  await gap.locator('summary').click();await gap.locator('[data-insert-here=formula]').click();await p.locator('[data-eq-code] summary').click();await p.locator('[data-eq-code] textarea').fill('T=t/n');await p.locator('[data-eq-apply]').click();
   const composed=(await documentCopy()).blocks[0].items;
   assert.deepEqual(composed.map(i=>i.kind),['text','text','image','text']);assert.match(composed[1].source,/T=t\/n/);assert.match(composed[3].source,/Сравним/);
   const image=p.locator('.ms-image-object figure'),picture=image.locator('img');
