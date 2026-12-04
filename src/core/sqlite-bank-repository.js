@@ -34,7 +34,7 @@ class SQLiteBankRepository{
  async saveOrganization(before,value){bankOrganization(value);return this._run('save_organization',{before,value});}
  async summariesById(ids){return this._run('summaries',{ids});}
  async snapshotMetadata(){return this._run('metadata');}
- async listTasks(filters={},pagination={}){return this._run('list',{filters:{...filters,examYear:bankYearFilter(filters.examYear)},offset:Math.max(0,Math.floor(Number(pagination.offset)||0)),limit:Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30))),includeImages:pagination.includeImages!==false});}
+ async listTasks(filters={},pagination={}){return this._run('list',{filters:{...filters,examYear:bankYearFilter(filters.examYear)},offset:Math.max(0,Math.floor(Number(pagination.offset)||0)),limit:Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30))),includeImages:pagination.includeImages!==false,...(pagination.descending===true?{descending:true}:{})});}
  async listFacets(fields=['topic','subtopic','year']){return this._run('facets',{fields});}
  async createTask(input){return this._run('create',{record:await this._clean({...input,id:input.id||bankIdentity()}),now:new Date().toISOString()});}
  async updateTask(id,input,revision,{confirmExamReset=false}={}){if(!Number.isInteger(revision))throw new BankStorageError('Требуется revision','REVISION_CONFLICT');return this._run('update',{record:await this._clean({...input,id}),revision,confirmExamReset,now:new Date().toISOString()});}

@@ -2182,7 +2182,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
      (stored.exam!==candidate.exam&&bankExamYears(stored.examYears).length>0&&bankExamYears(candidate.examYears).length===0&&confirm('Подтвердите сброс годов при смене экзамена'))});
    await qwBankSnapshotSmall();
    if(!active()||!d.isConnected)return;
-   d.close();qwBank({...returnFilters,__view:saved.id});
+   d.close();qwBank({...returnFilters,__view:saved.id,__editedNumber:saved.bankNumber});
    status(creating?'Задание добавлено в банк':'Изменения сохранены в банке');
   }catch(e){showError('Не удалось сохранить: '+e.message);}
   finally{saving=false;save.disabled=false;layout.inert=false;top.inert=false;}
@@ -2227,6 +2227,8 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  const selected=new Map((previousFilters.__selected||[]).map(id=>[id,true]));
  const diagnostic=typeof qdBankRead==='function'?qdBankRead():[];
  let activeId=previousFilters.__view||'',pageOffset=previousFilters.__offset||0,requestSequence=0,addPending=false;
+ let editedNumber=previousFilters.__editedNumber;
+ let revealEdited=!!editedNumber;
  const filter=(key,title,options=[])=>'<label>'+title+'<select id="qw-bank-'+key+'">'+qwOptions([['all','Все'],...options],'all')+'</select></label>';
  const catalogue='<div class="qw-bank-catalogue">'+
   '<nav id="qw-bank-filters" class="qw-bank-navigation" aria-label="Категории заданий">'+
@@ -2247,7 +2249,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   '<section class="qw-bank-catalogue-results" aria-label="Список заданий">'+
    '<div class="qw-bank-selection-line"><output id="qw-bank-count" role="status"></output><span id="qw-bank-selected-count">Выбрано: 0</span><div class="qw-year-entry"><button type="button" data-bank-select-page>Страница</button><button type="button" data-bank-select-all>Все результаты</button><button type="button" data-bank-clear-selection>Снять</button></div></div>'+
    '<div id="qw-bank-list" class="qw-bank-catalogue-list"></div>'+
-   '<nav class="qw-bank-pages" aria-label="Страницы банка"><button type="button" data-bank-page="prev" aria-label="Назад" disabled>'+qoWorkIcon('arrow-left')+'</button><output id="qw-bank-page"></output><button type="button" data-bank-page="next" aria-label="Вперёд" disabled>'+qoWorkIcon('arrow-right')+'</button></nav></section>'+
+   '<nav class="qw-bank-pages" aria-label="Страницы банка"><select id="qw-bank-sort" aria-label="Порядок заданий">'+qwOptions([['forward','Прямой порядок'],['reverse','Обратный порядок']],previousFilters.__sort)+'</select><button type="button" data-bank-page="prev" aria-label="Назад" disabled>'+qoWorkIcon('arrow-left')+'</button><output id="qw-bank-page"></output><button type="button" data-bank-page="next" aria-label="Вперёд" disabled>'+qoWorkIcon('arrow-right')+'</button></nav></section>'+
   '<section class="qw-bank-catalogue-preview" aria-label="Подробный просмотр задания"><div id="qw-bank-preview"></div></section></div>';
  const operations='<details class="qw-bank-operations"><summary>'+qoWorkIcon('folder')+' Файлы и данные</summary><div>'+
   qwButton('bank-import','Импорт QWBANK')+qwButton('bank-export','Экспорт QWBANK')+
@@ -2341,17 +2343,21 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  }
  drawDirectory();
  let orgQueue=Promise.resolve();
- function changeOrg(change){
+ function changeOrg(change,refreshCatalogue=true){
   orgQueue=orgQueue.then(async()=>{
    const before=await qwBankRepository.organization(),next=structuredClone(before);
    change(next);org=await qwBankRepository.saveOrganization(before,next);
    if(!d.isConnected)return;if(!['all','recent','favorites'].includes(scope)&&!group())scope='all';
-   drawDirectory();previewId='';await refresh();
+   if(refreshCatalogue||scope==='recent'){drawDirectory();previewId='';await refresh();}
   }).catch(e=>reportStatus(e.message,true));
   return orgQueue;
  }
- function goScope(key){menuId=naming=null;closeStatistics();scope=key;selected.clear();drawDirectory();previewId='';filterChanged();}
- function ordered(ids){const order=scopeIds();if(!order)return ids;const wanted=new Set(ids);return order.filter(id=>wanted.has(id));}
+ function goScope(key){menuId=naming=null;closeStatistics();scope=key;drawDirectory();previewId='';filterChanged();}
+ function ordered(ids){
+  const order=scopeIds();if(!order)return ids;
+  const remaining=new Set(ids),visible=order.filter(id=>remaining.delete(id));
+  return [...visible,...remaining];
+ }
  directory.onclick=e=>{
   if(e.target.closest('[data-bank-stat]')){void showStatistics().catch(err=>reportStatus(err.message,true));return;}
   const nav=e.target.closest('[data-scope]');if(nav){goScope(nav.dataset.scope);return;}
@@ -2371,7 +2377,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
    if(op==='clear')next.recent=[];
    if(op==='favorite')next.favorites=[...new Set([...next.favorites,...ids])];
    if(op==='unfavorite')next.favorites=next.favorites.filter(id=>!ids.includes(id));
-   if(op==='create'||op==='copy'){const id=qwId();next.collections.push({id,name:op==='copy'?g.name.slice(0,142)+' (копия)':name,ids:op==='copy'?[...g.ids]:[]});scope=id;selected.clear();pageOffset=0;}
+   if(op==='create'||op==='copy'){const id=qwId();next.collections.push({id,name:op==='copy'?g.name.slice(0,142)+' (копия)':name,ids:op==='copy'?[...g.ids]:[]});scope=id;pageOffset=0;}
    if(op==='rename')g.name=name;
    if(op==='delete')next.collections=next.collections.filter(c=>c.id!==key);
    if(op==='include'||op==='add-here'){const to=next.collections.find(c=>c.id===target);to.ids=[...new Set([...to.ids,...ids])];}
@@ -2441,7 +2447,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
    await changeOrg(next=>{next.taxonomy??=[];for(const r of next.taxonomy)if(r.subject===item.subject&&r.topic===item.topic)r.section=item.section;if(!next.taxonomy.some(r=>r.subject===item.subject&&r.topic===item.topic&&r.subtopic===item.subtopic))next.taxonomy.push(item);});await showStatistics();};
   statsPanel.onclick=ev=>{if(ev.target.closest('[data-back-list]')){closeStatistics();return;}
    const b=ev.target.closest('[data-drill]');if(!b)return;const filters=drills[Number(b.dataset.drill)];
-   scope='all';selected.clear();drawDirectory();for(const k of filterKeys)get(k).value='all';searchInput.value='';filterTags.reset();
+   scope='all';drawDirectory();for(const k of filterKeys)get(k).value='all';searchInput.value='';filterTags.reset();
    for(const [k,v] of Object.entries(filters)){if(v===undefined||k==='subject')continue;const val=v||'__empty';if(![...get(k).options].some(o=>o.value===val))get(k).add(new Option(v||'Не указано',val));get(k).value=val;}
    setSubject(filters.subject);closeStatistics();filterChanged();};
  }
@@ -2449,12 +2455,13 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  const filterTags=qwBindTags(get('filters').querySelector('[data-tag-control]'),previousFilters.tags||[],()=>facets.tags,()=>filterChanged());
  get('tag-mode').value=previousFilters.tagMode==='any'?'any':'all';
  const readFilters=()=>({...Object.fromEntries(filterKeys.map(key=>[key,pick(key)])),tags:filterTags.values,tagMode:pick('tag-mode')});
- const viewState=()=>({...readFilters(),search:pick('search'),__scope:scope,__view:activeId,__offset:pageOffset,
+ const viewState=()=>({...readFilters(),search:pick('search'),__scope:scope,__view:activeId,__offset:pageOffset,__sort:pick('sort'),
   __scroll:list.scrollTop,__navScroll:get('filters').scrollTop,__selected:[...selected.keys()],
   __advanced:d.querySelector('.qw-bank-extra-filters').open});
  d.qwViewState=viewState;
  const markSelection=()=>{
-  get('selected-count').textContent='Выбрано: '+selected.size;
+  const outside=selected.size-xs.filter(row=>selected.has(row.id)).length;
+  get('selected-count').textContent='Выбрано: '+selected.size+(outside?' · вне страницы: '+outside:'');
   for(const key of ['bank-add-selection','bank-assemble','bank-years','bank-classify'])d.querySelector('[data-qw-action="'+key+'"]').disabled=addPending||!selected.size;
   for(const button of d.querySelectorAll('[data-bank-add],[data-diag-bank]'))button.disabled=addPending;
  };
@@ -2535,8 +2542,20 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   try{
    if(scopeIds()){
     const valid=new Set((await qwBankRepository.listYearTargets(query)).map(x=>x.id)),ids=(scopeIds()||[]).filter(id=>valid.has(id));
+    if(pick('sort')==='reverse')ids.reverse();
     result={items:await qwBankRepository.summariesById(ids.slice(pageOffset,pageOffset+pageSize)),total:ids.length,hasMore:ids.length>pageOffset+pageSize};
-   }else result=await qwBankRepository.listTasks(query,{offset:pageOffset,limit:pageSize,includeImages:false});
+   }else result=await qwBankRepository.listTasks(query,{offset:pageOffset,limit:pageSize,includeImages:false,descending:pick('sort')==='reverse'});
+   if(editedNumber&&activeId&&!result.items.some(row=>row.id===activeId)){
+    const matches=await qwBankRepository.listYearTargets(query);
+    if(token!==requestSequence||!sameWorkspace()||!d.isConnected)return;
+    const valid=new Set(matches.map(row=>row.id));
+    const ids=scopeIds()?scopeIds().filter(id=>valid.has(id)):[...valid];
+    if(pick('sort')==='reverse')ids.reverse();
+    const position=ids.indexOf(activeId);
+    if(position>=0){pageOffset=Math.floor(position/pageSize)*pageSize;editedNumber=null;return refresh(0);}
+    reportStatus('Задание № '+String(editedNumber).padStart(5,'0')+' сохранено. Оно больше не входит в текущую выдачу.');
+   }
+   if(token===requestSequence)editedNumber=null;
   }
   catch(e){if(token===requestSequence&&d.isConnected&&sameWorkspace()){
    ++previewSequence;previewId='';activeId='';xs=[];
@@ -2588,6 +2607,10 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   else list.scrollTop=scroll;
   markSelection();
   const rendering=showPreview();
+  if(revealEdited){
+   revealEdited=false;
+   list.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
+  }
   setQueryPending(false);
   await rendering;markSelection();
  };
@@ -2835,6 +2858,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   else void refresh(0);
  }
  const searchInput=get('search');
+ get('sort').onchange=()=>filterChanged();
  searchInput.addEventListener('input',event=>{if(!event.isComposing)filterChanged(180);});
  searchInput.addEventListener('compositionend',()=>filterChanged(180));
  get('filters').addEventListener('change',event=>{if(event.target.matches('select'))filterChanged();});
@@ -2850,7 +2874,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  d.querySelector('[data-bank-reset]').onclick=()=>{
   const query=readFilters();
   if(workspace.classList.contains('qw-show-statistics'))closeStatistics();
-  if(scope!=='all'){scope='all';selected.clear();drawDirectory();}else if(!searchInput.value&&!query.tags.length&&pick('tag-mode')==='all'&&filterKeys.every(key=>query[key]==='all'))return;
+  if(scope!=='all'){scope='all';drawDirectory();}else if(!searchInput.value&&!query.tags.length&&pick('tag-mode')==='all'&&filterKeys.every(key=>query[key]==='all'))return;
   for(const key of filterKeys)get(key).value='all';
   filterTags.reset();get('tag-mode').value='all';setSubject('all');searchInput.value='';filterChanged();
  };
@@ -2906,7 +2930,8 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
    let targets=await qwBankRepository.listYearTargets(query);if(scopeIds()){const allowed=new Set(scopeIds());targets=targets.filter(t=>allowed.has(t.id));}
    if(!canAdd()||token!==requestSequence)return;
    if(!targets.length||!confirm('Выбрать все '+targets.length+' заданий по текущему фильтру?'))return;
-   selected.clear();targets.forEach(t=>selected.set(t.id,true));syncSelection();
+   if(pick('sort')==='reverse')targets.reverse();
+   targets.forEach(t=>selected.set(t.id,true));syncSelection();
   }catch(e){reportStatus(e.message,true);}
  }
  async function openYears(classify=false){
@@ -2946,7 +2971,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   if(action==='bank-new'){qwBankEdit(null,null,viewState());return;}
   const row=e.target.closest('[data-bank-entry]');
   if(row&&(!e.target.closest('button,input')||e.target.closest('[data-bank-view]'))){
-   activeId=row.dataset.bankEntry;const opened=activeId;void showPreview();changeOrg(next=>{next.recent=[opened,...next.recent.filter(id=>id!==opened)].slice(0,20000);});return;
+   activeId=row.dataset.bankEntry;const opened=activeId;void showPreview();changeOrg(next=>{next.recent=[opened,...next.recent.filter(id=>id!==opened)].slice(0,20000);},false);return;
   }
   if(e.target.closest('[data-bank-enlarge]')){setEnlarged(!d.classList.contains('qw-bank-expanded'));return;}
   if(e.target.closest('[data-bank-paper]')){setPaperView(!paperView);return;}

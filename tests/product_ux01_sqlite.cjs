@@ -33,6 +33,15 @@ async function run(){
   const action=k=>page.locator('[data-qw-action="'+k+'"]:visible').click();
   const ready=()=>page.locator('#qw-dialog #qw-print-preview-frame[data-ready]').waitFor();
   await launch();
+  await page.evaluate(async()=>{
+   const r=await qwBankOpen();
+   for(const id of ['first','second'])await r.createTask({id,subject:'physics',task:{...qwTask('short'),prompt:id}});
+   const result=await r.listTasks({},{descending:true,limit:1});
+   if(result.items[0]?.id!=='second')throw Error('SQLite reverse order');
+   for(const id of ['first','second']){
+    const row=await r.getTask(id);await r.deleteTask(id,row.revision);
+   }
+  });
   const before=await page.evaluate(async()=>{
    const r=await qwBankOpen(),task=qwTask('short');task.prompt='Найдите скорость.';task.comment='Первое решение';task.tags=['опыт'];
    task.illustrations=[{id:'motion',kind:'graph',part:'prompt',caption:'Движение',width:48,align:'center',layout:'below',numbered:true,

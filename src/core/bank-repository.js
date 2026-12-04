@@ -365,6 +365,7 @@ class BankRepository{
   filters={...filters,examYear:bankYearFilter(filters.examYear)};
   const limit=Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30)));
   const offset=Math.max(0,Math.floor(Number(pagination.offset)||0));
+  const descending=pagination.descending===true;
   const key=!['all','none'].includes(filters.examYear)?'examYears':(BANK_FILTER_FIELDS.find(k=>k!=='type'&&k!=='grade'&&filters[k]&&filters[k]!=='__empty'&&filters[k]!=='all')||
    (filters.type&&filters.type!=='all'?'type':null));
   const data=await bankTransaction(this._db(),['tasks',BANK_ASSET_STORE],'readonly',(tx,set,fail)=>{
@@ -382,9 +383,9 @@ class BankRepository{
    if(!key&&!hasSearch&&filters.topic!=='__empty'&&filters.subtopic!=='__empty'&&!filters.tags?.length&&(!filters.grade||filters.grade==='all')&&(!filters.olympiad||filters.olympiad==='all')&&(!filters.examYear||filters.examYear==='all')){
     read(source.count(),total=>{
      if(offset>=total){done([],total);return;}
-     if(!offset){read(source.getAll(null,limit),items=>done(items,total));return;}
+     if(!offset&&!descending){read(source.getAll(null,limit),items=>done(items,total));return;}
      const items=[];let skip=offset;
-     read(source.openCursor(),cursor=>{
+     read(source.openCursor(null,descending?'prev':'next'),cursor=>{
       if(!cursor){done(items,total);return;}
       if(skip){cursor.advance(skip);skip=0;return;}
       items.push(cursor.value);
@@ -394,12 +395,12 @@ class BankRepository{
     return;
    }
    const items=[],matches=[];let total=0;
-   read(source.openCursor(key?IDBKeyRange.only(key==='examYears'?Number(filters.examYear):filters[key]):null),cursor=>{
+   read(source.openCursor(key?IDBKeyRange.only(key==='examYears'?Number(filters.examYear):filters[key]):null,descending?'prev':'next'),cursor=>{
     if(!cursor){
      if(!key){done(items,total);return;}
      // Equal category keys are traversed by ID. Order by the permanent number
      // before paging, retaining only IDs and numbers outside the returned page.
-     matches.sort((a,b)=>a.number-b.number);
+     matches.sort((a,b)=>descending?b.number-a.number:a.number-b.number);
      const page=matches.slice(offset,offset+limit),records=new Array(page.length);
      let remaining=page.length;
      if(!remaining){done([],total);return;}

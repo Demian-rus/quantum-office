@@ -271,7 +271,8 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    let (cond,mut args)=filter_sql(p["filters"].as_object().context("INVALID_REQUEST: filters")?)?;
    let total:i64=c.query_row(&format!("SELECT count(*) FROM tasks WHERE {cond}"),params_from_iter(args.iter()),|r|r.get(0))?;
    let offset=n(p,"offset")?.clamp(0,100000);let limit=n(p,"limit")?.clamp(1,80);args.push(limit.into());args.push(offset.into());
-   let items=rows(c,&format!("SELECT body FROM tasks WHERE {cond} ORDER BY number LIMIT ? OFFSET ?"),&args,p["includeImages"]!=false,f)?;
+   let direction=if p["descending"]==true{"DESC"}else{"ASC"};
+   let items=rows(c,&format!("SELECT body FROM tasks WHERE {cond} ORDER BY number {direction} LIMIT ? OFFSET ?"),&args,p["includeImages"]!=false,f)?;
    json!({"total":total,"offset":offset,"limit":limit,"hasMore":offset+(items.len() as i64)<total,"items":items})
   },
   "year_targets"=>{
