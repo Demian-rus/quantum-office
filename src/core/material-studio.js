@@ -320,6 +320,12 @@ function materialDraw(position){
   materialDraw();};
  for(const k of ['undo','redo']){control(k).disabled=!s[k].length;control(k).onmousedown=e=>e.preventDefault();control(k).onclick=()=>materialHistory(k);}
  root.onkeydown=e=>{
+  if(e.key==='Escape'&&!e.defaultPrevented&&!materialMenu&&!root.querySelector('dialog[open]')){
+   e.preventDefault();
+   if(s.objectPanel){s.objectPanel=null;materialProperties();}
+   else control('to-catalog').click();
+   return;
+  }
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.target.closest('[data-ms-text]')&&['KeyZ','KeyY'].includes(e.code)){
    e.preventDefault();materialHistory(e.code==='KeyY'||e.shiftKey?'redo':'undo');
 

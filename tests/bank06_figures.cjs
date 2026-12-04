@@ -22,7 +22,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
  const loc=s=>p.locator(s);await loc('.qw-study-condition .qw-gallery-item').first().waitFor();
  assert.equal(await loc('.qw-study-condition .qw-gallery-item').count(),2);await p.screenshot({path:out+'/multiple-figures.png'});
  await loc('[data-bank-edit=graph-pair]').click();const panel=loc('[data-ill-editor]');
- await loc('[data-edit-gallery] [data-edit-figure]').first().click();await panel.locator('[data-ill-action=copy]').click();
+ await loc('[data-bank-rich]:visible [data-edit-figure]').first().click();await panel.locator('[data-ill-action=copy]').click();
  await panel.locator('[data-picture-settings]').click();await panel.locator('[data-ill-field=caption]').fill('Копия графика');await panel.locator('[data-ill-field=caption]').press('Tab');
  await panel.locator('[data-ill-action=edit]').click();await loc('#qw-visual-stage svg').waitFor();
  await loc('[data-qw-action=visual-apply]').click();await loc('[data-qw-action=bank-edit-save]').click();

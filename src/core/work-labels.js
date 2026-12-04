@@ -66,28 +66,32 @@ function qwLabelGeometry(svg){
   const rect=e=>{const b=e.getBBox(),m=matrix(e),ps=[[b.x,b.y],[b.x+b.width,b.y],[b.x+b.width,b.y+b.height],[b.x,b.y+b.height]].map(([x,y])=>point(m,x,y));return {x:Math.min(...ps.map(p=>p.x)),y:Math.min(...ps.map(p=>p.y)),w:Math.max(...ps.map(p=>p.x))-Math.min(...ps.map(p=>p.x)),h:Math.max(...ps.map(p=>p.y))-Math.min(...ps.map(p=>p.y))};};
   return {matrix,point,rect};
 }
-function qwLabelSegments(svg,matrix,point,rect){
+function qwLabelSegments(svg,matrix,point,rect,diagnostic=false){
   const segments=[];
   let owner='';
-  const add=(a,b,pad)=>segments.push({owner,a,b,pad,minX:Math.min(a.x,b.x),maxX:Math.max(a.x,b.x),minY:Math.min(a.y,b.y),maxY:Math.max(a.y,b.y)});
+  const add=(a,b,pad,ink)=>segments.push({owner,a,b,pad,ink,minX:Math.min(a.x,b.x),maxX:Math.max(a.x,b.x),minY:Math.min(a.y,b.y),maxY:Math.max(a.y,b.y)});
   for(const e of svg.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse')){
    if(e.closest('defs,[data-qw-label],[data-qw-editor-only]')||e.hasAttribute('data-qw-vertex'))continue;
-   owner=e.closest('[data-qw-label-owner]')?.dataset.qwLabelOwner||e.getAttribute('class')||e.localName;
+   owner=e.closest('[data-qw-label-owner]')?.dataset.qwLabelOwner||e.dataset.qwAxisShaft||e.localName;
    const style=getComputedStyle(e),stroke=style.stroke;
    if(e.hasAttribute('data-qw-grid-line')||['rgb(217, 222, 228)','rgb(220, 230, 236)'].includes(stroke))continue; // construction/grid lines are background
    const radius=Number(e.getAttribute('r'))||0,filledPoint=e.tagName==='circle'&&radius<=7&&style.fill!=='none';
    const filledHead=e.hasAttribute('data-qw-arrow-head')&&style.fill!=='none';
    if((stroke==='none'||Number(style.strokeOpacity)===0)&&!filledPoint&&!filledHead)continue;
    const m=matrix(e),width=parseFloat(style.strokeWidth)||1,pad=Math.max(1.2,width/2)+2;
-   if(filledPoint){const b=rect(e);for(let x=b.x;x<=b.x+b.w+1;x+=2)add({x,y:b.y},{x,y:b.y+b.h},1.5);continue;}
+   if(filledPoint){const b=rect(e),cx=b.x+b.w/2,cy=b.y+b.h/2;
+    if(!diagnostic){for(let x=b.x;x<=b.x+b.w+1;x+=2)add({x,y:b.y},{x,y:b.y+b.h},1.5,0);continue;}
+    for(let x=b.x;b.w>0&&x<=b.x+b.w;x+=1){const dy=b.h/2*Math.sqrt(Math.max(0,1-((x-cx)/(b.w/2))**2));add({x,y:cy-dy},{x,y:cy+dy},1.5,0);}
+    continue;}
    const length=e.getTotalLength();if(!Number.isFinite(length)||length===0)continue;
    const count=e.tagName==='line'?1:Math.min(1200,Math.max(2,Math.ceil(length/2)));let previous=null;
    const clip=e.closest('[clip-path]');
    for(let n=0;n<=count;n++){const p=e.getPointAtLength(length*n/count),p2=point(m,p.x,p.y);
-    if(previous&&(!clip||Math.max(previous.x,p2.x)>=82&&Math.min(previous.x,p2.x)<=451&&Math.max(previous.y,p2.y)>=46&&Math.min(previous.y,p2.y)<=262))add(previous,p2,pad);previous=p2;
+    if(previous&&(!clip||Math.max(previous.x,p2.x)>=82&&Math.min(previous.x,p2.x)<=451&&Math.max(previous.y,p2.y)>=46&&Math.min(previous.y,p2.y)<=262))add(previous,p2,pad,width/2);previous=p2;
    }
    for(const end of ['start','end'])if(style.getPropertyValue('marker-'+end)&&style.getPropertyValue('marker-'+end)!=='none'){
-    const p=e.getPointAtLength(end==='start'?0:length),at=point(m,p.x,p.y),r=width*5;add({x:at.x-r,y:at.y},{x:at.x+r,y:at.y},r);
+    const p=e.getPointAtLength(end==='start'?0:length),at=point(m,p.x,p.y),r=width*5;
+    add({x:at.x-r,y:at.y},{x:at.x+r,y:at.y},r,null);
    }
   }
   return segments;

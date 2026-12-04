@@ -181,6 +181,9 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
  code.onbeforeinput=remember;code.oninput=()=>{raw=true;build.hidden=true;refresh();};
  details.ontoggle=()=>{if(!details.open&&raw)load(code.value);};
  function cancel(){d.close();}
+ function leave(){if(!dirty||code.value===initial||confirm('Отменить несохранённые изменения формулы?'))cancel();}
+ find('[data-qw-close]').onclick=leave;
+ d.addEventListener('cancel',e=>{e.preventDefault();leave();});
  find('[data-eq-cancel]').onclick=cancel;
  d.addEventListener('close',()=>{if(!applied)onCancel();},{once:true});
  find('[data-eq-undo]').onclick=()=>step(undo,redo);find('[data-eq-redo]').onclick=()=>step(redo,undo);
@@ -188,7 +191,13 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
  d.addEventListener('keydown',e=>{
   e.stopPropagation();const ctrl=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),f=e.target;
   if(ctrl&&['z','y'].includes(key)){e.preventDefault();if(key==='y'||e.shiftKey)step(redo,undo);else step(undo,redo);return;}
-  if(key==='escape'){e.preventDefault();cancel();return;}
+  if(ctrl&&e.code==='KeyS'){e.preventDefault();apply.click();return;}
+  if(key==='escape'){
+   e.preventDefault();
+   if(details.open){details.open=false;return;}
+   if(selected){selectNode(null);last?.focus();return;}
+   leave();return;
+  }
   if(selected&&['delete','backspace'].includes(key)){e.preventDefault();removeNode(selected);return;}
   if(!build.contains(f)||f.tagName!=='INPUT')return;
   const fields=[...build.querySelectorAll('input')],i=fields.indexOf(f);

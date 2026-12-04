@@ -911,6 +911,10 @@
 .qo-education-body.qw-mode-active > :not(.qw-mode-host){display:none!important}
 .qo-education-workspace:has(.qw-mode-host)>.qo-office-toolbar{display:none}
 .qw-mode-host{display:flex;flex:1;min-width:0;min-height:0;overflow:hidden}
+.qw-mode-host.qw-mode-active > .qw-workspace-mode[inert]{display:none}
+body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="import"]){visibility:hidden}
+#qw-parent-preview + .qw-mode-host .qw-visual-dialog>footer{justify-content:flex-end}
+#qw-parent-preview + .qw-mode-host #qw-visual-state{margin-right:auto}
 .qw-mode-host>.qw-dialog.qw-workspace-mode{position:relative;inset:auto;margin:0;display:flex;flex-direction:column;flex:1;width:100%;height:100%;max-width:none;max-height:none;min-width:0;min-height:0;border:0;border-radius:0;box-shadow:none;overflow:hidden}
 .qw-mode-host>.qw-dialog>header,.qw-mode-host>.qw-dialog>footer{position:relative;flex:none;padding:6px 10px;flex-wrap:wrap;gap:6px}
 .qw-mode-host>.qw-dialog>header>strong{margin-right:auto}

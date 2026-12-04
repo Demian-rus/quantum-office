@@ -170,7 +170,7 @@ function qwBindIllustrations(host,task,options){
     '<label>Подпись<input maxlength="300" data-ill-field="caption" value="'+qwEsc(a.caption)+'"></label>'+
     '<label><input type="checkbox" data-ill-field="numbered" '+(a.numbered?'checked':'')+'> Номер рисунка</label>'+
     button('up','Выше')+button('down','Ниже')+'</div>'+
-   button('copy','Копия')+(a.kind==='image'?button('replace','Заменить файл'):'')+button('delete','Удалить')+button('close','Готово');
+   button('copy','Копия')+(a.kind==='image'?button('replace','Заменить файл'):'')+button('delete','Удалить')+button('close','Снять выделение');
  }
  function newItem(kind,key=tab(),position=null){
   return {id:qwId(),kind,part:qwFigurePart(key),layout:'below',align:'center',width:46,caption:'',numbered:false,...(position==null?{}:{afterBlock:position.index})};
