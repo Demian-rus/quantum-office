@@ -169,7 +169,12 @@ async function run() {
   await click('.global-bar [data-target=studio]');await click('[data-ms=new]');
   await page.fill('[data-ms=new-title]','Опыт с маятником');await click('[data-ms=create]');
   const textBox=page.locator('[data-ms-text]').first();await textBox.fill('Измерим период колебаний.');
-  const exported=page.waitForEvent('download');await textBox.press('Control+s');
+  let downloads=0;page.on('download',()=>downloads++);
+  await textBox.press('Control+s');
+  await page.waitForFunction(()=>!materialSession.dirty&&!materialSession.pending&&!materialSession.error);
+  const savedLesson=await page.evaluate(async()=>(await materialStore('get',{id:materialSession.doc.id})).doc);
+  assert.equal(savedLesson.blocks[0].items[0].source,'Измерим период колебаний.');assert.equal(downloads,0);
+  const exported=page.waitForEvent('download');await click('[data-ms=export]');
   const material=JSON.parse(fs.readFileSync(await (await exported).path(),'utf8'));
   assert.equal(material.title,'Опыт с маятником');await textBox.press('Escape');
   await click('[data-material-id="'+material.id+'"]');assert.match(await textBox.innerText(),/период колебаний/);

@@ -39,6 +39,7 @@ async function run(){
   await ms('delete').click();await page.waitForFunction(()=>materialSession.rows.length===4);
   await page.locator('[data-material-id="'+post.id+'"]').click();await saved();
   assert.equal((await doc()).blocks[0].items[0].source,texts[3]);
+  await ms('to-catalog').click();
   await ms('filter').selectOption('lecture');await page.locator('[data-material-id]').click();
   await page.waitForFunction(()=>materialSession.doc.type==='lecture');
   const el=page.locator('[data-ms-text]').first();
@@ -59,7 +60,9 @@ async function run(){
    assert.ok(await page.locator('#material-studio').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
    if(width===1600)await page.screenshot({path:path.join(out,'foundation.png')});
   }
-  await ctx.close();await open();assert.deepEqual(await doc(),lecture);
+  await ctx.close();await open();
+  if(await ms('list').isVisible())await page.locator('[data-material-id="'+lecture.id+'"]').click();
+  await saved();assert.deepEqual(await doc(),lecture);
   const state=await page.evaluate(async()=>{
    const doc=structuredClone(materialSession.doc),before=await materialStore('get',{id:doc.id});
    let conflict=false;try{await materialStore('put',{doc,id:doc.id,revision:0});}catch{conflict=true;}

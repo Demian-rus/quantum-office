@@ -21,7 +21,7 @@ const materialControl=name=>materialRoot()?.querySelector('[data-ms="'+name+'"]'
 const materialButton=(key,label,extra='')=>'<button type="button" data-ms="'+key+'" '+extra+'>'+label+'</button>';
 function materialSaveLabel(){
  const s=materialSession;
- return s.error?'Ошибка записи Studio':s.dirty||s.pending?'Запись материала…':s.doc?'Материал сохранён':'Каталог материалов';
+ return s.error?'Ошибка записи Studio':s.dirty||s.pending?'Запись в библиотеку…':s.doc?'Сохранено в библиотеке':'Каталог материалов';
 }
 function materialNotify(){
  if(!materialRoot())return;
@@ -172,6 +172,11 @@ async function materialExport(doc=materialSession.doc){
  if(!doc){status('Сначала выберите материал');return;}
  await download(safeFile(doc.title)+'.qmaterial',JSON.stringify(materialValidate(doc),null,2),'application/json');
 }
+async function materialSaveLibrary(){
+ if(!materialSession.doc||materialSession.screen!=='editor'){status('Откройте материал в каталоге');return;}
+ try{await materialFlush();if(!materialSession.error)status('Материал сохранён в библиотеке');}
+ catch(error){status('Не удалось сохранить материал в библиотеке: '+error.message,true);}
+}
 async function materialAction(run,afterDraw,redraw=true){
  const s=materialSession,root=materialRoot();if(s.busy||!root)return;
  const finish=materialBusy(root);
@@ -275,7 +280,7 @@ function materialDraw(position){
  root.className='material-studio'+(s.left?' ms-left':'')+((s.right||s.objectPanel)&&doc?' ms-right':'');
  root.innerHTML='<div class="ms-bar">'+button('to-catalog',qoWorkIcon('undo')+' К каталогу')+button('left','Содержание','aria-expanded="'+s.left+'"')+
  button('new','+ Новый материал')+
- button('open','Открыть файл')+materialArchiveControls()+(doc?button('export','Сохранить в файл')+button('read','Читать')+materialExportMenu(doc)+button('right','Свойства','aria-expanded="'+s.right+'"'):'')+
+ button('open','Открыть файл')+materialArchiveControls()+(doc?button('export','Экспорт QMATERIAL')+button('read','Читать')+materialExportMenu(doc)+button('right','Свойства','aria-expanded="'+s.right+'"'):'')+
  '<input hidden type="file" id="material-file" accept=".qmaterial"></div><div class="ms-layout">'+
  '<aside class="ms-catalog ms-navigation" aria-label="Содержание документа"><div data-ms="outline"></div></aside>'+
  '<section class="ms-editor">'+(doc?materialToolbar()+'<div class="ms-scroll"><div class="ms-page"><div class="ms-head"><span>'+MATERIAL_TYPES[doc.type]+'</span><textarea data-ms="title" aria-label="Название материала" title="Переименовать материал" maxlength="240" rows="1"></textarea></div><article data-ms="body"></article><div class="ms-section-footer">'+button('add-section','+ Добавить раздел')+'</div></div></div>':
