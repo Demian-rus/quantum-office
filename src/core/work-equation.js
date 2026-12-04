@@ -181,7 +181,8 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
  code.onbeforeinput=remember;code.oninput=()=>{raw=true;build.hidden=true;refresh();};
  details.ontoggle=()=>{if(!details.open&&raw)load(code.value);};
  function cancel(){d.close();}
- function leave(){if(!dirty||code.value===initial||confirm('Отменить несохранённые изменения формулы?'))cancel();}
+ d.qwDirty=()=>dirty&&code.value!==initial;
+ function leave(){if(!d.qwDirty()||confirm('Отменить несохранённые изменения формулы?'))cancel();}
  find('[data-qw-close]').onclick=leave;
  d.addEventListener('cancel',e=>{e.preventDefault();leave();});
  find('[data-eq-cancel]').onclick=cancel;

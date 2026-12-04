@@ -24,11 +24,12 @@ fs.mkdirSync(out,{recursive:true});
    return canvas.toDataURL().split(',')[1];
   });
   const file={name:'figure.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')};
-  for(const mode of ['bank','work','studio']){
+  const script=process.env.QO_UX_SCRIPT==='1';
+  for(const mode of script?['studio']:['bank','work','studio']){
    const studio=mode==='studio';
    if(studio){
-    await route('studio');await ms('new').click();await ms('newtype').selectOption('lecture');await ms('create').click();
-    await ms('title').fill('Графики движения');await insert('section');
+    await route('studio');await ms('new').click();await ms('newtype').selectOption(script?'script':'lecture');await ms('create').click();
+    await ms('title').fill(script?'Сценарий опыта с тележкой':'Графики движения');await insert('section');
    }else{
     await route('bank');await click('[data-bank-view='+mode+']');await click('[data-bank-'+(mode==='bank'?'edit':'add')+'='+mode+']');
    }
@@ -59,14 +60,15 @@ fs.mkdirSync(out,{recursive:true});
    else{await click('[data-bank-live-figure] [data-edit-figure]');await click('[data-ill-action=edit]');}
    await l('#qw-canvas-frame').selectOption('ink');await action('visual-apply');
    await text.locator('p').last().click();await key('End');await p.keyboard.insertText(' Конец разбора.');
-   await shot('nested-'+mode);
+   await shot('nested-'+(script?'script':mode));
    if(mode==='bank'){await action('bank-edit-save');await l('#qw-bank-search').waitFor();}
    if(studio){
     await p.evaluate(()=>materialFlush());await ms('to-catalog').click();
     await l('[data-material-id]').first().click();await ms('export').waitFor();
     const download=p.waitForEvent('download');await ms('export').click();
-    const filename=path.join(out,'lesson.qmaterial');await (await download).saveAs(filename);
+    const filename=path.join(out,script?'script.qmaterial':'lesson.qmaterial');await (await download).saveAs(filename);
     const doc=JSON.parse(fs.readFileSync(filename,'utf8')),items=doc.blocks.flatMap(b=>b.items);
+    assert.equal(doc.type,script?'script':'lecture');
     assert.ok(doc.blocks.length>=2);assert.ok(items.find(i=>i.kind==='image').illustration);
     assert.ok(items.some(i=>i.kind==='graph'));assert.equal(items.find(i=>i.kind==='diagram').model[0].canvasFrame,'ink');
     assert.match(items.map(i=>i.source).join(' '),/движение[\s\S]*v[\s\S]*оси времени[\s\S]*Конец разбора/);

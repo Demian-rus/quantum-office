@@ -46,10 +46,28 @@ function qwInstallPanels(root,key,toolbar,panels){
 }
 // An internal mode occupies the same shell body; no modal top layer, no second route.
 // Keep the underlying document DOM mounted (including scroll and selection).
-function qwReleaseMode(d){const host=d?.closest('.qw-mode-host');if(!host)return;const body=host.parentElement;if(!body)return;host.remove();body.classList.remove('qw-mode-active');for(const el of body.children){el.inert=false;}if(host.qwReturnScroll!==undefined){const center=body.querySelector('.qw-center');if(center)center.scrollTop=host.qwReturnScroll;}}
+function qwReleaseMode(d){
+ const host=d?.closest('.qw-mode-host'),body=host?.parentElement;if(!body)return;
+ host.remove();
+ const parent=[...body.children].filter(el=>el.classList.contains('qw-mode-host')).at(-1);
+ body.classList.toggle('qw-mode-active',!!parent);
+ for(const el of body.children)el.inert=!!parent&&el!==parent;
+ if(host.qwReturnScroll!==undefined){const center=body.querySelector('.qw-center');if(center)center.scrollTop=host.qwReturnScroll;}
+}
 // Local child cancellation and global abandonment are different decisions.
-function qwActiveEditorDirty(){const d=document.getElementById('qw-dialog')||document.getElementById('qw-task-editor');return !!(d?.qwDirty?.()||d?.qwParentDirty?.());}
-function qwCanNavigate(){const d=document.getElementById('qw-dialog')||document.getElementById('qw-task-editor');if(d?.qwParentDirty?.())return confirm('Отменить несохранённые изменения задания и рисунка?');return !d?.qwCanLeave||d.qwCanLeave();}
+function qwActiveEditorDirty(){
+ const nested=document.querySelector('.qw-equation-editor:modal,.ms-illustration:modal');
+ const d=document.getElementById('qw-dialog')||document.getElementById('qw-task-editor');
+ return !!(nested?.qwDirty?.()||d?.qwDirty?.()||d?.qwParentDirty?.());
+}
+function qwCanNavigate(){
+ const d=document.getElementById('qw-dialog')||document.getElementById('qw-task-editor');
+ if(d?.qwBusy?.())return false;
+ const nested=document.querySelector('.qw-equation-editor:modal,.ms-illustration:modal');
+ if(nested?.qwDirty?.())return confirm('Отменить незаписанные правки и закрыть редактор?');
+ if(d?.qwParentDirty?.())return confirm('Отменить несохранённые изменения задания?');
+ return !d?.qwCanLeave||d.qwCanLeave();
+}
 globalThis.qoCanCloseEditors=qwCanNavigate;
 if(typeof window!=='undefined')window.addEventListener('beforeunload',e=>{if(!globalThis.__TAURI__&&qwActiveEditorDirty()){e.preventDefault();e.returnValue='';}});
 function qwEnsureEducationMode(){if(!document.querySelector('.qo-education-workspace>.qo-education-body'))route('work');return !!document.querySelector('.qo-education-workspace>.qo-education-body');}
@@ -2087,7 +2105,8 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  if(work)transaction.workSource=JSON.stringify(task);
  else collect();
  d.qwDirty=()=>{collect();return tags.pending||transaction.workInvalid||work&&!!qwStorageError||(formula&&equationDialog?.querySelector('textarea').value!==formula.initial)||!work&&JSON.stringify(draft)!==transaction.initialDraft;};
- d.qwCanLeave=()=>!saving&&!imagePending&&(!d.qwDirty()||confirm('Отменить несохранённые изменения задания?'));
+ d.qwBusy=()=>saving||imagePending;
+ d.qwCanLeave=()=>!d.qwBusy()&&(!d.qwDirty()||confirm('Отменить несохранённые изменения задания?'));
  const scroll=d.querySelector('.qw-edit-scroll'),sheetView=publishFrame.parentElement;
  const zoom=work?qwWorkZoom:(transaction.view.zoom??={percent:100,fit:''});
  rezoom=qwBindZoom(top.querySelector('.qw-zoom'),zoom,[scroll,sheetView],()=>{
@@ -3217,6 +3236,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  const canvasFrame=d.querySelector('#qw-canvas-frame'),initialFrame=canvasFrame?.value;
  let visualCommitted=false,saving=false;const initialVisual=JSON.stringify(value);
  d.qwDirty=()=>!visualCommitted&&(polyline.length>0||!!drag||canvasFrame?.value!==initialFrame||(correction?correction.changed(value):JSON.stringify(value)!==initialVisual));
+ d.qwBusy=()=>saving;
  d.qwCanLeave=()=>!saving&&(!d.qwDirty()||confirm('Отменить несохранённые изменения рисунка?'));d.qwParentDirty=parentDirty;
  d.querySelector('[data-qw-action="visual-cancel"]').onclick=()=>{if(d.qwCanLeave())d.close();};
  if(onCancel)d.addEventListener('close',()=>{if(!visualCommitted)onCancel();});

@@ -123,7 +123,8 @@ async function materialEditImage(entry,applyExternal=null){
    catch(e){statusLine.textContent=e.message;}
   };
  }
- const leave=()=>{if(JSON.stringify(model)===JSON.stringify(initial)||confirm('Отменить несохранённые изменения изображения?'))close();};
+ dialog.qwDirty=()=>JSON.stringify(model)!==JSON.stringify(initial);
+ const leave=()=>{if(!dialog.qwDirty()||confirm('Отменить несохранённые изменения изображения?'))close();};
  el('cancel').onclick=leave;dialog.oncancel=e=>{e.preventDefault();leave();};
  dialog.onkeydown=e=>{
   e.stopPropagation();

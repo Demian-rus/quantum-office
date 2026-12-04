@@ -198,14 +198,16 @@ async function materialMount(){
  const root=materialRoot(),s=materialSession;
  if(!root)return;
  if(s.ready){materialDraw();return;}
+ if(s.mounting){await s.mounting;return;}
  materialLoadView();root.textContent='Открытие каталога…';
- try{
+ s.mounting=(async()=>{
   s.directory=await materialStore('directory');s.rows=await materialStore('list');
   s.rows.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
   s.screen='catalog';
   await qoRestoreStudioView();
-  s.ready=true;materialDraw();
- }catch(e){if(root.isConnected){root.textContent='Не удалось открыть каталог. '+String(e.message||e);}}
+  s.ready=true;if(materialRoot())materialDraw();
+ })().catch(e=>{if(materialRoot())materialRoot().textContent='Не удалось открыть каталог. '+String(e.message||e);});
+ try{await s.mounting;}finally{s.mounting=null;}
 }
 function materialCreateDialog(options){
  materialCloseMenu();

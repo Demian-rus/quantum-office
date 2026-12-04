@@ -73,7 +73,7 @@ async function exercise(browser,size){
   await click('[data-bank-tab=comment]');await l('[data-bank-live=comment]').fill('Сравним значения.');
   await click('[data-work-update-original]');
   await p.waitForFunction(async()=>(await (await qwBankOpen()).getTask('n31')).task.comment==='Сравним значения.');
-  await p.evaluate(()=>qwPreview());await preview();await click('#qw-label-warnings summary');
+  await click('[data-action=work-preview]');await preview();await click('#qw-label-warnings summary');
   await l('#qw-label-warnings section button').first().click();await click('#qw-label-reset');await action('visual-bank');await preview();
   assert.equal(await l('#qw-label-warnings section').count(),0);
   await p.evaluate(()=>{qwPrintPreparedFrame=frame=>{window.printSource=frame.srcdoc;};});

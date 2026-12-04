@@ -173,7 +173,35 @@ function replaceBook(fromHistory,toHistory,verb){
 function syncHistoryButtons(){const id=book()?.id;for(const [action,stack] of [['undo',undoStacks],['redo',redoStacks]]){for(const el of document.querySelectorAll('.ribbon [data-action="'+action+'"]')){const available=!!id&&(stack.get(id)?.length||0)>0;el.disabled=!available;el.setAttribute('aria-disabled',String(!available));}}}
 function undo(){return replaceBook(undoStacks,redoStacks,'undo');}
 function redo(){return replaceBook(redoStacks,undoStacks,'redo');}
-function route(target){if(page==='studio'&&materialSession.busy&&target!==page){status('Дождитесь завершения операции Studio');return;}if(target===page&&(document.querySelector('.qw-mode-host')||(target==='bank'&&document.querySelector('#qw-dialog.qw-bank-inline.qw-bank-edit-dialog'))))return;if(target!==page){if(!qwCanNavigate())return;qoRememberEducationView();qwReleaseMode(document.getElementById('qw-dialog'));if(target==='bank')qoBankReturnPage=page==='work'?'work':'home';qoRouteRevision++;document.getElementById('qw-dialog')?.remove();}qoPhotoStopPicker(false);if(page==='photo')qoPhotoCancelCrop(false);if(page==='writer')qoPersistWriter();if(page==='slides')qoPersistSlides();commitEditor();if(target==='home'){page='home';render();return;}if(target==='sheet'){page='sheet';if(!book()){if(!workspace.books.length){createBook();return;}workspace.active=workspace.books[0].id;}render();return;}page=target;render();}
+let qoRouteRequest=0;
+function route(target){
+ const request=++qoRouteRequest;
+ if(target===page&&qoEducationAreas.includes(page))return;
+ if(target!==page){
+  if(document.querySelector('.qw-equation-editor:modal,.ms-illustration:modal')){
+   status('Примените изменения или закройте вложенный редактор.');return;
+  }
+  if(page==='studio'&&materialSession.busy){status('Дождитесь завершения операции Studio');return;}
+  if(page==='work'&&qwStorageError&&!qwCorrupt&&!qwPersist()){status(qwStorageError,true);return;}
+  const nativeDraft=page==='work'&&qoNativeDesktop&&globalThis.qoDraftStorage;
+  const save=page==='studio'&&(materialSession.pending||materialSession.dirty)?materialFlush():
+   nativeDraft&&(nativeDraft.pending||nativeDraft.error)?nativeDraft.flush():null;
+  if(save){
+   const from=page;
+   void save.then(()=>{
+    if(nativeDraft?.error)throw Error(nativeDraft.error);
+    if(request===qoRouteRequest&&page===from)route(target);
+   }).catch(error=>{if(request===qoRouteRequest)status('Переход остановлен. Не удалось сохранить изменения: '+(error.message||error),true);});
+   return;
+  }
+  if(!qwCanNavigate())return;
+  qoRememberEducationView();
+  if(page==='studio')materialRememberPosition();
+  qwReleaseMode(document.getElementById('qw-dialog'));
+  if(target==='bank')qoBankReturnPage=page==='work'?'work':'home';
+  qoRouteRevision++;document.getElementById('qw-dialog')?.remove();
+ }
+ qoPhotoStopPicker(false);if(page==='photo')qoPhotoCancelCrop(false);if(page==='writer')qoPersistWriter();if(page==='slides')qoPersistSlides();commitEditor();if(target==='home'){page='home';render();return;}if(target==='sheet'){page='sheet';if(!book()){if(!workspace.books.length){createBook();return;}workspace.active=workspace.books[0].id;}render();return;}page=target;render();}
 function createBook(example=false){const b=example==='schedule'?createScheduleTemplate():example==='journal'?createJournalTemplate():example==='budget'?createBudgetTemplate():example?createExample():newWorkbook();workspace.books.unshift(b);workspace.active=b.id;page='sheet';activeCell=rangeEnd='A1';scrollLeft=scrollTop=0;persist();render();}
 function openBook(id){const b=workspace.books.find(x=>x.id===id);if(!b)return;commitEditor();workspace.active=id;page='sheet';activeCell=rangeEnd='A1';scrollLeft=scrollTop=0;persist();render();}
 function removeBook(id){const b=workspace.books.find(x=>x.id===id);if(!b||!confirm(`Удалить «${b.name}» из рабочего пространства? Скачанные файлы не будут удалены.`))return;directFiles.delete(id);dirtyFiles.delete(id);workspace.books=workspace.books.filter(x=>x.id!==id);workspace.active=workspace.books[0]?.id||null;if(!workspace.books.length)page='home';persist();render();}
