@@ -69,7 +69,7 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
  selection.innerHTML='<span data-resize title="Изменить размер"></span><span data-endpoint="0" title="Начало линии"></span><span data-endpoint="1" title="Конец линии"></span>';surface.append(selection);
  const layers=document.createElement('details');layers.className='ie-layers';layers.open=true;
  layers.innerHTML='<summary>Слои</summary><div></div>';props.prepend(layers);
- let tool='select',selected=null,gesture=null;
+ let tool='select',selected=null,gesture=null;const toolStyles=Object.create(null);
  const current=()=>model.layers.find(o=>o.id===selected);
  function toolGroup(title){
   const section=document.createElement('details');section.className='ie-tool-group';section.open=true;
@@ -129,7 +129,11 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
    if(min!==undefined){input.min=min;input.max=max;if(k==='opacity')input.step='.05';}
    if(type==='text')input.maxLength=2000;
    input.onchange=()=>{if(!input.checkValidity()||type==='number'&&!input.value){refresh();return;}
-    change(()=>{o[k]=type==='number'?Number(input.value):type==='checkbox'?input.checked:input.value;});};
+    change(()=>{o[k]=type==='number'?Number(input.value):type==='checkbox'?input.checked:input.value;});
+    if(tool===(o.effect||o.tool)&&['color','size','opacity','fillColor','rotation','bold','italic','text'].includes(k)){
+     const style=toolStyles[tool]||(toolStyles[tool]={});if(o[k]===undefined)delete style[k];else style[k]=o[k];
+    }
+   };
    row.append(input);fields.append(row);
   }
   const commands=document.createElement('div');commands.className='ie-layer-actions';
@@ -150,7 +154,7 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
   field('opacity','Непрозрачность','number',o.opacity,0,1);
   if(['rect','ellipse'].includes(o.tool)&&o.effect!=='number'){
    field('fillColor','Цвет заливки','color',o.fillColor||'#ffffff');
-   if(o.fillColor){const b=document.createElement('button');b.textContent='Убрать заливку';b.disabled=o.locked;b.onclick=()=>change(()=>delete o.fillColor);fields.append(b);}
+   if(o.fillColor){const b=document.createElement('button');b.textContent='Убрать заливку';b.disabled=o.locked;b.onclick=()=>{change(()=>delete o.fillColor);if(tool===o.tool&&toolStyles[tool])delete toolStyles[tool].fillColor;};fields.append(b);}
   }
   if(o.tool==='text'){field('text','Текст','text',o.text);field('bold','Полужирный','checkbox',o.bold);field('italic','Курсив','checkbox',o.italic);}
   if(o.effect==='number')field('number','Число','number',o.number,1,999);
@@ -174,6 +178,7 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
   if(tool==='marker')Object.assign(o,{color:'#f1b820',size:24,opacity:.4});
   if(tool==='text')Object.assign(o,{points:[p],text:'Подпись',size:26});
   if(tool==='number'){o.number=Math.min(999,1+Math.max(0,...model.layers.map(l=>l.number||0)));o.points[1]=[p[0]+34,p[1]+34];}
+  Object.assign(o,toolStyles[tool]||{});
   return o;
  }
  function start(e){
@@ -214,12 +219,15 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
  }
  function cancel(){
   if(!gesture)return false;
-  if(gesture.op==='draw'){model.layers=model.layers.filter(o=>o.id!==gesture.objectId);selected=gesture.previous??null;}
+  if(gesture.op==='pan'){stage.scrollLeft=gesture.left;stage.scrollTop=gesture.top;}
+  else if(gesture.op==='draw'){model.layers=model.layers.filter(o=>o.id!==gesture.objectId);selected=gesture.previous??null;}
   else if(gesture.original)Object.assign(current(),gesture.original);
   gesture=null;paint();refresh();return true;
  }
  surface.addEventListener('pointerdown',start);surface.addEventListener('pointermove',move);
  surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',cancel);surface.addEventListener('lostpointercapture',cancel);
+ const cancelGestureOnBlur=()=>cancel();window.addEventListener('blur',cancelGestureOnBlur);
+ dialog.addEventListener('close',()=>window.removeEventListener('blur',cancelGestureOnBlur),{once:true});
  function objectAction(key){
   const o=current();if(!o||o.locked)return;
   change(()=>{const i=model.layers.indexOf(o);

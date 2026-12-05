@@ -16,7 +16,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   });
   await page.locator('#material-file').setInputFiles({name:'vectors.qmaterial',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
   let figure=page.locator('.ms-diagram-object figure');await figure.waitFor();await figure.dblclick();
-  await page.locator('#qw-visual-stage svg').waitFor();await page.locator('#qw-visual-properties [data-object-select="0"]').click();
+  await page.locator('#qw-visual-stage svg').waitFor();await page.locator('.qw-objects-section>summary').click();await page.locator('#qw-visual-properties [data-object-select="0"]').click();
   await page.locator('[data-open-label-equation]').click();
   const formula=page.locator('dialog.qw-equation-editor');await formula.waitFor();
   const input=formula.locator('[data-eq-build] input').first();

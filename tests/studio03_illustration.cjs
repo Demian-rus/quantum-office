@@ -23,6 +23,12 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await ie('size').filter({hasText:'960'}).waitFor();
   assert.deepEqual(await editor.locator('.ie-tool-group>summary').allTextContents(),['Навигация','Рисование','Фигуры','Подписи','Обработка']);
   assert.equal(await tool('select').getAttribute('aria-pressed'),'true','selection is active on first open');
+  const cropFrame=editor.locator('.ie-crop'),cropBeforeBlur=await cropFrame.boundingBox(),cropHandle=await editor.locator('.ie-crop [data-handle=se]').boundingBox();
+  await page.mouse.move(cropHandle.x+cropHandle.width/2,cropHandle.y+cropHandle.height/2);await page.mouse.down();
+  await page.mouse.move(cropHandle.x+cropHandle.width/2-72,cropHandle.y+cropHandle.height/2-48,{steps:4});
+  assert.notDeepEqual(await cropFrame.boundingBox(),cropBeforeBlur,'crop changes during an active crop gesture');
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  assert.deepEqual(await cropFrame.boundingBox(),cropBeforeBlur,'window blur restores the crop that existed before the gesture');await page.mouse.up();
   await tool('brush').click();
   const drawStroke=async(index)=>{
    const b=await surface.boundingBox(),x=.11+(index%8)*.075,y=.36+Math.floor(index/8)*.2;
@@ -34,6 +40,13 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
    assert.equal(await editor.locator('.ie-selection').evaluate(node=>node.hidden),true,'drawing mode keeps the canvas clear after each stroke');
    assert.equal(await tool('brush').getAttribute('aria-pressed'),'true','the pencil stays active for the next stroke');
   };
+  const drawToolStroke=async(index)=>{
+   const b=await surface.boundingBox(),x=.12+(index%4)*.18,y=.14+Math.floor(index/4)*.18;
+   await page.mouse.move(b.x+b.width*x,b.y+b.height*y);await page.mouse.down();
+   assert.equal(await editor.locator('.ie-selection').evaluate(node=>node.hidden),true,'drawing tools keep the selection frame hidden during a gesture');
+   await page.mouse.move(b.x+b.width*(x+.045),b.y+b.height*(y+.035),{steps:4});await page.mouse.up();
+   assert.equal(await editor.locator('.ie-selection').evaluate(node=>node.hidden),true,'drawing tools keep the selection frame hidden after a gesture');
+  };
   for(let i=0;i<10;i++)await drawStroke(i);
   assert.equal(await editor.locator('.ie-layer').count(),10,'ten strokes create ten independent layers without reselecting');
   await page.screenshot({path:path.join(out,'illustration-ten-strokes.png')});
@@ -42,7 +55,21 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await drawStroke(12);assert.equal(await editor.locator('.ie-layer').count(),10);
   assert.equal(await ie('redo').isDisabled(),true,'a new stroke discards later redo states');
 
+  await page.locator('[data-layer-prop=color]').evaluate(input=>{input.value='#123456';input.dispatchEvent(new Event('change',{bubbles:true}));});
+  await page.locator('[data-layer-prop=size]').fill('7');await page.locator('[data-layer-prop=size]').press('Tab');
+  await drawStroke(13);assert.equal(await editor.locator('.ie-layer').count(),11);
+  assert.equal(await page.locator('[data-layer-prop=color]').inputValue(),'#123456','the changed brush color remains active for the next stroke');
+  assert.equal(await page.locator('[data-layer-prop=size]').inputValue(),'7','the changed brush size remains active for the next stroke');
+  await ie('undo').click();assert.equal(await editor.locator('.ie-layer').count(),10);
+  await ie('redo').click();assert.equal(await editor.locator('.ie-layer').count(),11);
+  assert.equal(await tool('brush').getAttribute('aria-pressed'),'true','undo and redo leave the selected tool active');
+
   const b=await surface.boundingBox(),beforeCancel=await editor.locator('.ie-layer').count();
+  await page.mouse.move(b.x+b.width*.82,b.y+b.height*.36);await page.mouse.down();await page.mouse.move(b.x+b.width*.86,b.y+b.height*.32,{steps:4});
+  assert.equal(await editor.locator('.ie-layer').count(),beforeCancel+1);
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')));
+  assert.equal(await editor.locator('.ie-layer').count(),beforeCancel,'window blur cancels only the unfinished stroke');
+  assert.equal(await tool('brush').getAttribute('aria-pressed'),'true');await page.mouse.up();
   await page.mouse.move(b.x+b.width*.82,b.y+b.height*.36);await page.mouse.down();await page.mouse.move(b.x+b.width*.86,b.y+b.height*.32,{steps:4});
   assert.equal(await editor.locator('.ie-layer').count(),beforeCancel+1);
   await surface.dispatchEvent('pointercancel',{pointerId:1,button:0,buttons:0});
@@ -58,15 +85,43 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await page.mouse.move(b.x+b.width*.96,b.y+b.height*.96);await page.mouse.down();await page.mouse.move(b.x+b.width+2,b.y+b.height+2,{steps:6});await page.mouse.up();
   assert.equal(await editor.locator('.ie-layer').count(),beforeCancel+1);
   assert.equal(await tool('brush').getAttribute('aria-pressed'),'true');
+
+  for(const [index,key] of ['marker','line','arrow','both','rect','ellipse'].entries()){
+   await tool(key).click();const count=await editor.locator('.ie-layer').count();
+   await drawToolStroke(index*2);await drawToolStroke(index*2+1);
+   assert.equal(await editor.locator('.ie-layer').count(),count+2,key+' creates two separate layers without reselecting the tool');
+   assert.equal(await tool(key).getAttribute('aria-pressed'),'true',key+' remains active between gestures');
+   await ie('undo').click();assert.equal(await editor.locator('.ie-layer').count(),count+1,key+' supports one-stroke undo');
+   await ie('redo').click();assert.equal(await editor.locator('.ie-layer').count(),count+2,key+' supports one-stroke redo');
+  }
+  await page.screenshot({path:path.join(out,'illustration-repeated-tools.png')});
+
+  for(let i=0;i<4;i++)await ie('zoom-in').click();
+  const stage=editor.locator('.ie-stage'),beforePan=await stage.evaluate(node=>({left:node.scrollLeft,top:node.scrollTop}));
+  await tool('hand').click();const zoomed=await surface.boundingBox();
+  await page.mouse.move(zoomed.x+zoomed.width*.2,zoomed.y+zoomed.height*.2);await page.mouse.down();
+  await page.mouse.move(zoomed.x+zoomed.width*.2-100,zoomed.y+zoomed.height*.2-80,{steps:6});await page.mouse.up();
+  const afterPan=await stage.evaluate(node=>({left:node.scrollLeft,top:node.scrollTop}));
+  assert.ok(afterPan.left>beforePan.left&&afterPan.top>beforePan.top,'hand tool pans the zoomed image in both directions');
+  await tool('brush').click();
+  const target={x:.37,y:.44},panned=await surface.boundingBox();
+  await page.mouse.move(panned.x+panned.width*target.x,panned.y+panned.height*target.y);await page.mouse.down();
+  await page.mouse.move(panned.x+panned.width*(target.x+.025),panned.y+panned.height*(target.y+.02),{steps:4});await page.mouse.up();
+  assert.equal(await editor.locator('.ie-layer').count(),25,'zoomed and panned stroke remains one layer');
   await tool('select').click();assert.equal(await editor.locator('.ie-selection').evaluate(node=>node.hidden),false);
   await page.screenshot({path:path.join(out,'illustration-selected-stroke.png')});
   await ie('apply').click();await editor.waitFor({state:'detached'});await page.evaluate(()=>materialFlush());
   const saved=await page.evaluate(()=>structuredClone(materialSession.doc)),savedEntry=saved.blocks[0].items[0];
-  assert.equal(savedEntry.illustration.layers.length,11);
-  assert.ok(savedEntry.illustration.layers.every(layer=>layer.tool==='brush'&&layer.points.length>2));
+  assert.equal(savedEntry.illustration.layers.length,25);
+  assert.equal(savedEntry.illustration.original,doc.blocks[0].items[0].data,'editing annotations preserves the original raster');
+  const savedLayers=savedEntry.illustration.layers,brushLayers=savedLayers.filter(layer=>layer.tool==='brush'&&!layer.effect);
+  assert.equal(brushLayers.length,13);assert.ok(brushLayers.slice(10).every(layer=>layer.color==='#123456'&&layer.size===7&&layer.points.length>2),'brush settings persist across repeated strokes');
+  for(const [effect,count] of [['marker',2],['arrow',2],['both',2]])assert.equal(savedLayers.filter(layer=>layer.effect===effect).length,count);
+  for(const [shape,count] of [['line',2],['rect',2],['ellipse',2]])assert.equal(savedLayers.filter(layer=>layer.tool===shape&&!layer.effect).length,count);
+  const mapped=savedLayers.at(-1).points[0];assert.ok(Math.abs(mapped[0]-960*.37)<1&&Math.abs(mapped[1]-540*.44)<1,'zoom and pan keep brush coordinates in original image pixels');
 
   await figure.dblclick();await ie('size').filter({hasText:'px'}).waitFor();
-  assert.equal(await editor.locator('.ie-layer').count(),11,'saved strokes reopen as editable layers');
+  assert.equal(await editor.locator('.ie-layer').count(),25,'saved strokes reopen as editable layers');
   await editor.locator('.ie-export summary').click();
   const [projectFile]=await Promise.all([page.waitForEvent('download'),editor.locator('[data-save=project]').click()]);
   const projectPath=path.join(out,'illustration-edited.qmaterial');await projectFile.saveAs(projectPath);
@@ -89,6 +144,24 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
    const bad=structuredClone(materialSession.doc);bad.blocks[0].items[0].illustration.layers[0].points[0][0]=1000000000;
    try{materialValidate(bad);return false;}catch{return true;}
   });assert.equal(rejectsCorruption,true,'corrupted layer coordinates are rejected during import validation');
+  let lightPanelColor='';
+  for(const [index,[width,height,theme]] of [[1366,768,'light'],[1920,1080,'dark'],[2560,1440,'light']].entries()){
+   await imported.setViewportSize({width,height});
+   await imported.evaluate(theme=>document.documentElement.setAttribute('data-qo-theme',theme),theme);
+   await imported.locator('.ms-image-object figure').dblclick();await imported.locator('.ms-illustration [data-ie=size]').waitFor();
+   const layout=await imported.locator('.ms-illustration').evaluate(dialog=>{
+    const box=node=>{const r=node.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};};
+    const tools=dialog.querySelector('.ie-tools'),stage=dialog.querySelector('.ie-stage'),properties=dialog.querySelector('.ie-properties');
+    return {viewport:{width:innerWidth,height:innerHeight},dialog:box(dialog),tools:box(tools),stage:box(stage),properties:box(properties),toolsOverflow:tools.scrollWidth-tools.clientWidth,propertiesOverflow:properties.scrollWidth-properties.clientWidth,background:getComputedStyle(dialog).backgroundColor};
+   });
+   assert.ok(layout.dialog.left>=0&&layout.dialog.top>=0&&layout.dialog.right<=width&&layout.dialog.bottom<=height,'illustration dialog fits '+width+'×'+height);
+   assert.ok(layout.tools.right<=layout.stage.left+1&&layout.stage.right<=layout.properties.left+1,'editor panels stay in their columns');
+   assert.ok(layout.toolsOverflow<=1&&layout.propertiesOverflow<=1,'tool and layer panels do not overflow horizontally');
+   if(theme==='light'){if(!lightPanelColor)lightPanelColor=layout.background;else assert.equal(layout.background,lightPanelColor);}
+   else assert.notEqual(layout.background,lightPanelColor,'dark theme changes the editor surface');
+   await imported.screenshot({path:path.join(out,'illustration-viewport-'+width+'-'+theme+'.png')});
+   await imported.locator('.ms-illustration [data-ie=cancel]').click();await imported.locator('.ms-illustration').waitFor({state:'detached'});
+  }
   assert.deepEqual(errors,[]);
   console.log('PASS grouped annotation tools, ten repeat pencil strokes, one-step undo/redo, cancellation, pointer capture, save/reopen and QMATERIAL roundtrip');
  }finally{await browser.close();}

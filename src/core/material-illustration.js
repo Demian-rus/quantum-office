@@ -103,7 +103,10 @@ async function materialEditImage(entry,applyExternal=null){
   const p=point(e);model.crop=drag.handle?resizePhotoCrop(drag.crop,drag.handle,p,ratio):movePhotoCrop(drag.crop,p[0]-drag.start[0],p[1]-drag.start[1]);geometry();
  };
  surface.onpointerup=()=>{if(drag){drag=null;saveHistory();}};
- surface.onpointercancel=()=>{if(drag){model.crop=drag.crop;drag=null;geometry();}};
+ const cancelCrop=()=>{if(drag){model.crop=drag.crop;drag=null;geometry();}};
+ surface.onpointercancel=cancelCrop;surface.addEventListener('lostpointercapture',cancelCrop);
+ const cancelCropOnBlur=()=>cancelCrop();window.addEventListener('blur',cancelCropOnBlur);
+ dialog.addEventListener('close',()=>window.removeEventListener('blur',cancelCropOnBlur),{once:true});
  el('ratio').onchange=()=>{
   const next=Number(el('ratio').value)*image.naturalHeight/image.naturalWidth;
   try{model.crop=fitPhotoCrop(model.crop,next);ratio=next;setMode('crop');saveHistory();}catch(e){el('ratio').value='0';ratio=0;statusLine.textContent=e.message;}
