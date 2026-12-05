@@ -141,17 +141,14 @@ function materialImageView(entry,wrap){
 }
 function materialImageSettings(entry,fig,host){
  const img=fig.querySelector('img'),settings=document.createElement('div');settings.className='ms-image-settings';
- settings.innerHTML='<div><label>Подпись <input data-img="caption" maxlength="500"></label><label>Ширина, % <input data-img="width" type="number" min="10" max="100"></label><select data-img="align" aria-label="Выравнивание изображения"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select><button data-img="standard">Стандартный размер</button><button data-img="edit">Редактировать изображение</button><button data-img="export">Скачать оригинал</button></div>';
- for(const key of ['caption','width','align']){
-  const field=settings.querySelector('[data-img="'+key+'"]');field.value=entry[key];
-  field.onchange=()=>{if(key==='width'&&(!field.checkValidity()||!field.value)){field.value=entry.width;return;}
-   entry[key]=key==='width'?Number(field.value):field.value;
-   fig.style.width=entry.width+'%';fig.dataset.align=entry.align;if(key==='caption'){const c=fig.querySelector('figcaption')||document.createElement('figcaption');c.textContent=entry.caption;fig.append(c);img.alt=entry.caption||'Иллюстрация';}
-   materialChanged();};
- }
- const width=settings.querySelector('[data-img=width]');
+ settings.innerHTML='<section class="ms-property-group"><h3>Размещение</h3><div class="ms-property-field"><label for="ms-image-width">Ширина</label><div class="ms-value-control"><input id="ms-image-width" data-img="width" type="number" min="10" max="100" step="1" inputmode="numeric"><span>%</span></div></div><div class="ms-property-field ms-property-field-align"><span>Выравнивание</span><div class="ms-segmented" role="group" aria-label="Выравнивание изображения"><button type="button" data-align="left" aria-label="Слева">Слева</button><button type="button" data-align="center" aria-label="По центру">По центру</button><button type="button" data-align="right" aria-label="Справа">Справа</button></div></div><button type="button" data-img="standard">Стандартный размер</button></section><section class="ms-property-group"><h3>Подпись</h3><label class="ms-property-field ms-property-field-stack"><span>Текст подписи</span><textarea data-img="caption" maxlength="500" rows="2"></textarea></label></section><section class="ms-property-group"><h3>Изображение</h3><button type="button" data-img="edit">Редактировать изображение</button></section><section class="ms-property-group"><h3>Экспорт</h3><button type="button" data-img="export">Скачать оригинал</button></section>';
+ const caption=settings.querySelector('[data-img="caption"]');caption.value=entry.caption||'';
+ caption.onchange=()=>{entry.caption=caption.value;const c=fig.querySelector('figcaption')||document.createElement('figcaption');if(entry.caption){c.textContent=entry.caption;fig.append(c);}else c.remove();img.alt=entry.caption||'Иллюстрация';materialChanged();};
+ const width=settings.querySelector('[data-img="width"]');width.value=entry.width;
+ width.onchange=()=>{if(!width.value||!width.checkValidity()){width.value=entry.width;fig.style.width=entry.width+'%';return;}entry.width=Number(width.value);fig.style.width=entry.width+'%';materialChanged();};
  width.oninput=()=>{if(width.value&&width.checkValidity())fig.style.width=width.value+'%';};
  width.onblur=()=>{width.value=entry.width;fig.style.width=entry.width+'%';};
+ settings.querySelectorAll('[data-align]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.align===(entry.align||'center')));button.onclick=()=>{entry.align=button.dataset.align;fig.dataset.align=entry.align;settings.querySelectorAll('[data-align]').forEach(other=>other.setAttribute('aria-pressed',String(other===button)));materialChanged();};});
  settings.querySelector('[data-img=standard]').onclick=()=>{
   const size=materialDefaultWidth({width:img.naturalWidth,height:img.naturalHeight},fig.parentElement);
   if(entry.width!==size){entry.width=size;width.value=size;fig.style.width=size+'%';materialChanged();}

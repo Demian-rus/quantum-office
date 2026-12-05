@@ -288,7 +288,7 @@ function materialDraw(position){
  '<aside class="ms-catalog ms-navigation" aria-label="Содержание документа"><div data-ms="outline"></div></aside>'+
  '<section class="ms-editor">'+(doc?materialToolbar()+'<div class="ms-scroll"><div class="ms-page"><div class="ms-head"><span>'+MATERIAL_TYPES[doc.type]+'</span><textarea data-ms="title" aria-label="Название материала" title="Переименовать материал" maxlength="240" rows="1"></textarea></div><article data-ms="body"></article><div class="ms-section-footer">'+button('add-section','+ Добавить раздел')+'</div></div></div>':
  '<div class="ms-empty"><h1>Студия</h1><p>Создайте первый материал или откройте файл QMaterial.</p></div>')+'</section>'+
- (doc?'<aside class="ms-properties"><div data-ms="object-properties"></div><div data-ms="doc-properties"><h2>Свойства материала</h2><label>Предмет<input data-ms="subject" maxlength="120"></label><label>Класс<input data-ms="grade" maxlength="40"></label><label>Тема<input data-ms="topic" maxlength="240"></label><label>Тематические теги<input data-ms="tags" placeholder="Через запятую"></label><label class="ms-notes-toggle"><input type="checkbox" data-ms="show-notes"> Показывать заметки</label>'+button('duplicate','Создать копию')+button('delete','Удалить материал')+'</div></aside>':'')+'</div><div data-ms="status" role="alert"></div>';
+ (doc?'<aside class="ms-properties" id="material-properties" aria-label="Свойства"><div data-ms="object-properties"></div><div class="ms-document-properties" data-ms="doc-properties"><div class="ms-panel-heading"><h2>Свойства материала</h2><button type="button" data-ms="close-properties" aria-label="Закрыть панель свойств" title="Закрыть">×</button></div><div class="ms-property-group"><h3>Материал</h3><label class="ms-property-field"><span>Предмет</span><input data-ms="subject" maxlength="120"></label><label class="ms-property-field"><span>Класс</span><input data-ms="grade" maxlength="40"></label><label class="ms-property-field"><span>Тема</span><input data-ms="topic" maxlength="240"></label><label class="ms-property-field"><span>Тематические теги</span><input data-ms="tags" placeholder="Через запятую"></label><label class="ms-notes-toggle"><input type="checkbox" data-ms="show-notes"> Показывать заметки</label></div><div class="ms-property-actions">'+button('duplicate','Создать копию')+button('delete','Удалить материал')+'</div></div></aside>':'')+'</div><div data-ms="status" role="alert"></div>';
  const control=materialControl;
  control('to-catalog').onclick=()=>{materialRememberPosition();void materialAction(()=>{s.screen='catalog';});};
  materialArchiveBind();
@@ -305,6 +305,7 @@ function materialDraw(position){
  control('editor-zoom').onchange=e=>{s.editorZoom=Number(e.target.value);view();materialSaveView();};view();
  control('add-section').onclick=()=>materialBlockOperation(doc.blocks.at(-1),'add');
  control('right').onclick=()=>{const position=materialPosition();s.right=!root.classList.contains('ms-right');s.objectPanel=null;materialProperties();materialRestorePosition(position);materialSaveView();};
+ control('close-properties').onclick=()=>{const position=materialPosition();s.right=false;s.objectPanel=null;materialProperties();materialRestorePosition(position);materialSaveView();};
  control('read').onclick=()=>{materialRememberPosition();const loc=materialObjectLocation(s.active);materialReader.index=loc?doc.blocks.indexOf(loc.block):0;materialRead();};
  control('export').onclick=()=>materialExport().catch(e=>{s.error=e.message;materialNotify();});
  for(const command of ['duplicate','delete'])control(command).onclick=()=>materialCatalogCommand(doc.id,command);
@@ -361,7 +362,11 @@ function materialProperties(){
  for(const obj of root.querySelectorAll('[data-ms-object][aria-current]'))obj.removeAttribute('aria-current');
  if(!figure)return;
  figure.parentElement.setAttribute('aria-current','true');
- const heading=document.createElement('h2');heading.textContent={image:'Изображение',graph:'График',diagram:'Схема'}[loc.item.kind];host.append(heading);
+ const heading=document.createElement('div');heading.className='ms-panel-heading';
+ const title=document.createElement('h2');title.textContent={image:'Изображение',graph:'График',diagram:'Схема'}[loc.item.kind];
+ const close=document.createElement('button');close.type='button';close.className='ms-close-properties';close.textContent='×';close.title='Закрыть панель';close.setAttribute('aria-label','Закрыть панель свойств');
+ close.onclick=()=>{const position=materialPosition();s.right=false;s.objectPanel=null;materialProperties();materialRestorePosition(position);materialSaveView();};
+ heading.append(title,close);host.append(heading);
  if(loc.item.kind==='image')materialImageSettings(loc.item,figure,host);else materialScienceSettings(loc.item,host);
 }
 function materialSelectFigure(entry,figure){

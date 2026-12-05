@@ -258,6 +258,37 @@
 .ms-directory [data-ms=folders]>button:hover,.ms-folder:hover{background:var(--qo-surface-hover)}
 .ms-folder[data-current=true]{background:var(--qo-accent-soft);box-shadow:inset 3px 0 var(--qo-accent)}
 .ms-directory [data-ms=folders] .ms-folder-name{display:flex;align-items:center;gap:8px;background:transparent}
+
+/* Studio inspector controls keep their natural size and remain readable in both themes. */
+.ms-properties{flex:0 0 clamp(235px,20vw,310px);padding:12px;overscroll-behavior:contain}
+.ms-panel-heading{position:sticky;top:-12px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-12px -12px 10px;padding:12px;background:var(--qo-surface);border-bottom:1px solid var(--qo-border)}
+.ms-panel-heading h2{margin:0!important;font-size:15px!important;line-height:1.3}
+.ms-properties .ms-panel-heading button{display:grid;place-items:center;flex:none;width:30px;height:30px;margin:0;padding:0;border-color:transparent;background:transparent;color:var(--qo-muted);font-size:20px;line-height:1}
+.ms-properties .ms-panel-heading button:hover{background:var(--qo-hover);color:var(--qo-text)}
+.ms-property-group{display:grid;gap:7px;padding:10px 0;border-bottom:1px solid var(--qo-border)}
+.ms-property-group:last-child{border-bottom:0}
+.ms-property-group h3{margin:0;color:var(--qo-muted);font-size:11px;font-weight:650;letter-spacing:.045em;text-transform:uppercase}
+.ms-properties .ms-property-field{display:grid;grid-template-columns:minmax(74px,.8fr) minmax(0,1.3fr);align-items:center;gap:8px;margin:0;color:var(--qo-text);font-size:12px}
+.ms-properties .ms-property-field-align{grid-template-columns:minmax(0,1fr);gap:4px}
+.ms-properties .ms-property-field>span,.ms-properties .ms-property-field>label{margin:0;overflow-wrap:anywhere}
+.ms-properties .ms-property-field-stack{grid-template-columns:1fr;gap:4px}
+.ms-properties .ms-property-field input,.ms-properties .ms-property-field textarea{width:100%;margin:0;padding:6px 8px;font:inherit;line-height:1.35}
+.ms-properties .ms-property-field textarea{min-height:54px;resize:vertical;overflow-wrap:anywhere}
+.ms-properties .ms-value-control{display:flex;align-items:center;gap:5px;min-width:0}
+.ms-properties .ms-value-control input{width:68px;flex:0 0 68px;text-align:right;font-variant-numeric:tabular-nums}
+.ms-properties .ms-value-control>span{color:var(--qo-muted);font-size:12px}
+.ms-properties .ms-segmented{display:flex;width:100%;min-width:0;border:1px solid var(--qo-border);border-radius:var(--qo-radius);overflow:hidden;background:var(--qo-surface-alt)}
+.ms-properties .ms-segmented button{flex:1 1 0;width:100%;min-width:0;margin:0;padding:5px 3px;border:0;border-right:1px solid var(--qo-border);border-radius:0;background:transparent;font-size:11px;white-space:nowrap}
+.ms-properties .ms-segmented button:last-child{border-right:0}
+.ms-properties .ms-segmented button[aria-pressed=true]{background:var(--qo-accent-soft);color:var(--qo-accent);font-weight:650}
+.ms-properties .ms-property-group>button{width:fit-content;max-width:100%;min-height:32px;margin:0;padding:6px 9px;white-space:normal;text-align:left}
+.ms-properties .ms-export-controls{display:grid;grid-template-columns:minmax(70px,.8fr) minmax(0,1.3fr);align-items:center;gap:7px}
+.ms-properties .ms-export-controls select,.ms-properties .ms-export-controls button{width:100%;min-width:0;margin:0;padding:6px;font-size:12px;white-space:normal}
+.ms-properties .ms-image-settings,.ms-properties .ms-science-actions{margin:0}
+.ms-properties .ms-document-properties .ms-notes-toggle{margin:3px 0 0;font-size:12px}
+.ms-properties .ms-property-actions{display:flex;gap:6px;margin-top:10px}
+.ms-properties .ms-property-actions button{width:auto;flex:1;margin:0;padding:6px;white-space:normal}
+@media(max-width:850px){.ms-properties{flex-basis:235px;padding:10px}.ms-panel-heading{top:-10px;margin:-10px -10px 8px;padding:10px}}
 .ms-folder:not(:has(.ms-folder-toggle)) .ms-folder-name{margin-inline-start:28px}
 .ms-directory .ms-folder-toggle{width:24px;padding:2px;display:grid;place-items:center}
 .ms-folder-toggle[aria-expanded=true] svg{transform:rotate(90deg)}

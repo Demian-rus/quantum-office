@@ -1,9 +1,9 @@
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch();
  try{
-  const out='evidence/studio-03';fs.mkdirSync(out,{recursive:true});
+  const out=process.env.QO_TEST_OUTPUT_DIR||path.join(os.tmpdir(),'quantum-office-studio03');fs.mkdirSync(out,{recursive:true});
   const p=await browser.newPage({viewport:{width:1500,height:960},offline:true,colorScheme:'light'});p.setDefaultTimeout(7500);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   const url=pathToFileURL(path.resolve('Quantum-Office.html')).href;
@@ -38,10 +38,20 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await p.screenshot({path:out+'/graph-editor.png'});await p.locator('[data-qw-action=visual-apply]').click();
   await diagram.dblclick();await p.locator('#qw-visual-stage svg').waitFor();
   await p.screenshot({path:out+'/diagram-editor.png'});await p.locator('[data-qw-action=visual-apply]').click();
-  await graph.click();await p.locator('[data-science=width]').fill('63');await p.locator('[data-science=width]').press('Tab');
-  await p.locator('[data-science=align]').selectOption('left');
+  await graph.scrollIntoViewIfNeeded();await graph.click();await p.locator('[data-science=width]').waitFor();
+  const alignmentBounds=await p.locator('.ms-segmented').evaluate(el=>({group:el.getBoundingClientRect().toJSON(),buttons:[...el.querySelectorAll('button')].map(button=>button.getBoundingClientRect().toJSON())}));
+  assert.ok(alignmentBounds.buttons.every(button=>button.left>=alignmentBounds.group.left&&button.right<=alignmentBounds.group.right),'alignment buttons must remain within their field');
+  const beforeInspector=await p.evaluate(()=>{const fig=document.querySelector('.ms-graph-object figure'),scroll=document.querySelector('.ms-scroll');return {top:fig.getBoundingClientRect().top,scrollTop:scroll.scrollTop,section:document.querySelector('.ms-catalog [aria-current=location]')?.dataset.outlineId||''};});
+  await p.screenshot({path:out+'/studio-inspector.png'});await p.locator('.ms-close-properties').click();
+  await p.waitForFunction(()=>!document.querySelector('.material-studio').classList.contains('ms-right'));
+  const afterClose=await p.evaluate(()=>{const fig=document.querySelector('.ms-graph-object figure'),scroll=document.querySelector('.ms-scroll');return {top:fig.getBoundingClientRect().top,scrollTop:scroll.scrollTop};});
+  assert.ok(Math.abs(afterClose.top-beforeInspector.top)<32,'closing the inspector should retain the selected figure in view');
+  await graph.click();await p.locator('[data-science=width]').waitFor();
+  const afterReopen=await p.evaluate(()=>({scrollTop:document.querySelector('.ms-scroll').scrollTop}));assert.ok(Math.abs(afterReopen.scrollTop-afterClose.scrollTop)<3,'reopening the inspector should retain document scroll');
+  await p.locator('[data-science=width]').fill('63');await p.locator('[data-science=width]').press('Tab');
+  await p.locator('.ms-segmented [data-align=left]').click();
   for(const format of ['svg','png']){
-   await p.locator('.ms-science-actions select').selectOption(format);
+   await p.locator('.ms-export-controls select').selectOption(format);
    const [file]=await Promise.all([p.waitForEvent('download'),p.locator('[data-science=export]').click()]);
    const bytes=fs.readFileSync(await file.path());
    if(format==='svg')assert.match(bytes.toString(),/<svg[^>]+viewBox/);else assert.equal(bytes.readUInt32BE(),0x89504e47);
@@ -59,7 +69,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   const download=p.waitForEvent('download');await p.locator('[data-ms=export]').first().click();await (await download).saveAs(out+'/energy.qmaterial');
   assert.deepEqual(JSON.parse(fs.readFileSync(out+'/energy.qmaterial')),final);
   const archive=await p.evaluate(()=>materialMakeArchive());
-  await p.reload();await p.locator('.global-bar [data-target=studio]').click();await p.locator('[data-material-id="'+doc.id+'"]').click();await graph.waitFor();
+  await p.reload();await graph.waitFor();
   assert.deepEqual(await p.evaluate(()=>materialSession.doc),final);
   const q=await browser.newPage({offline:true});q.on('dialog',d=>d.accept());await q.goto(url);await q.locator('.global-bar [data-target=studio]').click();await q.locator('[data-ms=archive-file]').setInputFiles({name:'energy.qmcatalog',mimeType:'application/json',buffer:Buffer.from(archive)});
   await q.waitForFunction(()=>materialSession.rows.length===1&&!materialSession.busy);
