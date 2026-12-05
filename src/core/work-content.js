@@ -2,7 +2,7 @@
 import {qwMeasureSVGInk} from './work-layout.js';
 import {qwIsSolid,qwSolidSVG} from './work-solids.js';
 import {qwGraphGridStep,qwEvaluateCurve,qwGeometryVertices,qwValidateStyle,qwResolveDiagram,QW_PLOT,qwPlotXY} from './work-model.js';
-import {qwArcPoints,qwLinearSegments,qwExtendedSegment} from './work-geometry.js';
+import {qwArcPoints,qwAngleGeometry,qwAngleArcPoints,qwLinearSegments,qwExtendedSegment} from './work-geometry.js';
 import {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,qwPhysicsShape,qwArrowSVG} from './work-physics.js';
 import {qwLabelSVG,qwPlaceSVGLabels,qwClosedContour,qwContourOutward} from './work-labels.js';
 import {qwReadTextStyle,qwTextStyleAttrs,qwCalloutOptions,qwCalloutOptionSource,qwCalloutLook} from './work-text-style.js';
@@ -712,6 +712,9 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
    ps.slice(1).forEach((p,i)=>allSegments.push([ps[i],p]));allPoints.push(...ps);
   }else if(['dimension','doubleArrow'].includes(item.kind)){
    allSegments.push(...qwLinearSegments(item));allPoints.push({x:item.x,y:item.y},{x:item.x2,y:item.y2});
+  }else if(item.kind==='angle'){
+   const g=qwAngleGeometry(item),arc=qwAngleArcPoints(item);
+   allSegments.push([g.startPoint,g.vertex],[g.vertex,g.endPoint],...arc.slice(1).map((p,i)=>[arc[i],p]));allPoints.push(g.startPoint,g.vertex,g.endPoint,...arc);
   }else if(['line','arrow','dashed','rope','spring','ground'].includes(item.kind)){
    allSegments.push([{x:item.x,y:item.y},{x:item.x2,y:item.y2}]);
    allPoints.push({x:item.x,y:item.y},{x:item.x2,y:item.y2});
@@ -787,11 +790,12 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
   if(o.kind==='circle'||o.kind==='ellipse')shape='<ellipse cx="'+(minX+w/2)+'" cy="'+(minY+h/2)+'" rx="'+Math.max(w/2,1)+'" ry="'+Math.max(h/2,1)+'"'+a+'/>';
   if(o.kind==='point')shape='<circle cx="'+o.x+'" cy="'+o.y+'" r="3" fill="#222222"/>';
   if(o.kind==='angle'){
-   const angle=Math.atan2(o.y2-o.y,o.x2-o.x),start=o.x2>=o.x?0:Math.PI,r=25;
-   let delta=angle-start;while(delta>Math.PI)delta-=2*Math.PI;while(delta< -Math.PI)delta+=2*Math.PI;
-   shape='<path d="M'+o.x2+' '+o.y+'L'+o.x+' '+o.y+'L'+o.x2+' '+o.y2+'"'+a+'/>'+
-    '<path d="M'+(o.x+r*Math.cos(start))+' '+(o.y+r*Math.sin(start))+
-    'A'+r+' '+r+' 0 0 '+(delta>=0?1:0)+' '+(o.x+r*Math.cos(angle))+' '+(o.y+r*Math.sin(angle))+'"'+a+'/>';
+   const g=qwAngleGeometry(o),start={x:g.vertex.x+g.radius*Math.cos(g.start),y:g.vertex.y+g.radius*Math.sin(g.start)},
+    end={x:g.vertex.x+g.radius*Math.cos(g.start+g.delta),y:g.vertex.y+g.radius*Math.sin(g.start+g.delta)},
+    large=Math.abs(g.delta)>Math.PI?1:0,sweep=g.delta>=0?1:0;
+   shape='<path d="M'+g.startPoint.x+' '+g.startPoint.y+'L'+g.vertex.x+' '+g.vertex.y+'L'+g.endPoint.x+' '+g.endPoint.y+'"'+a+'/>'+
+    '<path data-qw-angle-arc="true" d="M'+numeric(start.x)+' '+numeric(start.y)+' A'+numeric(g.radius)+' '+numeric(g.radius)+' 0 '+large+' '+sweep+' '+numeric(end.x)+' '+numeric(end.y)+'"'+a+'/>';
+   if(interactive&&o.vertices?.length===3)shape+=o.vertices.map((p,j)=>'<circle data-qw-vertex="'+j+'" cx="'+p.x+'" cy="'+p.y+'" r="7" fill="#fff" stroke="#136bb1" stroke-width="2"/>').join('');
   }
   if(vertices){
    shape='<polygon points="'+vertices.map(p=>p.x+','+p.y).join(' ')+'"'+a+'/>';
@@ -842,6 +846,11 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
    else if(o.kind==='arc'){
     const angle=(o.startAngle+o.endAngle)/2*Math.PI/180,r=w/2,cx=(o.x+o.x2)/2,cy=(o.y+o.y2)/2;
     const at=qwGeometryCaptionLocation(o.label,{x:cx+r*Math.cos(angle),y:cy-r*Math.sin(angle)},{x:Math.cos(angle),y:-Math.sin(angle)},allSegments,allPoints,placedLabels,18);
+    captions+=objectLabel(o.label,at.x,at.y+6,18);
+   }
+   else if(o.kind==='angle'){
+    const g=qwAngleGeometry(o),middle=g.start+g.delta/2,distance=g.radius+17,
+     at={x:g.vertex.x+Math.cos(middle)*distance,y:g.vertex.y+Math.sin(middle)*distance};
     captions+=objectLabel(o.label,at.x,at.y+6,18);
    }
    else if(o.kind==='polyline'){

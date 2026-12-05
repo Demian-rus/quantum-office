@@ -217,6 +217,8 @@
 .qw-visual-dialog .qw-primitive-settings label{display:grid;gap:3px}
 .qw-visual-dialog .qw-primitive-settings input{width:100%;min-width:0}
 .qw-visual-dialog .qw-objects-section .qw-object-list{margin:0}
+.qw-visual-dialog .qw-objects-section .qw-object-list{max-height:190px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:2px}
+.qw-visual-dialog .qw-objects-section .qw-object-list button{min-height:28px;padding:4px 6px;font-size:10.5px}
 .qw-visual-dialog #qw-finish-polyline{width:100%;margin-top:8px;font-size:10.5px}
 .qw-object-list button{text-align:left;overflow-wrap:anywhere}
 .qw-visual-dialog .qw-vertex-list>div{grid-template-columns:minmax(0,1.2fr) repeat(2,minmax(0,1fr));gap:5px}

@@ -1,6 +1,6 @@
 /* Shared geometric operations. Model coordinates never depend on viewport size. */
 import {qwIsSolid,qwSolidPaths} from './work-solids.js';
-import {qwGeometryVertices,qwPlotXY,qwEvaluateCurve,QW_PLOT} from './work-model.js';
+import {qwGeometryVertices,qwAngleVertices,qwPlotXY,qwEvaluateCurve,QW_PLOT} from './work-model.js';
 import {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,qwArrowGeometry} from './work-physics.js';
 function qwRotatePoint(p,center,degrees){
  const a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a),x=p.x-center.x,y=p.y-center.y;
@@ -52,7 +52,7 @@ function qwObjectBounds(o){
   if(!ps.length)return {x:o.x,y:o.y,x2:o.x,y2:o.y};
   return {x:Math.min(...ps.map(p=>p.x)),y:Math.min(...ps.map(p=>p.y)),x2:Math.max(...ps.map(p=>p.x)),y2:Math.max(...ps.map(p=>p.y))};
  }
- let ps=o.kind==='polyline'?o.vertices:o.kind==='arc'?qwArcPoints(o):o.kind==='regularPolygon'?qwGeometryVertices(o):['dimension','doubleArrow'].includes(o.kind)?qwLinearSegments(o).flat():qwObjectPolygon(o);
+ let ps=o.kind==='polyline'?o.vertices:o.kind==='arc'?qwArcPoints(o):o.kind==='angle'?[...qwAngleVertices(o),...qwAngleArcPoints(o)]:o.kind==='regularPolygon'?qwGeometryVertices(o):['dimension','doubleArrow'].includes(o.kind)?qwLinearSegments(o).flat():qwObjectPolygon(o);
  if(o.kind==='text')ps=[{x:o.x,y:o.y-20},{x:o.x+Math.max(10,[...(o.label||'')].length*12),y:o.y+5}];
  const c=qwObjectCenter(o);
  if(['pulley','fixedPulley','movablePulley'].includes(o.kind)){const r=Math.max(8,Math.min(Math.abs(o.x2-o.x),Math.abs(o.y2-o.y))/2);ps=[{x:c.x-r,y:c.y-r-(o.kind==='movablePulley'?32:14)},{x:c.x+r,y:c.y+r+(o.kind==='movablePulley'?18:0)}];}
@@ -71,6 +71,18 @@ function qwArcPoints(o){
  const cx=(o.x+o.x2)/2,cy=(o.y+o.y2)/2,r=(o.x2-o.x)/2,delta=o.endAngle-o.startAngle;
  const count=Math.max(1,Math.ceil(Math.abs(delta)/3));
  return Array.from({length:count+1},(_,i)=>{const a=(o.startAngle+delta*i/count)*Math.PI/180;return {x:cx+r*Math.cos(a),y:cy-r*Math.sin(a)};});
+}
+function qwAngleGeometry(o){
+ const [startPoint,vertex,endPoint]=qwAngleVertices(o),a=Math.atan2(startPoint.y-vertex.y,startPoint.x-vertex.x),b=Math.atan2(endPoint.y-vertex.y,endPoint.x-vertex.x),
+  first=Math.hypot(startPoint.x-vertex.x,startPoint.y-vertex.y),second=Math.hypot(endPoint.x-vertex.x,endPoint.y-vertex.y);
+ let delta=b-a;while(delta>Math.PI)delta-=2*Math.PI;while(delta<=-Math.PI)delta+=2*Math.PI;
+ if(o.reflex===true)delta=delta>0?delta-2*Math.PI:delta+2*Math.PI;
+ const radius=Math.max(2,Math.min(Number(o.radius)||25,Math.min(first,second)*.68));
+ return {startPoint,vertex,endPoint,start:a,delta,radius};
+}
+function qwAngleArcPoints(o){
+ const geometry=qwAngleGeometry(o),count=Math.max(2,Math.ceil(Math.abs(geometry.delta)*geometry.radius/4));
+ return Array.from({length:count+1},(_,i)=>{const a=geometry.start+geometry.delta*i/count;return {x:geometry.vertex.x+geometry.radius*Math.cos(a),y:geometry.vertex.y+geometry.radius*Math.sin(a)};});
 }
 function qwLinearSegments(o){
  const a={x:o.x,y:o.y},b={x:o.x2,y:o.y2},dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
@@ -105,7 +117,13 @@ function qwHitObject(o,point,tolerance=6){
  if(o.kind==='opticalAxis')return qwSegmentDistance(p,a,b)<=t;
  if(QW_CONSTRUCTION_SYMBOLS.includes(o.kind)){
   const c=qwObjectCenter(o),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
-  if(o.kind==='rightAngleMark')return qwSegmentDistance(p,{x:a.x,y:b.y},b)<=t||qwSegmentDistance(p,b,{x:b.x,y:a.y})<=t;
+  if(o.kind==='rightAngleMark'){
+   if(o.angleRef){
+    if(o.angleValid&&o.markerPoints?.length===3){const [start,corner,end]=o.markerPoints;return qwSegmentDistance(p,start,corner)<=t||qwSegmentDistance(p,corner,end)<=t;}
+    return Math.hypot(p.x-(o.x+5),p.y-(o.y+5))<=t+9;
+   }
+   return qwSegmentDistance(p,{x:a.x,y:b.y},b)<=t||qwSegmentDistance(p,b,{x:b.x,y:a.y})<=t;
+  }
   if(o.kind==='coordinateAxes'&&qwSegmentDistance(p,{x:a.x,y:c.y},{x:b.x,y:c.y})<=t)return true;
   const tip=o.kind==='mirror'?8:['convergingLens','divergingLens'].includes(o.kind)?Math.min(12,Math.abs(a.x-b.x)/2):0;
   return qwSegmentDistance(p,{x:c.x,y:top},{x:c.x,y:bottom})<=t+tip;
@@ -131,7 +149,10 @@ function qwHitObject(o,point,tolerance=6){
  if(o.kind==='arrow')return qwLinearSegments(o).some(([a,b])=>qwSegmentDistance(p,a,b)<=t);
  if(['line','dashed','rope','ground'].includes(o.kind))return qwSegmentDistance(p,a,b)<=t;
  if(o.kind==='spring'){const ps=qwSpringPoints(o);return ps.slice(1).some((b,i)=>qwSegmentDistance(p,ps[i],b)<=t);}
- if(o.kind==='angle')return qwSegmentDistance(p,a,{x:o.x2,y:o.y})<=t||qwSegmentDistance(p,a,b)<=t;
+ if(o.kind==='angle'){
+  const [start,vertex,end]=qwAngleVertices(o),arc=qwAngleArcPoints(o);
+  return qwSegmentDistance(p,start,vertex)<=t||qwSegmentDistance(p,vertex,end)<=t||arc.slice(1).some((q,i)=>qwSegmentDistance(p,arc[i],q)<=t);
+ }
  const vs=qwObjectPolygon(o);
  const filled=o.style?.fill!==undefined?o.style.fill!=='none':['block','incline'].includes(o.kind);
  return filled&&qwInPolygon(p,vs)||vs.some((v,i)=>qwSegmentDistance(p,v,vs[(i+1)%vs.length])<=t);
@@ -161,6 +182,7 @@ function qwValidDrag(o,pixels){
    return Math.hypot(o.x2-o.x,o.y2-o.y)>10;
   return Math.hypot(o.x2-o.x,o.y2-o.y)>20;
  }
+ if(o.kind==='angle'&&o.vertices?.length===3){const [a,v,b]=o.vertices;return Math.hypot(a.x-v.x,a.y-v.y)>.01&&Math.hypot(b.x-v.x,b.y-v.y)>.01;}
  if(['rect','circle','ellipse','regularPolygon','arc','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley'].includes(o.kind))return Math.abs(o.x2-o.x)>.01&&Math.abs(o.y2-o.y)>.01;
  return Math.hypot(o.x2-o.x,o.y2-o.y)>.01;
 }
@@ -187,4 +209,4 @@ function qwTranslateGraphObject(o,dx,dy){
  else{n.x+=dx;n.y+=dy;if(o.x2!==undefined){n.x2+=dx;n.y2+=dy;}}
  return n;
 }
-export {qwRotatePoint,qwObjectCenter,qwObjectPolygon,qwSegmentDistance,qwInPolygon,qwSpringPoints,qwHitObject,qwHitDiagram,qwValidDrag,qwObjectBounds,qwTranslateObject,qwInclineAngle,qwGraphObjectPoints,qwHitGraph,qwTranslateGraphObject,qwArcPoints,qwLinearSegments,qwExtendedSegment};
+export {qwRotatePoint,qwObjectCenter,qwObjectPolygon,qwSegmentDistance,qwInPolygon,qwSpringPoints,qwHitObject,qwHitDiagram,qwValidDrag,qwObjectBounds,qwTranslateObject,qwInclineAngle,qwGraphObjectPoints,qwHitGraph,qwTranslateGraphObject,qwArcPoints,qwAngleGeometry,qwAngleArcPoints,qwLinearSegments,qwExtendedSegment};
