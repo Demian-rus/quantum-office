@@ -319,7 +319,7 @@ let connection,dialogs;
   assert.equal(await ps("if(Get-Process -Id "+pid+" -ErrorAction SilentlyContinue){'alive'}else{'exited'}"),'alive');
   return handled;
  };
- const drawingPrompt=/^Отменить несохранённые изменения рисунка\?$/,bankPrompt=/^Отменить несохранённые изменения задания и рисунка\?$/;
+ const drawingPrompt=/^Отменить несохранённые изменения рисунка\?$/,bankPrompt=/^Отменить несохранённые изменения задания\?$/;
  await page.evaluate(()=>{route('work');qwSelected=qwDoc.tasks[0].id;qwRender();qwVisualEditor('graph');});
  if(!await page.locator('#qw-graph-preset').isVisible())await page.locator('[data-visual-panel="tools"]').click();
  await page.locator('#qw-graph-preset').selectOption('v');

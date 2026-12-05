@@ -1,3 +1,4 @@
+const { toolbarControl } = require('./work_editor_controls.cjs');
 /* TASK164: browser acceptance for readable EGE solution editing and enlarged preview. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -33,7 +34,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task164-ban
   await editor.locator('[data-bank-tab="comment"]').click();
   const solution=editor.locator('[data-bank-task-field="comment"]');
   await solution.fill('');
-  await editor.locator('[data-bank-format="ege"]').click();
+  await (await toolbarControl(editor, '[data-bank-format="ege"]')).click();
   assert.match(await solution.inputValue(),/### Физическая модель/);
   await solution.fill('### Обоснование\nПрименим **второй закон Ньютона**.\n\n1. \\(F=ma\\).\n2. \\(F=2\\cdot3=6\\).');
   await editor.locator('[data-bank-preview-toggle="comment"]').click();
@@ -45,7 +46,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task164-ban
   await editor.locator('[data-bank-tab="criteria"]').click();
   const criteria=editor.locator('[data-bank-task-field="criteria"]');
   await criteria.fill('');
-  await editor.locator('[data-bank-format="rubric"]').click();
+  await (await toolbarControl(editor, '[data-bank-format="rubric"]')).click();
   await editor.locator('[data-bank-preview-toggle="criteria"]').click();
   await print.locator('.qw-print-page .qw-teacher-notes table').waitFor();
   await editor.locator('[data-bank-preview-toggle="criteria"]').click();

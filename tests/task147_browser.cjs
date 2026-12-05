@@ -1,3 +1,4 @@
+const { editPromptFigure } = require('./work_editor_controls.cjs');
 /* TASK147: actual editing, stable canvas, responsive panels, data roundtrip and PDF. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
@@ -23,7 +24,7 @@ const sameBox=(a,b,message)=>{for(const k of ['x','y','width','height'])assert.o
   if(await p.locator('[data-qw-action="quick-add"]').count()){await p.locator('[data-qw-action="quick-add"][data-type="'+kind+'"]').click();}else{await p.locator('#qw-add-type').selectOption(kind);await p.locator('.qw-left [data-qw-action="add"]').click();}
   if(!before)await p.locator('[data-bank-source]').click();
   await p.locator('#qw-prompt').fill('TASK147: '+kind+' — редактируемая иллюстрация');
-  await (before?action(kind):p.locator('[data-bank-visual="'+kind+'"]')).click();
+  if(before)await action(kind).click();else await editPromptFigure(p, kind);
   const panel=async name=>{if(width<=1000&&await p.locator('#qw-dialog').getAttribute('data-panel')!==name)await p.locator('[data-visual-panel="'+name+'"]').click();};
   const closePanel=async()=>{if(width<=1000){const name=await p.locator('#qw-dialog').getAttribute('data-panel');if(name)await p.locator('[data-visual-panel="'+name+'"]').click();}};
   const change=async(sel,value)=>{await p.locator(sel).fill(value);await p.locator(sel).dispatchEvent('change');};
@@ -40,12 +41,16 @@ const sameBox=(a,b,message)=>{for(const k of ['x','y','width','height'])assert.o
   if(kind==='diagram'){
    if(!before){
     await panel('tools');
-    assert.deepEqual(await p.locator('.qw-tool-group summary').allTextContents(),['Основные','Геометрия','Механика','Электричество']);
+    assert.deepEqual(await p.locator('.qw-tool-group summary').allTextContents(),['Основные','Геометрия','Стереометрия','Механика','Оптика','Электричество']);
     const legacyTools=['select','point','line','dashed','arrow','text','rect','circle','ellipse','regularPolygon','polyline','arc','dimension','doubleArrow','angle','triangle','rightTriangle','quadrilateral','ray','infiniteLine','parallel','perpendicular','midpoint','angleBisector','perpendicularBisector','equalMarks','block','incline','pulley','movablePulley','rope','spring','ground'];
     const newTools=['forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction'];
-    assert.equal(new Set([...legacyTools,...newTools]).size,50,'tool IDs must remain unique');
-    assert.deepEqual(await p.locator('[data-tool]').evaluateAll(xs=>xs.map(x=>x.dataset.tool)),[...legacyTools.slice(0,33),...newTools], 'keep all 33 existing tools and 17 TASK161 additions in palette order');
-    assert.equal(await p.locator('[data-tool] span').count(),legacyTools.length+newTools.length);
+    const solids = ['solidCube', 'solidBox', 'solidPyramid', 'solidCylinder', 'solidCone', 'solidSphere', 'solidTriPrism', 'solidTetrahedron', 'solidHexPrism', 'solidPyramidFrustum', 'solidConeFrustum', 'solidHemisphere'];
+    const palette = [...legacyTools.slice(0,6),'coordinateAxes','rightAngleMark',...legacyTools.slice(6,26),
+     ...solids,...legacyTools.slice(26),...newTools.slice(0,6),'mirror','convergingLens','divergingLens','opticalAxis','focusMark',
+     'capacitor','inductor',...newTools.slice(6)];
+    assert.equal(new Set(palette).size,palette.length,'tool IDs must remain unique');
+    assert.deepEqual(await p.locator('[data-tool]').evaluateAll(xs=>xs.map(x=>x.dataset.tool)),palette);
+    assert.equal(await p.locator('[data-tool] span').count(),palette.length);
     await p.locator('.qw-tool-group summary').first().click();sameBox(stable,await stage.boundingBox(),'collapse must not resize canvas');
     await p.locator('.qw-tool-group summary').first().click();
     await p.locator('#qw-visual-tools').evaluate(e=>e.scrollTop=e.scrollHeight);sameBox(stable,await stage.boundingBox(),'tools scroll independent');

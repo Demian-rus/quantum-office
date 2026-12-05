@@ -1,3 +1,4 @@
+const { editPromptFigure } = require('./work_editor_controls.cjs');
 /* TASK148: full user workflows, export/import, desktop/scaling matrix and real PDF. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -18,7 +19,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   const mDrag=async(x,y,x2,y2)=>{const a=math(x,y),b=math(x2,y2);await drag(a.x,a.y,b.x,b.y);};
   const tool=async key=>p.locator('[data-tool="'+key+'"]').click();
   const color=async hex=>p.locator('[data-style-key="stroke"][data-style-color="'+hex+'"]').click();
-  const newTask=async(kind,prompt)=>{await p.locator('[data-qw-action="quick-add"][data-type="'+kind+'"]').click();await p.locator('[data-bank-source]').click();await p.locator('#qw-prompt').fill(prompt);await action(kind).click();};
+  const newTask=async(kind,prompt)=>{await p.locator('[data-qw-action="quick-add"][data-type="'+kind+'"]').click();await p.locator('[data-bank-source]').click();await p.locator('#qw-prompt').fill(prompt);await editPromptFigure(p, kind);};
   await p.addInitScript(()=>{window.print=()=>{window.top.__qwPrintCalled=true;};});
   await p.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);await p.evaluate(()=>route('writer'));await p.locator('.global-bar [data-target="work"]').click();
   const untouched=await p.evaluate(()=>({writer:qoWriter.html,diagnostic:JSON.stringify(qdWorkingDoc())}));
@@ -101,7 +102,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
    await page.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);await page.evaluate(theme=>{qoThemePreference=theme;qoApplyAppearance();route('writer');},theme);await page.locator('.global-bar [data-target="work"]').click();
    await page.locator('#qw-file').setInputFiles(file);await page.waitForFunction(()=>qwDoc.tasks.length===4);
    for(const [index,kind] of [[0,'diagram'],[3,'graph']]){
-    if(width<1200)await page.locator('[data-qw-action="left"]').click();await page.locator('.qw-nav-task').nth(index).click();await page.locator('[data-bank-visual="'+kind+'"]').click();
+    if(width<1200)await page.locator('[data-qw-action="left"]').click();await page.locator('.qw-nav-task').nth(index).click();await editPromptFigure(page, kind);
     const before=await page.locator('#qw-visual-stage svg').boundingBox();
     await page.locator(kind==='diagram'?'[data-object-select="1"]':'[data-graph-object="1"]').click();
     const after=await page.locator('#qw-visual-stage svg').boundingBox();for(const k of ['x','y','width','height'])assert.ok(Math.abs(before[k]-after[k])<1);

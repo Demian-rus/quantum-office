@@ -1,3 +1,4 @@
+const { editPromptFigure } = require('./work_editor_controls.cjs');
 /* TASK145: mathematical graph construction, precise geometry and PDF/QWORK regression. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
@@ -18,7 +19,7 @@ const {pathToFileURL}=require('node:url');
    await page.locator('[data-bank-source]').click();await page.locator('#qw-prompt').fill(prompt);
   };
   await add('diagram','В треугольнике ABC найдите длину стороны AB и обозначьте высоту.');
-  await action('diagram').click();
+  await editPromptFigure(page, 'diagram');
   const stage=page.locator('#qw-visual-stage svg'),box=await stage.boundingBox();
   await page.locator('[data-tool="triangle"]').click();
   await page.mouse.move(box.x+box.width*.22,box.y+box.height*.2);
@@ -48,7 +49,7 @@ const {pathToFileURL}=require('node:url');
   assert.equal(await page.evaluate(()=>qwCurrent().diagram[0].vertices.length),3);
   assert.equal(await page.evaluate(()=>qwCurrent().diagram[0].edgeLabels[0]),'6 см');
   await add('graph','По графику функции найдите значение в точке x = 2.');
-  await action('graph').click();
+  await editPromptFigure(page, 'graph');
   await page.locator('#qw-graph-preset').selectOption('parabola');
   assert.equal(await page.evaluate(()=>document.querySelector('#qw-visual-stage svg path[stroke="#186ba3"]')!==null),true);
   assert.equal(await page.locator('[data-curve-param="a"]').count(),1);
