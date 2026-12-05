@@ -43,7 +43,16 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   assert.ok(alignmentBounds.group.left>=alignmentBounds.field.left&&alignmentBounds.group.right<=alignmentBounds.field.right,'alignment group must remain within its property field');
   assert.ok(alignmentBounds.buttons.every(button=>button.left>=alignmentBounds.group.left&&button.right<=alignmentBounds.group.right),'alignment buttons must remain within their group');
   const beforeInspector=await p.evaluate(()=>{const fig=document.querySelector('.ms-graph-object figure'),scroll=document.querySelector('.ms-scroll');return {top:fig.getBoundingClientRect().top,scrollTop:scroll.scrollTop,section:document.querySelector('.ms-catalog [aria-current=location]')?.dataset.outlineId||''};});
-  await p.screenshot({path:out+'/studio-inspector.png'});await p.locator('.ms-close-properties').click();
+  await p.screenshot({path:out+'/studio-inspector.png'});
+  for(const [width,height,theme] of [[1366,768,'light'],[1920,1080,'dark'],[2560,1440,'light']]){
+   await p.setViewportSize({width,height});await p.evaluate(theme=>document.documentElement.setAttribute('data-qo-theme',theme),theme);await graph.scrollIntoViewIfNeeded();
+   const bounds=await p.locator('.ms-property-field-align').evaluate(field=>{const group=field.querySelector('.ms-segmented');return {field:field.getBoundingClientRect().toJSON(),group:group.getBoundingClientRect().toJSON(),buttons:[...group.querySelectorAll('button')].map(button=>button.getBoundingClientRect().toJSON())};});
+   assert.ok(bounds.group.left>=bounds.field.left&&bounds.group.right<=bounds.field.right,'alignment field fits at '+width+'×'+height);
+   assert.ok(bounds.buttons.every(button=>button.left>=bounds.group.left&&button.right<=bounds.group.right),'alignment buttons fit at '+width+'×'+height);
+   await p.screenshot({path:path.join(out,'studio-inspector-'+width+'-'+theme+'.png')});
+  }
+  await p.setViewportSize({width:1496,height:920});await p.evaluate(()=>document.documentElement.setAttribute('data-qo-theme','light'));await graph.scrollIntoViewIfNeeded();
+  await p.locator('.ms-close-properties').click();
   await p.waitForFunction(()=>!document.querySelector('.material-studio').classList.contains('ms-right'));
   const afterClose=await p.evaluate(()=>{const fig=document.querySelector('.ms-graph-object figure'),scroll=document.querySelector('.ms-scroll');return {top:fig.getBoundingClientRect().top,scrollTop:scroll.scrollTop};});
   assert.ok(Math.abs(afterClose.top-beforeInspector.top)<32,'closing the inspector should retain the selected figure in view');

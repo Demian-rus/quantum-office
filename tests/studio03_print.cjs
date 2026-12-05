@@ -4,10 +4,12 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
  const edge=process.argv.includes('--edge');
  const browser=await chromium.launch(edge?{channel:'msedge'}:{});
  try{
-  const source='evidence/studio-03',out=edge?source+'/edge':source,doc=JSON.parse(fs.readFileSync(source+'/energy.qmaterial'));
+  const source=path.resolve(process.env.QO_PRINT_INPUT_DIR||'evidence/studio-03');
+  const out=path.resolve(process.env.QO_TEST_OUTPUT_DIR||(edge?path.join(source,'edge'):source)),docPath=path.join(source,'energy.qmaterial');
+  const doc=JSON.parse(fs.readFileSync(docPath,'utf8'));
   fs.mkdirSync(out,{recursive:true});
   const p=await browser.newPage({offline:true,colorScheme:'light'});await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);
-  await p.locator('.global-bar [data-target=studio]').click();await p.locator('#material-file').setInputFiles(path.resolve(source,'energy.qmaterial'));
+  await p.locator('.global-bar [data-target=studio]').click();await p.locator('#material-file').setInputFiles(docPath);
   const menu=p.locator('.ms-export summary');
   const paper=await browser.newPage({offline:true});const printOpts={preferCSSPageSize:true,format:'A4',printBackground:true,displayHeaderFooter:true};
   // Exercise the toolbar, frame generation and readiness checks. Capture the prepared frame at print().

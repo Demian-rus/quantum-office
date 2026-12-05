@@ -9,7 +9,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
   await p.goto(url);await p.locator('.global-bar [data-target=studio]').click();await p.locator('[data-ms=list]').waitFor();
   const doc=await p.evaluate(()=>{
-   const doc=materialNew('lecture');doc.title='Сравнение моделей движения';doc.blocks[0].title='Четыре представления';
+   const doc=materialNew('lecture');doc.title='Синусы и косинусы в физике';doc.blocks[0].title='Разложение силы на наклонной плоскости';
    const canvas=document.createElement('canvas');canvas.width=360;canvas.height=200;const ctx=canvas.getContext('2d');
    ctx.fillStyle='#e7f2eb';ctx.fillRect(0,0,360,200);ctx.strokeStyle='#21664c';ctx.lineWidth=7;ctx.beginPath();ctx.arc(180,100,64,0,Math.PI*1.6);ctx.stroke();
    const graph={...qwGraphDefault(),xmax:4,ymax:4,points:[{x:0,y:4,label:''},{x:4,y:0,label:''}]};
@@ -17,9 +17,16 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
     {id:materialId(),kind:'graph',model:qwValidateGraph(graph),width:58,align:'center',caption:'График скорости'},
     {id:materialId(),kind:'image',data:canvas.toDataURL(),width:58,align:'center',caption:'Растровая модель'},
     {id:materialId(),kind:'diagram',model:qwValidateDiagram(qwPhysicsPreset('incline')),width:58,align:'center',caption:'Схема наклонной плоскости'},
-    {id:materialId(),kind:'image',data:canvas.toDataURL(),width:58,align:'center',caption:'Второй момент времени'}
-   ];return materialValidate(doc);
+    {id:materialId(),kind:'diagram',model:qwValidateDiagram([
+     {kind:'arrow',x:260,y:100,x2:260,y2:250,label:'mg'},
+     {kind:'arrow',x:260,y:100,x2:150,y2:220,label:'mg sin α'},
+     {kind:'arrow',x:260,y:100,x2:330,y2:220,label:'mg cos α'}
+    ]),width:58,align:'center',caption:'Разложение силы тяжести на составляющие'}
+   ];
+   doc.blocks.push({...materialBlock(),title:'Синус и косинус угла наклона',items:[{...materialText(),source:'Проекции силы тяжести определяются через sin α и cos α. Отдельная схема помогает сравнить направление силы и её составляющих.'}]});
+   return materialValidate(doc);
   });
+  assert.equal(doc.title,'Синусы и косинусы в физике');assert.equal(doc.blocks.length,2,'acceptance lecture contains multiple sections');
   const ids=doc.blocks[0].items.map(item=>item.id);
   await p.locator('#material-file').setInputFiles({name:'layout.qmaterial',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(doc))});
   const join=async(id,label)=>{await p.locator('[data-ms-object="'+id+'"] .ms-object-menu summary').click();await p.getByRole('button',{name:label,exact:true}).click();};
@@ -56,7 +63,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await row.waitFor();assert.equal(await row.locator('.ms-object').count(),4);
   await p.screenshot({path:path.join(out,'illustrations-row-edited.png')});
   await p.locator('[data-ms=read]').click();await p.locator('.ms-static-illustration-row').waitFor();
-  const reading=await p.locator('.ms-reading-page').innerText();assert.ok(reading.includes(caption));assert.ok(reading.includes('Схема наклонной плоскости'));
+  const reading=await p.locator('.ms-reading-page').innerText();assert.ok(reading.includes(caption));assert.ok(reading.includes('Схема наклонной плоскости'));assert.ok(reading.includes('sin α')&&reading.includes('cos α'));
   await p.locator('[data-ms=back]').click();await row.waitFor();
 
   await p.locator('[data-ms-object="'+ids[2]+'"] .ms-object-menu summary').click();
