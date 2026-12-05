@@ -4,8 +4,8 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
  const browser=await chromium.launch();
  try{
   const out=process.env.QO_TEST_OUTPUT_DIR||path.join(os.tmpdir(),'quantum-office-studio03');fs.mkdirSync(out,{recursive:true});
-  const p=await browser.newPage({viewport:{width:1500,height:960},offline:true,colorScheme:'light'});p.setDefaultTimeout(7500);
-  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  const p=await browser.newPage({viewport:{width:1496,height:920},offline:true,colorScheme:'light'});p.setDefaultTimeout(7500);
+  const errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('PAGEERROR',e.stack||e.message);});
   const url=pathToFileURL(path.resolve('Quantum-Office.html')).href;
   await p.goto(url);await p.locator('.global-bar [data-target=studio]').click();await p.locator('[data-ms=list]').waitFor();
   const doc=await p.evaluate(()=>{
@@ -39,8 +39,9 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await diagram.dblclick();await p.locator('#qw-visual-stage svg').waitFor();
   await p.screenshot({path:out+'/diagram-editor.png'});await p.locator('[data-qw-action=visual-apply]').click();
   await graph.scrollIntoViewIfNeeded();await graph.click();await p.locator('[data-science=width]').waitFor();
-  const alignmentBounds=await p.locator('.ms-segmented').evaluate(el=>({group:el.getBoundingClientRect().toJSON(),buttons:[...el.querySelectorAll('button')].map(button=>button.getBoundingClientRect().toJSON())}));
-  assert.ok(alignmentBounds.buttons.every(button=>button.left>=alignmentBounds.group.left&&button.right<=alignmentBounds.group.right),'alignment buttons must remain within their field');
+  const alignmentBounds=await p.locator('.ms-property-field-align').evaluate(field=>{const group=field.querySelector('.ms-segmented');return {field:field.getBoundingClientRect().toJSON(),group:group.getBoundingClientRect().toJSON(),buttons:[...group.querySelectorAll('button')].map(button=>button.getBoundingClientRect().toJSON())};});
+  assert.ok(alignmentBounds.group.left>=alignmentBounds.field.left&&alignmentBounds.group.right<=alignmentBounds.field.right,'alignment group must remain within its property field');
+  assert.ok(alignmentBounds.buttons.every(button=>button.left>=alignmentBounds.group.left&&button.right<=alignmentBounds.group.right),'alignment buttons must remain within their group');
   const beforeInspector=await p.evaluate(()=>{const fig=document.querySelector('.ms-graph-object figure'),scroll=document.querySelector('.ms-scroll');return {top:fig.getBoundingClientRect().top,scrollTop:scroll.scrollTop,section:document.querySelector('.ms-catalog [aria-current=location]')?.dataset.outlineId||''};});
   await p.screenshot({path:out+'/studio-inspector.png'});await p.locator('.ms-close-properties').click();
   await p.waitForFunction(()=>!document.querySelector('.material-studio').classList.contains('ms-right'));

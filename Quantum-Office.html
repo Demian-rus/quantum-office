@@ -12111,6 +12111,8 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 .qw-visual-dialog .qw-primitive-settings label{display:grid;gap:3px}
 .qw-visual-dialog .qw-primitive-settings input{width:100%;min-width:0}
 .qw-visual-dialog .qw-objects-section .qw-object-list{margin:0}
+.qw-visual-dialog .qw-objects-section .qw-object-list{max-height:190px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:2px}
+.qw-visual-dialog .qw-objects-section .qw-object-list button{min-height:28px;padding:4px 6px;font-size:10.5px}
 .qw-visual-dialog #qw-finish-polyline{width:100%;margin-top:8px;font-size:10.5px}
 .qw-object-list button{text-align:left;overflow-wrap:anywhere}
 .qw-visual-dialog .qw-vertex-list>div{grid-template-columns:minmax(0,1.2fr) repeat(2,minmax(0,1fr));gap:5px}
@@ -13319,6 +13321,51 @@ body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="
 .ms-directory [data-ms=folders]>button:hover,.ms-folder:hover{background:var(--qo-surface-hover)}
 .ms-folder[data-current=true]{background:var(--qo-accent-soft);box-shadow:inset 3px 0 var(--qo-accent)}
 .ms-directory [data-ms=folders] .ms-folder-name{display:flex;align-items:center;gap:8px;background:transparent}
+
+.ms-illustration-group{min-width:0;margin-block:8px}
+.ms-illustration-group[data-layout=row]{display:grid;grid-template-columns:repeat(var(--ms-group-count),minmax(0,1fr));align-items:start;gap:clamp(8px,1.2vw,18px)}
+.ms-illustration-group[data-layout=row]>.ms-object{min-width:0}
+.ms-illustration-group[data-layout=row] figure{max-width:100%}
+.ms-illustration-group[data-layout=carousel]{display:grid;justify-items:center;gap:7px}
+.ms-illustration-group[data-layout=carousel]>.ms-object{width:100%}
+.ms-carousel-controls{display:flex;align-items:center;justify-content:center;gap:8px;order:2}
+.ms-carousel-controls button{display:grid;place-items:center;min-width:34px;width:34px;height:30px;margin:0;padding:0;font-size:20px;line-height:1}
+.ms-carousel-controls span{min-width:54px;text-align:center;color:var(--qo-muted);font:12px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.ms-object figcaption,.ms-reading-page figcaption{text-align:center;overflow-wrap:anywhere}
+.ms-static-illustration-row{display:grid;grid-template-columns:repeat(var(--ms-group-count),minmax(0,1fr));align-items:start;gap:clamp(8px,1.2vw,18px)}
+.ms-static-illustration-row>figure{min-width:0;max-width:100%}
+.ms-static-illustration-row img,.ms-static-illustration-row svg{max-width:100%;height:auto}
+
+/* Studio inspector controls keep their natural size and remain readable in both themes. */
+.ms-properties{flex:0 0 clamp(235px,20vw,310px);padding:12px;overscroll-behavior:contain}
+.ms-panel-heading{position:sticky;top:-12px;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-12px -12px 10px;padding:12px;background:var(--qo-surface);border-bottom:1px solid var(--qo-border)}
+.ms-panel-heading h2{margin:0!important;font-size:15px!important;line-height:1.3}
+.ms-properties .ms-panel-heading button{display:grid;place-items:center;flex:none;width:30px;height:30px;margin:0;padding:0;border-color:transparent;background:transparent;color:var(--qo-muted);font-size:20px;line-height:1}
+.ms-properties .ms-panel-heading button:hover{background:var(--qo-hover);color:var(--qo-text)}
+.ms-property-group{display:grid;gap:7px;padding:10px 0;border-bottom:1px solid var(--qo-border)}
+.ms-property-group:last-child{border-bottom:0}
+.ms-property-group h3{margin:0;color:var(--qo-muted);font-size:11px;font-weight:650;letter-spacing:.045em;text-transform:uppercase}
+.ms-properties .ms-property-field{display:grid;grid-template-columns:minmax(74px,.8fr) minmax(0,1.3fr);align-items:center;gap:8px;margin:0;color:var(--qo-text);font-size:12px}
+.ms-properties .ms-property-field-align{grid-template-columns:minmax(0,1fr);gap:4px}
+.ms-properties .ms-property-field>span,.ms-properties .ms-property-field>label{margin:0;overflow-wrap:anywhere}
+.ms-properties .ms-property-field-stack{grid-template-columns:1fr;gap:4px}
+.ms-properties .ms-property-field input,.ms-properties .ms-property-field textarea{width:100%;margin:0;padding:6px 8px;font:inherit;line-height:1.35}
+.ms-properties .ms-property-field textarea{min-height:54px;resize:vertical;overflow-wrap:anywhere}
+.ms-properties .ms-value-control{display:flex;align-items:center;gap:5px;min-width:0}
+.ms-properties .ms-value-control input{width:68px;flex:0 0 68px;text-align:right;font-variant-numeric:tabular-nums}
+.ms-properties .ms-value-control>span{color:var(--qo-muted);font-size:12px}
+.ms-properties .ms-segmented{display:flex;width:100%;min-width:0;border:1px solid var(--qo-border);border-radius:var(--qo-radius);overflow:hidden;background:var(--qo-surface-alt)}
+.ms-properties .ms-segmented button{flex:1 1 0;width:100%;min-width:0;margin:0;padding:5px 3px;border:0;border-right:1px solid var(--qo-border);border-radius:0;background:transparent;font-size:11px;white-space:nowrap}
+.ms-properties .ms-segmented button:last-child{border-right:0}
+.ms-properties .ms-segmented button[aria-pressed=true]{background:var(--qo-accent-soft);color:var(--qo-accent);font-weight:650}
+.ms-properties .ms-property-group>button{width:fit-content;max-width:100%;min-height:32px;margin:0;padding:6px 9px;white-space:normal;text-align:left}
+.ms-properties .ms-export-controls{display:grid;grid-template-columns:minmax(70px,.8fr) minmax(0,1.3fr);align-items:center;gap:7px}
+.ms-properties .ms-export-controls select,.ms-properties .ms-export-controls button{width:100%;min-width:0;margin:0;padding:6px;font-size:12px;white-space:normal}
+.ms-properties .ms-image-settings,.ms-properties .ms-science-actions{margin:0}
+.ms-properties .ms-document-properties .ms-notes-toggle{margin:3px 0 0;font-size:12px}
+.ms-properties .ms-property-actions{display:flex;gap:6px;margin-top:10px}
+.ms-properties .ms-property-actions button{width:auto;flex:1;margin:0;padding:6px;white-space:normal}
+@media(max-width:850px){.ms-properties{flex-basis:235px;padding:10px}.ms-panel-heading{top:-10px;margin:-10px -10px 8px;padding:10px}}
 .ms-folder:not(:has(.ms-folder-toggle)) .ms-folder-name{margin-inline-start:28px}
 .ms-directory .ms-folder-toggle{width:24px;padding:2px;display:grid;place-items:center}
 .ms-folder-toggle[aria-expanded=true] svg{transform:rotate(90deg)}
@@ -13328,37 +13375,45 @@ body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="
 .ms-folder-divider:is(:hover,:focus-visible){background-color:var(--qo-accent-soft)}
 @media(max-width:680px){.ms-folder-divider{display:none}.ms-directory-results{padding-inline-start:0}}
 
-.ms-illustration{color:#18382e;background:white;border:1px solid #b8c9c2;border-radius:12px;padding:0;width:min(1500px,96vw);height:min(920px,94vh);max-width:98vw;max-height:96vh;box-shadow:0 20px 75px #172f3040}
+.ms-illustration{color:var(--qo-text);background:var(--qo-surface);border:1px solid var(--qo-border-strong);border-radius:var(--qo-radius-panel);padding:0;width:min(1500px,96vw);height:min(920px,94vh);max-width:98vw;max-height:96vh;box-shadow:var(--qo-shadow)}
 .ms-illustration[open]{display:flex;flex-direction:column}.ms-illustration::backdrop{background:#172b36a6}
 .ms-illustration header,.ie-tools,.ie-properties{display:flex;gap:8px;padding:12px;align-items:center}
-.ms-illustration header{border-bottom:1px solid #d1dbd7;flex-wrap:wrap}.ms-illustration header strong{margin-right:auto}
-.ms-illustration button,.ms-illustration select,.ms-illustration input{font:inherit;min-height:32px;border:1px solid #afc2b9;border-radius:6px;background:white;color:#17392e;padding:4px 8px}
-.ms-illustration [data-ie=apply],.ms-illustration button[aria-pressed=true]{background:#196448;color:white}
+.ms-illustration header{border-bottom:1px solid var(--qo-border);flex-wrap:wrap}.ms-illustration header strong{margin-right:auto}
+.ms-illustration button,.ms-illustration select,.ms-illustration input{font:inherit;min-height:var(--qo-control);border:1px solid var(--qo-border-strong);border-radius:var(--qo-radius);background:var(--qo-surface);color:var(--qo-text);padding:4px 8px}
+.ms-illustration [data-ie=apply],.ms-illustration button[aria-pressed=true]{background:var(--qo-accent-fill);border-color:var(--qo-accent-fill);color:var(--qo-on-accent)}
+.ms-illustration button:hover:not(:disabled){background:var(--qo-hover);color:var(--qo-text);border-color:var(--qo-border-strong)}
+.ms-illustration button[aria-pressed=true]:hover:not(:disabled),.ms-illustration [data-ie=apply]:hover:not(:disabled){background:var(--qo-accent-fill-hover);border-color:var(--qo-accent-fill-hover);color:var(--qo-on-accent)}
+.ms-illustration :is(button,input,select,summary):focus-visible{outline:2px solid var(--qo-focus);outline-offset:2px}
 .ie-work{display:grid;grid-template-columns:156px minmax(0,1fr) 210px;flex:1;min-height:0}
 .ie-tools,.ie-properties{align-items:stretch;flex-direction:column;overflow:auto;min-width:0}
+.ie-tools{border-right:1px solid var(--qo-border)}.ie-properties{border-left:1px solid var(--qo-border)}
+.ie-tool-group{display:grid;gap:5px;padding:6px 0;border-bottom:1px solid var(--qo-border)}
+.ie-tool-group>summary{cursor:pointer;color:var(--qo-muted);font-size:12px;font-weight:650;list-style-position:inside}
+.ie-tool-group-items{display:grid;gap:4px;min-width:0}
+.ie-tool-group-items>button{width:100%;min-width:0}
 .ie-properties label{display:grid;gap:4px}.ie-stage{background:#e8edea;display:grid;overflow:auto;min-height:0;min-width:0;overscroll-behavior:contain}
 .ie-surface{align-self:safe center;justify-self:safe center;position:relative;isolation:isolate;touch-action:none;overflow:hidden;box-shadow:0 1px 7px #20372c38}
 .ie-surface canvas{width:100%;height:100%;display:block;background:repeating-conic-gradient(#fff 0% 25%,#eee 0% 50%) 0 / 16px 16px}
-.ie-crop{position:absolute;border:2px solid #1d8861;box-sizing:border-box;box-shadow:0 0 0 100vmax #12202d80;cursor:move}
-.ie-crop [data-handle]{position:absolute;width:12px;height:12px;background:white;border:2px solid #226344;box-sizing:border-box}
+.ie-crop{position:absolute;border:2px solid var(--qo-accent-border);box-sizing:border-box;box-shadow:0 0 0 100vmax var(--qo-crop-shade);cursor:move}
+.ie-crop [data-handle]{position:absolute;width:12px;height:12px;background:var(--qo-surface);border:2px solid var(--qo-accent);box-sizing:border-box}
 .ie-crop [data-handle*=n]{top:0}.ie-crop [data-handle*=s]{bottom:0}.ie-crop [data-handle*=w]{left:0}.ie-crop [data-handle*=e]{right:0}
 .ie-crop [data-handle=n],.ie-crop [data-handle=s]{left:50%;cursor:ns-resize}.ie-crop [data-handle=e],.ie-crop [data-handle=w]{top:50%;cursor:ew-resize}
 .ie-crop [data-handle=nw],.ie-crop [data-handle=se]{cursor:nwse-resize}.ie-crop [data-handle=sw],.ie-crop [data-handle=ne]{cursor:nesw-resize}
-.ie-status:not(:empty){padding:6px 12px;color:#843526}
+.ie-status:not(:empty){padding:6px 12px;color:var(--qo-danger)}
 @media(max-width:840px){.ie-work{grid-template-columns:112px minmax(0,1fr) 152px}.ie-tools,.ie-properties{padding:6px}.ms-illustration header{padding:6px}}
-@media(max-width:600px){.ie-work{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}.ie-tools,.ie-properties{flex-direction:row;flex-wrap:wrap;max-height:22vh}.ms-illustration header strong{width:100%}}
+@media(max-width:600px){.ie-work{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}.ie-tools,.ie-properties{flex-direction:row;flex-wrap:wrap;max-height:22vh}.ie-tool-group{flex:1 1 118px;min-width:110px}.ie-tool-group-items{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}.ms-illustration header strong{width:100%}}
 
-.ie-selection{position:absolute;pointer-events:none;border:1px dashed #14765b;box-sizing:border-box;min-width:2px;min-height:2px}
-.ie-selection span{position:absolute;bottom:-3px;right:-3px;width:11px;height:11px;border:2px solid #167d60;background:#fff;pointer-events:auto;cursor:nwse-resize}
+.ie-selection{position:absolute;pointer-events:none;border:1px dashed var(--qo-accent-border);box-sizing:border-box;min-width:2px;min-height:2px}
+.ie-selection span{position:absolute;bottom:-3px;right:-3px;width:11px;height:11px;border:2px solid var(--qo-accent);background:var(--qo-surface);pointer-events:auto;cursor:nwse-resize}
 .ie-fields{display:grid;gap:8px}.ie-fields input{width:100%;min-width:0;box-sizing:border-box}.ie-fields input[type=checkbox]{width:18px;min-height:18px}
 .ms-illustration:not([data-mode=crop]) .ie-properties>label,.ms-illustration:not([data-mode=crop]) [data-ie=reset],.ms-illustration:not([data-mode=crop]) .ie-properties>strong{display:none}
 
 .ie-layer{display:grid;grid-template-columns:minmax(0,1fr) 26px 26px;gap:2px;margin:3px 0}
 .ms-illustration .ie-layer button{min-height:27px;padding:2px 4px}.ie-layer button:first-child{text-overflow:ellipsis;overflow:hidden;white-space:nowrap;text-align:left}
-.ie-layers summary{cursor:pointer;font-weight:600}.ie-layers small{color:#596e64}.ie-layer-actions{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.ie-layers summary{cursor:pointer;font-weight:600;color:var(--qo-text)}.ie-layers small{color:var(--qo-muted)}.ie-layer-actions{display:grid;grid-template-columns:1fr 1fr;gap:3px}
 .ms-illustration button:disabled{opacity:.5;cursor:default}
 
-.ie-export{position:relative}.ie-export summary{cursor:pointer;border:1px solid #afc2b9;border-radius:6px;padding:6px 9px}.ie-export>div{position:absolute;right:0;top:100%;z-index:3;display:grid;gap:4px;width:205px;padding:6px;background:white;border:1px solid #becfc6;border-radius:6px;box-shadow:0 4px 16px #12202d26}
+.ie-export{position:relative}.ie-export summary{cursor:pointer;border:1px solid var(--qo-border-strong);border-radius:var(--qo-radius);padding:6px 9px}.ie-export>div{position:absolute;right:0;top:100%;z-index:3;display:grid;gap:4px;width:205px;padding:6px;background:var(--qo-surface);color:var(--qo-text);border:1px solid var(--qo-border-strong);border-radius:var(--qo-radius);box-shadow:var(--qo-shadow)}
 
 .ie-work{grid-template-columns:var(--ie-tools,180px) minmax(0,1fr) var(--ie-props,225px)}
 .ie-hide-tools{--ie-tools:0px}.ie-hide-properties{--ie-props:0px}
@@ -24333,7 +24388,13 @@ function qwPhysicsShape(o,interactive=false){
   rect=(rx,ry,rw,rh,fill='white')=>'<rect x="'+n(rx)+'" y="'+n(ry)+'" width="'+n(Math.max(1,rw))+'" height="'+n(Math.max(1,rh))+'" rx="1" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+width+'"/>';
  if(kind==='opticalAxis')return '<line x1="'+o.x+'" y1="'+o.y+'" x2="'+o.x2+'" y2="'+o.y2+'"'+a+' stroke-dasharray="14 4 2 4"/>';
  if(kind==='focusMark')return line(cx,y,cx,y+h)+circle(cx,cy,2,stroke);
- if(kind==='rightAngleMark')return path('M'+o.x+' '+o.y2+' H'+o.x2+' V'+o.y);
+ if(kind==='rightAngleMark'){
+  if(o.angleRef){
+   if(!o.angleValid)return '<g data-angle-warning="true" aria-label="Угол больше не равен 90 градусам"><circle cx="'+n(o.x+5)+'" cy="'+n(o.y+5)+'" r="9" fill="#fff7ed" stroke="#b42318" stroke-width="2"/><text x="'+n(o.x+5)+'" y="'+n(o.y+9)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#b42318" stroke="none">!</text></g>';
+   const [start,corner,end]=o.markerPoints;return path('M'+n(start.x)+' '+n(start.y)+' L'+n(corner.x)+' '+n(corner.y)+' L'+n(end.x)+' '+n(end.y));
+  }
+  return path('M'+o.x+' '+o.y2+' H'+o.x2+' V'+o.y);
+ }
  if(kind==='coordinateAxes')return qwArrowSVG([{x,y:cy},{x:x+w,y:cy}],stroke,width)+qwArrowSVG([{x:cx,y:y+h},{x:cx,y}],stroke,width);
  if(kind==='convergingLens'||kind==='divergingLens'){
   const tip=Math.max(2,Math.min(w/2,h/6,12));
@@ -24879,6 +24940,31 @@ function qwGeometryVertices(object){
  if(object.kind==='rightTriangle')return [{x,y:y2,label:'A'},{x:x2,y:y2,label:'B'},{x,y,label:'C'}];
  return [{x,y:y2,label:'A'},{x:x2,y:y2,label:'B'},{x:x2,y,label:'C'},{x,y,label:'D'}];
 }
+function qwAngleVertices(object){
+ if(Array.isArray(object.vertices)&&object.vertices.length===3)return object.vertices;
+ return [{x:object.x2,y:object.y},{x:object.x,y:object.y},{x:object.x2,y:object.y2}];
+}
+function qwAngleMeasure(object){
+ const [a,v,b]=qwAngleVertices(object),u={x:a.x-v.x,y:a.y-v.y},w={x:b.x-v.x,y:b.y-v.y},lu=Math.hypot(u.x,u.y),lw=Math.hypot(w.x,w.y);
+ if(lu<.01||lw<.01)return NaN;
+ return Math.acos(Math.max(-1,Math.min(1,(u.x*w.x+u.y*w.y)/(lu*lw))))*180/Math.PI;
+}
+function qwRightAngleMarkerPoints(angle,size=12){
+ if(!angle||angle.kind!=='angle'||!Array.isArray(angle.vertices)||angle.vertices.length!==3||angle.reflex===true||Math.abs(qwAngleMeasure(angle)-90)>2)return null;
+ let [a,v,b]=angle.vertices;
+ if(angle.rotation){
+  const xs=angle.vertices.map(p=>p.x),ys=angle.vertices.map(p=>p.y),center={x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2},r=angle.rotation*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+  [a,v,b]=angle.vertices.map(p=>{const x=p.x-center.x,y=p.y-center.y;return {x:center.x+x*c-y*s,y:center.y+x*s+y*c};});
+ }
+ const u={x:a.x-v.x,y:a.y-v.y},w={x:b.x-v.x,y:b.y-v.y},lu=Math.hypot(u.x,u.y),lw=Math.hypot(w.x,w.y);
+ if(lu<.01||lw<.01)return null;
+ u.x/=lu;u.y/=lu;w.x/=lw;w.y/=lw;
+ return [
+  {x:v.x+u.x*size,y:v.y+u.y*size},
+  {x:v.x+(u.x+w.x)*size,y:v.y+(u.y+w.y)*size},
+  {x:v.x+w.x*size,y:v.y+w.y*size}
+ ];
+}
 /** Exact median/altitude from a triangle vertex to the opposite side. Returns a static
  * auxiliary dashed line; subsequent vertex moves do not automatically mutate it. */
 function qwTriangleConstruction(object,kind,vertexIndex=0){
@@ -24961,6 +25047,26 @@ function qwValidateDiagram(raw){
    value.sides=o.sides;
   }
   if(o.id!==undefined){if(typeof o.id!=='string'||!o.id||o.id.length>80||ids.has(o.id))throw Error('Некорректный или повторный ID фигуры');value.id=o.id;ids.add(o.id);}
+  if(o.kind==='angle'){
+   if(o.vertices!==undefined){
+    if(!Array.isArray(o.vertices)||o.vertices.length!==3)throw Error('Угол: задайте первую точку, вершину и вторую точку');
+    value.vertices=o.vertices.map(p=>{
+     if(!p||!Number.isFinite(Number(p.x))||!Number.isFinite(Number(p.y))||p.x<0||p.x>520||p.y<0||p.y>320)throw Error('Точка угла вне холста');
+     return {x:qwNum(p.x,0,520,0),y:qwNum(p.y,0,320,0)};
+    });
+    const [a,v,b]=value.vertices;if(Math.hypot(a.x-v.x,a.y-v.y)<.01||Math.hypot(b.x-v.x,b.y-v.y)<.01)throw Error('Стороны угла должны иметь длину');
+    if(qwAngleMeasure(value)<.1)throw Error('Стороны угла не должны совпадать по направлению');
+    value.x=Math.min(...value.vertices.map(p=>p.x));value.y=Math.min(...value.vertices.map(p=>p.y));
+    value.x2=Math.max(...value.vertices.map(p=>p.x));value.y2=Math.max(...value.vertices.map(p=>p.y));
+   }
+   if(o.radius!==undefined){if(!Number.isFinite(o.radius)||o.radius<8||o.radius>80)throw Error('Радиус дуги: 8–80');value.radius=o.radius;}
+   if(o.reflex!==undefined){if(typeof o.reflex!=='boolean')throw Error('Область угла должна быть обычной или развёрнутой');value.reflex=o.reflex;}
+  }
+  if(o.kind==='rightAngleMark'&&o.angleRef!==undefined){
+   if(typeof o.angleRef!=='string'||!o.angleRef||o.angleRef.length>80)throw Error('Некорректная связь маркера с углом');
+   if(o.size!==undefined&&(!Number.isFinite(o.size)||o.size<6||o.size>60))throw Error('Размер маркера: 6–60');
+   value.angleRef=o.angleRef;value.size=qwNum(o.size,6,60,12);
+  }
   if(['ray','infiniteLine'].includes(o.kind)){if(Math.abs(o.x2)>1040||Math.abs(o.y2)>1040||Math.hypot(o.x2-o.x,o.y2-o.y)<.01)throw Error('Построение: задайте ненулевое направление');value.x2=o.x2;value.y2=o.y2;}
   if(o.construction!==undefined){const c=o.construction;if(!c||!['parallel','perpendicular','midpoint','angleBisector','perpendicularBisector'].includes(c.kind)
    ||typeof c.reference!=='string'||!c.reference
@@ -25053,6 +25159,10 @@ function qwValidateDiagram(raw){
     !qwDiagramPorts(target).some(p=>p.port===linked.port))throw Error('Соединение с несуществующим контактом');
   }
  }
+ for(const o of result)if(o.kind==='rightAngleMark'&&o.angleRef){
+  const angle=byId.get(o.angleRef);
+  if(!angle||angle.kind!=='angle'||!Array.isArray(angle.vertices)||angle.vertices.length!==3)throw Error('Маркер должен быть связан с углом по трём точкам');
+ }
  return qwResolveDiagram(result);
 }
 function qwResolveDiagram(objects){
@@ -25067,10 +25177,10 @@ function qwResolveDiagram(objects){
    const rotate=p=>({x:center.x+(p.x-center.x)*cs-(p.y-center.y)*sn,y:center.y+(p.x-center.x)*sn+(p.y-center.y)*cs});
    if(c.kind==='angleBisector'){
     if(ref.kind!=='angle')throw Error('Для биссектрисы нужен угол');
-    const v=rotate({x:ref.x,y:ref.y}),b=rotate({x:ref.x2,y:ref.y}),d=rotate({x:ref.x2,y:ref.y2});
+    const [start,vertex,end]=qwAngleVertices(ref),v=rotate(vertex),b=rotate(start),d=rotate(end);
     const u={x:b.x-v.x,y:b.y-v.y},w={x:d.x-v.x,y:d.y-v.y},lu=Math.hypot(u.x,u.y),lw=Math.hypot(w.x,w.y);
     if(lu<.01||lw<.01)throw Error('Стороны угла должны иметь длину');
-    const direction={x:u.x/lu+w.x/lw,y:u.y/lu+w.y/lw},length=Math.hypot(direction.x,direction.y);
+    const sign=ref.reflex===true?-1:1,direction={x:(u.x/lu+w.x/lw)*sign,y:(u.y/lu+w.y/lw)*sign},length=Math.hypot(direction.x,direction.y);
     if(length<.01)throw Error('Нельзя построить биссектрису развёрнутого угла');
     o.x=v.x;o.y=v.y;o.x2=v.x+direction.x/length*40;o.y2=v.y+direction.y/length*40;o.rotation=0;
    }else{
@@ -25092,6 +25202,13 @@ function qwResolveDiagram(objects){
    }
   }active.delete(o);done.add(o);
  }result.forEach(resolve);
+ for(const o of result)if(o.kind==='rightAngleMark'&&o.angleRef){
+  const angle=byId.get(o.angleRef);resolve(angle);
+  const points=qwRightAngleMarkerPoints(angle,o.size||12);
+  o.angleValid=!!points;
+  if(points){o.markerPoints=points;o.x=Math.min(...points.map(p=>p.x));o.y=Math.min(...points.map(p=>p.y));o.x2=Math.max(...points.map(p=>p.x));o.y2=Math.max(...points.map(p=>p.y));}
+  else{const vertex=angle.vertices[1];o.markerPoints=[];o.x=vertex.x;o.y=vertex.y;o.x2=vertex.x+10;o.y2=vertex.y+10;}
+ }
  // A wire has geometry determined by its referenced component ports. Recompute
  // in the model before rendering, hit testing and exporting, never in CSS.
  for(const o of result)if(o.kind==='wireOrth'&&o.links){
@@ -25161,7 +25278,7 @@ function qwObjectBounds(o){
   if(!ps.length)return {x:o.x,y:o.y,x2:o.x,y2:o.y};
   return {x:Math.min(...ps.map(p=>p.x)),y:Math.min(...ps.map(p=>p.y)),x2:Math.max(...ps.map(p=>p.x)),y2:Math.max(...ps.map(p=>p.y))};
  }
- let ps=o.kind==='polyline'?o.vertices:o.kind==='arc'?qwArcPoints(o):o.kind==='regularPolygon'?qwGeometryVertices(o):['dimension','doubleArrow'].includes(o.kind)?qwLinearSegments(o).flat():qwObjectPolygon(o);
+ let ps=o.kind==='polyline'?o.vertices:o.kind==='arc'?qwArcPoints(o):o.kind==='angle'?[...qwAngleVertices(o),...qwAngleArcPoints(o)]:o.kind==='regularPolygon'?qwGeometryVertices(o):['dimension','doubleArrow'].includes(o.kind)?qwLinearSegments(o).flat():qwObjectPolygon(o);
  if(o.kind==='text')ps=[{x:o.x,y:o.y-20},{x:o.x+Math.max(10,[...(o.label||'')].length*12),y:o.y+5}];
  const c=qwObjectCenter(o);
  if(['pulley','fixedPulley','movablePulley'].includes(o.kind)){const r=Math.max(8,Math.min(Math.abs(o.x2-o.x),Math.abs(o.y2-o.y))/2);ps=[{x:c.x-r,y:c.y-r-(o.kind==='movablePulley'?32:14)},{x:c.x+r,y:c.y+r+(o.kind==='movablePulley'?18:0)}];}
@@ -25180,6 +25297,18 @@ function qwArcPoints(o){
  const cx=(o.x+o.x2)/2,cy=(o.y+o.y2)/2,r=(o.x2-o.x)/2,delta=o.endAngle-o.startAngle;
  const count=Math.max(1,Math.ceil(Math.abs(delta)/3));
  return Array.from({length:count+1},(_,i)=>{const a=(o.startAngle+delta*i/count)*Math.PI/180;return {x:cx+r*Math.cos(a),y:cy-r*Math.sin(a)};});
+}
+function qwAngleGeometry(o){
+ const [startPoint,vertex,endPoint]=qwAngleVertices(o),a=Math.atan2(startPoint.y-vertex.y,startPoint.x-vertex.x),b=Math.atan2(endPoint.y-vertex.y,endPoint.x-vertex.x),
+  first=Math.hypot(startPoint.x-vertex.x,startPoint.y-vertex.y),second=Math.hypot(endPoint.x-vertex.x,endPoint.y-vertex.y);
+ let delta=b-a;while(delta>Math.PI)delta-=2*Math.PI;while(delta<=-Math.PI)delta+=2*Math.PI;
+ if(o.reflex===true)delta=delta>0?delta-2*Math.PI:delta+2*Math.PI;
+ const radius=Math.max(2,Math.min(Number(o.radius)||25,Math.min(first,second)*.68));
+ return {startPoint,vertex,endPoint,start:a,delta,radius};
+}
+function qwAngleArcPoints(o){
+ const geometry=qwAngleGeometry(o),count=Math.max(2,Math.ceil(Math.abs(geometry.delta)*geometry.radius/4));
+ return Array.from({length:count+1},(_,i)=>{const a=geometry.start+geometry.delta*i/count;return {x:geometry.vertex.x+geometry.radius*Math.cos(a),y:geometry.vertex.y+geometry.radius*Math.sin(a)};});
 }
 function qwLinearSegments(o){
  const a={x:o.x,y:o.y},b={x:o.x2,y:o.y2},dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len,nx=-uy,ny=ux;
@@ -25214,7 +25343,13 @@ function qwHitObject(o,point,tolerance=6){
  if(o.kind==='opticalAxis')return qwSegmentDistance(p,a,b)<=t;
  if(QW_CONSTRUCTION_SYMBOLS.includes(o.kind)){
   const c=qwObjectCenter(o),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
-  if(o.kind==='rightAngleMark')return qwSegmentDistance(p,{x:a.x,y:b.y},b)<=t||qwSegmentDistance(p,b,{x:b.x,y:a.y})<=t;
+  if(o.kind==='rightAngleMark'){
+   if(o.angleRef){
+    if(o.angleValid&&o.markerPoints?.length===3){const [start,corner,end]=o.markerPoints;return qwSegmentDistance(p,start,corner)<=t||qwSegmentDistance(p,corner,end)<=t;}
+    return Math.hypot(p.x-(o.x+5),p.y-(o.y+5))<=t+9;
+   }
+   return qwSegmentDistance(p,{x:a.x,y:b.y},b)<=t||qwSegmentDistance(p,b,{x:b.x,y:a.y})<=t;
+  }
   if(o.kind==='coordinateAxes'&&qwSegmentDistance(p,{x:a.x,y:c.y},{x:b.x,y:c.y})<=t)return true;
   const tip=o.kind==='mirror'?8:['convergingLens','divergingLens'].includes(o.kind)?Math.min(12,Math.abs(a.x-b.x)/2):0;
   return qwSegmentDistance(p,{x:c.x,y:top},{x:c.x,y:bottom})<=t+tip;
@@ -25240,7 +25375,10 @@ function qwHitObject(o,point,tolerance=6){
  if(o.kind==='arrow')return qwLinearSegments(o).some(([a,b])=>qwSegmentDistance(p,a,b)<=t);
  if(['line','dashed','rope','ground'].includes(o.kind))return qwSegmentDistance(p,a,b)<=t;
  if(o.kind==='spring'){const ps=qwSpringPoints(o);return ps.slice(1).some((b,i)=>qwSegmentDistance(p,ps[i],b)<=t);}
- if(o.kind==='angle')return qwSegmentDistance(p,a,{x:o.x2,y:o.y})<=t||qwSegmentDistance(p,a,b)<=t;
+ if(o.kind==='angle'){
+  const [start,vertex,end]=qwAngleVertices(o),arc=qwAngleArcPoints(o);
+  return qwSegmentDistance(p,start,vertex)<=t||qwSegmentDistance(p,vertex,end)<=t||arc.slice(1).some((q,i)=>qwSegmentDistance(p,arc[i],q)<=t);
+ }
  const vs=qwObjectPolygon(o);
  const filled=o.style?.fill!==undefined?o.style.fill!=='none':['block','incline'].includes(o.kind);
  return filled&&qwInPolygon(p,vs)||vs.some((v,i)=>qwSegmentDistance(p,v,vs[(i+1)%vs.length])<=t);
@@ -25270,6 +25408,7 @@ function qwValidDrag(o,pixels){
    return Math.hypot(o.x2-o.x,o.y2-o.y)>10;
   return Math.hypot(o.x2-o.x,o.y2-o.y)>20;
  }
+ if(o.kind==='angle'&&o.vertices?.length===3){const [a,v,b]=o.vertices;return Math.hypot(a.x-v.x,a.y-v.y)>.01&&Math.hypot(b.x-v.x,b.y-v.y)>.01;}
  if(['rect','circle','ellipse','regularPolygon','arc','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley'].includes(o.kind))return Math.abs(o.x2-o.x)>.01&&Math.abs(o.y2-o.y)>.01;
  return Math.hypot(o.x2-o.x,o.y2-o.y)>.01;
 }
@@ -25430,7 +25569,7 @@ function qwPlaceSVGLabels(source){
 
 
 /* A bounded mathematical syntax shared by MathML preview and PDF canvas layout. */
-const QW_GREEK={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',zeta:'ζ',eta:'η',iota:'ι',kappa:'κ',nu:'ν',xi:'ξ',tau:'τ',upsilon:'υ',chi:'χ',psi:'ψ',Gamma:'Γ',Theta:'Θ',Lambda:'Λ',Pi:'Π',Sigma:'Σ',Phi:'Φ',Psi:'Ψ',Delta:'Δ',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',sigma:'σ',phi:'φ',omega:'ω',Omega:'Ω',cdot:'·',times:'×',pm:'±',le:'≤',ge:'≥',neq:'≠',infty:'∞'};
+const QW_GREEK={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',zeta:'ζ',eta:'η',iota:'ι',kappa:'κ',nu:'ν',xi:'ξ',tau:'τ',upsilon:'υ',chi:'χ',psi:'ψ',Gamma:'Γ',Theta:'Θ',Lambda:'Λ',Pi:'Π',Sigma:'Σ',Phi:'Φ',Psi:'Ψ',Delta:'Δ',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',sigma:'σ',phi:'φ',varphi:'ϕ',omega:'ω',Omega:'Ω',cdot:'·',times:'×',pm:'±',le:'≤',ge:'≥',neq:'≠',infty:'∞'};
 function qwEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function qwMath(source){
  const digits='⁰¹²³⁴⁵⁶⁷⁸⁹',lower='₀₁₂₃₄₅₆₇₈₉';
@@ -26136,6 +26275,9 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
    ps.slice(1).forEach((p,i)=>allSegments.push([ps[i],p]));allPoints.push(...ps);
   }else if(['dimension','doubleArrow'].includes(item.kind)){
    allSegments.push(...qwLinearSegments(item));allPoints.push({x:item.x,y:item.y},{x:item.x2,y:item.y2});
+  }else if(item.kind==='angle'){
+   const g=qwAngleGeometry(item),arc=qwAngleArcPoints(item);
+   allSegments.push([g.startPoint,g.vertex],[g.vertex,g.endPoint],...arc.slice(1).map((p,i)=>[arc[i],p]));allPoints.push(g.startPoint,g.vertex,g.endPoint,...arc);
   }else if(['line','arrow','dashed','rope','spring','ground'].includes(item.kind)){
    allSegments.push([{x:item.x,y:item.y},{x:item.x2,y:item.y2}]);
    allPoints.push({x:item.x,y:item.y},{x:item.x2,y:item.y2});
@@ -26211,11 +26353,12 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
   if(o.kind==='circle'||o.kind==='ellipse')shape='<ellipse cx="'+(minX+w/2)+'" cy="'+(minY+h/2)+'" rx="'+Math.max(w/2,1)+'" ry="'+Math.max(h/2,1)+'"'+a+'/>';
   if(o.kind==='point')shape='<circle cx="'+o.x+'" cy="'+o.y+'" r="3" fill="#222222"/>';
   if(o.kind==='angle'){
-   const angle=Math.atan2(o.y2-o.y,o.x2-o.x),start=o.x2>=o.x?0:Math.PI,r=25;
-   let delta=angle-start;while(delta>Math.PI)delta-=2*Math.PI;while(delta< -Math.PI)delta+=2*Math.PI;
-   shape='<path d="M'+o.x2+' '+o.y+'L'+o.x+' '+o.y+'L'+o.x2+' '+o.y2+'"'+a+'/>'+
-    '<path d="M'+(o.x+r*Math.cos(start))+' '+(o.y+r*Math.sin(start))+
-    'A'+r+' '+r+' 0 0 '+(delta>=0?1:0)+' '+(o.x+r*Math.cos(angle))+' '+(o.y+r*Math.sin(angle))+'"'+a+'/>';
+   const g=qwAngleGeometry(o),start={x:g.vertex.x+g.radius*Math.cos(g.start),y:g.vertex.y+g.radius*Math.sin(g.start)},
+    end={x:g.vertex.x+g.radius*Math.cos(g.start+g.delta),y:g.vertex.y+g.radius*Math.sin(g.start+g.delta)},
+    large=Math.abs(g.delta)>Math.PI?1:0,sweep=g.delta>=0?1:0;
+   shape='<path d="M'+g.startPoint.x+' '+g.startPoint.y+'L'+g.vertex.x+' '+g.vertex.y+'L'+g.endPoint.x+' '+g.endPoint.y+'"'+a+'/>'+
+    '<path data-qw-angle-arc="true" d="M'+numeric(start.x)+' '+numeric(start.y)+' A'+numeric(g.radius)+' '+numeric(g.radius)+' 0 '+large+' '+sweep+' '+numeric(end.x)+' '+numeric(end.y)+'"'+a+'/>';
+   if(interactive&&o.vertices?.length===3)shape+=o.vertices.map((p,j)=>'<circle data-qw-vertex="'+j+'" cx="'+p.x+'" cy="'+p.y+'" r="7" fill="#fff" stroke="#136bb1" stroke-width="2"/>').join('');
   }
   if(vertices){
    shape='<polygon points="'+vertices.map(p=>p.x+','+p.y).join(' ')+'"'+a+'/>';
@@ -26266,6 +26409,11 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
    else if(o.kind==='arc'){
     const angle=(o.startAngle+o.endAngle)/2*Math.PI/180,r=w/2,cx=(o.x+o.x2)/2,cy=(o.y+o.y2)/2;
     const at=qwGeometryCaptionLocation(o.label,{x:cx+r*Math.cos(angle),y:cy-r*Math.sin(angle)},{x:Math.cos(angle),y:-Math.sin(angle)},allSegments,allPoints,placedLabels,18);
+    captions+=objectLabel(o.label,at.x,at.y+6,18);
+   }
+   else if(o.kind==='angle'){
+    const g=qwAngleGeometry(o),middle=g.start+g.delta/2,distance=g.radius+17,
+     at={x:g.vertex.x+Math.cos(middle)*distance,y:g.vertex.y+Math.sin(middle)*distance};
     captions+=objectLabel(o.label,at.x,at.y+6,18);
    }
    else if(o.kind==='polyline'){
@@ -26646,7 +26794,7 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
  }
  function checkCommands(value){
   // Let the author keep unsupported commands exactly as supplied in source mode.
-  const allowed=new Set([...Object.keys(QW_GREEK),'frac','sqrt','vec','mathrm','text','left','right','begin','end','circ','varepsilon','approx','propto','to','rightarrow','leftarrow','leftrightarrow','div','leq','geq','ne','sum','int','lim','ln','log','sin','cos','tan','cot','min','max','exp']);
+  const allowed=new Set([...Object.keys(QW_GREEK),'varphi','frac','sqrt','vec','mathrm','text','left','right','begin','end','circ','varepsilon','approx','propto','to','rightarrow','leftarrow','leftrightarrow','div','leq','geq','ne','sum','int','lim','ln','log','sin','cos','tan','cot','min','max','exp']);
   if([...value.replaceAll('\\\\','').matchAll(/\\([A-Za-z]+|.)/g)].some(m=>!allowed.has(m[1])))throw Error('Неизвестная команда. Сохранена исходная запись. Для применения используйте поддерживаемые обозначения.');
  }
  function restoreVisual(value){
@@ -32657,7 +32805,10 @@ function qwGraphSidebar(tool,coordinateMode){
 }
 function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDirty=null,modeHost=null,correction=null){
  if(!modeHost&&!qwEnsureEducationMode())return;
- const q=bankTask||qwCurrent();if(!q)return;let value=structuredClone(kind==='graph'?q.graph:q.diagram),selected=-1,labelSelected='',tool='select',drag=null,history=[],future=[],snapGeometry=true,geometryStep=20,multi=new Set(),polyline=[],constructionReference=-1;
+ const q=bankTask||qwCurrent();if(!q)return;
+ const diagramPreference=(()=>{try{const p=JSON.parse(localStorage.getItem(QW_PANELS_KEY)||'{}'),saved=p.diagramEditor||{};return {showGrid:saved.showGrid!==false,snap:saved.snap!==false,step:[10,20,40].includes(saved.step)?saved.step:20,objectListOpen:saved.objectListOpen===true};}catch{return {showGrid:true,snap:true,step:20,objectListOpen:false};}})();
+ let value=structuredClone(kind==='graph'?q.graph:q.diagram),selected=-1,labelSelected='',tool='select',drag=null,history=[],future=[],showGrid=diagramPreference.showGrid,snapGeometry=diagramPreference.snap,geometryStep=diagramPreference.step,objectListOpen=diagramPreference.objectListOpen,multi=new Set(),polyline=[],anglePoints=[],angleHover=null,constructionReference=-1;
+ const saveDiagramPreference=()=>{try{const all=JSON.parse(localStorage.getItem(QW_PANELS_KEY)||'{}');all.diagramEditor={showGrid,snap:snapGeometry,step:geometryStep,objectListOpen};localStorage.setItem(QW_PANELS_KEY,JSON.stringify(all));}catch{}};
  const linear=o=>o&&['line','dashed','arrow','dimension','doubleArrow','ray','infiniteLine'].includes(o.kind);
  const panelButton=(panel,title)=>'<button type="button" data-visual-panel="'+panel+'" aria-controls="qw-visual-'+panel+'" aria-expanded="false">'+title+'</button>';
  const d=qwDialog((kind==='graph'?'Редактор графика':'Редактор схемы')+(correction?' · '+qwEsc(correction.title):''),
@@ -32665,7 +32816,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   '<aside class="qw-visual-tools" id="qw-visual-tools" aria-label="Инструменты">'+
   (kind==='graph'?qwGraphSidebar(tool,value.coordinateMode):qwVisualPalette(tool))+'</aside>'+
   '<section class="qw-visual-canvas" aria-label="Рабочий холст"><div class="qw-visual-stage-space"><div id="qw-visual-stage" tabindex="0" aria-label="Поле редактирования '+(kind==='graph'?'графика':'схемы')+'"></div></div>'+
-  (kind==='diagram'?'<div class="qw-visual-canvas-footer"><label class="qw-check"><input id="qw-snap-geometry" type="checkbox" checked>Сетка и привязка</label><label class="qw-grid-step-label">Шаг<select id="qw-grid-step-geometry" aria-label="Шаг сетки">'+qwOptions([['10','10 px'],['20','20 px'],['40','40 px']],'20')+'</select></label><label>В документе <select id="qw-canvas-frame">'+qwOptions([['','Как в профиле'],['ink','По границам содержимого'],['full','Полный холст']],value[0]?.canvasFrame||'')+'</select></label></div>':'')+'</section>'+
+  (kind==='diagram'?'<div class="qw-visual-canvas-footer"><label class="qw-check"><input id="qw-show-grid-geometry" type="checkbox" '+(showGrid?'checked':'')+'>Показывать сетку</label><label class="qw-check"><input id="qw-snap-geometry" type="checkbox" '+(snapGeometry?'checked':'')+'>Привязка к сетке</label><label class="qw-grid-step-label">Шаг<select id="qw-grid-step-geometry" aria-label="Шаг сетки">'+qwOptions([['10','10 px'],['20','20 px'],['40','40 px']],String(geometryStep))+'</select></label><label>В документе <select id="qw-canvas-frame">'+qwOptions([['','Как в профиле'],['ink','По границам содержимого'],['full','Полный холст']],value[0]?.canvasFrame||'')+'</select></label></div>':'')+'</section>'+
   '<aside class="qw-visual-inspector" aria-label="Свойства и действия"><div id="qw-visual-properties" aria-label="Свойства выбранного объекта" tabindex="0"></div><div class="qw-visual-actions" aria-label="Действия с выделением"><button type="button" id="qw-visual-undo" aria-label="Отменить" title="Отменить последнее изменение" disabled>'+qwVisualIcon('undo')+'<span>Отменить</span></button><button type="button" id="qw-visual-redo" aria-label="Повторить" title="Повторить отменённое" disabled>'+qwVisualIcon('undo')+'<span>Повторить</span></button><button type="button" id="qw-visual-copy" aria-label="Копировать выбранное" title="Дублировать выделение" disabled>'+qwVisualIcon('rect')+'<span>Копия</span></button><button type="button" id="qw-visual-delete" aria-label="Удалить выбранное" title="Удалить выбранный объект" disabled>'+qwVisualIcon('trash')+'<span>Удалить</span></button></div></aside>',
   '<span id="qw-visual-state" role="status"></span>'+qwButton('visual-cancel',correction?'Назад к PDF':'Отменить редактирование')+
   (correction?.linked?qwButton('visual-bank','Обновить оригинал и документ','class="qw-primary" title="Сохранить рисунок в исходном задании банка и в этом документе"'):'')+
@@ -32674,15 +32825,14 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  qwInstallPanels(d.querySelector('.qw-visual-body'),'visual',d.querySelector('header'),{left:['.qw-visual-tools','Инструменты'],right:['.qw-visual-inspector','Свойства']});
  const canvasFrame=d.querySelector('#qw-canvas-frame'),initialFrame=canvasFrame?.value;
  let visualCommitted=false,saving=false;const initialVisual=JSON.stringify(value);
- d.qwDirty=()=>!visualCommitted&&(polyline.length>0||!!drag||canvasFrame?.value!==initialFrame||(correction?correction.changed(value):JSON.stringify(value)!==initialVisual));
+ d.qwDirty=()=>!visualCommitted&&(polyline.length>0||anglePoints.length>0||!!drag||canvasFrame?.value!==initialFrame||(correction?correction.changed(value):JSON.stringify(value)!==initialVisual));
  d.qwBusy=()=>saving;
  d.qwCanLeave=()=>!saving&&(!d.qwDirty()||confirm('Отменить несохранённые изменения рисунка?'));d.qwParentDirty=parentDirty;
  d.querySelector('[data-qw-action="visual-cancel"]').onclick=()=>{if(d.qwCanLeave())d.close();};
  if(onCancel)d.addEventListener('close',()=>{if(!visualCommitted)onCancel();});
  const stage=d.querySelector('#qw-visual-stage'),props=d.querySelector('#qw-visual-properties'),hint=d.querySelector('#qw-visual-state');
- props.addEventListener('dblclick',event=>{
-  const field=event.target;
-  if(!field.matches('#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
+ function openLabelEquation(field){
+  if(!field?.matches('#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
   const original=field.value;
   const token=[...original.matchAll(/\\\((.+?)\\\)/g)].find(m=>m.index<=field.selectionStart&&field.selectionStart<=m.index+m[0].length);
   const start=token?.index??0,end=token?start+token[0].length:original.length;
@@ -32696,6 +32846,14 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    if(value!==initial&&field.maxLength>=0&&replacement(value).length>field.maxLength)
     throw Error('Подпись допускает до '+field.maxLength+' символов вместе с разметкой');
   });
+ }
+ props.addEventListener('click',event=>{
+  if(event.target.closest('[data-open-label-equation]'))openLabelEquation(props.querySelector('#qw-object-label'));
+ });
+ props.addEventListener('dblclick',event=>{
+  const field=event.target;
+  if(!field.matches('#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
+  openLabelEquation(field);
  });
  let inspectorSelection='';
  const point=e=>{const svg=stage.querySelector('svg'),box=svg.getBoundingClientRect(),v=svg.viewBox.baseVal,expanded=v.x!==0||v.y!==0||v.width!==520||v.height!==320,p=expanded?new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()):{x:(e.clientX-box.left)/box.width*520,y:(e.clientY-box.top)/box.height*320},x=qwNum(p.x,0,520,0),y=qwNum(p.y,0,320,0);return kind==='diagram'&&tool!=='select'&&snapGeometry&&!e.shiftKey?(tool==='select'&&!drag?{x:Math.round(x/geometryStep)*geometryStep,y:Math.round(y/geometryStep)*geometryStep}:qwSnapDiagramPoint({x,y},value,geometryStep,drag?selected:-1)):{x,y};};
@@ -32812,14 +32970,18 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   }else if(o?.construction&&['midpoint','angleBisector','perpendicularBisector'].includes(o.construction.kind)){
    parameters='<p class="qw-muted">Зависимое построение: геометрия пересчитывается при изменении исходной фигуры. Настройте подпись и оформление здесь.</p>';
   }else if(o&&(QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)||QW_CONSTRUCTION_SYMBOLS.includes(o.kind))){
-   const coords='<div class="qw-primitive-settings">'+['x','y','x2','y2'].map(k=>
+   const coords=o.kind==='rightAngleMark'&&o.angleRef?'':'<div class="qw-primitive-settings">'+['x','y','x2','y2'].map(k=>
     '<label>'+k.toUpperCase()+'<input data-diagram-field="'+k+'" type="number" min="0" max="'+(k[0]==='x'?520:320)+'" step="any" value="'+o[k]+'"></label>').join('')+'</div>';
-   const options=o.kind==='torque'?'<label>Направление<select data-physics-field="direction">'+qwOptions([['cw','По часовой'],['ccw','Против часовой']],o.direction||'cw')+'</select></label>':
+   const options=o.kind==='rightAngleMark'&&o.angleRef?'<label>Размер маркера<input type="number" min="6" max="60" step="1" data-angle-mark-size value="'+(o.size||12)+'"></label>'+(o.angleValid?'<p class="qw-muted">Маркер связан с углом 90° и следует за его вершинами.</p>':'<p class="qw-error" role="status">Угол изменился и больше не равен 90°. Маркер отключён.</p>'):o.kind==='torque'?'<label>Направление<select data-physics-field="direction">'+qwOptions([['cw','По часовой'],['ccw','Против часовой']],o.direction||'cw')+'</select></label>':
     o.kind==='weightSet'?'<label>Количество грузов<input data-physics-field="count" type="number" min="2" max="6" step="1" value="'+(o.count||2)+'"></label>':
     o.kind==='dynamometer'?'<label>Показание, Н<input data-physics-field="reading" type="number" min="0" max="100" step="any" value="'+(o.reading||0)+'"></label>':
     o.kind==='wireOrth'?'<label>X изгиба<input data-physics-field="bend" type="number" min="0" max="520" step="1" value="'+(o.bend??(o.x+o.x2)/2)+'"></label>'+
      (o.links&&Object.keys(o.links).length?'<button type="button" id="qw-unlink-wire">Отключить привязки</button>':''):'';
    parameters=coords+options;
+  }else if(o?.kind==='angle'){
+   const coords=o.vertices?'':'<div class="qw-primitive-settings">'+['x','y','x2','y2'].map((key,i)=>'<label>'+['Вершина X','Вершина Y','Вторая сторона X','Вторая сторона Y'][i]+'<input data-diagram-field="'+key+'" type="number" min="0" max="'+(key[0]==='x'?520:320)+'" step="any" value="'+o[key]+'"></label>').join('')+'</div>';
+   parameters=coords+'<div class="qw-primitive-settings"><label>Радиус дуги<input type="number" min="8" max="80" step="1" data-angle-field="radius" value="'+(o.radius||25)+'"></label><label>Сектор<select data-angle-field="sector">'+qwOptions([['minor','Обычный'],['reflex','Внешний'] ],o.reflex?'reflex':'minor')+'</select></label></div>'+
+    (o.vertices?'<p class="qw-muted">Точки на холсте: первая сторона, вершина, вторая сторона. Их можно перетаскивать.</p>':'<p class="qw-muted">Старая схема угла. Для редактирования по трём точкам постройте новый угол.</p>');
   }else if(o?.kind==='arc'){
    const values={cx:(o.x+o.x2)/2,cy:(o.y+o.y2)/2,radius:(o.x2-o.x)/2,startAngle:o.startAngle,endAngle:o.endAngle};
    const labels={cx:'Центр X',cy:'Центр Y',radius:'Радиус',startAngle:'Начало, °',endAngle:'Конец, °'};
@@ -32830,12 +32992,12 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     '<label>Отметки равных отрезков<select data-diagram-field="ticks">'+qwOptions([[0,'Без засечек'],[1,'Одна'],[2,'Две'],[3,'Три']],o.ticks||0)+'</select></label>'+
     (o.construction?'<p class="qw-muted">Связь: '+(o.construction.kind==='parallel'?'параллельно':'перпендикулярно')+' опорной линии. X/Y задают точку; направление вычисляется автоматически.</p>':'');
   }
-  const selectedPanel=o?'<section class="qw-inspector-section qw-selected-settings"><h2>Выбранный объект</h2><label>Подпись выбранной фигуры<input id="qw-object-label" title="Двойной щелчок открывает редактор формул" maxlength="80" value="'+qwEsc(o.label)+'"></label>'+parameters+'</section>':'';
-  const vertexPanel=o?.vertices?'<details class="qw-inspector-section" open><summary>Вершины и обозначения</summary><div class="qw-vertex-list">'+o.vertices.map((p,i)=>'<div><label>Вершина '+(i+1)+'<input data-vertex-index="'+i+'" data-vertex-field="label" maxlength="20" value="'+qwEsc(p.label)+'"></label><label>X<input data-vertex-index="'+i+'" data-vertex-field="x" type="number" min="0" max="520" step="any" value="'+p.x+'"></label><label>Y<input data-vertex-index="'+i+'" data-vertex-field="y" type="number" min="0" max="320" step="any" value="'+p.y+'"></label></div>').join('')+'</div>'+
-   (o.kind!=='polyline'?'<div class="qw-edge-list">'+o.vertices.map((p,i)=>'<label>Сторона '+qwEsc(p.label||String(i+1))+'–'+qwEsc(o.vertices[(i+1)%o.vertices.length].label||String((i+1)%o.vertices.length+1))+'<input data-edge-index="'+i+'" maxlength="40" placeholder="Длина / обозначение" value="'+qwEsc(o.edgeLabels?.[i]||'')+'"></label>').join('')+'</div>':'')+'</details>':'';
+  const selectedPanel=o?'<section class="qw-inspector-section qw-selected-settings"><h2>Выбранный объект</h2><label>Подпись объекта<input id="qw-object-label" title="Двойной щелчок открывает редактор формул" maxlength="80" value="'+qwEsc(o.label)+'"></label><button type="button" data-open-label-equation>Редактор формулы</button>'+parameters+'</section>':'';
+  const vertexPanel=o?.vertices?'<details class="qw-inspector-section" open><summary>'+(o.kind==='angle'?'Точки угла':'Вершины и обозначения')+'</summary><div class="qw-vertex-list">'+o.vertices.map((p,i)=>'<div>'+(o.kind==='angle'?'':'<label>Вершина '+(i+1)+'<input data-vertex-index="'+i+'" data-vertex-field="label" maxlength="20" value="'+qwEsc(p.label)+'"></label>')+'<label>'+(o.kind==='angle'?['Начало стороны','Вершина','Конец стороны'][i]:'X')+'<input data-vertex-index="'+i+'" data-vertex-field="x" type="number" min="0" max="520" step="any" value="'+p.x+'"></label><label>'+(o.kind==='angle'?'Y':'Y')+'<input data-vertex-index="'+i+'" data-vertex-field="y" type="number" min="0" max="320" step="any" value="'+p.y+'"></label></div>').join('')+'</div>'+
+   (['triangle','rightTriangle','quadrilateral'].includes(o.kind)?'<div class="qw-edge-list">'+o.vertices.map((p,i)=>'<label>Сторона '+qwEsc(p.label||String(i+1))+'–'+qwEsc(o.vertices[(i+1)%o.vertices.length].label||String((i+1)%o.vertices.length+1))+'<input data-edge-index="'+i+'" maxlength="40" placeholder="Длина / обозначение" value="'+qwEsc(o.edgeLabels?.[i]||'')+'"></label>').join('')+'</div>':'')+'</details>':'';
   const constructions=o&&['triangle','rightTriangle'].includes(o.kind)?'<section class="qw-inspector-section qw-constructions"><label>Из вершины<select id="qw-construction-vertex">'+qwOptions(o.vertices.map((p,i)=>[String(i),p.label||'Вершина '+(i+1)]),'0')+'</select></label><button type="button" data-construction="median">Провести медиану</button><button type="button" data-construction="altitude">Провести высоту</button></section>':'';
   const layers=multi.size?'<section class="qw-inspector-section qw-row"><button type="button" data-layer="front">На передний план</button><button type="button" data-layer="back">На задний план</button></section>':'';
-  const list='<section class="qw-inspector-section qw-objects-section"><h2>Объекты ('+value.length+')</h2><div class="qw-object-list">'+value.map((item,i)=>'<button type="button" aria-pressed="'+multi.has(i)+'" data-object-select="'+i+'">'+(i+1)+'. '+qwEsc(Object.fromEntries(QW_VISUAL_TOOLS)[item.kind]||item.kind)+' '+qwEsc(item.label)+'</button>').join('')+'</div>'+(value.length?'':'<p class="qw-muted">Нарисуйте фигуру или выберите готовую схему.</p>')+'</section>';
+  const list='<details class="qw-inspector-section qw-objects-section" '+(objectListOpen?'open':'')+'><summary>Объекты ('+value.length+')</summary><div class="qw-object-list">'+value.map((item,i)=>'<button type="button" aria-pressed="'+multi.has(i)+'" data-object-select="'+i+'">'+(i+1)+'. '+qwEsc(Object.fromEntries(QW_VISUAL_TOOLS)[item.kind]||item.kind)+' '+qwEsc(item.label)+'</button>').join('')+'</div>'+(value.length?'':'<p class="qw-muted">Нарисуйте фигуру или выберите готовую схему.</p>')+'</details>';
   if(qwIsSolid(o?.kind))return selectedPanel+rotationPanel()+stylePanel()+layers+list+presets;
   return labelProperties()+presets+selectedPanel+stylePanel()+rotationPanel()+vertexPanel+constructions+layers+list;
  }
@@ -32901,6 +33063,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     Object.assign(c,qwSolidFrame(center.x,center.y,c.x2-c.x));
    }
    if(c.construction?.reference&&idMap.has(c.construction.reference))c.construction.reference=idMap.get(c.construction.reference);
+   if(c.kind==='rightAngleMark'&&c.angleRef&&idMap.has(c.angleRef))c.angleRef=idMap.get(c.angleRef);
    if(c.links)for(const p of Object.values(c.links))if(idMap.has(p.id))p.id=idMap.get(p.id);
   }
   const next=structuredClone(value);
@@ -32915,7 +33078,14 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    remember();value=validated;selected=objects().length-1;multi=new Set(copies.map((_,i)=>selected-copies.length+1+i));draw();
   }catch(e){hint.textContent=e.message;hint.className='qw-error';}
  }
- function draw(full=true){if(kind==='diagram')value=qwResolveDiagram(value);if(labelSelected&&labelInfo(labelSelected)?.ownerIndex!==selected)labelSelected='';const scroll=props.scrollTop;stage.innerHTML=kind==='graph'?qwGraphSVG(drag?.creating||polyline.length?{...value,elements:[...value.elements,...(drag?.creating?[drag.draft]:[]),...(polyline.length?[{kind:'polyline',vertices:polyline,label:''}]:[])]}:value,true):qwDiagramSVG([...value,...(drag?.creating?[drag.draft]:[]),...(polyline.length>1?[diagramPolyline(polyline)]:[])],true,snapGeometry?geometryStep:false);qwRefreshLiveGraphText(stage);decorateSelection();if(selected>=0){const el=stage.querySelector('[data-qw-'+(kind==='graph'?'point':'object')+'="'+selected+'"]');if(el)el.classList.add('qw-visual-selected');}hint.className='';hint.textContent=kind==='graph'?value.points.length+' / 40 точек · '+value.elements.length+' / 60 объектов'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':''):value.length+' / 60 фигур'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':'');if(['parallel','perpendicular'].includes(tool))hint.textContent+=' · '+(constructionReference<0?'Выберите опорную линию, затем точку.':'Укажите точку для построения.');if(tool==='equalMarks')hint.textContent+=' · Нажмите отрезок: одна, две или три засечки.';if(['midpoint','perpendicularBisector'].includes(tool))hint.textContent+=' · Нажмите исходный отрезок.';if(tool==='angleBisector')hint.textContent+=' · Нажмите исходный угол.';d.querySelector('#qw-visual-undo').disabled=!history.length;d.querySelector('#qw-visual-redo').disabled=!future.length;d.querySelector('#qw-visual-delete').disabled=selected<0;d.querySelector('#qw-visual-copy').disabled=selected<0;d.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));d.querySelector('#qw-finish-polyline').disabled=polyline.length<2;if(kind==='graph'){d.querySelector('#qw-coordinate-mode').value=value.coordinateMode||'custom';d.querySelector('#qw-coordinate-hint').textContent=({first:'X и Y начинаются с нуля. Изменить границы можно справа.',positiveX:'X ≥ 0, а Y имеет положительные и отрицательные значения.',math:'Обе оси проходят через нуль, деления подписаны возле осей.',custom:'Свободные числовые диапазоны X и Y задаются справа.'})[value.coordinateMode]||'Свободные диапазоны задаются справа.';}
+ function angleDraft(){
+  if(kind!=='diagram'||!anglePoints.length)return [];
+  const [first,vertex]=anglePoints;
+  if(anglePoints.length===1)return angleHover?[{kind:'dashed',x:first.x,y:first.y,x2:angleHover.x,y2:angleHover.y,label:''}]:[];
+  const dx=vertex.x-first.x,dy=vertex.y-first.y,defaultEnd={x:vertex.x+dy,y:vertex.y-dx},end=angleHover||defaultEnd;
+  return [{kind:'angle',x:vertex.x,y:vertex.y,x2:end.x,y2:end.y,vertices:[first,vertex,end],radius:25,reflex:false,label:''}];
+ }
+  function draw(full=true){if(kind==='diagram')value=qwResolveDiagram(value);if(labelSelected&&labelInfo(labelSelected)?.ownerIndex!==selected)labelSelected='';const scroll=props.scrollTop;stage.innerHTML=kind==='graph'?qwGraphSVG(drag?.creating||polyline.length?{...value,elements:[...value.elements,...(drag?.creating?[drag.draft]:[]),...(polyline.length?[{kind:'polyline',vertices:polyline,label:''}]:[])]}:value,true):qwDiagramSVG([...value,...(drag?.creating?[drag.draft]:[]),...(angleDraft()),...(polyline.length>1?[diagramPolyline(polyline)]:[])],true,showGrid?geometryStep:false);qwRefreshLiveGraphText(stage);decorateSelection();if(selected>=0){const el=stage.querySelector('[data-qw-'+(kind==='graph'?'point':'object')+'="'+selected+'"]');if(el)el.classList.add('qw-visual-selected');}hint.className='';hint.textContent=kind==='graph'?value.points.length+' / 40 точек · '+value.elements.length+' / 60 объектов'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':''):value.length+' / 60 фигур'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':'');if(tool==='angle')hint.textContent+=' · '+(['Укажите первую точку стороны.','Укажите вершину.','Укажите вторую точку стороны.'][anglePoints.length]||'Укажите первую точку стороны.');if(tool==='rightAngleMark')hint.textContent+=' · Выберите вершину построенного угла 90°.';if(['parallel','perpendicular'].includes(tool))hint.textContent+=' · '+(constructionReference<0?'Выберите опорную линию, затем точку.':'Укажите точку для построения.');if(tool==='equalMarks')hint.textContent+=' · Нажмите отрезок: одна, две или три засечки.';if(['midpoint','perpendicularBisector'].includes(tool))hint.textContent+=' · Нажмите исходный отрезок.';if(tool==='angleBisector')hint.textContent+=' · Нажмите исходный угол.';const invalidMarkers=kind==='diagram'?value.filter(o=>o.kind==='rightAngleMark'&&o.angleRef&&!o.angleValid).length:0;if(invalidMarkers){hint.className='qw-error';hint.textContent+=' · '+invalidMarkers+' маркер(а) отключены: исходный угол изменился и больше не равен 90°.';}d.querySelector('#qw-visual-undo').disabled=!history.length;d.querySelector('#qw-visual-redo').disabled=!future.length;d.querySelector('#qw-visual-delete').disabled=selected<0;d.querySelector('#qw-visual-copy').disabled=selected<0;d.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));d.querySelector('#qw-finish-polyline').disabled=polyline.length<2;if(kind==='graph'){d.querySelector('#qw-coordinate-mode').value=value.coordinateMode||'custom';d.querySelector('#qw-coordinate-hint').textContent=({first:'X и Y начинаются с нуля. Изменить границы можно справа.',positiveX:'X ≥ 0, а Y имеет положительные и отрицательные значения.',math:'Обе оси проходят через нуль, деления подписаны возле осей.',custom:'Свободные числовые диапазоны задаются справа.'})[value.coordinateMode]||'Свободные числовые диапазоны задаются справа.';}
   const conflicts=stage.querySelectorAll('[data-label-conflict="true"]').length;if(conflicts){hint.className='qw-error';hint.textContent+=' · Проверьте расположение подписей: '+conflicts+'.';}
   if(!labelSelected)props.querySelector('.qw-label-settings')?.remove();
   if(!full)return;
@@ -32935,6 +33105,8 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   }
   else props.innerHTML=alignmentPanel()+diagramProperties();
   if(kind==='graph')d.querySelector('#qw-graph-mode').innerHTML='<label>Тип графика<select id="qw-curve-family">'+qwOptions([['points','По точкам'],['quadratic','Парабола'],['trigonometric','Тригонометрия']],value.curveFamily)+'</select></label>';
+  const objectList=props.querySelector('.qw-objects-section');
+  if(objectList)objectList.addEventListener('toggle',()=>{objectListOpen=objectList.open;saveDiagramPreference();});
   const signature=selectedIndices().join(',');
   props.scrollTop=signature===inspectorSelection?scroll:0;inspectorSelection=signature;
  }
@@ -32959,7 +33131,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  };
  document.addEventListener('keydown',qwUndoHotkey,true);
  d.addEventListener('close',()=>document.removeEventListener('keydown',qwUndoHotkey,true),{once:true});
- d.addEventListener('keydown',e=>{if(e.key==='Escape'&&(polyline.length||drag||multi.size)){e.preventDefault();cancelDrag();polyline=[];selectOnly(-1);draw();return;}if(e.key==='Escape'&&d.dataset.panel&&matchMedia('(max-width:1000px)').matches){e.preventDefault();e.stopPropagation();showPanel('');d.querySelector('[data-visual-panel]').focus();}});
+ d.addEventListener('keydown',e=>{if(e.key==='Escape'&&(polyline.length||anglePoints.length||drag||multi.size)){e.preventDefault();cancelDrag();polyline=[];anglePoints=[];angleHover=null;selectOnly(-1);draw();return;}if(e.key==='Escape'&&d.dataset.panel&&matchMedia('(max-width:1000px)').matches){e.preventDefault();e.stopPropagation();showPanel('');d.querySelector('[data-visual-panel]').focus();}});
  props.addEventListener('focusin',e=>{if(kind==='graph'&&e.target.dataset.pointIndex!==undefined){selectOnly(Number(e.target.dataset.pointIndex));draw(false);}});
  stage.onpointerdown=e=>{
   if(e.button!==0||drag)return;e.preventDefault();stage.focus();
@@ -33010,6 +33182,32 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    if(constructionReference<0){if(hit>=0&&linear(value[hit])){constructionReference=hit;selectOnly(hit);draw();}return;}
    if(value.length>=60)return;remember();const base=value[constructionReference];base.id??=qwId();
    value=qwValidateDiagram([...value,{kind:'infiniteLine',id:qwId(),x:p.x,y:p.y,x2:p.x+1,y2:p.y+1,label:'',construction:{kind:tool,reference:base.id}}]);selectOnly(value.length-1);tool='select';constructionReference=-1;draw();return;
+  }else if(tool==='angle'){
+   if(value.length>=60){hint.className='qw-error';hint.textContent='Максимум 60 фигур';return;}
+   if(anglePoints.length===0){anglePoints=[p];angleHover=null;draw(false);return;}
+   if(anglePoints.length===1){
+    if(Math.hypot(p.x-anglePoints[0].x,p.y-anglePoints[0].y)<.01){hint.className='qw-error';hint.textContent='Выберите другую точку для вершины угла.';return;}
+    anglePoints.push(p);angleHover=null;draw(false);return;
+   }
+   const vertices=[...anglePoints,p],candidate={kind:'angle',id:qwId(),x:p.x,y:p.y,x2:p.x,y2:p.y,vertices,radius:25,reflex:false,label:''};
+   const [start,vertex,end]=vertices;
+   if(Math.hypot(end.x-vertex.x,end.y-vertex.y)<.01||qwAngleMeasure(candidate)<.1){hint.className='qw-error';hint.textContent='Стороны угла должны иметь разное направление. Укажите другую третью точку.';angleHover=p;draw(false);return;}
+   candidate.x=Math.min(...vertices.map(q=>q.x));candidate.y=Math.min(...vertices.map(q=>q.y));candidate.x2=Math.max(...vertices.map(q=>q.x));candidate.y2=Math.max(...vertices.map(q=>q.y));
+   try{const next=qwValidateDiagram([...value,candidate]);remember();value=next;anglePoints=[];angleHover=null;selectOnly(value.length-1);tool='select';draw();}
+   catch(error){hint.className='qw-error';hint.textContent=error.message;angleHover=p;draw(false);}
+   return;
+  }else if(tool==='rightAngleMark'){
+   const tolerance=Math.max(14,18/scale),angles=value.map((o,i)=>({o,i,d:o.kind==='angle'&&o.vertices?.length===3?Math.hypot(o.vertices[1].x-p.x,o.vertices[1].y-p.y):Infinity})).filter(a=>a.d<=tolerance).sort((a,b)=>a.d-b.d);
+   const target=angles[0];
+   if(!target){hint.className='qw-error';hint.textContent='Нажмите вершину угла, чтобы связать маркер с ним.';return;}
+   const source=target.o;
+   if(source.reflex===true||Math.abs(qwAngleMeasure(source)-90)>2){hint.className='qw-error';hint.textContent='Для маркера выберите угол 90°. Исходная геометрия не изменена.';return;}
+   if(value.length>=60){hint.className='qw-error';hint.textContent='Максимум 60 фигур';return;}
+   const next=structuredClone(value);next[target.i].id??=qwId();
+   next.push({kind:'rightAngleMark',id:qwId(),angleRef:next[target.i].id,size:12,x:0,y:0,x2:8,y2:8,label:''});
+   try{const validated=qwValidateDiagram(next);remember();value=validated;selectOnly(value.length-1);tool='select';draw();}
+   catch(error){hint.className='qw-error';hint.textContent=error.message;}
+   return;
   }else if(tool==='polyline'){
    if(value.length>=60)return;if(polyline.length<40&&(!polyline.length||Math.hypot(polyline.at(-1).x-p.x,polyline.at(-1).y-p.y)>.01))polyline.push(p);draw(false);return;
   }else if(tool==='select'){
@@ -33045,7 +33243,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   stage.setPointerCapture(e.pointerId);draw(false);
  };
  stage.onpointermove=e=>{
-  if(!drag)return;const p=point(e),coordinate=kind==='graph'?gridPoint(p):p;
+  if(!drag){if(kind==='diagram'&&tool==='angle'&&anglePoints.length){angleHover=point(e);draw(false);}return;}const p=point(e),coordinate=kind==='graph'?gridPoint(p):p;
   if(kind==='diagram'&&drag.creating&&drag.draft?.kind==='rope'&&snapGeometry&&!e.shiftKey){
    if(Math.abs(coordinate.x-drag.start.x)<=7)coordinate.x=drag.start.x;
    if(Math.abs(coordinate.y-drag.start.y)<=7)coordinate.y=drag.start.y;
@@ -33162,8 +33360,8 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  };
  function cancelDrag(){if(!drag)return;value=drag.before;selected=drag.previous;multi=drag.selection||new Set();drag=null;draw();}
  stage.onpointercancel=cancelDrag;stage.onlostpointercapture=cancelDrag;
- d.addEventListener('cancel',e=>{if(polyline.length||drag||multi.size){e.preventDefault();cancelDrag();polyline=[];selectOnly(-1);draw();}});
- function remove(){if(selected<0)return;const caption=labelSelected&&labelInfo(labelSelected);if(caption&&!caption.free){remember();caption.clear();labelSelected='';draw();return;}remember();if(kind==='graph'){const count=value.points.length;value.points=value.points.filter((_,i)=>!multi.has(i));value.elements=value.elements.filter((_,i)=>!multi.has(i+count));}else{const removed=new Set(value.filter((_,i)=>multi.has(i)).map(o=>o.id).filter(Boolean));value=qwResolveDiagram(value).filter((_,i)=>!multi.has(i)).map(o=>{const copy={...o};
+ d.addEventListener('cancel',e=>{if(polyline.length||anglePoints.length||drag||multi.size){e.preventDefault();cancelDrag();polyline=[];anglePoints=[];angleHover=null;selectOnly(-1);draw();}});
+ function remove(){if(selected<0)return;const caption=labelSelected&&labelInfo(labelSelected);if(caption&&!caption.free){remember();caption.clear();labelSelected='';draw();return;}remember();if(kind==='graph'){const count=value.points.length;value.points=value.points.filter((_,i)=>!multi.has(i));value.elements=value.elements.filter((_,i)=>!multi.has(i+count));}else{const removed=new Set(value.filter((_,i)=>multi.has(i)).map(o=>o.id).filter(Boolean));value=qwResolveDiagram(value).filter((o,i)=>!multi.has(i)&&!(o.kind==='rightAngleMark'&&removed.has(o.angleRef))).map(o=>{const copy={...o};
    if(copy.construction&&removed.has(copy.construction.reference))delete copy.construction;
    if(copy.kind==='wireOrth'&&copy.links){
     copy.links={...copy.links};
@@ -33173,7 +33371,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    return copy;});}selectOnly(-1);draw();}
  stage.onkeydown=e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='a'){e.preventDefault();multi=new Set(objects().map((_,i)=>i));selected=objects().length-1;draw();}
-  else if(e.key==='Escape'&&(polyline.length||drag||multi.size)){e.preventDefault();cancelDrag();polyline=[];selectOnly(-1);draw();}
+  else if(e.key==='Escape'&&(polyline.length||anglePoints.length||drag||multi.size)){e.preventDefault();cancelDrag();polyline=[];anglePoints=[];angleHover=null;selectOnly(-1);draw();}
   else if(e.key==='Enter'&&polyline.length){e.preventDefault();finishPolyline();}
   else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();remove();}
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();d.querySelector(e.shiftKey?'#qw-visual-redo':'#qw-visual-undo').click();}
@@ -33181,18 +33379,18 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'){e.preventDefault();copySelection();}
  };
  d.querySelector('#qw-visual-undo').onclick=()=>{
-  cancelDrag();polyline=[];if(history.length){
+  cancelDrag();polyline=[];anglePoints=[];angleHover=null;if(history.length){
    future.push(structuredClone(value));value=history.pop();selectOnly(-1);draw();
   }
  };
  d.querySelector('#qw-visual-redo').onclick=()=>{
-  cancelDrag();polyline=[];if(future.length){
+  cancelDrag();polyline=[];anglePoints=[];angleHover=null;if(future.length){
    history.push(structuredClone(value));value=future.pop();selectOnly(-1);draw();
   }
  };
  d.querySelector('#qw-visual-copy').onclick=copySelection;
  d.querySelector('#qw-visual-delete').onclick=remove;
- d.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.arrange){arrange(t.dataset.arrange);return;}if(t.dataset.tool){polyline=[];tool=t.dataset.tool;constructionReference=kind==='diagram'&&['parallel','perpendicular'].includes(tool)&&linear(value[selected])?selected:-1;for(const b of d.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b===t));if(matchMedia('(max-width:1000px)').matches)showPanel('');draw();}
+ d.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.arrange){arrange(t.dataset.arrange);return;}if(t.dataset.tool){polyline=[];anglePoints=[];angleHover=null;tool=t.dataset.tool;constructionReference=kind==='diagram'&&['parallel','perpendicular'].includes(tool)&&linear(value[selected])?selected:-1;for(const b of d.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b===t));if(matchMedia('(max-width:1000px)').matches)showPanel('');draw();}
   if(t.id==='qw-label-reset'&&labelSelected){const info=labelInfo(labelSelected);if(info&&!info.free){remember();info.set({mode:'auto',dx:0,dy:0});draw();}return;}
   if(t.id==='qw-finish-polyline'){finishPolyline();return;}
   if(t.dataset.graphObject!==undefined){const i=Number(t.dataset.graphObject);if(e.shiftKey){if(multi.has(i))multi.delete(i);else multi.add(i);selected=[...multi].at(-1)??-1;}else selectOnly(i);tool='select';draw();return;}
@@ -33214,7 +33412,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    return;
   }if(t.id==='qw-add-point'&&kind==='graph'&&value.points.length<40){remember();value.points.push({...qwSnapGraphPoint(value,(value.xmin+value.xmax)/2,(value.ymin+value.ymax)/2),label:''});selected=value.points.length-1;draw();}if(t.dataset.pointDelete!==undefined){selectOnly(Number(t.dataset.pointDelete));remove();}if(t.dataset.pointUp!==undefined){const i=Number(t.dataset.pointUp);if(i>0){remember();[value.points[i-1],value.points[i]]=[value.points[i],value.points[i-1]];draw();}}if(t.dataset.objectSelect!==undefined){const i=Number(t.dataset.objectSelect);if(e.shiftKey){if(multi.has(i))multi.delete(i);else multi.add(i);selected=[...multi].at(-1)??-1;}else selectOnly(i);tool='select';draw();}});
  for(const event of ['pointerdown','focusin'])d.addEventListener(event,e=>{if(e.target.dataset.style)e.target._qwTargets=selectedIndices();});
- d.addEventListener('change',e=>{const t=e.target;try{if(t.id==='qw-snap-geometry'){snapGeometry=t.checked;draw(false);return;}if(t.id==='qw-grid-step-geometry'){geometryStep=Number(t.value);draw(false);return;}
+ d.addEventListener('change',e=>{const t=e.target;try{if(t.id==='qw-show-grid-geometry'){showGrid=t.checked;saveDiagramPreference();draw(false);return;}if(t.id==='qw-snap-geometry'){snapGeometry=t.checked;saveDiagramPreference();draw(false);return;}if(t.id==='qw-grid-step-geometry'){geometryStep=Number(t.value);saveDiagramPreference();draw(false);return;}
    if(t.id==='qw-label-mode'||t.dataset.labelOffset||t.dataset.freeLabel){
     const info=labelInfo(labelSelected),node=labelNode();if(!info||!node)return;
     if(t.dataset.freeLabel){const n=Number(t.value);if(!Number.isFinite(n))throw Error('Проверьте координату');remember();const delta=n-info.object[t.dataset.freeLabel];setObject(info.ownerIndex,kind==='graph'?qwTranslateGraphObject(info.object,t.dataset.freeLabel==='x'?delta:0,t.dataset.freeLabel==='y'?delta:0):qwTranslateObject(info.object,t.dataset.freeLabel==='x'?delta:0,t.dataset.freeLabel==='y'?delta:0));}
@@ -33250,6 +33448,13 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     const next=structuredClone(value),o=next[selected];if(!o)return;
     const key=t.dataset.physicsField;o[key]=key==='direction'?t.value:Number(t.value);
     const validated=qwValidateDiagram(next);remember();value=validated;t.defaultValue=t.value;draw();return;
+   }
+   if(t.dataset.angleField!==undefined||t.dataset.angleMarkSize!==undefined){
+    const next=structuredClone(value),o=next[selected];if(!o)return;
+    if(t.dataset.angleField==='radius')o.radius=Number(t.value);
+    else if(t.dataset.angleField==='sector')o.reflex=t.value==='reflex';
+    else o.size=Number(t.value);
+    const validated=qwValidateDiagram(next);remember();value=validated;draw();return;
    }
    if(t.dataset.arcField!==undefined||t.dataset.diagramField!==undefined||t.dataset.polygonSides!==undefined){
     const next=structuredClone(value),o=next[selected];if(!o)return;
@@ -33403,8 +33608,18 @@ function materialValidate(doc) {
   identify(block);
   if((block.time!==undefined&&(typeof block.time!=='string'||block.time.length>40))||(block.collapsed!==undefined&&typeof block.collapsed!=='boolean'))invalid('Повреждены параметры раздела.');
   if(typeof block.title!=='string'||block.title.length>240||!Array.isArray(block.items)||!block.items.length)invalid('Повреждён раздел.');
-  for(const item of block.items) {
+  const layoutGroups=new Map();
+  for(const [itemIndex,item] of block.items.entries()) {
    identify(item);
+   if(item.layoutGroup!==undefined){
+    const group=item.layoutGroup;
+    if(!group||typeof group!=='object'||Array.isArray(group)||Object.keys(group).length!==2||typeof group.id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(group.id)||!['row','carousel'].includes(group.mode)||!['image','graph','diagram'].includes(item.kind))invalid('Повреждена группа иллюстраций.');
+    let record=layoutGroups.get(group.id);
+    if(!record){record={mode:group.mode,count:0,end:itemIndex-1};layoutGroups.set(group.id,record);}
+    if(record.mode!==group.mode)invalid('Повреждены параметры группы иллюстраций.');
+    if(record.end!==itemIndex-1)invalid('Группа иллюстраций должна идти подряд.');
+    record.count++;record.end=itemIndex;
+   }
    if(item.kind==='graph'||item.kind==='diagram'){
     if(item.width!==undefined&&(!Number.isFinite(item.width)||item.width<10||item.width>100))invalid('Повреждена ширина рисунка.');
     if(item.align!==undefined&&!['left','right','center'].includes(item.align))invalid('Повреждено выравнивание рисунка.');
@@ -33418,6 +33633,7 @@ function materialValidate(doc) {
     if(item.style)qwTextStyle(item.style);
    }
   }
+  for(const group of layoutGroups.values())if(group.count<2||group.mode==='row'&&group.count>4)invalid('Проверьте количество объектов в группе иллюстраций.');
  }
  if(new TextEncoder().encode(JSON.stringify(doc)).length>MATERIAL_LIMIT)invalid('Размер больше 64 МБ.');
  return doc;
@@ -33793,13 +34009,76 @@ function materialInsert(items,afterId=null){
   if(next?.kind==='text')focus=next;
   else{focus=materialText();materialContinuations.add(focus);added.splice(items.length,0,focus);}
  }
- block.items.splice(reuse?index:index+1,0,...added);
+ let insertAt=reuse?index:index+1;
+ if(afterId&&item.layoutGroup){for(let i=index;i<block.items.length&&block.items[i].layoutGroup?.id===item.layoutGroup.id;i++)insertAt=i+1;}
+ block.items.splice(insertAt,0,...added);
  s.active=focus.id;s.bookmark=null;materialChanged();materialDraw();
  const resume=()=>{if(s.active!==focus.id)return;
   const figure=materialRoot()?.querySelector('[data-ms-object="'+focus.id+'"] figure');
   if(figure)figure.focus({preventScroll:true});else materialFocusText(focus.id,true);
  };
  if(s.busy)s.idle.then(resume);else resume();
+}
+const MATERIAL_VISUAL_KINDS=new Set(['image','graph','diagram']);
+function materialLayoutRange(block,index){
+ const group=block.items[index]?.layoutGroup;
+ if(!group)return {start:index,end:index,group:null};
+ let start=index,end=index;
+ while(start>0&&block.items[start-1].layoutGroup?.id===group.id)start--;
+ while(end<block.items.length-1&&block.items[end+1].layoutGroup?.id===group.id)end++;
+ return {start,end,group};
+}
+function materialLayoutGroupKey(block,group){return block.id+':'+group.id;}
+function materialLayoutScale(item){
+ if(item.layoutGroup?.mode!=='row')return 1;
+ const loc=materialObjectLocation(item.id);if(!loc)return 1;
+ const range=materialLayoutRange(loc.block,loc.index);return range.end-range.start+1;
+}
+function materialFigureWidth(item,value=item.width){
+ if(item.layoutGroup?.mode!=='row')return value;
+ return value===undefined?100:Math.min(100,Math.max(10,value)*materialLayoutScale(item));
+}
+function materialLayoutGroupChange(itemId,neighborId,mode){
+ const a=materialObjectLocation(itemId),b=materialObjectLocation(neighborId);
+ if(!a||!b||a.block!==b.block||!MATERIAL_VISUAL_KINDS.has(a.item.kind)||!MATERIAL_VISUAL_KINDS.has(b.item.kind))return;
+ const ra=materialLayoutRange(a.block,a.index),rb=materialLayoutRange(b.block,b.index);
+ if(ra.group&&rb.group&&ra.group.id===rb.group.id)return;
+ if(!(ra.end+1===rb.start||rb.end+1===ra.start))return;
+ const start=Math.min(ra.start,rb.start),end=Math.max(ra.end,rb.end),members=a.block.items.slice(start,end+1);
+ if(members.length<2||members.some(i=>!MATERIAL_VISUAL_KINDS.has(i.kind))||mode==='row'&&members.length>4){status(mode==='row'?'Ряд вмещает от 2 до 4 иллюстраций':'Нельзя объединить эти объекты в группу',true);return;}
+ const id=ra.group?.id||rb.group?.id||materialId();
+ for(const member of members)member.layoutGroup={id,mode};
+ materialSession.active=itemId;materialSession.bookmark=null;materialChanged();materialDraw(materialPosition(itemId));
+}
+function materialLayoutGroupMode(itemId,mode){
+ const loc=materialObjectLocation(itemId);if(!loc?.item.layoutGroup)return;
+ const {start,end}=materialLayoutRange(loc.block,loc.index),members=loc.block.items.slice(start,end+1);
+ if(mode==='row'&&members.length>4){status('Ряд вмещает от 2 до 4 иллюстраций',true);return;}
+ for(const member of members)member.layoutGroup={id:loc.item.layoutGroup.id,mode};
+ materialChanged();materialDraw(materialPosition(itemId));
+}
+function materialLayoutUngroup(itemId){
+ const loc=materialObjectLocation(itemId);if(!loc?.item.layoutGroup)return;
+ const id=loc.item.layoutGroup.id;delete loc.item.layoutGroup;
+ const members=loc.block.items.filter(i=>i.layoutGroup?.id===id);
+ if(members.length===1)delete members[0].layoutGroup;
+ materialChanged();materialDraw(materialPosition(itemId));
+}
+function materialMoveItem(itemId,direction){
+ const loc=materialObjectLocation(itemId);if(!loc)return false;
+ const blocks=materialSession.doc.blocks,sectionIndex=blocks.indexOf(loc.block),items=loc.block.items;
+ const {start,end}=materialLayoutRange(loc.block,loc.index),unit=items.slice(start,end+1);
+ const position=materialPosition(itemId);
+ if(direction<0){
+  if(start>0){const previous=materialLayoutRange(loc.block,start-1),neighbor=items.slice(previous.start,start);items.splice(previous.start,end-previous.start+1,...unit,...neighbor);}
+  else if(sectionIndex>0){items.splice(0,unit.length);blocks[sectionIndex-1].collapsed=false;blocks[sectionIndex-1].items.push(...unit);if(!items.length)items.push(materialText());}
+  else return false;
+ }else{
+  if(end<items.length-1){const next=materialLayoutRange(loc.block,end+1),neighbor=items.slice(end+1,next.end+1);items.splice(start,next.end-start+1,...neighbor,...unit);}
+  else if(sectionIndex<blocks.length-1){items.splice(start,unit.length);blocks[sectionIndex+1].collapsed=false;blocks[sectionIndex+1].items.unshift(...unit);if(!items.length)items.push(materialText());}
+  else return false;
+ }
+ materialSession.active=itemId;materialSession.bookmark=null;materialChanged();materialDraw(position);return true;
 }
 function materialObjectOps(item){
  const wrap=document.createElement('details');wrap.className='ms-object-menu';
@@ -33810,30 +34089,37 @@ function materialObjectOps(item){
  if(['text','quote','note'].includes(item.kind)){
   const source=document.createElement('button');source.textContent='Разметка';source.onclick=()=>materialEditSource(item);panel.append(source);
  }
+ if(MATERIAL_VISUAL_KINDS.has(item.kind)){
+  const {block,index}=loc,group=item.layoutGroup;
+  if(group){
+   const groupRange=materialLayoutRange(block,index);
+   const toggle=document.createElement('button');toggle.type='button';toggle.textContent=group.mode==='row'?'Показать карусель':'Показать рядом';toggle.dataset.msLayoutAction='mode';toggle.disabled=group.mode==='carousel'&&groupRange.end-groupRange.start+1>4;toggle.title=toggle.disabled?'Ряд вмещает не более четырёх иллюстраций':'';toggle.onclick=()=>{materialCloseMenu();materialLayoutGroupMode(item.id,group.mode==='row'?'carousel':'row');};panel.append(toggle);
+   const remove=document.createElement('button');remove.type='button';remove.textContent='Извлечь из группы';remove.dataset.msLayoutAction='ungroup';remove.onclick=()=>{materialCloseMenu();materialLayoutUngroup(item.id);};panel.append(remove);
+  }
+  for(const [offset,label] of [[-1,'с предыдущей'],[1,'со следующей']]){
+   const neighbor=block.items[index+offset];if(!neighbor||!MATERIAL_VISUAL_KINDS.has(neighbor.kind)||(group&&neighbor.layoutGroup?.id===group.id))continue;
+   for(const [mode,kind] of [['row','Ряд'],['carousel','Карусель']]){
+    const join=document.createElement('button');join.type='button';join.textContent=kind+' '+label+' иллюстрацией';join.dataset.msLayoutAction='join';
+    join.onclick=()=>{materialCloseMenu();materialLayoutGroupChange(item.id,neighbor.id,mode);};panel.append(join);
+   }
+  }
+ }
  for(const [key,label] of [['up','Выше'],['down','Ниже'],['copy','Дублировать'],['remove','Удалить']]){
   const btn=document.createElement('button');btn.type='button';btn.dataset.msObjectAction=key;btn.textContent=label;panel.append(btn);
   const blocks=materialSession.doc.blocks,sectionIndex=blocks.indexOf(loc.block);
-  btn.disabled=key==='up'&&loc.index===0&&sectionIndex===0||key==='down'&&loc.index===loc.block.items.length-1&&sectionIndex===blocks.length-1;
+  const range=materialLayoutRange(loc.block,loc.index);
+  btn.disabled=key==='up'&&range.start===0&&sectionIndex===0||key==='down'&&range.end===loc.block.items.length-1&&sectionIndex===blocks.length-1;
   btn.onclick=()=>{
    const {block,index}=materialObjectLocation(item.id);
    let active=item.id,position;
    switch(key){
     case 'up':case 'down':{
-     position=materialPosition();
-     const neighbour=position?.candidates.find(n=>!n.header&&n.id!==item.id&&n.bottom>0&&n.y<materialRoot().querySelector('.ms-scroll').clientHeight);
-     if(neighbour)position=materialPosition(neighbour.id);
-     const next=index+(key==='up'?-1:1),outside=next<0||next>=block.items.length;
-     block.items.splice(index,1);
-     if(outside){
-      const target=blocks[blocks.indexOf(block)+(key==='up'?-1:1)];target.collapsed=false;
-      target.items.splice(key==='up'?target.items.length:0,0,item);
-      if(!block.items.length)block.items.push(materialText());
-     }else block.items.splice(next,0,item);
+     materialMoveItem(item.id,key==='up'?-1:1);return;
      break;
     }
-    case 'copy':{const copy=materialCopyItem(item);block.items.splice(index+1,0,copy);active=copy.id;break;}
+    case 'copy':{const copy=materialCopyItem(item),range=materialLayoutRange(block,index);delete copy.layoutGroup;block.items.splice(range.end+1,0,copy);active=copy.id;break;}
     case 'remove':if(!confirm('Удалить объект из материала?'))return;
-     block.items.splice(index,1);if(!block.items.length)block.items.push(materialText());active=block.items[Math.min(index,block.items.length-1)].id;break;
+     {const groupId=item.layoutGroup?.id;block.items.splice(index,1);if(groupId){const members=block.items.filter(i=>i.layoutGroup?.id===groupId);if(members.length===1)delete members[0].layoutGroup;}if(!block.items.length)block.items.push(materialText());active=block.items[Math.min(index,block.items.length-1)].id;}break;
    }
    materialSession.active=active;materialSession.bookmark=null;materialChanged();materialDraw(position);
   };
@@ -33868,7 +34154,7 @@ async function materialImageFiles(files,afterId=null){
 }
 function materialImageView(entry,wrap){
  const fig=document.createElement('figure'),img=document.createElement('img');
- fig.style.width=entry.width+'%';fig.dataset.align=entry.align;
+ fig.style.width=materialFigureWidth(entry)+'%';fig.dataset.align=entry.align;
  img.draggable=false;img.src=entry.data;img.alt=entry.caption||'Иллюстрация';fig.append(img);
  if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;fig.append(caption);}
  fig.ondblclick=()=>materialEditImage(entry);fig.oncontextmenu=e=>{e.preventDefault();materialCloseMenu();wrap.querySelector('.ms-object-menu summary').click();};
@@ -33876,20 +34162,17 @@ function materialImageView(entry,wrap){
 }
 function materialImageSettings(entry,fig,host){
  const img=fig.querySelector('img'),settings=document.createElement('div');settings.className='ms-image-settings';
- settings.innerHTML='<div><label>Подпись <input data-img="caption" maxlength="500"></label><label>Ширина, % <input data-img="width" type="number" min="10" max="100"></label><select data-img="align" aria-label="Выравнивание изображения"><option value="left">Слева</option><option value="center">По центру</option><option value="right">Справа</option></select><button data-img="standard">Стандартный размер</button><button data-img="edit">Редактировать изображение</button><button data-img="export">Скачать оригинал</button></div>';
- for(const key of ['caption','width','align']){
-  const field=settings.querySelector('[data-img="'+key+'"]');field.value=entry[key];
-  field.onchange=()=>{if(key==='width'&&(!field.checkValidity()||!field.value)){field.value=entry.width;return;}
-   entry[key]=key==='width'?Number(field.value):field.value;
-   fig.style.width=entry.width+'%';fig.dataset.align=entry.align;if(key==='caption'){const c=fig.querySelector('figcaption')||document.createElement('figcaption');c.textContent=entry.caption;fig.append(c);img.alt=entry.caption||'Иллюстрация';}
-   materialChanged();};
- }
- const width=settings.querySelector('[data-img=width]');
- width.oninput=()=>{if(width.value&&width.checkValidity())fig.style.width=width.value+'%';};
- width.onblur=()=>{width.value=entry.width;fig.style.width=entry.width+'%';};
+ settings.innerHTML='<section class="ms-property-group"><h3>Размещение</h3><div class="ms-property-field"><label for="ms-image-width">Ширина</label><div class="ms-value-control"><input id="ms-image-width" data-img="width" type="number" min="10" max="100" step="1" inputmode="numeric"><span>%</span></div></div><div class="ms-property-field ms-property-field-align"><span>Выравнивание</span><div class="ms-segmented" role="group" aria-label="Выравнивание изображения"><button type="button" data-align="left" aria-label="Слева">Слева</button><button type="button" data-align="center" aria-label="По центру">По центру</button><button type="button" data-align="right" aria-label="Справа">Справа</button></div></div><button type="button" data-img="standard">Стандартный размер</button></section><section class="ms-property-group"><h3>Подпись</h3><label class="ms-property-field ms-property-field-stack"><span>Текст подписи</span><textarea data-img="caption" maxlength="500" rows="2"></textarea></label></section><section class="ms-property-group"><h3>Изображение</h3><button type="button" data-img="edit">Редактировать изображение</button></section><section class="ms-property-group"><h3>Экспорт</h3><button type="button" data-img="export">Скачать оригинал</button></section>';
+ const caption=settings.querySelector('[data-img="caption"]');caption.value=entry.caption||'';
+ caption.onchange=()=>{entry.caption=caption.value;const c=fig.querySelector('figcaption')||document.createElement('figcaption');if(entry.caption){c.textContent=entry.caption;fig.append(c);}else c.remove();img.alt=entry.caption||'Иллюстрация';materialChanged();};
+ const width=settings.querySelector('[data-img="width"]');width.value=entry.width;
+ width.onchange=()=>{if(!width.value||!width.checkValidity()){width.value=entry.width;fig.style.width=materialFigureWidth(entry)+'%';return;}entry.width=Number(width.value);fig.style.width=materialFigureWidth(entry)+'%';materialChanged();};
+ width.oninput=()=>{if(width.value&&width.checkValidity())fig.style.width=materialFigureWidth(entry,Number(width.value))+'%';};
+ width.onblur=()=>{width.value=entry.width;fig.style.width=materialFigureWidth(entry)+'%';};
+ settings.querySelectorAll('[data-align]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.align===(entry.align||'center')));button.onclick=()=>{entry.align=button.dataset.align;fig.dataset.align=entry.align;settings.querySelectorAll('[data-align]').forEach(other=>other.setAttribute('aria-pressed',String(other===button)));materialChanged();};});
  settings.querySelector('[data-img=standard]').onclick=()=>{
-  const size=materialDefaultWidth({width:img.naturalWidth,height:img.naturalHeight},fig.parentElement);
-  if(entry.width!==size){entry.width=size;width.value=size;fig.style.width=size+'%';materialChanged();}
+  const size=Math.max(10,Math.round(materialDefaultWidth({width:img.naturalWidth,height:img.naturalHeight},fig.parentElement)/materialLayoutScale(entry)));
+  if(entry.width!==size){entry.width=size;width.value=size;fig.style.width=materialFigureWidth(entry)+'%';materialChanged();}
  };
  settings.querySelector('[data-img=edit]').onclick=()=>materialEditImage(entry);
  settings.querySelector('[data-img=export]').onclick=async()=>{
@@ -33955,14 +34238,14 @@ function materialResizeHandles(entry,figure,art){
   handle.onpointerdown=e=>{
    if(e.button!==0||!e.isPrimary)return;
    e.preventDefault();e.stopPropagation();
-   const box=art.getBoundingClientRect(),available=figure.parentElement.getBoundingClientRect().width;
+    const box=art.getBoundingClientRect(),available=figure.parentElement.getBoundingClientRect().width,scale=materialLayoutScale(entry);
    if(!box.width||!available)return;
    const field=materialControl('object-properties').querySelector('[data-img=width],[data-science=width]');
    const original=figure.style.width,oldValue=field.value,x=e.clientX,y=e.clientY;
    let percent=null;
    const move=event=>{
-    percent=illustrationResizePercent(box,available,corner,entry.align||'center',event.clientX-x,event.clientY-y);
-    field.value=percent;figure.style.width=percent+'%';
+    percent=Math.max(10,Math.round(illustrationResizePercent(box,available,corner,entry.align||'center',event.clientX-x,event.clientY-y)/scale));
+    field.value=percent;figure.style.width=materialFigureWidth(entry,percent)+'%';
    };
    const finish=event=>{
     handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null;
@@ -34051,16 +34334,25 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
  layers.innerHTML='<summary>Слои</summary><div></div>';props.prepend(layers);
  let tool='select',selected=null,gesture=null;
  const current=()=>model.layers.find(o=>o.id===selected);
+ function toolGroup(title){
+  const section=document.createElement('details');section.className='ie-tool-group';section.open=true;
+  const summary=document.createElement('summary');summary.textContent=title;
+  const content=document.createElement('div');content.className='ie-tool-group-items';section.append(summary,content);toolbar.append(section);return content;
+ }
+ const navigation=toolGroup('Навигация');navigation.append(toolbar.querySelector('[data-ie=crop]'),toolbar.querySelector('[data-ie=preview]'));
+ const drawing=toolGroup('Рисование'),shapes=toolGroup('Фигуры'),labels=toolGroup('Подписи'),processing=toolGroup('Обработка');
+ const groups={select:navigation,hand:navigation,brush:drawing,marker:drawing,line:drawing,arrow:drawing,both:drawing,
+  rect:shapes,ellipse:shapes,text:labels,number:labels,blur:processing,pixel:processing,cover:processing};
  function setTool(k){
   tool=k;setMode('edit');surface.style.cursor=k==='hand'?'grab':k==='select'?'default':'crosshair';
   for(const b of toolbar.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===k));
   refresh();
  }
  for(const [k,label] of Object.entries(illustrationTools)){
-  const b=document.createElement('button');b.innerHTML=qoWorkIcon(illustrationToolIcons[k]);const caption=document.createElement('span');caption.textContent=label;b.append(caption);b.title=label;b.setAttribute('aria-label',label);b.dataset.tool=k;b.onclick=()=>setTool(k);toolbar.append(b);
+  const b=document.createElement('button');b.innerHTML=qoWorkIcon(illustrationToolIcons[k]);const caption=document.createElement('span');caption.textContent=label;b.append(caption);b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(tool===k));b.dataset.tool=k;b.onclick=()=>setTool(k);groups[k].append(b);
  }
  function frame(){
-  const o=current();selection.hidden=!isEditing()||!o||o.hidden;
+  const o=current();selection.hidden=!isEditing()||tool!=='select'||gesture?.op==='draw'||!o||o.hidden;
   if(selection.hidden)return;
   const b=illustrationLayerBounds(o),r=illustrationPixels(image,model.crop);
   const line=o.tool==='line';selection.querySelector('[data-resize]').hidden=line||!!o.locked;
@@ -34154,7 +34446,7 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
   else if(tool==='select'){
    o=e.target.matches('[data-resize],[data-endpoint]')?current():hit(p);selected=o?.id??null;
    if(o&&!o.locked)gesture={op:e.target.hasAttribute('data-endpoint')?'endpoint':e.target.hasAttribute('data-resize')?'resize':'move',endpoint:Number(e.target.dataset.endpoint),start:p,original:structuredClone(o)};
-  }else if(model.layers.length<256){o=create(p);selected=o.id;model.layers.push(o);gesture={op:'draw',start:p};}
+  }else if(model.layers.length<256){const previous=selected;o=create(p);selected=o.id;model.layers.push(o);gesture={op:'draw',start:p,objectId:o.id,previous};}
   e.preventDefault();surface.setPointerCapture(e.pointerId);paint();refresh();
  }
  function move(e){
@@ -34181,17 +34473,16 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
  }
  function end(){
   if(!gesture)return;
-  const drew=gesture.op==='draw';gesture=null;saveHistory();
-  if(drew)setTool('select');else refresh();
+  gesture=null;saveHistory();refresh();
  }
  function cancel(){
   if(!gesture)return false;
-  if(gesture.op==='draw')model.layers=model.layers.filter(o=>o.id!==selected);
+  if(gesture.op==='draw'){model.layers=model.layers.filter(o=>o.id!==gesture.objectId);selected=gesture.previous??null;}
   else if(gesture.original)Object.assign(current(),gesture.original);
   gesture=null;paint();refresh();return true;
  }
  surface.addEventListener('pointerdown',start);surface.addEventListener('pointermove',move);
- surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',cancel);
+ surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',cancel);surface.addEventListener('lostpointercapture',cancel);
  function objectAction(key){
   const o=current();if(!o||o.locked)return;
   change(()=>{const i=model.layers.indexOf(o);
@@ -34414,33 +34705,34 @@ async function materialScienceExport(item,format){
  }finally{URL.revokeObjectURL(url);}
 }
 function materialScienceView(entry,wrap){
- const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);if(entry.width!==undefined)figure.style.width=entry.width+'%';
+ const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);const displayWidth=materialFigureWidth(entry);if(displayWidth!==undefined)figure.style.width=displayWidth+'%';
  figure.dataset.align=entry.align||'center';
  if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;figure.append(caption);}
  figure.ondblclick=()=>materialOpenScience(entry.kind,entry);
  wrap.append(figure);materialSelectFigure(entry,figure);materialResizeHandles(entry,figure,figure.querySelector('svg'));
 }
 function materialScienceSettings(entry,host){
- const actions=document.createElement('div');actions.className='ms-science-actions';
- actions.innerHTML='<button data-science="edit">'+(entry.kind==='graph'?'Изменить график':'Изменить схему')+'</button><select aria-label="Формат иллюстрации"><option value="svg">SVG</option><option value="png">PNG</option><option value="transparent">Прозрачный PNG</option></select><button data-science="export">Скачать рисунок</button>';
- actions.querySelector('[data-science=edit]').onclick=()=>materialOpenScience(entry.kind,entry);
- actions.querySelector('[data-science=export]').onclick=()=>materialScienceExport(entry,actions.querySelector('select').value).catch(e=>status(e.message,true));
+ const editing=document.createElement('section');editing.className='ms-property-group';editing.innerHTML='<h3>Содержимое</h3><button type="button" data-science="edit">'+(entry.kind==='graph'?'Изменить график':'Изменить схему')+'</button>';
+ editing.querySelector('[data-science=edit]').onclick=()=>materialOpenScience(entry.kind,entry);
  const figure=materialRoot().querySelector('[data-ms-object="'+entry.id+'"] figure');
- const width=document.createElement('label');width.innerHTML='Ширина, % <input type="number" data-science="width" min="10" max="100">';
- const input=width.querySelector('input');input.value=entry.width??Math.round(100*figure.getBoundingClientRect().width/figure.parentElement.getBoundingClientRect().width);
- input.onchange=()=>{if(input.value&&input.checkValidity()){entry.width=Number(input.value);figure.style.width=entry.width+'%';materialChanged();}else materialProperties();};
- const label=document.createElement('label');label.textContent='Подпись';
- const caption=document.createElement('input');caption.dataset.science='caption';caption.maxLength=500;caption.value=entry.caption||'';label.append(caption);
- const align=document.createElement('select');align.dataset.science='align';align.setAttribute('aria-label','Выравнивание рисунка');
- for(const [id,title] of [['left','Слева'],['center','По центру'],['right','Справа']])align.add(new Option(title,id));
- align.value=entry.align||'center';
- align.onchange=()=>{figure.dataset.align=entry.align=align.value;materialChanged();};
+ const layout=document.createElement('section');layout.className='ms-property-group';layout.innerHTML='<h3>Размещение</h3><div class="ms-property-field"><label for="ms-science-width">Ширина</label><div class="ms-value-control"><input id="ms-science-width" type="number" data-science="width" min="10" max="100" step="1" inputmode="numeric"><span>%</span></div></div><div class="ms-property-field ms-property-field-align"><span>Выравнивание</span><div class="ms-segmented" role="group" aria-label="Выравнивание рисунка"><button type="button" data-align="left" aria-label="Слева">Слева</button><button type="button" data-align="center" aria-label="По центру">По центру</button><button type="button" data-align="right" aria-label="Справа">Справа</button></div></div>';
+ const input=layout.querySelector('[data-science=width]');
+ input.value=entry.width??Math.round(100*figure.getBoundingClientRect().width/figure.parentElement.getBoundingClientRect().width/materialLayoutScale(entry));
+ input.onchange=()=>{if(input.value&&input.checkValidity()){entry.width=Number(input.value);figure.style.width=materialFigureWidth(entry)+'%';materialChanged();}else materialProperties();};
+ input.oninput=()=>{if(input.value&&input.checkValidity())figure.style.width=materialFigureWidth(entry,Number(input.value))+'%';};
+ input.onblur=()=>{input.value=entry.width??Math.round(100*figure.getBoundingClientRect().width/figure.parentElement.getBoundingClientRect().width/materialLayoutScale(entry));const width=materialFigureWidth(entry);figure.style.width=width===undefined?'':width+'%';};
+ layout.querySelectorAll('[data-align]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.align===(entry.align||'center')));button.onclick=()=>{entry.align=button.dataset.align;figure.dataset.align=entry.align;layout.querySelectorAll('[data-align]').forEach(other=>other.setAttribute('aria-pressed',String(other===button)));materialChanged();};});
+ const captionGroup=document.createElement('section');captionGroup.className='ms-property-group';captionGroup.innerHTML='<h3>Подпись</h3><label class="ms-property-field ms-property-field-stack"><span>Текст подписи</span><textarea data-science="caption" maxlength="500" rows="2"></textarea></label>';
+ const caption=captionGroup.querySelector('[data-science=caption]');caption.value=entry.caption||'';
  caption.onchange=()=>{
   entry.caption=caption.value;const tag=figure.querySelector('figcaption')||document.createElement('figcaption');
   if(entry.caption){tag.textContent=entry.caption;figure.append(tag);}else tag.remove();
   materialChanged();
  };
- host.append(width,align,label,actions);
+ const exportGroup=document.createElement('section');exportGroup.className='ms-property-group';
+ exportGroup.innerHTML='<h3>Экспорт</h3><div class="ms-export-controls"><select aria-label="Формат иллюстрации"><option value="svg">SVG</option><option value="png">PNG</option><option value="transparent">Прозрачный PNG</option></select><button type="button" data-science="export">Скачать рисунок</button></div>';
+ exportGroup.querySelector('[data-science=export]').onclick=()=>materialScienceExport(entry,exportGroup.querySelector('select').value).catch(e=>status(e.message,true));
+ host.append(layout,captionGroup,editing,exportGroup);
 }
 function materialFormula(el,atom=null,afterId=null){
  const s=materialSession,mark=s.bookmark;
@@ -34556,11 +34848,26 @@ function materialOutline(){
 }
 function materialStaticItem(item,images=true,notes=false){
  if(item.kind==='note'&&!notes)return '';
- if(['graph','diagram'].includes(item.kind))return images?'<figure class="ms-scientific" data-align="'+(item.align||'center')+'"'+(Number.isFinite(item.width)?' style="width:'+item.width+'%"':'')+'>'+materialScienceSVG(item)+(item.caption?'<figcaption>'+esc(item.caption)+'</figcaption>':'')+'</figure>':'';
- if(item.kind==='image')return images?'<figure data-align="'+item.align+'" style="width:'+item.width+'%"><img alt="'+esc(item.caption)+'" src="'+item.data+'"><figcaption>'+esc(item.caption)+'</figcaption></figure>':'';
+ if(['graph','diagram'].includes(item.kind)){const width=materialFigureWidth(item);return images?'<figure class="ms-scientific" data-align="'+(item.align||'center')+'"'+(Number.isFinite(width)?' style="width:'+width+'%"':'')+'>'+materialScienceSVG(item)+(item.caption?'<figcaption>'+esc(item.caption)+'</figcaption>':'')+'</figure>':'';}
+ if(item.kind==='image')return images?'<figure data-align="'+item.align+'" style="width:'+materialFigureWidth(item)+'%"><img alt="'+esc(item.caption)+'" src="'+item.data+'"><figcaption>'+esc(item.caption)+'</figcaption></figure>':'';
  const html=qwRichMarkdownHTML(item.source);
  const tag=item.kind==='quote'?'blockquote':item.kind==='note'?'aside':'div';
  return '<'+tag+' class="ms-static-text"'+(item.style?' style="'+qwTextStyleCSS(item.style,true)+'"':'')+'>'+html+'</'+tag+'>';
+}
+function materialStaticItems(items,images=true,notes=false){
+ let html='';
+ for(let index=0;index<items.length;){
+  const item=items[index];
+  if(item.layoutGroup){
+   let end=index;while(end+1<items.length&&items[end+1].layoutGroup?.id===item.layoutGroup.id)end++;
+   const members=items.slice(index,end+1);
+   if(images&&item.layoutGroup.mode==='row')html+='<div class="ms-static-illustration-row" style="--ms-group-count:'+members.length+'">'+members.map(member=>materialStaticItem(member,images,notes)).join('')+'</div>';
+   else html+=members.map(member=>materialStaticItem(member,images,notes)).join('');
+   index=end+1;continue;
+  }
+  html+=materialStaticItem(item,images,notes);index++;
+ }
+ return html;
 }
 function materialRead(){
  const doc=materialSession.doc,root=materialRoot(),r=materialReader;
@@ -34573,7 +34880,7 @@ function materialRead(){
  materialButton('next','→','aria-label="Следующий раздел"')+'<label>Масштаб <select data-ms="zoom">'+[100,125,150,175,200].map(v=>'<option value="'+v+'">'+v+'%</option>').join('')+'</select></label>'+
  '<label><input data-ms="notes" type="checkbox"> Заметки</label><label><input data-ms="pictures" type="checkbox"> Иллюстрации</label>'+
  (document.fullscreenEnabled?materialButton('full',document.fullscreenElement?'Выйти из полного экрана':'Полный экран'):'')+'</div><div class="ms-reading-scroll"><article class="ms-reading-page"><small>'+esc(doc.title)+'</small><h1>'+esc(block.title||doc.title)+'</h1>'+
- (block.time?'<p>'+esc(block.time)+'</p>':'')+block.items.map(i=>materialStaticItem(i,r.images,r.notes)).join('')+'</article></div>';
+ (block.time?'<p>'+esc(block.time)+'</p>':'')+materialStaticItems(block.items,r.images,r.notes)+'</article></div>';
  const control=materialControl;
  root.querySelector('article').style.zoom=r.zoom/100;
  control('chapter').value=String(r.index);control('zoom').value=String(r.zoom);
@@ -34641,9 +34948,9 @@ function materialPrintHTML(doc,notes){
  const style='@page{size:A4 portrait;margin:0}'+
  QW_PRINT_FONT_CSS+QW_MATH_FONT_CSS+QW_PUBLISH_CSS+
  '.ms-printed-document{margin-inline:18mm;padding-block:18mm;box-decoration-break:clone;-webkit-box-decoration-break:clone}.ms-printed-document>h1:first-child{margin-top:0}'+
- 'body{font:11pt/1.5 Georgia,serif;color:#172722;margin:0;overflow-wrap:anywhere}h1,h2,h3{break-after:avoid}section+section{margin-top:4mm}.ms-printed-document h1{margin-bottom:3mm}.ms-printed-document h2{margin-block:0 2mm}.ms-printed-document :is(aside,blockquote){margin:2mm 0}.ms-printed-document math[display=block]{break-inside:avoid}figure{break-inside:avoid;margin:2mm 0;max-width:100%}figure[data-align=center]{margin-inline:auto}figure[data-align=right]{margin-left:auto}img,svg{display:block;max-width:100%;height:auto}.ms-scientific{width:130mm}img{width:100%;max-height:225mm;object-fit:contain}figcaption{font-size:9pt;line-height:1.3;margin-top:1mm}blockquote,aside{border-left:2pt solid #a8b9aa;padding-left:3mm}table{border-collapse:collapse}th,td{border:1px solid #b2c1b9;padding:1mm 2mm}.ms-static-text p{margin-top:var(--qw-default-before,0);margin-bottom:var(--qw-default-after,.5em)}';
+ 'body{font:11pt/1.5 Georgia,serif;color:#172722;margin:0;overflow-wrap:anywhere}h1,h2,h3{break-after:avoid}section+section{margin-top:4mm}.ms-printed-document h1{margin-bottom:3mm}.ms-printed-document h2{margin-block:0 2mm}.ms-printed-document :is(aside,blockquote){margin:2mm 0}.ms-printed-document math[display=block]{break-inside:avoid}figure{break-inside:avoid;margin:2mm 0;max-width:100%}figure[data-align=center]{margin-inline:auto}figure[data-align=right]{margin-left:auto}img,svg{display:block;max-width:100%;height:auto}.ms-scientific{width:130mm}img{width:100%;max-height:225mm;object-fit:contain}figcaption{font-size:9pt;line-height:1.3;margin-top:1mm;text-align:center}.ms-static-illustration-row{display:grid;grid-template-columns:repeat(var(--ms-group-count),minmax(0,1fr));align-items:start;gap:4mm;break-inside:avoid}.ms-static-illustration-row figure{min-width:0}blockquote,aside{border-left:2pt solid #a8b9aa;padding-left:3mm}table{border-collapse:collapse}th,td{border:1px solid #b2c1b9;padding:1mm 2mm}.ms-static-text p{margin-top:var(--qw-default-before,0);margin-bottom:var(--qw-default-after,.5em)}';
  return '<!doctype html><html lang="ru"><meta charset="utf-8"><title>'+esc(doc.title)+'</title><style>'+style+'</style><body data-material-print><main class="ms-printed-document"><h1>'+esc(doc.title)+'</h1>'+
- doc.blocks.map(block=>'<section>'+(block.title?'<h2>'+esc(block.title)+'</h2>':'')+(notes&&block.time?'<p>'+esc(block.time)+'</p>':'')+block.items.map(item=>materialStaticItem(item,true,notes)).join('')+'</section>').join('')+'</main></body></html>';
+ doc.blocks.map(block=>'<section>'+(block.title?'<h2>'+esc(block.title)+'</h2>':'')+(notes&&block.time?'<p>'+esc(block.time)+'</p>':'')+materialStaticItems(block.items,true,notes)+'</section>').join('')+'</main></body></html>';
 }
 async function materialPreparePrintDocument(doc){
  await doc.fonts.ready;
@@ -34750,7 +35057,7 @@ function materialRememberPosition(){
 }
 
 
-const materialSession={doc:null,revision:0,rows:[],ready:false,dirty:false,pending:null,error:'',timer:0,
+const materialSession={doc:null,revision:0,rows:[],ready:false,dirty:false,pending:null,error:'',timer:0,carousel:{},
  directory:{revision:0,data:materialEmptyDirectory()},collection:'all',folder:null,folderWidth:264,folded:new Set(),globalSearch:false,screen:'catalog',sort:'recent',catalogTop:0,undo:[],redo:[],baseline:null,group:null,lastEdit:0,busy:false,left:true,right:false,objectPanel:null,pageWidth:'wide',editorZoom:100,hideNotes:false,query:'',filter:'',active:null,bookmark:null};
 const MATERIAL_VIEW_KEY='quantum-office.material-view.v1';
 function materialLoadView(){
@@ -34907,7 +35214,7 @@ function materialCatalogCommand(id,action){
 function materialSelect(doc,revision){
  const s=materialSession;
  s.undo=[];s.redo=[];s.group=null;s.baseline=doc?materialSnapshot(doc):null;
- s.objectPanel=null;s.doc=doc;s.revision=revision;s.active=doc?.blocks[0]?.items[0]?.id;s.bookmark=null;s.error='';s.dirty=false;
+ s.objectPanel=null;s.carousel={};s.doc=doc;s.revision=revision;s.active=doc?.blocks[0]?.items[0]?.id;s.bookmark=null;s.error='';s.dirty=false;
 }
 async function materialOpen(id){
  const record=await materialStore('get',{id});
@@ -35040,7 +35347,7 @@ function materialDraw(position){
  '<aside class="ms-catalog ms-navigation" aria-label="Содержание документа"><div data-ms="outline"></div></aside>'+
  '<section class="ms-editor">'+(doc?materialToolbar()+'<div class="ms-scroll"><div class="ms-page"><div class="ms-head"><span>'+MATERIAL_TYPES[doc.type]+'</span><textarea data-ms="title" aria-label="Название материала" title="Переименовать материал" maxlength="240" rows="1"></textarea></div><article data-ms="body"></article><div class="ms-section-footer">'+button('add-section','+ Добавить раздел')+'</div></div></div>':
  '<div class="ms-empty"><h1>Студия</h1><p>Создайте первый материал или откройте файл QMaterial.</p></div>')+'</section>'+
- (doc?'<aside class="ms-properties"><div data-ms="object-properties"></div><div data-ms="doc-properties"><h2>Свойства материала</h2><label>Предмет<input data-ms="subject" maxlength="120"></label><label>Класс<input data-ms="grade" maxlength="40"></label><label>Тема<input data-ms="topic" maxlength="240"></label><label>Тематические теги<input data-ms="tags" placeholder="Через запятую"></label><label class="ms-notes-toggle"><input type="checkbox" data-ms="show-notes"> Показывать заметки</label>'+button('duplicate','Создать копию')+button('delete','Удалить материал')+'</div></aside>':'')+'</div><div data-ms="status" role="alert"></div>';
+ (doc?'<aside class="ms-properties" id="material-properties" aria-label="Свойства"><div data-ms="object-properties"></div><div class="ms-document-properties" data-ms="doc-properties"><div class="ms-panel-heading"><h2>Свойства материала</h2><button type="button" data-ms="close-properties" aria-label="Закрыть панель свойств" title="Закрыть">×</button></div><div class="ms-property-group"><h3>Материал</h3><label class="ms-property-field"><span>Предмет</span><input data-ms="subject" maxlength="120"></label><label class="ms-property-field"><span>Класс</span><input data-ms="grade" maxlength="40"></label><label class="ms-property-field"><span>Тема</span><input data-ms="topic" maxlength="240"></label><label class="ms-property-field"><span>Тематические теги</span><input data-ms="tags" placeholder="Через запятую"></label><label class="ms-notes-toggle"><input type="checkbox" data-ms="show-notes"> Показывать заметки</label></div><div class="ms-property-actions">'+button('duplicate','Создать копию')+button('delete','Удалить материал')+'</div></div></aside>':'')+'</div><div data-ms="status" role="alert"></div>';
  const control=materialControl;
  control('to-catalog').onclick=()=>{materialRememberPosition();void materialAction(()=>{s.screen='catalog';});};
  materialArchiveBind();
@@ -35057,6 +35364,7 @@ function materialDraw(position){
  control('editor-zoom').onchange=e=>{s.editorZoom=Number(e.target.value);view();materialSaveView();};view();
  control('add-section').onclick=()=>materialBlockOperation(doc.blocks.at(-1),'add');
  control('right').onclick=()=>{const position=materialPosition();s.right=!root.classList.contains('ms-right');s.objectPanel=null;materialProperties();materialRestorePosition(position);materialSaveView();};
+ control('close-properties').onclick=()=>{const position=materialPosition();s.right=false;s.objectPanel=null;materialProperties();materialRestorePosition(position);materialSaveView();};
  control('read').onclick=()=>{materialRememberPosition();const loc=materialObjectLocation(s.active);materialReader.index=loc?doc.blocks.indexOf(loc.block):0;materialRead();};
  control('export').onclick=()=>materialExport().catch(e=>{s.error=e.message;materialNotify();});
  for(const command of ['duplicate','delete'])control(command).onclick=()=>materialCatalogCommand(doc.id,command);
@@ -35113,7 +35421,11 @@ function materialProperties(){
  for(const obj of root.querySelectorAll('[data-ms-object][aria-current]'))obj.removeAttribute('aria-current');
  if(!figure)return;
  figure.parentElement.setAttribute('aria-current','true');
- const heading=document.createElement('h2');heading.textContent={image:'Изображение',graph:'График',diagram:'Схема'}[loc.item.kind];host.append(heading);
+ const heading=document.createElement('div');heading.className='ms-panel-heading';
+ const title=document.createElement('h2');title.textContent={image:'Изображение',graph:'График',diagram:'Схема'}[loc.item.kind];
+ const close=document.createElement('button');close.type='button';close.className='ms-close-properties';close.textContent='×';close.title='Закрыть панель';close.setAttribute('aria-label','Закрыть панель свойств');
+ close.onclick=()=>{const position=materialPosition();s.right=false;s.objectPanel=null;materialProperties();materialRestorePosition(position);materialSaveView();};
+ heading.append(title,close);host.append(heading);
  if(loc.item.kind==='image')materialImageSettings(loc.item,figure,host);else materialScienceSettings(loc.item,host);
 }
 function materialSelectFigure(entry,figure){
@@ -35162,9 +35474,9 @@ function materialContent(root,doc){
   const section=document.createElement('section');
   materialSectionHeader(section,doc,block,index);
   if(block.collapsed)return section;
-  for(const entry of block.items){
-   if(entry.kind==='note'&&s.hideNotes)continue;
-   const wrap=document.createElement('div');wrap.dataset.msObject=entry.id;wrap.className='ms-object ms-'+entry.kind+'-object';section.append(wrap);
+  function drawItem(entry,parent,hidden=false){
+   if(entry.kind==='note'&&s.hideNotes)return null;
+   const wrap=document.createElement('div');wrap.dataset.msObject=entry.id;wrap.className='ms-object ms-'+entry.kind+'-object';wrap.hidden=hidden;parent.append(wrap);
    wrap.onpointerdown=e=>{
     if(!e.target.closest('[data-ms-text],figure,.ms-gap,.ms-object-menu')&&s.active!==entry.id){
      s.active=entry.id;s.bookmark=null;s.objectPanel=null;materialProperties();
@@ -35172,9 +35484,8 @@ function materialContent(root,doc){
     }
    };
    wrap.append(materialObjectOps(entry));
-   section.append(materialGap(entry));
-   if(entry.kind==='image'){materialImageView(entry,wrap);continue;}
-   if(['graph','diagram'].includes(entry.kind)){materialScienceView(entry,wrap);continue;}
+   if(entry.kind==='image'){materialImageView(entry,wrap);return wrap;}
+   if(['graph','diagram'].includes(entry.kind)){materialScienceView(entry,wrap);return wrap;}
    if(entry.kind!=='text'){const label=document.createElement('small');label.textContent=entry.kind==='note'?(doc.type==='script'?'Режиссёрская заметка':'Личная заметка'):'Цитата';wrap.append(label);}
    const el=document.createElement('div');el.className='ms-text qw-rich';el.contentEditable='true';el.dataset.msText=entry.id;
    el.setAttribute('role','textbox');el.setAttribute('aria-multiline','true');el.setAttribute('aria-label','Текст материала');wrap.append(el);
@@ -35193,6 +35504,43 @@ function materialContent(root,doc){
    el.onpaste=e=>{if([...e.clipboardData.items].some(i=>i.kind==='file')){s.active=entry.id;s.bookmark=qwLiveBookmark(el);return;}
     e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));};
    el.ondrop=e=>e.preventDefault();
+   return wrap;
+  }
+  for(let itemIndex=0;itemIndex<block.items.length;){
+   const entry=block.items[itemIndex];
+   if(entry.kind==='note'&&s.hideNotes){itemIndex++;continue;}
+   if(entry.layoutGroup){
+    let end=itemIndex;while(end+1<block.items.length&&block.items[end+1].layoutGroup?.id===entry.layoutGroup.id)end++;
+    const members=block.items.slice(itemIndex,end+1),group=document.createElement('div');
+    group.className='ms-illustration-group';group.dataset.layout=entry.layoutGroup.mode;group.dataset.count=String(members.length);
+    group.setAttribute('role','group');group.setAttribute('aria-label',entry.layoutGroup.mode==='row'?'Ряд иллюстраций':'Карусель иллюстраций');
+    section.append(group);
+    if(entry.layoutGroup.mode==='row'){
+     group.style.setProperty('--ms-group-count',members.length);
+     for(const member of members)drawItem(member,group);
+    }else{
+     const key=materialLayoutGroupKey(block,entry.layoutGroup),current=Math.min(Number.isInteger(s.carousel[key])?s.carousel[key]:0,members.length-1);
+     s.carousel[key]=current;
+     const controls=document.createElement('div');controls.className='ms-carousel-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label','Переключение иллюстрации');
+     const previous=document.createElement('button');previous.type='button';previous.textContent='‹';previous.setAttribute('aria-label','Предыдущая иллюстрация');
+     const indicator=document.createElement('span');indicator.setAttribute('aria-live','polite');
+     const next=document.createElement('button');next.type='button';next.textContent='›';next.setAttribute('aria-label','Следующая иллюстрация');
+     controls.append(previous,indicator,next);group.append(controls);
+     const objects=members.map((member,i)=>drawItem(member,group,i!==current));
+     const select=target=>{
+      const panelOpen=Boolean(s.right||s.objectPanel);s.carousel[key]=target;
+      objects.forEach((object,i)=>{object.hidden=i!==target;});indicator.textContent=(target+1)+' / '+members.length;
+      s.active=members[target].id;s.bookmark=null;s.objectPanel=panelOpen?members[target].id:null;
+      materialProperties();materialTextTools(false);materialMarkSection(block.id);
+      if(panelOpen)materialRestorePosition(materialPosition(members[target].id));
+     };
+     indicator.textContent=(current+1)+' / '+members.length;
+     previous.onclick=()=>select((s.carousel[key]+members.length-1)%members.length);
+     next.onclick=()=>select((s.carousel[key]+1)%members.length);
+    }
+    section.append(materialGap(members.at(-1)));itemIndex=end+1;continue;
+   }
+   drawItem(entry,section);section.append(materialGap(entry));itemIndex++;
   }
   return section;
  }
@@ -35203,7 +35551,7 @@ function materialContent(root,doc){
    used.add(block.id);
    // Object values are replaced on visual edits. Text and presentation fields can change in place.
    const signature=[block,index===0,index===doc.blocks.length-1,block.collapsed,block.title,block.time,s.hideNotes,
-    ...block.items.flatMap(i=>[i,i.source,i.model,i.caption,i.width,i.align,i.style])];
+    ...block.items.flatMap(i=>[i,i.source,i.model,i.caption,i.width,i.align,i.style,i.layoutGroup])];
    const prior=sections.get(block.id);let node=prior?.node;
    if(!prior||signature.length!==prior.signature.length||signature.some((v,i)=>v!==prior.signature[i])){
     node=drawSection(block,index);if(prior)prior.node.replaceWith(node);
