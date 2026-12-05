@@ -1,4 +1,4 @@
-const materialSession={doc:null,revision:0,rows:[],ready:false,dirty:false,pending:null,error:'',timer:0,
+const materialSession={doc:null,revision:0,rows:[],ready:false,dirty:false,pending:null,error:'',timer:0,carousel:{},
  directory:{revision:0,data:materialEmptyDirectory()},collection:'all',folder:null,folderWidth:264,folded:new Set(),globalSearch:false,screen:'catalog',sort:'recent',catalogTop:0,undo:[],redo:[],baseline:null,group:null,lastEdit:0,busy:false,left:true,right:false,objectPanel:null,pageWidth:'wide',editorZoom:100,hideNotes:false,query:'',filter:'',active:null,bookmark:null};
 const MATERIAL_VIEW_KEY='quantum-office.material-view.v1';
 function materialLoadView(){
@@ -155,7 +155,7 @@ function materialCatalogCommand(id,action){
 function materialSelect(doc,revision){
  const s=materialSession;
  s.undo=[];s.redo=[];s.group=null;s.baseline=doc?materialSnapshot(doc):null;
- s.objectPanel=null;s.doc=doc;s.revision=revision;s.active=doc?.blocks[0]?.items[0]?.id;s.bookmark=null;s.error='';s.dirty=false;
+ s.objectPanel=null;s.carousel={};s.doc=doc;s.revision=revision;s.active=doc?.blocks[0]?.items[0]?.id;s.bookmark=null;s.error='';s.dirty=false;
 }
 async function materialOpen(id){
  const record=await materialStore('get',{id});
@@ -415,9 +415,9 @@ function materialContent(root,doc){
   const section=document.createElement('section');
   materialSectionHeader(section,doc,block,index);
   if(block.collapsed)return section;
-  for(const entry of block.items){
-   if(entry.kind==='note'&&s.hideNotes)continue;
-   const wrap=document.createElement('div');wrap.dataset.msObject=entry.id;wrap.className='ms-object ms-'+entry.kind+'-object';section.append(wrap);
+  function drawItem(entry,parent,hidden=false){
+   if(entry.kind==='note'&&s.hideNotes)return null;
+   const wrap=document.createElement('div');wrap.dataset.msObject=entry.id;wrap.className='ms-object ms-'+entry.kind+'-object';wrap.hidden=hidden;parent.append(wrap);
    wrap.onpointerdown=e=>{
     if(!e.target.closest('[data-ms-text],figure,.ms-gap,.ms-object-menu')&&s.active!==entry.id){
      s.active=entry.id;s.bookmark=null;s.objectPanel=null;materialProperties();
@@ -425,9 +425,8 @@ function materialContent(root,doc){
     }
    };
    wrap.append(materialObjectOps(entry));
-   section.append(materialGap(entry));
-   if(entry.kind==='image'){materialImageView(entry,wrap);continue;}
-   if(['graph','diagram'].includes(entry.kind)){materialScienceView(entry,wrap);continue;}
+   if(entry.kind==='image'){materialImageView(entry,wrap);return wrap;}
+   if(['graph','diagram'].includes(entry.kind)){materialScienceView(entry,wrap);return wrap;}
    if(entry.kind!=='text'){const label=document.createElement('small');label.textContent=entry.kind==='note'?(doc.type==='script'?'Режиссёрская заметка':'Личная заметка'):'Цитата';wrap.append(label);}
    const el=document.createElement('div');el.className='ms-text qw-rich';el.contentEditable='true';el.dataset.msText=entry.id;
    el.setAttribute('role','textbox');el.setAttribute('aria-multiline','true');el.setAttribute('aria-label','Текст материала');wrap.append(el);
@@ -446,6 +445,43 @@ function materialContent(root,doc){
    el.onpaste=e=>{if([...e.clipboardData.items].some(i=>i.kind==='file')){s.active=entry.id;s.bookmark=qwLiveBookmark(el);return;}
     e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));};
    el.ondrop=e=>e.preventDefault();
+   return wrap;
+  }
+  for(let itemIndex=0;itemIndex<block.items.length;){
+   const entry=block.items[itemIndex];
+   if(entry.kind==='note'&&s.hideNotes){itemIndex++;continue;}
+   if(entry.layoutGroup){
+    let end=itemIndex;while(end+1<block.items.length&&block.items[end+1].layoutGroup?.id===entry.layoutGroup.id)end++;
+    const members=block.items.slice(itemIndex,end+1),group=document.createElement('div');
+    group.className='ms-illustration-group';group.dataset.layout=entry.layoutGroup.mode;group.dataset.count=String(members.length);
+    group.setAttribute('role','group');group.setAttribute('aria-label',entry.layoutGroup.mode==='row'?'Ряд иллюстраций':'Карусель иллюстраций');
+    section.append(group);
+    if(entry.layoutGroup.mode==='row'){
+     group.style.setProperty('--ms-group-count',members.length);
+     for(const member of members)drawItem(member,group);
+    }else{
+     const key=materialLayoutGroupKey(block,entry.layoutGroup),current=Math.min(Number.isInteger(s.carousel[key])?s.carousel[key]:0,members.length-1);
+     s.carousel[key]=current;
+     const controls=document.createElement('div');controls.className='ms-carousel-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label','Переключение иллюстрации');
+     const previous=document.createElement('button');previous.type='button';previous.textContent='‹';previous.setAttribute('aria-label','Предыдущая иллюстрация');
+     const indicator=document.createElement('span');indicator.setAttribute('aria-live','polite');
+     const next=document.createElement('button');next.type='button';next.textContent='›';next.setAttribute('aria-label','Следующая иллюстрация');
+     controls.append(previous,indicator,next);group.append(controls);
+     const objects=members.map((member,i)=>drawItem(member,group,i!==current));
+     const select=target=>{
+      const panelOpen=Boolean(s.right||s.objectPanel);s.carousel[key]=target;
+      objects.forEach((object,i)=>{object.hidden=i!==target;});indicator.textContent=(target+1)+' / '+members.length;
+      s.active=members[target].id;s.bookmark=null;s.objectPanel=panelOpen?members[target].id:null;
+      materialProperties();materialTextTools(false);materialMarkSection(block.id);
+      if(panelOpen)materialRestorePosition(materialPosition(members[target].id));
+     };
+     indicator.textContent=(current+1)+' / '+members.length;
+     previous.onclick=()=>select((s.carousel[key]+members.length-1)%members.length);
+     next.onclick=()=>select((s.carousel[key]+1)%members.length);
+    }
+    section.append(materialGap(members.at(-1)));itemIndex=end+1;continue;
+   }
+   drawItem(entry,section);section.append(materialGap(entry));itemIndex++;
   }
   return section;
  }
@@ -456,7 +492,7 @@ function materialContent(root,doc){
    used.add(block.id);
    // Object values are replaced on visual edits. Text and presentation fields can change in place.
    const signature=[block,index===0,index===doc.blocks.length-1,block.collapsed,block.title,block.time,s.hideNotes,
-    ...block.items.flatMap(i=>[i,i.source,i.model,i.caption,i.width,i.align,i.style])];
+    ...block.items.flatMap(i=>[i,i.source,i.model,i.caption,i.width,i.align,i.style,i.layoutGroup])];
    const prior=sections.get(block.id);let node=prior?.node;
    if(!prior||signature.length!==prior.signature.length||signature.some((v,i)=>v!==prior.signature[i])){
     node=drawSection(block,index);if(prior)prior.node.replaceWith(node);

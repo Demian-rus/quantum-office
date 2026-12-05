@@ -28,8 +28,18 @@ function materialValidate(doc) {
   identify(block);
   if((block.time!==undefined&&(typeof block.time!=='string'||block.time.length>40))||(block.collapsed!==undefined&&typeof block.collapsed!=='boolean'))invalid('Повреждены параметры раздела.');
   if(typeof block.title!=='string'||block.title.length>240||!Array.isArray(block.items)||!block.items.length)invalid('Повреждён раздел.');
-  for(const item of block.items) {
+  const layoutGroups=new Map();
+  for(const [itemIndex,item] of block.items.entries()) {
    identify(item);
+   if(item.layoutGroup!==undefined){
+    const group=item.layoutGroup;
+    if(!group||typeof group!=='object'||Array.isArray(group)||Object.keys(group).length!==2||typeof group.id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(group.id)||!['row','carousel'].includes(group.mode)||!['image','graph','diagram'].includes(item.kind))invalid('Повреждена группа иллюстраций.');
+    let record=layoutGroups.get(group.id);
+    if(!record){record={mode:group.mode,count:0,end:itemIndex-1};layoutGroups.set(group.id,record);}
+    if(record.mode!==group.mode)invalid('Повреждены параметры группы иллюстраций.');
+    if(record.end!==itemIndex-1)invalid('Группа иллюстраций должна идти подряд.');
+    record.count++;record.end=itemIndex;
+   }
    if(item.kind==='graph'||item.kind==='diagram'){
     if(item.width!==undefined&&(!Number.isFinite(item.width)||item.width<10||item.width>100))invalid('Повреждена ширина рисунка.');
     if(item.align!==undefined&&!['left','right','center'].includes(item.align))invalid('Повреждено выравнивание рисунка.');
@@ -43,6 +53,7 @@ function materialValidate(doc) {
     if(item.style)qwTextStyle(item.style);
    }
   }
+  for(const group of layoutGroups.values())if(group.count<2||group.mode==='row'&&group.count>4)invalid('Проверьте количество объектов в группе иллюстраций.');
  }
  if(new TextEncoder().encode(JSON.stringify(doc)).length>MATERIAL_LIMIT)invalid('Размер больше 64 МБ.');
  return doc;
