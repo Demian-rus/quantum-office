@@ -38,6 +38,7 @@ async function main(){
   await draw('marker',.09,.49,.64,.49);await draw('arrow',.79,.66,.61,.5);await draw('both',.77,.74,.41,.74);
   await draw('text',.11,.86,.11,.86);await prop('text').fill('Период одного колебания');await prop('text').press('Tab');
   await draw('number',.68,.81,.72,.88);
+  await tool('select').click();
   await editor.locator('.ie-selection').waitFor();
   await ie('undo').click();await ie('redo').click();
   await page.screenshot({path:path.join(out,'annotations.png')});

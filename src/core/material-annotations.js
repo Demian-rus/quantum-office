@@ -71,16 +71,25 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
  layers.innerHTML='<summary>Слои</summary><div></div>';props.prepend(layers);
  let tool='select',selected=null,gesture=null;
  const current=()=>model.layers.find(o=>o.id===selected);
+ function toolGroup(title){
+  const section=document.createElement('details');section.className='ie-tool-group';section.open=true;
+  const summary=document.createElement('summary');summary.textContent=title;
+  const content=document.createElement('div');content.className='ie-tool-group-items';section.append(summary,content);toolbar.append(section);return content;
+ }
+ const navigation=toolGroup('Навигация');navigation.append(toolbar.querySelector('[data-ie=crop]'),toolbar.querySelector('[data-ie=preview]'));
+ const drawing=toolGroup('Рисование'),shapes=toolGroup('Фигуры'),labels=toolGroup('Подписи'),processing=toolGroup('Обработка');
+ const groups={select:navigation,hand:navigation,brush:drawing,marker:drawing,line:drawing,arrow:drawing,both:drawing,
+  rect:shapes,ellipse:shapes,text:labels,number:labels,blur:processing,pixel:processing,cover:processing};
  function setTool(k){
   tool=k;setMode('edit');surface.style.cursor=k==='hand'?'grab':k==='select'?'default':'crosshair';
   for(const b of toolbar.querySelectorAll('[data-tool]'))b.setAttribute('aria-pressed',String(b.dataset.tool===k));
   refresh();
  }
  for(const [k,label] of Object.entries(illustrationTools)){
-  const b=document.createElement('button');b.innerHTML=qoWorkIcon(illustrationToolIcons[k]);const caption=document.createElement('span');caption.textContent=label;b.append(caption);b.title=label;b.setAttribute('aria-label',label);b.dataset.tool=k;b.onclick=()=>setTool(k);toolbar.append(b);
+  const b=document.createElement('button');b.innerHTML=qoWorkIcon(illustrationToolIcons[k]);const caption=document.createElement('span');caption.textContent=label;b.append(caption);b.title=label;b.setAttribute('aria-label',label);b.setAttribute('aria-pressed',String(tool===k));b.dataset.tool=k;b.onclick=()=>setTool(k);groups[k].append(b);
  }
  function frame(){
-  const o=current();selection.hidden=!isEditing()||!o||o.hidden;
+  const o=current();selection.hidden=!isEditing()||tool!=='select'||gesture?.op==='draw'||!o||o.hidden;
   if(selection.hidden)return;
   const b=illustrationLayerBounds(o),r=illustrationPixels(image,model.crop);
   const line=o.tool==='line';selection.querySelector('[data-resize]').hidden=line||!!o.locked;
@@ -174,7 +183,7 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
   else if(tool==='select'){
    o=e.target.matches('[data-resize],[data-endpoint]')?current():hit(p);selected=o?.id??null;
    if(o&&!o.locked)gesture={op:e.target.hasAttribute('data-endpoint')?'endpoint':e.target.hasAttribute('data-resize')?'resize':'move',endpoint:Number(e.target.dataset.endpoint),start:p,original:structuredClone(o)};
-  }else if(model.layers.length<256){o=create(p);selected=o.id;model.layers.push(o);gesture={op:'draw',start:p};}
+  }else if(model.layers.length<256){const previous=selected;o=create(p);selected=o.id;model.layers.push(o);gesture={op:'draw',start:p,objectId:o.id,previous};}
   e.preventDefault();surface.setPointerCapture(e.pointerId);paint();refresh();
  }
  function move(e){
@@ -201,17 +210,16 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
  }
  function end(){
   if(!gesture)return;
-  const drew=gesture.op==='draw';gesture=null;saveHistory();
-  if(drew)setTool('select');else refresh();
+  gesture=null;saveHistory();refresh();
  }
  function cancel(){
   if(!gesture)return false;
-  if(gesture.op==='draw')model.layers=model.layers.filter(o=>o.id!==selected);
+  if(gesture.op==='draw'){model.layers=model.layers.filter(o=>o.id!==gesture.objectId);selected=gesture.previous??null;}
   else if(gesture.original)Object.assign(current(),gesture.original);
   gesture=null;paint();refresh();return true;
  }
  surface.addEventListener('pointerdown',start);surface.addEventListener('pointermove',move);
- surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',cancel);
+ surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',cancel);surface.addEventListener('lostpointercapture',cancel);
  function objectAction(key){
   const o=current();if(!o||o.locked)return;
   change(()=>{const i=model.layers.indexOf(o);
