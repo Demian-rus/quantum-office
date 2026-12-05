@@ -73,7 +73,7 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
  }
  function checkCommands(value){
   // Let the author keep unsupported commands exactly as supplied in source mode.
-  const allowed=new Set([...Object.keys(QW_GREEK),'frac','sqrt','vec','mathrm','text','left','right','begin','end','circ','varepsilon','approx','propto','to','rightarrow','leftarrow','leftrightarrow','div','leq','geq','ne','sum','int','lim','ln','log','sin','cos','tan','cot','min','max','exp']);
+  const allowed=new Set([...Object.keys(QW_GREEK),'varphi','frac','sqrt','vec','mathrm','text','left','right','begin','end','circ','varepsilon','approx','propto','to','rightarrow','leftarrow','leftrightarrow','div','leq','geq','ne','sum','int','lim','ln','log','sin','cos','tan','cot','min','max','exp']);
   if([...value.replaceAll('\\\\','').matchAll(/\\([A-Za-z]+|.)/g)].some(m=>!allowed.has(m[1])))throw Error('Неизвестная команда. Сохранена исходная запись. Для применения используйте поддерживаемые обозначения.');
  }
  function restoreVisual(value){

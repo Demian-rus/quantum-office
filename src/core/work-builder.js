@@ -3241,9 +3241,8 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  d.querySelector('[data-qw-action="visual-cancel"]').onclick=()=>{if(d.qwCanLeave())d.close();};
  if(onCancel)d.addEventListener('close',()=>{if(!visualCommitted)onCancel();});
  const stage=d.querySelector('#qw-visual-stage'),props=d.querySelector('#qw-visual-properties'),hint=d.querySelector('#qw-visual-state');
- props.addEventListener('dblclick',event=>{
-  const field=event.target;
-  if(!field.matches('#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
+ function openLabelEquation(field){
+  if(!field?.matches('#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
   const original=field.value;
   const token=[...original.matchAll(/\\\((.+?)\\\)/g)].find(m=>m.index<=field.selectionStart&&field.selectionStart<=m.index+m[0].length);
   const start=token?.index??0,end=token?start+token[0].length:original.length;
@@ -3257,6 +3256,14 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    if(value!==initial&&field.maxLength>=0&&replacement(value).length>field.maxLength)
     throw Error('Подпись допускает до '+field.maxLength+' символов вместе с разметкой');
   });
+ }
+ props.addEventListener('click',event=>{
+  if(event.target.closest('[data-open-label-equation]'))openLabelEquation(props.querySelector('#qw-object-label'));
+ });
+ props.addEventListener('dblclick',event=>{
+  const field=event.target;
+  if(!field.matches('#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
+  openLabelEquation(field);
  });
  let inspectorSelection='';
  const point=e=>{const svg=stage.querySelector('svg'),box=svg.getBoundingClientRect(),v=svg.viewBox.baseVal,expanded=v.x!==0||v.y!==0||v.width!==520||v.height!==320,p=expanded?new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()):{x:(e.clientX-box.left)/box.width*520,y:(e.clientY-box.top)/box.height*320},x=qwNum(p.x,0,520,0),y=qwNum(p.y,0,320,0);return kind==='diagram'&&tool!=='select'&&snapGeometry&&!e.shiftKey?(tool==='select'&&!drag?{x:Math.round(x/geometryStep)*geometryStep,y:Math.round(y/geometryStep)*geometryStep}:qwSnapDiagramPoint({x,y},value,geometryStep,drag?selected:-1)):{x,y};};
@@ -3391,7 +3398,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     '<label>Отметки равных отрезков<select data-diagram-field="ticks">'+qwOptions([[0,'Без засечек'],[1,'Одна'],[2,'Две'],[3,'Три']],o.ticks||0)+'</select></label>'+
     (o.construction?'<p class="qw-muted">Связь: '+(o.construction.kind==='parallel'?'параллельно':'перпендикулярно')+' опорной линии. X/Y задают точку; направление вычисляется автоматически.</p>':'');
   }
-  const selectedPanel=o?'<section class="qw-inspector-section qw-selected-settings"><h2>Выбранный объект</h2><label>Подпись выбранной фигуры<input id="qw-object-label" title="Двойной щелчок открывает редактор формул" maxlength="80" value="'+qwEsc(o.label)+'"></label>'+parameters+'</section>':'';
+  const selectedPanel=o?'<section class="qw-inspector-section qw-selected-settings"><h2>Выбранный объект</h2><label>Подпись объекта<input id="qw-object-label" title="Двойной щелчок открывает редактор формул" maxlength="80" value="'+qwEsc(o.label)+'"></label><button type="button" data-open-label-equation>Редактор формулы</button>'+parameters+'</section>':'';
   const vertexPanel=o?.vertices?'<details class="qw-inspector-section" open><summary>Вершины и обозначения</summary><div class="qw-vertex-list">'+o.vertices.map((p,i)=>'<div><label>Вершина '+(i+1)+'<input data-vertex-index="'+i+'" data-vertex-field="label" maxlength="20" value="'+qwEsc(p.label)+'"></label><label>X<input data-vertex-index="'+i+'" data-vertex-field="x" type="number" min="0" max="520" step="any" value="'+p.x+'"></label><label>Y<input data-vertex-index="'+i+'" data-vertex-field="y" type="number" min="0" max="320" step="any" value="'+p.y+'"></label></div>').join('')+'</div>'+
    (o.kind!=='polyline'?'<div class="qw-edge-list">'+o.vertices.map((p,i)=>'<label>Сторона '+qwEsc(p.label||String(i+1))+'–'+qwEsc(o.vertices[(i+1)%o.vertices.length].label||String((i+1)%o.vertices.length+1))+'<input data-edge-index="'+i+'" maxlength="40" placeholder="Длина / обозначение" value="'+qwEsc(o.edgeLabels?.[i]||'')+'"></label>').join('')+'</div>':'')+'</details>':'';
   const constructions=o&&['triangle','rightTriangle'].includes(o.kind)?'<section class="qw-inspector-section qw-constructions"><label>Из вершины<select id="qw-construction-vertex">'+qwOptions(o.vertices.map((p,i)=>[String(i),p.label||'Вершина '+(i+1)]),'0')+'</select></label><button type="button" data-construction="median">Провести медиану</button><button type="button" data-construction="altitude">Провести высоту</button></section>':'';
