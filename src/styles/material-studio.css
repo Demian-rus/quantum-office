@@ -260,18 +260,19 @@
 .ms-directory [data-ms=folders] .ms-folder-name{display:flex;align-items:center;gap:8px;background:transparent}
 
 .ms-illustration-group{min-width:0;margin-block:8px}
-.ms-illustration-group[data-layout=row]{display:grid;grid-template-columns:repeat(var(--ms-group-count),minmax(0,1fr));align-items:start;gap:clamp(8px,1.2vw,18px)}
-.ms-illustration-group[data-layout=row]>.ms-object{min-width:0}
-.ms-illustration-group[data-layout=row] figure{max-width:100%}
+.ms-illustration-group[data-layout=row]{display:flex;align-items:flex-start;gap:clamp(8px,1.2vw,18px)}
+.ms-illustration-group[data-layout=row]>.ms-object{flex:var(--ms-layout-weight,58) 1 0;min-width:0}
+.ms-illustration-group[data-layout=row] figure{width:100%;max-width:100%}
 .ms-illustration-group[data-layout=carousel]{display:grid;justify-items:center;gap:7px}
 .ms-illustration-group[data-layout=carousel]>.ms-object{width:100%}
 .ms-carousel-controls{display:flex;align-items:center;justify-content:center;gap:8px;order:2}
 .ms-carousel-controls button{display:grid;place-items:center;min-width:34px;width:34px;height:30px;margin:0;padding:0;font-size:20px;line-height:1}
 .ms-carousel-controls span{min-width:54px;text-align:center;color:var(--qo-muted);font:12px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 .ms-object figcaption,.ms-reading-page figcaption{text-align:center;overflow-wrap:anywhere}
-.ms-static-illustration-row{display:grid;grid-template-columns:repeat(var(--ms-group-count),minmax(0,1fr));align-items:start;gap:clamp(8px,1.2vw,18px)}
+.ms-static-illustration-row{display:flex;align-items:flex-start;gap:clamp(8px,1.2vw,18px)}
 .ms-static-illustration-row>figure{min-width:0;max-width:100%}
-.ms-static-illustration-row img,.ms-static-illustration-row svg{max-width:100%;height:auto}
+.ms-static-illustration-row img,.ms-static-illustration-row svg{width:100%;max-width:100%;height:auto}
+.ms-property-hint{margin:-3px 0 0;color:var(--qo-muted);font-size:11px;line-height:1.35}
 
 /* Studio inspector controls keep their natural size and remain readable in both themes. */
 .ms-properties{flex:0 0 clamp(235px,20vw,310px);padding:12px;overscroll-behavior:contain}

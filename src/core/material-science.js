@@ -44,7 +44,8 @@ async function materialScienceExport(item,format){
  }finally{URL.revokeObjectURL(url);}
 }
 function materialScienceView(entry,wrap){
- const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);const displayWidth=materialFigureWidth(entry);if(displayWidth!==undefined)figure.style.width=displayWidth+'%';
+ const figure=document.createElement('figure');figure.className='ms-scientific';figure.innerHTML=materialScienceSVG(entry);materialApplyFigureSize(entry,figure);
+ if(entry.layoutGroup?.mode==='row')wrap.style.setProperty('--ms-layout-weight',String(materialLayoutWeight(entry)));
  figure.dataset.align=entry.align||'center';
  if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;figure.append(caption);}
  figure.ondblclick=()=>materialOpenScience(entry.kind,entry);
@@ -54,12 +55,15 @@ function materialScienceSettings(entry,host){
  const editing=document.createElement('section');editing.className='ms-property-group';editing.innerHTML='<h3>Содержимое</h3><button type="button" data-science="edit">'+(entry.kind==='graph'?'Изменить график':'Изменить схему')+'</button>';
  editing.querySelector('[data-science=edit]').onclick=()=>materialOpenScience(entry.kind,entry);
  const figure=materialRoot().querySelector('[data-ms-object="'+entry.id+'"] figure');
- const layout=document.createElement('section');layout.className='ms-property-group';layout.innerHTML='<h3>Размещение</h3><div class="ms-property-field"><label for="ms-science-width">Ширина</label><div class="ms-value-control"><input id="ms-science-width" type="number" data-science="width" min="10" max="100" step="1" inputmode="numeric"><span>%</span></div></div><div class="ms-property-field ms-property-field-align"><span>Выравнивание</span><div class="ms-segmented" role="group" aria-label="Выравнивание рисунка"><button type="button" data-align="left" aria-label="Слева">Слева</button><button type="button" data-align="center" aria-label="По центру">По центру</button><button type="button" data-align="right" aria-label="Справа">Справа</button></div></div>';
+ const layout=document.createElement('section');layout.className='ms-property-group';layout.innerHTML='<h3>Размещение</h3><div class="ms-property-field"><label for="ms-science-width" data-science="width-label">Ширина</label><div class="ms-value-control"><input id="ms-science-width" type="number" data-science="width" min="10" max="100" step="1" inputmode="numeric"><span data-science="width-unit">%</span></div></div><div class="ms-property-field ms-property-field-align"><span>Выравнивание</span><div class="ms-segmented" role="group" aria-label="Выравнивание рисунка"><button type="button" data-align="left" aria-label="Слева">Слева</button><button type="button" data-align="center" aria-label="По центру">По центру</button><button type="button" data-align="right" aria-label="Справа">Справа</button></div></div>';
  const input=layout.querySelector('[data-science=width]');
- input.value=entry.width??Math.round(100*figure.getBoundingClientRect().width/figure.parentElement.getBoundingClientRect().width/materialLayoutScale(entry));
- input.onchange=()=>{if(input.value&&input.checkValidity()){entry.width=Number(input.value);figure.style.width=materialFigureWidth(entry)+'%';materialChanged();}else materialProperties();};
- input.oninput=()=>{if(input.value&&input.checkValidity())figure.style.width=materialFigureWidth(entry,Number(input.value))+'%';};
- input.onblur=()=>{input.value=entry.width??Math.round(100*figure.getBoundingClientRect().width/figure.parentElement.getBoundingClientRect().width/materialLayoutScale(entry));const width=materialFigureWidth(entry);figure.style.width=width===undefined?'':width+'%';};
+ const inRow=entry.layoutGroup?.mode==='row';
+ if(inRow){layout.querySelector('[data-science="width-label"]').textContent='Размер в ряду';layout.querySelector('[data-science="width-unit"]').hidden=true;const hint=document.createElement('small');hint.className='ms-property-hint';hint.textContent='Относительно соседних иллюстраций.';layout.querySelector('[data-science=width]').closest('.ms-property-field').after(hint);}
+ const currentWidth=()=>inRow?materialLayoutWeight(entry):entry.width??Math.round(100*figure.getBoundingClientRect().width/figure.parentElement.getBoundingClientRect().width);
+ input.value=currentWidth();
+ input.onchange=()=>{if(input.value&&input.checkValidity()){entry.width=Number(input.value);materialApplyFigureSize(entry,figure);materialChanged();}else materialProperties();};
+ input.oninput=()=>{if(input.value&&input.checkValidity())materialApplyFigureSize(entry,figure,Number(input.value));};
+ input.onblur=()=>{input.value=currentWidth();materialApplyFigureSize(entry,figure);};
  layout.querySelectorAll('[data-align]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.align===(entry.align||'center')));button.onclick=()=>{entry.align=button.dataset.align;figure.dataset.align=entry.align;layout.querySelectorAll('[data-align]').forEach(other=>other.setAttribute('aria-pressed',String(other===button)));materialChanged();};});
  const captionGroup=document.createElement('section');captionGroup.className='ms-property-group';captionGroup.innerHTML='<h3>Подпись</h3><label class="ms-property-field ms-property-field-stack"><span>Текст подписи</span><textarea data-science="caption" maxlength="500" rows="2"></textarea></label>';
  const caption=captionGroup.querySelector('[data-science=caption]');caption.value=entry.caption||'';

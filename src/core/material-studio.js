@@ -418,6 +418,7 @@ function materialContent(root,doc){
   function drawItem(entry,parent,hidden=false){
    if(entry.kind==='note'&&s.hideNotes)return null;
    const wrap=document.createElement('div');wrap.dataset.msObject=entry.id;wrap.className='ms-object ms-'+entry.kind+'-object';wrap.hidden=hidden;parent.append(wrap);
+   if(entry.layoutGroup?.mode==='row')wrap.style.setProperty('--ms-layout-weight',String(materialLayoutWeight(entry)));
    wrap.onpointerdown=e=>{
     if(!e.target.closest('[data-ms-text],figure,.ms-gap,.ms-object-menu')&&s.active!==entry.id){
      s.active=entry.id;s.bookmark=null;s.objectPanel=null;materialProperties();
@@ -460,8 +461,10 @@ function materialContent(root,doc){
      group.style.setProperty('--ms-group-count',members.length);
      for(const member of members)drawItem(member,group);
     }else{
-     const key=materialLayoutGroupKey(block,entry.layoutGroup),current=Math.min(Number.isInteger(s.carousel[key])?s.carousel[key]:0,members.length-1);
-     s.carousel[key]=current;
+     const key=materialLayoutGroupKey(block,entry.layoutGroup),saved=s.carousel[key];
+     const found=members.findIndex(member=>member.id===saved);
+     const current=found>=0?found:Number.isInteger(saved)?Math.min(saved,members.length-1):0;
+     s.carousel[key]=members[current].id;
      const controls=document.createElement('div');controls.className='ms-carousel-controls';controls.setAttribute('role','group');controls.setAttribute('aria-label','Переключение иллюстрации');
      const previous=document.createElement('button');previous.type='button';previous.textContent='‹';previous.setAttribute('aria-label','Предыдущая иллюстрация');
      const indicator=document.createElement('span');indicator.setAttribute('aria-live','polite');
@@ -469,15 +472,15 @@ function materialContent(root,doc){
      controls.append(previous,indicator,next);group.append(controls);
      const objects=members.map((member,i)=>drawItem(member,group,i!==current));
      const select=target=>{
-      const panelOpen=Boolean(s.right||s.objectPanel);s.carousel[key]=target;
+      const panelOpen=Boolean(s.right||s.objectPanel);s.carousel[key]=members[target].id;
       objects.forEach((object,i)=>{object.hidden=i!==target;});indicator.textContent=(target+1)+' / '+members.length;
       s.active=members[target].id;s.bookmark=null;s.objectPanel=panelOpen?members[target].id:null;
       materialProperties();materialTextTools(false);materialMarkSection(block.id);
       if(panelOpen)materialRestorePosition(materialPosition(members[target].id));
      };
      indicator.textContent=(current+1)+' / '+members.length;
-     previous.onclick=()=>select((s.carousel[key]+members.length-1)%members.length);
-     next.onclick=()=>select((s.carousel[key]+1)%members.length);
+     previous.onclick=()=>select((members.findIndex(member=>member.id===s.carousel[key])+members.length-1)%members.length);
+     next.onclick=()=>select((members.findIndex(member=>member.id===s.carousel[key])+1)%members.length);
     }
     section.append(materialGap(members.at(-1)));itemIndex=end+1;continue;
    }

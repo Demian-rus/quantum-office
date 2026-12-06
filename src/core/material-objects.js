@@ -61,7 +61,7 @@ function materialInsert(items,afterId=null){
  let insertAt=reuse?index:index+1;
  if(afterId&&item.layoutGroup){for(let i=index;i<block.items.length&&block.items[i].layoutGroup?.id===item.layoutGroup.id;i++)insertAt=i+1;}
  block.items.splice(insertAt,0,...added);
- s.active=focus.id;s.bookmark=null;materialChanged();materialDraw();
+ s.active=focus.id;s.bookmark=null;materialValidate(s.doc);materialChanged();materialDraw();
  const resume=()=>{if(s.active!==focus.id)return;
   const figure=materialRoot()?.querySelector('[data-ms-object="'+focus.id+'"] figure');
   if(figure)figure.focus({preventScroll:true});else materialFocusText(focus.id,true);
@@ -78,14 +78,24 @@ function materialLayoutRange(block,index){
  return {start,end,group};
 }
 function materialLayoutGroupKey(block,group){return block.id+':'+group.id;}
-function materialLayoutScale(item){
- if(item.layoutGroup?.mode!=='row')return 1;
- const loc=materialObjectLocation(item.id);if(!loc)return 1;
- const range=materialLayoutRange(loc.block,loc.index);return range.end-range.start+1;
+function materialLayoutWeight(item,value=item.width){return Number.isFinite(value)?Math.min(100,Math.max(10,value)):58;}
+function materialLayoutDefaultWeight(item){
+ const loc=materialObjectLocation(item.id);if(!loc||item.layoutGroup?.mode!=='row')return materialLayoutWeight(item);
+ const {start,end}=materialLayoutRange(loc.block,loc.index),others=loc.block.items.slice(start,end+1).filter(member=>member.id!==item.id);
+ return others.length?Math.round(others.reduce((sum,member)=>sum+materialLayoutWeight(member),0)/others.length):58;
 }
 function materialFigureWidth(item,value=item.width){
  if(item.layoutGroup?.mode!=='row')return value;
- return value===undefined?100:Math.min(100,Math.max(10,value)*materialLayoutScale(item));
+ return 100;
+}
+function materialApplyFigureSize(item,figure,value=item.width){
+ figure.style.width=materialFigureWidth(item,value)+'%';
+ const object=figure.closest('.ms-object');
+ if(item.layoutGroup?.mode==='row')object?.style.setProperty('--ms-layout-weight',String(materialLayoutWeight(item,value)));
+ else object?.style.removeProperty('--ms-layout-weight');
+}
+function materialStructureChanged(position){
+ materialValidate(materialSession.doc);materialChanged();materialDraw(position);
 }
 function materialLayoutGroupChange(itemId,neighborId,mode){
  const a=materialObjectLocation(itemId),b=materialObjectLocation(neighborId);
@@ -97,53 +107,99 @@ function materialLayoutGroupChange(itemId,neighborId,mode){
  if(members.length<2||members.some(i=>!MATERIAL_VISUAL_KINDS.has(i.kind))||mode==='row'&&members.length>4){status(mode==='row'?'Ряд вмещает от 2 до 4 иллюстраций':'Нельзя объединить эти объекты в группу',true);return;}
  const id=ra.group?.id||rb.group?.id||materialId();
  for(const member of members)member.layoutGroup={id,mode};
- materialSession.active=itemId;materialSession.bookmark=null;materialChanged();materialDraw(materialPosition(itemId));
+ materialSession.active=itemId;materialSession.bookmark=null;materialStructureChanged(materialPosition(itemId));
 }
 function materialLayoutGroupMode(itemId,mode){
  const loc=materialObjectLocation(itemId);if(!loc?.item.layoutGroup)return;
  const {start,end}=materialLayoutRange(loc.block,loc.index),members=loc.block.items.slice(start,end+1);
  if(mode==='row'&&members.length>4){status('Ряд вмещает от 2 до 4 иллюстраций',true);return;}
  for(const member of members)member.layoutGroup={id:loc.item.layoutGroup.id,mode};
- materialChanged();materialDraw(materialPosition(itemId));
+ if(mode==='carousel')materialSession.carousel[materialLayoutGroupKey(loc.block,loc.item.layoutGroup)]=itemId;
+ materialStructureChanged(materialPosition(itemId));
 }
 function materialLayoutUngroup(itemId){
  const loc=materialObjectLocation(itemId);if(!loc?.item.layoutGroup)return;
- const id=loc.item.layoutGroup.id;delete loc.item.layoutGroup;
- const members=loc.block.items.filter(i=>i.layoutGroup?.id===id);
+ const id=loc.item.layoutGroup.id,{start,end}=materialLayoutRange(loc.block,loc.index),items=loc.block.items;
+ const [member]=items.splice(loc.index,1);delete member.layoutGroup;
+ const members=items.filter(i=>i.layoutGroup?.id===id);
  if(members.length===1)delete members[0].layoutGroup;
- materialChanged();materialDraw(materialPosition(itemId));
+ items.splice(end,0,member);
+ materialSession.active=itemId;materialSession.bookmark=null;materialStructureChanged(materialPosition(itemId));
+}
+function materialMoveGroupMember(itemId,direction){
+ const loc=materialObjectLocation(itemId);if(!loc?.item.layoutGroup)return false;
+ const {start,end}=materialLayoutRange(loc.block,loc.index),target=loc.index+direction;
+ if(target<start||target>end)return false;
+ const position=materialPosition(itemId),[member]=loc.block.items.splice(loc.index,1);
+ loc.block.items.splice(target,0,member);materialSession.active=itemId;materialSession.bookmark=null;
+ materialStructureChanged(position);return true;
+}
+function materialMoveAcrossSections(loc,target,start,end,group,itemId,direction,position){
+ const s=materialSession,source=loc.block;
+ const sourceItems=source.items.slice(),targetItems=target.items.slice();
+ const unit=sourceItems.splice(start,end-start+1);
+ let movedGroup=group;
+ if(group&&targetItems.some(item=>item.layoutGroup?.id===group.id)){
+  // Group IDs are section-local. Re-key only the moved group, never its objects.
+  const occupied=new Set(targetItems.map(item=>item.layoutGroup?.id));
+  let id;do{id=materialId();}while(occupied.has(id));
+  movedGroup={...group,id};
+ }
+ const moved=movedGroup===group?unit:unit.map(item=>({...item,layoutGroup:{...movedGroup}}));
+ targetItems.splice(direction<0?targetItems.length:0,0,...moved);
+ if(!sourceItems.length)sourceItems.push(materialText());
+ const next={...s.doc,blocks:s.doc.blocks.map(block=>block===source?{...block,items:sourceItems}:block===target?{...block,collapsed:false,items:targetItems}:block)};
+ try{materialValidate(next);}catch(error){status(error.message,true);return false;}
+ source.items=sourceItems;target.items=targetItems;target.collapsed=false;
+ if(group?.mode==='carousel'){
+  const sourceKey=materialLayoutGroupKey(source,group),saved=s.carousel[sourceKey];
+  const frame=unit.some(item=>item.id===saved)?saved:itemId;
+  // Retain both keys so undo and redo also show the same frame.
+  s.carousel[sourceKey]=s.carousel[materialLayoutGroupKey(target,movedGroup)]=frame;
+ }
+ s.active=itemId;s.bookmark=null;materialChanged();materialDraw(position);return true;
 }
 function materialMoveItem(itemId,direction){
  const loc=materialObjectLocation(itemId);if(!loc)return false;
  const blocks=materialSession.doc.blocks,sectionIndex=blocks.indexOf(loc.block),items=loc.block.items;
- const {start,end}=materialLayoutRange(loc.block,loc.index),unit=items.slice(start,end+1);
+ const {start,end,group}=materialLayoutRange(loc.block,loc.index);
  const position=materialPosition(itemId);
- if(direction<0){
-  if(start>0){const previous=materialLayoutRange(loc.block,start-1),neighbor=items.slice(previous.start,start);items.splice(previous.start,end-previous.start+1,...unit,...neighbor);}
-  else if(sectionIndex>0){items.splice(0,unit.length);blocks[sectionIndex-1].collapsed=false;blocks[sectionIndex-1].items.push(...unit);if(!items.length)items.push(materialText());}
-  else return false;
- }else{
-  if(end<items.length-1){const next=materialLayoutRange(loc.block,end+1),neighbor=items.slice(end+1,next.end+1);items.splice(start,next.end-start+1,...neighbor,...unit);}
-  else if(sectionIndex<blocks.length-1){items.splice(start,unit.length);blocks[sectionIndex+1].collapsed=false;blocks[sectionIndex+1].items.unshift(...unit);if(!items.length)items.push(materialText());}
-  else return false;
+ if(direction<0&&start===0||direction>=0&&end===items.length-1){
+  const target=blocks[sectionIndex+(direction<0?-1:1)];
+  return target?materialMoveAcrossSections(loc,target,start,end,group,itemId,direction,position):false;
  }
- materialSession.active=itemId;materialSession.bookmark=null;materialChanged();materialDraw(position);return true;
+ const unit=items.slice(start,end+1);
+ if(direction<0){
+  const previous=materialLayoutRange(loc.block,start-1),neighbor=items.slice(previous.start,start);
+  items.splice(previous.start,end-previous.start+1,...unit,...neighbor);
+ }else{
+  const next=materialLayoutRange(loc.block,end+1),neighbor=items.slice(end+1,next.end+1);
+  items.splice(start,next.end-start+1,...neighbor,...unit);
+ }
+ materialSession.active=itemId;materialSession.bookmark=null;materialStructureChanged(position);return true;
 }
 function materialObjectOps(item){
  const wrap=document.createElement('details');wrap.className='ms-object-menu';
  const summary=document.createElement('summary');summary.textContent='⋯';summary.title='Действия с объектом';summary.setAttribute('aria-label',summary.title);wrap.append(summary);
  const panel=document.createElement('div');wrap.append(panel);
  const loc=materialObjectLocation(item.id);
+ const group=item.layoutGroup;
  if(item.kind==='image'){const edit=document.createElement('button');edit.textContent='Редактировать изображение';edit.dataset.img='edit';edit.onclick=()=>materialEditImage(item);panel.append(edit);}
  if(['text','quote','note'].includes(item.kind)){
   const source=document.createElement('button');source.textContent='Разметка';source.onclick=()=>materialEditSource(item);panel.append(source);
  }
  if(MATERIAL_VISUAL_KINDS.has(item.kind)){
-  const {block,index}=loc,group=item.layoutGroup;
+  const {block,index}=loc;
   if(group){
    const groupRange=materialLayoutRange(block,index);
    const toggle=document.createElement('button');toggle.type='button';toggle.textContent=group.mode==='row'?'Показать карусель':'Показать рядом';toggle.dataset.msLayoutAction='mode';toggle.disabled=group.mode==='carousel'&&groupRange.end-groupRange.start+1>4;toggle.title=toggle.disabled?'Ряд вмещает не более четырёх иллюстраций':'';toggle.onclick=()=>{materialCloseMenu();materialLayoutGroupMode(item.id,group.mode==='row'?'carousel':'row');};panel.append(toggle);
    const remove=document.createElement('button');remove.type='button';remove.textContent='Извлечь из группы';remove.dataset.msLayoutAction='ungroup';remove.onclick=()=>{materialCloseMenu();materialLayoutUngroup(item.id);};panel.append(remove);
+   for(const [direction,label] of [[-1,'Раньше в группе'],[1,'Позже в группе']]){
+    const reorder=document.createElement('button');reorder.type='button';reorder.textContent=label;reorder.dataset.msMemberAction=direction<0?'earlier':'later';
+    reorder.disabled=direction<0?index===groupRange.start:index===groupRange.end;
+    reorder.setAttribute('aria-label',(group.mode==='carousel'?'Переместить кадр ':'Переместить иллюстрацию ')+label.toLocaleLowerCase('ru'));
+    reorder.onclick=()=>{materialCloseMenu();materialMoveGroupMember(item.id,direction);};panel.append(reorder);
+   }
   }
   for(const [offset,label] of [[-1,'с предыдущей'],[1,'со следующей']]){
    const neighbor=block.items[index+offset];if(!neighbor||!MATERIAL_VISUAL_KINDS.has(neighbor.kind)||(group&&neighbor.layoutGroup?.id===group.id))continue;
@@ -154,7 +210,7 @@ function materialObjectOps(item){
   }
  }
  for(const [key,label] of [['up','Выше'],['down','Ниже'],['copy','Дублировать'],['remove','Удалить']]){
-  const btn=document.createElement('button');btn.type='button';btn.dataset.msObjectAction=key;btn.textContent=label;panel.append(btn);
+  const btn=document.createElement('button');btn.type='button';btn.dataset.msObjectAction=key;btn.textContent=group&&key==='up'?'Переместить группу выше':group&&key==='down'?'Переместить группу ниже':label;panel.append(btn);
   const blocks=materialSession.doc.blocks,sectionIndex=blocks.indexOf(loc.block);
   const range=materialLayoutRange(loc.block,loc.index);
   btn.disabled=key==='up'&&range.start===0&&sectionIndex===0||key==='down'&&range.end===loc.block.items.length-1&&sectionIndex===blocks.length-1;
@@ -170,7 +226,9 @@ function materialObjectOps(item){
     case 'remove':if(!confirm('Удалить объект из материала?'))return;
      {const groupId=item.layoutGroup?.id;block.items.splice(index,1);if(groupId){const members=block.items.filter(i=>i.layoutGroup?.id===groupId);if(members.length===1)delete members[0].layoutGroup;}if(!block.items.length)block.items.push(materialText());active=block.items[Math.min(index,block.items.length-1)].id;}break;
    }
-   materialSession.active=active;materialSession.bookmark=null;materialChanged();materialDraw(position);
+   materialSession.active=active;materialSession.bookmark=null;
+   if(key==='copy'||key==='remove')materialStructureChanged(position);
+   else{materialChanged();materialDraw(position);}
   };
  }
  return wrap;
@@ -203,7 +261,8 @@ async function materialImageFiles(files,afterId=null){
 }
 function materialImageView(entry,wrap){
  const fig=document.createElement('figure'),img=document.createElement('img');
- fig.style.width=materialFigureWidth(entry)+'%';fig.dataset.align=entry.align;
+ materialApplyFigureSize(entry,fig);fig.dataset.align=entry.align;
+ if(entry.layoutGroup?.mode==='row')wrap.style.setProperty('--ms-layout-weight',String(materialLayoutWeight(entry)));
  img.draggable=false;img.src=entry.data;img.alt=entry.caption||'Иллюстрация';fig.append(img);
  if(entry.caption){const caption=document.createElement('figcaption');caption.textContent=entry.caption;fig.append(caption);}
  fig.ondblclick=()=>materialEditImage(entry);fig.oncontextmenu=e=>{e.preventDefault();materialCloseMenu();wrap.querySelector('.ms-object-menu summary').click();};
@@ -211,17 +270,23 @@ function materialImageView(entry,wrap){
 }
 function materialImageSettings(entry,fig,host){
  const img=fig.querySelector('img'),settings=document.createElement('div');settings.className='ms-image-settings';
- settings.innerHTML='<section class="ms-property-group"><h3>Размещение</h3><div class="ms-property-field"><label for="ms-image-width">Ширина</label><div class="ms-value-control"><input id="ms-image-width" data-img="width" type="number" min="10" max="100" step="1" inputmode="numeric"><span>%</span></div></div><div class="ms-property-field ms-property-field-align"><span>Выравнивание</span><div class="ms-segmented" role="group" aria-label="Выравнивание изображения"><button type="button" data-align="left" aria-label="Слева">Слева</button><button type="button" data-align="center" aria-label="По центру">По центру</button><button type="button" data-align="right" aria-label="Справа">Справа</button></div></div><button type="button" data-img="standard">Стандартный размер</button></section><section class="ms-property-group"><h3>Подпись</h3><label class="ms-property-field ms-property-field-stack"><span>Текст подписи</span><textarea data-img="caption" maxlength="500" rows="2"></textarea></label></section><section class="ms-property-group"><h3>Изображение</h3><button type="button" data-img="edit">Редактировать изображение</button></section><section class="ms-property-group"><h3>Экспорт</h3><button type="button" data-img="export">Скачать оригинал</button></section>';
+ settings.innerHTML='<section class="ms-property-group"><h3>Размещение</h3><div class="ms-property-field"><label for="ms-image-width" data-img="width-label">Ширина</label><div class="ms-value-control"><input id="ms-image-width" data-img="width" type="number" min="10" max="100" step="1" inputmode="numeric"><span data-img="width-unit">%</span></div></div><div class="ms-property-field ms-property-field-align"><span>Выравнивание</span><div class="ms-segmented" role="group" aria-label="Выравнивание изображения"><button type="button" data-align="left" aria-label="Слева">Слева</button><button type="button" data-align="center" aria-label="По центру">По центру</button><button type="button" data-align="right" aria-label="Справа">Справа</button></div></div><button type="button" data-img="standard">Стандартный размер</button></section><section class="ms-property-group"><h3>Подпись</h3><label class="ms-property-field ms-property-field-stack"><span>Текст подписи</span><textarea data-img="caption" maxlength="500" rows="2"></textarea></label></section><section class="ms-property-group"><h3>Изображение</h3><button type="button" data-img="edit">Редактировать изображение</button></section><section class="ms-property-group"><h3>Экспорт</h3><button type="button" data-img="export">Скачать оригинал</button></section>';
+ if(entry.layoutGroup?.mode==='row'){
+  settings.querySelector('[data-img="width-label"]').textContent='Размер в ряду';
+  settings.querySelector('[data-img="width-unit"]').hidden=true;
+  const hint=document.createElement('small');hint.className='ms-property-hint';hint.textContent='Относительно соседних иллюстраций.';
+  settings.querySelector('[data-img="width"]').closest('.ms-property-field').after(hint);
+ }
  const caption=settings.querySelector('[data-img="caption"]');caption.value=entry.caption||'';
  caption.onchange=()=>{entry.caption=caption.value;const c=fig.querySelector('figcaption')||document.createElement('figcaption');if(entry.caption){c.textContent=entry.caption;fig.append(c);}else c.remove();img.alt=entry.caption||'Иллюстрация';materialChanged();};
  const width=settings.querySelector('[data-img="width"]');width.value=entry.width;
- width.onchange=()=>{if(!width.value||!width.checkValidity()){width.value=entry.width;fig.style.width=materialFigureWidth(entry)+'%';return;}entry.width=Number(width.value);fig.style.width=materialFigureWidth(entry)+'%';materialChanged();};
- width.oninput=()=>{if(width.value&&width.checkValidity())fig.style.width=materialFigureWidth(entry,Number(width.value))+'%';};
- width.onblur=()=>{width.value=entry.width;fig.style.width=materialFigureWidth(entry)+'%';};
+ width.onchange=()=>{if(!width.value||!width.checkValidity()){width.value=entry.width;materialApplyFigureSize(entry,fig);return;}entry.width=Number(width.value);materialApplyFigureSize(entry,fig);materialChanged();};
+ width.oninput=()=>{if(width.value&&width.checkValidity())materialApplyFigureSize(entry,fig,Number(width.value));};
+ width.onblur=()=>{width.value=entry.width;materialApplyFigureSize(entry,fig);};
  settings.querySelectorAll('[data-align]').forEach(button=>{button.setAttribute('aria-pressed',String(button.dataset.align===(entry.align||'center')));button.onclick=()=>{entry.align=button.dataset.align;fig.dataset.align=entry.align;settings.querySelectorAll('[data-align]').forEach(other=>other.setAttribute('aria-pressed',String(other===button)));materialChanged();};});
  settings.querySelector('[data-img=standard]').onclick=()=>{
-  const size=Math.max(10,Math.round(materialDefaultWidth({width:img.naturalWidth,height:img.naturalHeight},fig.parentElement)/materialLayoutScale(entry)));
-  if(entry.width!==size){entry.width=size;width.value=size;fig.style.width=materialFigureWidth(entry)+'%';materialChanged();}
+  const size=entry.layoutGroup?.mode==='row'?materialLayoutDefaultWeight(entry):materialDefaultWidth({width:img.naturalWidth,height:img.naturalHeight},fig.parentElement);
+  if(entry.width!==size){entry.width=size;width.value=size;materialApplyFigureSize(entry,fig);materialChanged();}
  };
  settings.querySelector('[data-img=edit]').onclick=()=>materialEditImage(entry);
  settings.querySelector('[data-img=export]').onclick=async()=>{
@@ -272,12 +337,23 @@ function materialBindInsertion(body){
  };
 }
 
-function illustrationResizePercent(box,available,corner,align,dx,dy){
+function illustrationResizeWidth(box,corner,align,dx,dy){
  const ratio=box.height/box.width;
  const horizontal=(corner.endsWith('e')?1:-1)*(align==='center' ? 0.5 : 1);
  const vertical=corner.startsWith('s')?ratio:-ratio;
  const delta=(dx*horizontal+dy*vertical)/(horizontal*horizontal+vertical*vertical);
- return Math.min(100,Math.max(10,Math.round(100*(box.width+delta)/available)));
+ return Math.max(0,box.width+delta);
+}
+function illustrationResizePercent(box,available,corner,align,dx,dy){
+ return Math.min(100,Math.max(10,Math.round(100*illustrationResizeWidth(box,corner,align,dx,dy)/available)));
+}
+function materialLayoutWeightForWidth(item,width,available){
+ const loc=materialObjectLocation(item.id);if(!loc||item.layoutGroup?.mode!=='row'||!available)return materialLayoutWeight(item);
+ const {start,end}=materialLayoutRange(loc.block,loc.index),others=loc.block.items.slice(start,end+1).filter(member=>member.id!==item.id);
+ const siblingWeight=others.reduce((sum,member)=>sum+materialLayoutWeight(member),0);
+ if(!siblingWeight)return 58;
+ const share=Math.min(.9,Math.max(.05,width/available));
+ return Math.min(100,Math.max(10,Math.round(share*siblingWeight/(1-share))));
 }
 function materialResizeHandles(entry,figure,art){
  const frame=document.createElement('div');frame.className='ms-resize-frame';art.replaceWith(frame);frame.append(art);
@@ -287,21 +363,23 @@ function materialResizeHandles(entry,figure,art){
   handle.onpointerdown=e=>{
    if(e.button!==0||!e.isPrimary)return;
    e.preventDefault();e.stopPropagation();
-    const box=art.getBoundingClientRect(),available=figure.parentElement.getBoundingClientRect().width,scale=materialLayoutScale(entry);
+    const box=art.getBoundingClientRect(),group=entry.layoutGroup?.mode==='row'?figure.closest('.ms-illustration-group'):null;
+   let available=figure.parentElement.getBoundingClientRect().width;
+   if(group){const count=group.querySelectorAll(':scope > .ms-object').length,gap=parseFloat(getComputedStyle(group).columnGap)||0;available=Math.max(1,group.getBoundingClientRect().width-gap*Math.max(0,count-1));}
    if(!box.width||!available)return;
    const field=materialControl('object-properties').querySelector('[data-img=width],[data-science=width]');
    const original=figure.style.width,oldValue=field.value,x=e.clientX,y=e.clientY;
    let percent=null;
    const move=event=>{
-    percent=Math.max(10,Math.round(illustrationResizePercent(box,available,corner,entry.align||'center',event.clientX-x,event.clientY-y)/scale));
-    field.value=percent;figure.style.width=materialFigureWidth(entry,percent)+'%';
+    percent=group?materialLayoutWeightForWidth(entry,illustrationResizeWidth(box,corner,entry.align||'center',event.clientX-x,event.clientY-y),available):illustrationResizePercent(box,available,corner,entry.align||'center',event.clientX-x,event.clientY-y);
+    field.value=percent;materialApplyFigureSize(entry,figure,percent);
    };
    const finish=event=>{
     handle.onpointermove=handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=null;
     if(handle.hasPointerCapture(e.pointerId))handle.releasePointerCapture(e.pointerId);
     figure.classList.remove('ms-resizing');
-    if(event.type==='pointerup'&&percent!==null&&percent!==Number(oldValue)){entry.width=percent;materialChanged();}
-    else{figure.style.width=original;field.value=oldValue;}
+    if(event.type==='pointerup'&&percent!==null&&percent!==Number(oldValue)){entry.width=percent;materialApplyFigureSize(entry,figure);materialChanged();}
+    else{figure.style.width=original;field.value=oldValue;materialApplyFigureSize(entry,figure);}
    };
    figure.classList.add('ms-resizing');handle.setPointerCapture(e.pointerId);
    handle.onpointermove=move;handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=finish;
