@@ -16,6 +16,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   for(const a of actions){
    if(a.startsWith('#'))await tool(a.slice(1));
    else if(a.startsWith(':'))await key(a.slice(1));
+   else if(a==='cos')await l('[data-eq-symbol]').last().selectOption(a);
    else await type(a);
   }
  }
@@ -52,6 +53,11 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   assert.equal(await code(),'z\\sqrt{x}\\sqrt{y}');await traverse();await click('[data-eq-apply]');
   await l('[data-bank-live=prompt] [data-qw-live-atom]').dblclick();assert.equal(await code(),'z\\sqrt{x}\\sqrt{y}');await click('[data-eq-cancel]');
   for(const [actions,expected] of [
+   [['#sqrt','x',':ArrowRight','#sqrt','y'],'\\sqrt{x}\\sqrt{y}'],
+   [['x','#sup','2',':ArrowRight','y','#sup','3'],'{x}^{2}{y}^{3}'],
+   [['#frac','#sqrt','x',':ArrowRight',':ArrowDown','y','#sup','2'],'\\frac{\\sqrt{x}}{{y}^{2}}'],
+   [['m','#vec','g',':ArrowRight','cos','α'],'m\\vec{g}\\mathrm{cos}α'],
+   [['#frac','mv','#sup','2',':ArrowRight',':ArrowDown','2',':ArrowRight','+','#frac','kx','#sup','2',':ArrowRight',':ArrowDown','2'],'\\frac{m{v}^{2}}{2}+\\frac{k{x}^{2}}{2}'],
    [['x','#sup','2',':ArrowRight','y','#sup','3',':ArrowRight','='],'{x}^{2}{y}^{3}='],
    [['#vec','a',':ArrowRight','#vec','b',':ArrowRight'],'\\vec{a}\\vec{b}'],
    [['#frac','x',':ArrowDown','y',':ArrowRight','#sqrt','z'],'\\frac{x}{y}\\sqrt{z}'],
