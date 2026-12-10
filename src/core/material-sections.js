@@ -51,7 +51,8 @@ function materialScrollSection(){
  const focused=document.activeElement?.closest('[data-ms-text],[data-block=title],.ms-timing input');
  if(focused&&sc.contains(focused)){
   const r=focused.getBoundingClientRect(),box=sc.getBoundingClientRect();
-  if(r.top>=box.top&&r.top<box.bottom){materialMarkSection(focused.closest('[data-section]').dataset.section);return;}
+  const selecting=focused.matches('[data-ms-text]')&&qwLiveRange(focused)?.collapsed===false;
+  if(selecting||(r.top>=box.top&&r.top<box.bottom)){materialMarkSection(focused.closest('[data-section]').dataset.section);return;}
  }
  const section=sections.find(n=>n.getBoundingClientRect().bottom>top)||sections.at(-1);
  if(section)materialMarkSection(section.dataset.section);

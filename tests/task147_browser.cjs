@@ -69,11 +69,15 @@ const sameBox=(a,b,message)=>{for(const k of ['x','y','width','height'])assert.o
     const count=await stage.locator('[data-qw-object]').count();
     const select=p.locator('#qw-diagram-preset');await select.focus();await p.keyboard.press('Delete');
     assert.equal(await stage.locator('[data-qw-object]').count(),count,'Delete in select must not remove objects');
-    await panel('properties');await p.locator('[data-object-select="0"]').click();await closePanel();
+    await panel('properties');
+    if(await p.locator('.qw-objects-section').getAttribute('open')===null)await p.locator('.qw-objects-section summary').click();
+    await p.locator('[data-object-select="0"]').click();await closePanel();
     await p.locator('#qw-visual-delete').click();assert.equal(await stage.locator('[data-qw-object]').count(),1);
     assert.match(await stage.textContent(),/Брусок/);
     await p.locator('#qw-visual-undo').click();assert.equal(await stage.locator('[data-qw-object]').count(),2);
-    await panel('properties');await p.locator('[data-object-select="0"]').click();await closePanel();
+    await panel('properties');
+    if(await p.locator('.qw-objects-section').getAttribute('open')===null)await p.locator('.qw-objects-section summary').click();
+    await p.locator('[data-object-select="0"]').click();await closePanel();
     const coords=await stage.locator('polygon').getAttribute('points');await drag(200,180,220,200);
     assert.notEqual(await stage.locator('polygon').getAttribute('points'),coords,'figure moves via pointer');
     await panel('properties');

@@ -69,6 +69,16 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await arc([160,140],[260,60],[260,260],'β',35);
   await arc([260,260],[260,60],[360,180],'α',55);await save(1);
   await line('line',100,260,400,260);await line('line',400,260,400,60);await line('line',400,60,100,260);
+  for(const [grid,snap] of [[true,true],[false,true],[false,false],[true,false]]){
+   await toggle('#qw-show-grid-geometry',grid);await toggle('#qw-snap-geometry',snap);
+   await linked([340,260],[400,180]);
+   assert.equal(await stage.locator('[data-angle-warning]').count(),0);
+   await page.locator('#qw-visual-undo').click();
+   await tool('angleArc');await clickAt(340,260);await clickAt(402,258);await clickAt(400,180);
+   assert.equal(await page.locator('[data-vertex-index="1"][data-vertex-field=x]').inputValue(),'400');
+   await page.locator('#qw-visual-undo').click();
+  }
+  await toggle('#qw-snap-geometry',true);
   await tool('freeRight');await clickAt(400,260);await field('[data-angle-mark-size]',20);
   await field('#qw-block-rotation',180);
   await drag(await center(stage.locator('[data-angle-resize]')),await xy(375,235));
@@ -117,8 +127,9 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await save(3);
   await line('line',60,240,460,240);await line('dashed',260,240,260,40);
   await line('arrow',100,80,260,240);await line('arrow',260,240,420,80);
-  await arc([100,80],[260,240],[260,40],'α',48);
-  await arc([260,40],[260,240],[420,80],'β',48);
+  await arc([100,80],[260,240],[260,40],'α_1',48);
+  await arc([260,40],[260,240],[420,80],'α_2',48);
+  assert.equal(await stage.locator('[data-qw-science-math]').count(),2);
   await arc([260,40],[260,240],[420,80],'',54);await save(4);
   const saved=await page.evaluate(()=>materialSession.doc);
   const models=saved.blocks[0].items.map(i=>i.model);

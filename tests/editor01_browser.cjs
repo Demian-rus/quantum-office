@@ -52,7 +52,7 @@ async function main(){
   const styleHTML=await live().innerHTML();
   for(const part of ['font=serif','size=18','color=#203c7b','highlight=#ffe396'])assert.ok(styleHTML.includes(part),styleHTML);
   await select('Свободные');
-  await page.locator('[data-bank-format=clear]').click();
+  await (await require('./work_editor_controls.cjs').toolbarControl(page.locator('#qw-task-editor'),'[data-bank-format=clear]')).click();
   assert.doesNotMatch(await source().inputValue(),/font=serif|size=18|color=#203c7b|highlight=#ffe396/);
   await page.locator('[data-bank-format=undo]').click();
   assert.match(await source().inputValue(),/font=serif size=18 color=#203c7b highlight=#ffe396/);

@@ -101,7 +101,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   });
   assert.deepEqual(styles.slice(0,6),['700','italic','underline','Arial','24px','rgb(35, 69, 103)']);
   assert.equal(await text(),original);
-  await gesture('scroll',await point(0,5),await point(2,7),null,async()=>{await p.mouse.wheel(0,95);await p.waitForTimeout(180);});
+  await gesture('scroll',await point(0,5),await point(2,7),null,async()=>{await p.mouse.wheel(0,820);await p.waitForTimeout(180);});
   await other.click();await key('Control+a');
   assert.ok(await other.evaluate(e=>qwLiveRange(e)?.intersectsNode(e.querySelector('[data-qw-live-atom]'))));
   await key('ArrowRight');await saved();const final=await p.evaluate(()=>materialSession.doc);

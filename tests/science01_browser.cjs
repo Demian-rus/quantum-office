@@ -44,7 +44,10 @@ async function run(){
       const s=new DOMPoint(p.x,p.y).matrixTransform(svg.getScreenCTM());return {x:s.x,y:s.y};
     },{x,y});
     const tool=k=>loc('#qw-visual-tools [data-tool="'+k+'"]').click();
-    const select=i=>loc('[data-object-select="'+i+'"]').click();
+    const select=async i=>{
+      if(await loc('.qw-objects-section').getAttribute('open')===null)await loc('.qw-objects-section summary').click();
+      await loc('[data-object-select="'+i+'"]').click();
+    };
     const apply=()=>action('visual-apply').click();
     const field=async(name,value)=>{
       const input=loc('[data-diagram-field="'+name+'"]');await input.fill(String(value));await input.press('Tab');
@@ -73,7 +76,7 @@ async function run(){
     await figures.nth(3).waitFor();
     await figures.first().click();
     for(const format of ['svg','png']){
-      await loc('.ms-science-actions select').selectOption(format);
+      await loc('.ms-export-controls select').selectOption(format);
       const dl=page.waitForEvent('download');await loc('[data-science=export]').click();
       await (await dl).saveAs(path.join(out,'supports.'+format));
     }
@@ -90,7 +93,7 @@ async function run(){
     await (await exported).saveAs(path.join(out,'school.qmaterial'));
     const saved=JSON.parse(fs.readFileSync(path.join(out,'school.qmaterial')));
     assert.deepEqual(saved.blocks,doc.blocks);
-    await page.reload();await studio();await loc('[data-material-id="'+doc.id+'"]').click();
+    await page.reload();await loc('[data-ms=to-catalog]').click();await loc('[data-material-id="'+doc.id+'"]').click();
     await figures.nth(3).waitFor();assert.deepEqual(await page.evaluate(()=>materialSession.doc),saved);
     // Capture the same prepared frame that the Studio print command hands to the browser.
     await page.evaluate(()=>{window.qwPrintPreparedFrame=frame=>{window.printPayload=frame.contentDocument.documentElement.outerHTML;frame.remove();};});
@@ -149,10 +152,10 @@ async function run(){
 
     await page.evaluate(()=>route('work'));
     await loc('[data-qw-action=quick-add][data-type=diagram]').click();
-    await loc('[data-bank-visual=diagram]').click();
+    await loc('[data-bank-live-figure] figure').click();await loc('[data-ill-action=edit]').click();
     await loc('#qw-snap-geometry').uncheck();
     const startCount=await stage.locator('[data-qw-object]').count();
-    const additions=['capacitor','inductor','mirror','convergingLens','opticalAxis','focusMark','rightAngleMark','coordinateAxes'];
+    const additions=['capacitor','inductor','mirror','convergingLens','opticalAxis','focusMark','freeRight','coordinateAxes'];
     for(const [i,kind] of additions.entries()){
       await tool(kind);
       const x=45+(i%4)*120,y=50+Math.floor(i/4)*125;
@@ -168,7 +171,7 @@ async function run(){
     await drag(page,grab,{x:grab.x+15,y:grab.y+10});
     assert.ok(Number(await loc('[data-diagram-field=x]').inputValue())>beforeX);
     await loc('#qw-object-label').fill('O');await loc('#qw-object-label').press('Tab');
-    await apply();await loc('[data-bank-visual=diagram]').click();
+    await apply();await loc('[data-bank-live-figure] figure').last().click();await loc('[data-ill-action=edit]').click();await stage.waitFor();
     await select(startCount+7);assert.equal(await loc('#qw-object-label').inputValue(),'O');
     assert.ok(Number(await loc('[data-diagram-field=x2]').inputValue())>x2+12);
     await apply();
@@ -180,10 +183,10 @@ async function run(){
       return (await bank.createTask({id:'science01-legacy',subject:'physics',exam:'ege',grade:'11',task})).id;
     });
     await page.evaluate(()=>route('bank'));
-    await loc('[data-bank-view="'+id+'"]').click();await loc('[data-bank-edit="'+id+'"]').click();
-    await loc('[data-bank-visual=diagram]').click();
+    await loc('[data-bank-edit="'+id+'"]').first().click();
+    await loc('[data-bank-live-figure] figure').last().click();await loc('[data-ill-action=edit]').click();await stage.waitFor();
     const oldCount=await stage.locator('[data-qw-object]').count();
-    await tool('rightAngleMark');await drag(page,await screen(200,190),await screen(222,212));await apply();
+    await tool('freeRight');await drag(page,await screen(200,190),await screen(222,212));await apply();
     await action('bank-edit-save').click();await loc('[data-bank-edit="'+id+'"]').waitFor();
     await page.reload();await page.evaluate(()=>route('bank'));
     const row=await page.evaluate(async id=>(await qwBankOpen()).getTask(id),id);
