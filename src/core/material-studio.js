@@ -382,7 +382,18 @@ function materialTextTools(enabled){
 function materialContent(root,doc){
  const s=materialSession,body=materialControl('body');
  materialBindInsertion(body);
+ // Chromium dispatches click on the common ancestor of press and release.
+ // A drag starting in an editable must never trigger the blank-page caret action.
+ let pressedInText=false;
+ body.addEventListener('pointerdown',e=>{
+  const origin=e.button===0?e.target.closest('[data-ms-text]'):null;
+  pressedInText=Boolean(origin);
+  body.finishTextSelection=origin?()=>{
+   if(origin.isConnected&&qwLiveRange(origin))remember(origin);
+  }:null;
+ },true);
  body.onclick=e=>{
+  if(e.detail&&pressedInText)return;
   if(e.target!==body&&!e.target.matches('[data-section],.ms-object,.ms-section-head:empty'))return;
   const section=e.target.closest('[data-section]')||body.lastElementChild;
   const block=doc.blocks.find(b=>b.id===section?.dataset.section);if(!block||block.collapsed)return;
@@ -442,7 +453,7 @@ function materialContent(root,doc){
     qwLiveApplyStyle(span,typing.style);span.append(text);r.insertNode(span);r.setStart(text,text.length);r.collapse(true);
     const sel=getSelection();sel.removeAllRanges();sel.addRange(r);typing=null;save(el,true);remember(el);
    };
-   el.oninput=e=>{save(el,['insertText','deleteContentBackward','deleteContentForward'].includes(e.inputType));remember(el);};el.onkeyup=el.onmouseup=()=>remember(el);el.onfocus=()=>{remember(el);materialMarkSection(block.id);};
+   el.oninput=e=>{save(el,['insertText','deleteContentBackward','deleteContentForward'].includes(e.inputType));remember(el);};el.onkeyup=()=>remember(el);el.onfocus=()=>{remember(el);materialMarkSection(block.id);};
    el.onpaste=e=>{if([...e.clipboardData.items].some(i=>i.kind==='file')){s.active=entry.id;s.bookmark=qwLiveBookmark(el);return;}
     e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));};
    el.ondrop=e=>e.preventDefault();
@@ -600,6 +611,12 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&materialMenu){e.preventDefault();materialCloseMenu(true);}
 });
+// Release can land outside both the editable and the document page.
+document.addEventListener('mouseup',e=>{
+ const body=materialControl('body');
+ if(e.button!==0||!body?.finishTextSelection)return;
+ const finish=body.finishTextSelection;body.finishTextSelection=null;finish();
+},true);
 document.addEventListener('focusin',e=>{
  if(materialMenu&&!materialMenu.menu.contains(e.target)&&!e.target.closest('[data-ms-text]'))materialCloseMenu();
 });
