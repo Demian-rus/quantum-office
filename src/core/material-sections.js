@@ -1,6 +1,6 @@
 const materialReader={index:0,zoom:125,notes:false,images:true};
 function materialBlockOperation(block,key){
- const s=materialSession,blocks=s.doc.blocks,index=blocks.indexOf(block);
+ const s=materialSession,blocks=s.doc.blocks.slice(),index=blocks.indexOf(block);
  let target=block;
  switch(key){
   case 'above':case 'add':target=materialBlock();blocks.splice(index+(key==='add'?1:0),0,target);break;
@@ -9,8 +9,10 @@ function materialBlockOperation(block,key){
   case 'up':case 'down':if(index+(key==='up'?-1:1)<0||index+(key==='up'?-1:1)>=blocks.length)return;blocks.splice(index,1);blocks.splice(index+(key==='up'?-1:1),0,block);break;
   case 'delete':if(!confirm('Удалить раздел со всем содержимым?'))return;
    blocks.splice(index,1);if(!blocks.length)blocks.push(materialBlock());target=blocks[Math.min(index,blocks.length-1)];break;
-  case 'collapse':block.collapsed=!block.collapsed;break;
+  case 'collapse':target=blocks[index]={...block,collapsed:!block.collapsed};break;
  }
+ try{materialValidate({...s.doc,blocks});}catch(error){status(error.message,true);return;}
+ s.doc.blocks=blocks;
  if(key==='add'||key==='above'||!materialObjectLocation(s.active)){s.active=target.items[0].id;s.bookmark=null;}materialChanged();materialDraw();
  const section=materialRoot()?.querySelector('[data-section="'+target.id+'"]');
  if(key==='add'||key==='above'){const field=section?.querySelector('[data-block=title]');field?.focus({preventScroll:true});field?.scrollIntoView({block:'nearest'});}

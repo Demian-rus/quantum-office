@@ -177,8 +177,7 @@ function qwLiveBookmark(surface) {
  return [mark(range.startContainer,range.startOffset),mark(range.endContainer,range.endOffset)];
 }
 
-function qwLiveRestore(surface,bookmark) {
- surface.focus({preventScroll:true});
+function qwLiveBookmarkRange(surface,bookmark) {
  const range=document.createRange();
  range.selectNodeContents(surface);range.collapse(false);
  if(bookmark){
@@ -194,6 +193,11 @@ function qwLiveRestore(surface,bookmark) {
   const [start,end]=bookmark.map(point);
   range.setStart(...start);range.setEnd(...end);
  }
+ return range;
+}
+function qwLiveRestore(surface,bookmark) {
+ surface.focus({preventScroll:true});
+ const range=qwLiveBookmarkRange(surface,bookmark);
  const selection=window.getSelection();
  selection.removeAllRanges();selection.addRange(range);
 }

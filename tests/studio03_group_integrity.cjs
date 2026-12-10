@@ -148,12 +148,31 @@ function ungroupExpected(source,itemId){
 
   // Main UI scenario: size controls, member order, whole-group movement, membership and carousel.
   const main=await createDoc('Приёмка групп иллюстраций — интерфейс');await loadDoc(main);await groupAll(main.ids);
+  // A rejected insert must leave even transient editor state untouched.
+  assert.equal(await p.evaluate(id=>{
+   const s=materialSession, snapshot=()=>JSON.stringify([s.doc,s.active,s.bookmark,s.undo,s.redo,s.baseline,s.dirty,s.carousel]);
+   const before=snapshot();
+   try{materialInsert([{...materialText(),id}],id);}catch{}
+   return before===snapshot();
+  },main.ids[1]),true,'duplicate ID rejected atomically');
+  await p.evaluate(id=>{materialSession.active=id;materialInsert([materialText()]);},main.ids[1]);
+  await validate();await p.evaluate(()=>materialHistory('undo'));
+  await actionMenu(main.ids[1],'[data-ms-object-action=copy]');
+  const copied=(await docState()).blocks[0].items[5],original=(await docState()).blocks[0].items[2];
+  assert.notEqual(copied.id,original.id);
+  const {layoutGroup,...single}=original;assert.deepEqual(copied,{...single,id:copied.id});
+  await p.evaluate(()=>materialHistory('undo'));
+  await p.evaluate(()=>materialBlockOperation(materialSession.doc.blocks[0],'duplicate'));
+  const [a,b]=(await docState()).blocks;await validate();
+  assert.deepEqual(b.items.map(({id,...item})=>item),a.items.map(({id,...item})=>item));
+  await p.evaluate(()=>materialHistory('undo'));await save();
   const groupId=(await docState()).blocks[0].items.find(item=>item.id===main.ids[0]).layoutGroup.id;
   let widths=await p.locator('.ms-illustration-group[data-layout=row]>.ms-object').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().width));
   assert.ok(widths.every(width=>Math.abs(width-widths[0])<2),'equal widths should distribute an equal row evenly');
   await p.screenshot({path:path.join(out,'01-row-four-illustrations.png')});
 
   await p.locator('[data-ms-object="'+main.ids[0]+'"] figure').click();
+  assert.ok(await p.locator('.ms-segmented button').evaluateAll(bs=>bs.length===3&&bs.every(b=>b.scrollWidth<=b.clientWidth)));
   const before=await widthOf(main.ids[0]);
   assert.equal((await p.locator('[data-science=width-label]').innerText()).trim(),'Размер в ряду');
   assert.equal(await p.locator('[data-science=width-unit]').isHidden(),true);

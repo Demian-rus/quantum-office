@@ -32,15 +32,14 @@ const materialContinuations=new WeakSet();
 function materialInsert(items,afterId=null){
  const s=materialSession,loc=materialObjectLocation(afterId||s.active);
  if(!loc)return;
- const {block,index,item}=loc,added=[...items];
+ const {index,item}=loc,block=materialDraftBlock(loc.block),added=[...items];
  const visual=['image','graph','diagram'].includes(items.at(-1).kind);
  const reuse=!afterId&&visual&&materialContinuations.has(item)&&!item.source;
  if(block.collapsed)block.collapsed=false;
- if(items.some(i=>i.kind==='note'))s.hideNotes=false;
+
  const el=materialRoot().querySelector('[data-ms-text="'+item.id+'"]');
  if(el&&!afterId&&s.bookmark){
-  qwLiveRestore(el,s.bookmark);
-  const selection=qwLiveRange(el);
+  const selection=qwLiveBookmarkRange(el,s.bookmark);
   // Insertion preserves the selected text on the right side of the insertion.
   selection.collapse(true);
   const cut=end=>{const r=document.createRange();r.selectNodeContents(el);
@@ -50,7 +49,7 @@ function materialInsert(items,afterId=null){
    return qwLiveSource(box);};
   const left=cut(true),right=cut(false);
   if(right)added.push({...structuredClone(item),id:materialId(),source:right});
-  item.source=left;
+  block.items[index]={...item,source:left};
  }
  let focus=items.at(-1);
  if(!afterId&&visual){
@@ -59,9 +58,11 @@ function materialInsert(items,afterId=null){
   else{focus=materialText();materialContinuations.add(focus);added.splice(items.length,0,focus);}
  }
  let insertAt=reuse?index:index+1;
- if(afterId&&item.layoutGroup){for(let i=index;i<block.items.length&&block.items[i].layoutGroup?.id===item.layoutGroup.id;i++)insertAt=i+1;}
+ if(item.layoutGroup){for(let i=index;i<block.items.length&&block.items[i].layoutGroup?.id===item.layoutGroup.id;i++)insertAt=i+1;}
  block.items.splice(insertAt,0,...added);
- s.active=focus.id;s.bookmark=null;materialValidate(s.doc);materialChanged();materialDraw();
+ if(!materialCommitBlocks([block]))return false;
+ if(items.some(i=>i.kind==='note'))s.hideNotes=false;
+ s.active=focus.id;s.bookmark=null;materialChanged();materialDraw();
  const resume=()=>{if(s.active!==focus.id)return;
   const figure=materialRoot()?.querySelector('[data-ms-object="'+focus.id+'"] figure');
   if(figure)figure.focus({preventScroll:true});else materialFocusText(focus.id,true);
@@ -94,8 +95,26 @@ function materialApplyFigureSize(item,figure,value=item.width){
  if(item.layoutGroup?.mode==='row')object?.style.setProperty('--ms-layout-weight',String(materialLayoutWeight(item,value)));
  else object?.style.removeProperty('--ms-layout-weight');
 }
-function materialStructureChanged(position){
- materialValidate(materialSession.doc);materialChanged();materialDraw(position);
+// Keep untouched item identities (including empty continuations). Replace edited items.
+function materialDraftBlock(block){return {...block,items:block.items.slice()};}
+function materialCommitBlocks(changes){
+ const doc=materialSession.doc,blocks=doc.blocks.map(b=>changes.find(c=>c.id===b.id)||b);
+ try{materialValidate({...doc,blocks});}catch(error){status(error.message,true);return false;}
+ doc.blocks=blocks;return true;
+}
+function materialStructureChanged(block,itemId,position,frame){
+ if(!materialCommitBlocks([block]))return false;
+ if(frame)materialSession.carousel[frame]=itemId;
+ materialSession.active=itemId;materialSession.bookmark=null;materialChanged();materialDraw(position);return true;
+}
+function materialDetach(item){const copy={...item};delete copy.layoutGroup;return copy;}
+function materialRemoveMember(items,index){
+ const [item]=items.splice(index,1),id=item.layoutGroup?.id;
+ if(id){
+  const remaining=items.filter(i=>i.layoutGroup?.id===id);
+  if(remaining.length===1)items[items.indexOf(remaining[0])]=materialDetach(remaining[0]);
+ }
+ return materialDetach(item);
 }
 function materialLayoutGroupChange(itemId,neighborId,mode){
  const a=materialObjectLocation(itemId),b=materialObjectLocation(neighborId);
@@ -106,33 +125,32 @@ function materialLayoutGroupChange(itemId,neighborId,mode){
  const start=Math.min(ra.start,rb.start),end=Math.max(ra.end,rb.end),members=a.block.items.slice(start,end+1);
  if(members.length<2||members.some(i=>!MATERIAL_VISUAL_KINDS.has(i.kind))||mode==='row'&&members.length>4){status(mode==='row'?'Ряд вмещает от 2 до 4 иллюстраций':'Нельзя объединить эти объекты в группу',true);return;}
  const id=ra.group?.id||rb.group?.id||materialId();
- for(const member of members)member.layoutGroup={id,mode};
- materialSession.active=itemId;materialSession.bookmark=null;materialStructureChanged(materialPosition(itemId));
+ const block=materialDraftBlock(a.block);
+ block.items.splice(start,members.length,...members.map(m=>({...m,layoutGroup:{id,mode}})));
+ return materialStructureChanged(block,itemId,materialPosition(itemId),mode==='carousel'&&materialLayoutGroupKey(block,{id}));
 }
 function materialLayoutGroupMode(itemId,mode){
  const loc=materialObjectLocation(itemId);if(!loc?.item.layoutGroup)return;
  const {start,end}=materialLayoutRange(loc.block,loc.index),members=loc.block.items.slice(start,end+1);
  if(mode==='row'&&members.length>4){status('Ряд вмещает от 2 до 4 иллюстраций',true);return;}
- for(const member of members)member.layoutGroup={id:loc.item.layoutGroup.id,mode};
- if(mode==='carousel')materialSession.carousel[materialLayoutGroupKey(loc.block,loc.item.layoutGroup)]=itemId;
- materialStructureChanged(materialPosition(itemId));
+ const block=materialDraftBlock(loc.block),id=loc.item.layoutGroup.id;
+ block.items.splice(start,members.length,...members.map(m=>({...m,layoutGroup:{id,mode}})));
+ return materialStructureChanged(block,itemId,materialPosition(itemId),mode==='carousel'&&materialLayoutGroupKey(block,{id}));
 }
 function materialLayoutUngroup(itemId){
  const loc=materialObjectLocation(itemId);if(!loc?.item.layoutGroup)return;
- const id=loc.item.layoutGroup.id,{start,end}=materialLayoutRange(loc.block,loc.index),items=loc.block.items;
- const [member]=items.splice(loc.index,1);delete member.layoutGroup;
- const members=items.filter(i=>i.layoutGroup?.id===id);
- if(members.length===1)delete members[0].layoutGroup;
- items.splice(end,0,member);
- materialSession.active=itemId;materialSession.bookmark=null;materialStructureChanged(materialPosition(itemId));
+ const block=materialDraftBlock(loc.block),{end}=materialLayoutRange(block,loc.index);
+ const member=materialRemoveMember(block.items,loc.index);
+ block.items.splice(end,0,member);
+ return materialStructureChanged(block,itemId,materialPosition(itemId));
 }
 function materialMoveGroupMember(itemId,direction){
  const loc=materialObjectLocation(itemId);if(!loc?.item.layoutGroup)return false;
  const {start,end}=materialLayoutRange(loc.block,loc.index),target=loc.index+direction;
  if(target<start||target>end)return false;
- const position=materialPosition(itemId),[member]=loc.block.items.splice(loc.index,1);
- loc.block.items.splice(target,0,member);materialSession.active=itemId;materialSession.bookmark=null;
- materialStructureChanged(position);return true;
+ const block=materialDraftBlock(loc.block),[member]=block.items.splice(loc.index,1);
+ block.items.splice(target,0,member);
+ return materialStructureChanged(block,itemId,materialPosition(itemId));
 }
 function materialMoveAcrossSections(loc,target,start,end,group,itemId,direction,position){
  const s=materialSession,source=loc.block;
@@ -148,9 +166,7 @@ function materialMoveAcrossSections(loc,target,start,end,group,itemId,direction,
  const moved=movedGroup===group?unit:unit.map(item=>({...item,layoutGroup:{...movedGroup}}));
  targetItems.splice(direction<0?targetItems.length:0,0,...moved);
  if(!sourceItems.length)sourceItems.push(materialText());
- const next={...s.doc,blocks:s.doc.blocks.map(block=>block===source?{...block,items:sourceItems}:block===target?{...block,collapsed:false,items:targetItems}:block)};
- try{materialValidate(next);}catch(error){status(error.message,true);return false;}
- source.items=sourceItems;target.items=targetItems;target.collapsed=false;
+ if(!materialCommitBlocks([{...source,items:sourceItems},{...target,collapsed:false,items:targetItems}]))return false;
  if(group?.mode==='carousel'){
   const sourceKey=materialLayoutGroupKey(source,group),saved=s.carousel[sourceKey];
   const frame=unit.some(item=>item.id===saved)?saved:itemId;
@@ -161,7 +177,7 @@ function materialMoveAcrossSections(loc,target,start,end,group,itemId,direction,
 }
 function materialMoveItem(itemId,direction){
  const loc=materialObjectLocation(itemId);if(!loc)return false;
- const blocks=materialSession.doc.blocks,sectionIndex=blocks.indexOf(loc.block),items=loc.block.items;
+ const blocks=materialSession.doc.blocks,sectionIndex=blocks.indexOf(loc.block),block=materialDraftBlock(loc.block),items=block.items;
  const {start,end,group}=materialLayoutRange(loc.block,loc.index);
  const position=materialPosition(itemId);
  if(direction<0&&start===0||direction>=0&&end===items.length-1){
@@ -176,7 +192,7 @@ function materialMoveItem(itemId,direction){
   const next=materialLayoutRange(loc.block,end+1),neighbor=items.slice(end+1,next.end+1);
   items.splice(start,next.end-start+1,...neighbor,...unit);
  }
- materialSession.active=itemId;materialSession.bookmark=null;materialStructureChanged(position);return true;
+ return materialStructureChanged(block,itemId,position);
 }
 function materialObjectOps(item){
  const wrap=document.createElement('details');wrap.className='ms-object-menu';
@@ -215,20 +231,19 @@ function materialObjectOps(item){
   const range=materialLayoutRange(loc.block,loc.index);
   btn.disabled=key==='up'&&range.start===0&&sectionIndex===0||key==='down'&&range.end===loc.block.items.length-1&&sectionIndex===blocks.length-1;
   btn.onclick=()=>{
-   const {block,index}=materialObjectLocation(item.id);
-   let active=item.id,position;
-   switch(key){
-    case 'up':case 'down':{
-     materialMoveItem(item.id,key==='up'?-1:1);return;
-     break;
-    }
-    case 'copy':{const copy=materialCopyItem(item),range=materialLayoutRange(block,index);delete copy.layoutGroup;block.items.splice(range.end+1,0,copy);active=copy.id;break;}
-    case 'remove':if(!confirm('Удалить объект из материала?'))return;
-     {const groupId=item.layoutGroup?.id;block.items.splice(index,1);if(groupId){const members=block.items.filter(i=>i.layoutGroup?.id===groupId);if(members.length===1)delete members[0].layoutGroup;}if(!block.items.length)block.items.push(materialText());active=block.items[Math.min(index,block.items.length-1)].id;}break;
+   if(key==='up'||key==='down'){materialMoveItem(item.id,key==='up'?-1:1);return;}
+   const current=materialObjectLocation(item.id),block=materialDraftBlock(current.block),index=current.index;
+   let active;
+   if(key==='copy'){
+    const copy=materialDetach(materialCopyItem(item)),range=materialLayoutRange(block,index);
+    block.items.splice(range.end+1,0,copy);active=copy.id;
+   }else{
+    if(!confirm('Удалить объект из материала?'))return;
+    materialRemoveMember(block.items,index);
+    if(!block.items.length)block.items.push(materialText());
+    active=block.items[Math.min(index,block.items.length-1)].id;
    }
-   materialSession.active=active;materialSession.bookmark=null;
-   if(key==='copy'||key==='remove')materialStructureChanged(position);
-   else{materialChanged();materialDraw(position);}
+   materialStructureChanged(block,active);
   };
  }
  return wrap;
