@@ -179,7 +179,7 @@
 .qw-equation-editor .qw-eq-panes [data-eq-build]{font-size:24px;justify-content:safe center}
 .qw-equation-editor .qw-eq-slot input{field-sizing:content;min-width:.42em;border:0;line-height:1.25;height:1.28em;padding:0}
 .qw-equation-editor .qw-eq-slot input[data-empty=true]:only-child{min-width:1.35em;border:1px dashed var(--qo-muted);border-radius:3px}
-.qw-equation-editor .qw-eq-slot input[data-empty=true]:not(:only-child):not(:focus){min-width:.12em;width:.12em!important}
+.qw-equation-editor .qw-eq-slot input[data-empty=true]:not(:only-child):not(:focus){min-width:.65em;width:.65em!important;border-bottom:1px dotted var(--qo-muted)}
 .qw-equation-editor .qw-eq-slot input:focus{min-width:.8em;background:color-mix(in srgb,var(--qo-accent) 12%,transparent);outline-offset:0;border-radius:2px}
 .qw-equation-editor .qw-eq-node{padding-inline:.04em}
 .qw-equation-editor [data-node=frac]>.qw-eq-slot{padding:2px .18em}

@@ -1,4 +1,17 @@
 /* Visual slots serialize to the same notation as the document and its MathML preview. */
+// Every slot already has a text input on either side of each structure.
+// DOM order includes those parent positions as well as all nested fields.
+function qwEquationBoundary(lengths,index,offset,step){
+ if(offset!==(step<0?0:lengths[index]))return null;
+ const next=index+step;
+ return next<0||next>=lengths.length?null:{index:next,offset:step<0?lengths[next]:0};
+}
+function qwEquationVertical(kind,index,count,step){
+ const order=kind==='cases'?Array.from({length:count},(_,i)=>i):({
+  frac:[0,1],sub:[0,1],sup:[1,0],subsup:[2,0,1],root:[1,0],sum:[1,0],integral:[1,0]
+ })[kind];
+ return order?.[order.indexOf(index)+step]??-1;
+}
 function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate=()=>{}){
  const structures={
   frac:['Дробь','½','Числитель','Знаменатель'],sqrt:['Квадратный корень','√','Подкоренное выражение'],root:['Корень степени n','ⁿ√','Подкоренное выражение','Степень корня'],
@@ -156,9 +169,20 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
  }
  code.value=initial;load(initial);
  build.addEventListener('focusin',e=>{if(e.target.tagName==='INPUT'){selectNode(null);last=e.target;refresh();}});
+ function caret(field,offset){
+  field.focus();field.setSelectionRange(offset,offset);
+  field.scrollIntoView({block:'nearest',inline:'nearest'});
+ }
  build.onclick=e=>{
   const node=e.target.closest('[data-node]');
-  if(node&&(e.altKey||e.target===node))selectNode(node);
+  if(node&&e.altKey){selectNode(node);return;}
+  if(e.target.tagName==='INPUT')return;
+  // Clicking the margin or the gap beside a structure reaches the parent row.
+  const row=e.target.closest('.qw-eq-slot')||build.firstElementChild;
+  const fields=[...row.children].filter(n=>n.tagName==='INPUT');
+  const distance=n=>{const b=n.getBoundingClientRect();return Math.max(0,b.left-e.clientX,e.clientX-b.right);};
+  const field=fields.sort((a,b)=>distance(a)-distance(b))[0];
+  if(field)caret(field,e.clientX<field.getBoundingClientRect().left+field.offsetWidth/2?0:field.value.length);
  };
  find('[data-eq-more]').onclick=()=>{
   const system=last.closest('[data-node=cases]');remember();
@@ -204,8 +228,27 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
   const fields=[...build.querySelectorAll('input')],i=fields.indexOf(f);
   const left=f.selectionStart===0,right=f.selectionEnd===f.value.length,collapsed=f.selectionStart===f.selectionEnd;
   if(collapsed&&((left&&key==='backspace'&&f.previousElementSibling)||(right&&key==='delete'&&f.nextElementSibling))){e.preventDefault();selectNode(key==='delete'?f.nextElementSibling:f.previousElementSibling);return;}
-  const next=key==='tab'?i+(e.shiftKey?-1:1):key==='arrowup'||key==='arrowleft'&&left?i-1:key==='arrowdown'||key==='arrowright'&&right?i+1:-1;
-  if(fields[next]){e.preventDefault();fields[next].focus();fields[next].select();}
+  if(key==='tab'){
+   const next=fields[i+(e.shiftKey?-1:1)];
+   if(next){e.preventDefault();next.focus();next.select();}
+   return;
+  }
+  if(e.shiftKey||ctrl||e.altKey||e.isComposing)return;
+  if(collapsed&&(key==='arrowleft'||key==='arrowright')){
+   const next=qwEquationBoundary(fields.map(n=>n.value.length),i,f.selectionStart,key==='arrowleft'?-1:1);
+   if(next){e.preventDefault();caret(fields[next.index],next.offset);}
+  }else if(key==='arrowup'||key==='arrowdown'){
+   const step=key==='arrowup'?-1:1;
+   for(let slot=f.parentElement;slot?.parentElement?.dataset.node;slot=slot.parentElement.parentElement){
+    const node=slot.parentElement,slots=[...node.children];
+    const target=slots[qwEquationVertical(node.dataset.node,slots.indexOf(slot),slots.length,step)];
+    if(!target)continue;
+    const rect=f.getBoundingClientRect(),x=rect.left+rect.width*f.selectionStart/Math.max(1,f.value.length);
+    const distance=n=>{const r=n.getBoundingClientRect();return Math.max(0,r.left-x,x-r.right);};
+    const next=[...target.querySelectorAll('input')].sort((a,b)=>distance(a)-distance(b))[0];
+    e.preventDefault();caret(next,Math.min(f.selectionStart,next.value.length));return;
+   }
+  }
  });
  build.oncopy=e=>{if(selected){e.preventDefault();e.clipboardData.setData('text/plain',source(selected,false));}};
  build.onpaste=e=>{
@@ -220,3 +263,5 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
  if(raw)code.focus();else{last.focus();last.setSelectionRange(last.value.length,last.value.length);}
  return d;
 }
+
+export {qwEquationBoundary,qwEquationVertical};
