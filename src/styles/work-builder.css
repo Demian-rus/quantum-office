@@ -1127,3 +1127,5 @@ body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="
 #qw-caption-dialog::backdrop{background:transparent}
 #qw-caption-dialog input{width:100%;font-size:16px}
 #qw-caption-dialog [role=alert]{color:var(--qo-danger)}
+
+.qw-equation-editor .qw-eq-tools button[data-eq-tool=vec]{display:inline-flex;align-items:center;gap:4px;font:inherit}

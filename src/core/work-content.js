@@ -128,13 +128,19 @@ function qwMathBox(ctx,n,size=12,upright=false,unary=false){
   const core=qwMathBox(ctx,n.a,size,upright),h=Math.max(size,core.a+core.d),pad=size*.38;
   return {w:core.w+2*pad,a:core.a,d:core.d,draw(x,y){core.draw(x+pad,y);for(const [offset,ch] of [[0,n.left],[core.w+pad,n.right]]){ctx.save();ctx.translate(x+offset,y+(core.d-core.a)/2);ctx.font=h+'px serif';ctx.scale(pad/Math.max(1,ctx.measureText(ch).width),1);ctx.textBaseline='middle';ctx.fillText(ch,0,0);ctx.restore();}}};
  }
- if(n.t==='upright')return qwMathBox(ctx,n.a,size,true);
+ if(n.t==='upright'){
+  const base=qwMathBox(ctx,n.a,size,true);
+  const name=n.a.v??n.a.list?.map(x=>x.v||'').join('');
+  if(!['sin','cos','tan','cot','ln','log','exp','min','max'].includes(name))return base;
+  const gap=size/6;
+  return {...base,w:base.w+2*gap,draw:(x,y)=>base.draw(x+gap,y)};
+ }
  if(n.t==='row'){const bs=n.list.map((v,i)=>qwMathBox(ctx,v,size,upright,qwMathIsUnary(n.list,i)));return {w:bs.reduce((s,b)=>s+b.w,0),a:Math.max(size*.8,...bs.map(b=>b.a)),d:Math.max(size*.24,...bs.map(b=>b.d)),draw:(x,y)=>{for(const b of bs){b.draw(x,y);x+=b.w;}}};}
  if(n.t==='vec'){
   const base=qwMathBox(ctx,n.a,size,upright),width=Math.max(base.w+.08*size,.55*size),arrowY=base.a+.09*size;
   return {w:width,a:arrowY+.16*size,d:base.d,draw:(x,y)=>{
    base.draw(x+(width-base.w)/2,y);
-   const start=x+.07*size,end=x+width-.04*size,top=y-arrowY,head=Math.min(.16*size,(end-start)/3);
+   const start=x+.055*size,end=x+width-.055*size,top=y-arrowY,head=Math.min(.16*size,(end-start)/3);
    ctx.save();ctx.beginPath();ctx.lineWidth=Math.max(.7,size*.055);
    ctx.moveTo(start,top);ctx.lineTo(end,top);ctx.moveTo(end-head,top-head*.65);ctx.lineTo(end,top);ctx.lineTo(end-head,top+head*.65);
    ctx.stroke();ctx.restore();
