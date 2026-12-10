@@ -831,7 +831,7 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
    }
    if(o.label)captions+=objectLabel(o.label,cx,cy+7,17);
   }else if(o.label){
-   if(o.kind==='text')captions+=objectLabel(o.label,o.x,o.y,19,'start');
+   if(o.kind==='text')captions+=objectLabel(o.label,o.x,o.y,o.labelSize||19,'start');
    else if(['forceVector','velocityVector','accelerationVector'].includes(o.kind)){
     const dx=o.x2-o.x,dy=o.y2-o.y,length=Math.hypot(dx,dy)||1;
     // Use the upper normal in both directions, or the right side for a vertical vector.

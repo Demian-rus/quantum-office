@@ -461,6 +461,10 @@ function qwValidateDiagram(raw){
   if(!o||!['ray','infiniteLine','line','arrow','doubleArrow','dimension','polyline','arc','dashed','rect','circle','ellipse','regularPolygon','point','text','angle','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley','spring','ground','rope',...QW_MECHANICS,...QW_ELECTRICS,...QW_CONSTRUCTION_SYMBOLS,...Object.keys(QW_SOLIDS)].includes(o.kind))throw Error('Неизвестная фигура');
   for(const k of ['x','y','x2','y2'])if(!Number.isFinite(o[k]))throw Error('Повреждены координаты фигуры');
   const value={kind:o.kind,x:qwNum(o.x,0,520,0),y:qwNum(o.y,0,320,0),x2:qwNum(o.x2,0,520,0),y2:qwNum(o.y2,0,320,0),label:qwText(o.label,80)};
+  if(o.kind==='text'&&o.labelSize!==undefined){
+   if(!Number.isFinite(o.labelSize)||o.labelSize<8||o.labelSize>72)throw Error('Размер подписи: 8–72');
+   value.labelSize=o.labelSize;
+  }
   if(o.canvasFrame!==undefined){
    if(!['ink','full'].includes(o.canvasFrame))throw Error('Неизвестная область схемы');
    value.canvasFrame=o.canvasFrame;

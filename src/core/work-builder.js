@@ -3246,20 +3246,43 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  if(onCancel)d.addEventListener('close',()=>{if(!visualCommitted)onCancel();});
  const stage=d.querySelector('#qw-visual-stage'),props=d.querySelector('#qw-visual-properties'),hint=d.querySelector('#qw-visual-state');
  function openLabelEquation(field){
-  if(!field?.matches('#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
+  if(!field?.matches('[data-new-caption],#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
   const original=field.value;
   const token=[...original.matchAll(/\\\((.+?)\\\)/g)].find(m=>m.index<=field.selectionStart&&field.selectionStart<=m.index+m[0].length);
   const start=token?.index??0,end=token?start+token[0].length:original.length;
   const initial=token?.[1]??original;
   const replacement=value=>original.slice(0,start)+'\\('+value+'\\)'+original.slice(end);
   qwEquationEditor(initial,value=>{
-   if(value===initial||!field.isConnected)return;
+   if(!field.isConnected||value===initial&&token)return;
    field.value=replacement(value);
    field.dispatchEvent(new Event('change',{bubbles:true}));
   },false,()=>field.focus(),value=>{
-   if(value!==initial&&field.maxLength>=0&&replacement(value).length>field.maxLength)
+   if((value!==initial||!token)&&field.maxLength>=0&&replacement(value).length>field.maxLength)
     throw Error('Подпись допускает до '+field.maxLength+' символов вместе с разметкой');
   });
+ }
+ function newCaption(p){
+  const svg=stage.querySelector('svg'),at=new DOMPoint(p.x,p.y).matrixTransform(svg.getScreenCTM());
+  svg.insertAdjacentHTML('beforeend','<circle data-caption-pin cx="'+p.x+'" cy="'+p.y+'" r="4" fill="#1467ba" stroke="white"/>');
+  const pin=svg.lastElementChild;
+  const box=qwDialog('Подпись','<input autofocus data-new-caption maxlength="80" aria-label="Текст подписи" placeholder="Введите текст или формулу"><div role="alert"></div>',
+   '<button type="button" data-formula>Формула</button><button type="button" data-cancel>Отмена</button><button type="button" class="primary" data-add>Добавить</button>',false,null,'qw-caption-dialog');
+  const field=box.querySelector('input'),add=box.querySelector('[data-add]');
+  box.style.left=Math.max(8,Math.min(innerWidth-box.offsetWidth-8,at.x+8))+'px';
+  box.style.top=Math.max(8,at.y+box.offsetHeight+12<innerHeight?at.y+8:at.y-box.offsetHeight-8)+'px';
+  box.addEventListener('close',()=>{pin.remove();stage.focus({preventScroll:true});});
+  box.querySelector('[data-cancel]').onclick=()=>box.close();
+  box.querySelector('[data-formula]').onclick=()=>openLabelEquation(field);
+  field.oninput=field.onchange=()=>{add.disabled=!field.value.trim();};
+  field.oninput();field.focus();
+  box.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'&&e.target===field&&!e.isComposing){e.preventDefault();add.click();}};
+  add.onclick=()=>{
+   const label=field.value.trim();if(!label)return;
+   try{
+    const next=qwValidateDiagram([...value,{kind:'text',x:p.x,y:p.y,x2:p.x,y2:p.y,label}]);
+    remember();value=next;selectOnly(value.length-1);tool='select';box.close();draw();
+   }catch(error){box.querySelector('[role=alert]').textContent=error.message;}
+  };
  }
  props.addEventListener('click',event=>{
   if(event.target.closest('[data-open-label-equation]'))openLabelEquation(props.querySelector('#qw-object-label'));
@@ -3410,6 +3433,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     '<label>Отметки равных отрезков<select data-diagram-field="ticks">'+qwOptions([[0,'Без засечек'],[1,'Одна'],[2,'Две'],[3,'Три']],o.ticks||0)+'</select></label>'+
     (o.construction?'<p class="qw-muted">Связь: '+(o.construction.kind==='parallel'?'параллельно':'перпендикулярно')+' опорной линии. X/Y задают точку; направление вычисляется автоматически.</p>':'');
   }
+  if(o?.kind==='text')parameters+='<label>Размер подписи<input type="number" min="8" max="72" data-diagram-field="labelSize" value="'+(o.labelSize||19)+'"></label>';
   const selectedPanel=o?'<section class="qw-inspector-section qw-selected-settings"><h2>Выбранный объект</h2><label>Подпись объекта<input id="qw-object-label" title="Двойной щелчок открывает редактор формул" maxlength="80" value="'+qwEsc(o.label)+'"></label><button type="button" data-open-label-equation>Редактор формулы</button>'+parameters+'</section>':'';
   const vertexPanel=o?.vertices?'<details class="qw-inspector-section" open><summary>'+(o.kind==='angle'?'Точки угла':'Вершины и обозначения')+'</summary><div class="qw-vertex-list">'+o.vertices.map((p,i)=>'<div>'+(o.kind==='angle'?'':'<label>Вершина '+(i+1)+'<input data-vertex-index="'+i+'" data-vertex-field="label" maxlength="20" value="'+qwEsc(p.label)+'"></label>')+'<label>'+(o.kind==='angle'?['Начало стороны','Вершина','Конец стороны'][i]:'X')+'<input data-vertex-index="'+i+'" data-vertex-field="x" type="number" min="0" max="520" step="any" value="'+p.x+'"></label><label>'+(o.kind==='angle'?'Y':'Y')+'<input data-vertex-index="'+i+'" data-vertex-field="y" type="number" min="0" max="320" step="any" value="'+p.y+'"></label></div>').join('')+'</div>'+
    (['triangle','rightTriangle','quadrilateral'].includes(o.kind)?'<div class="qw-edge-list">'+o.vertices.map((p,i)=>'<label>Сторона '+qwEsc(p.label||String(i+1))+'–'+qwEsc(o.vertices[(i+1)%o.vertices.length].label||String((i+1)%o.vertices.length+1))+'<input data-edge-index="'+i+'" maxlength="40" placeholder="Длина / обозначение" value="'+qwEsc(o.edgeLabels?.[i]||'')+'"></label>').join('')+'</div>':'')+'</details>':'';
@@ -3533,7 +3557,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   const dx=vertex.x-first.x,dy=vertex.y-first.y,defaultEnd={x:vertex.x+dy,y:vertex.y-dx},end=angleHover||defaultEnd;
   return [{kind:'angle',arcOnly:tool==='angleArc',x:vertex.x,y:vertex.y,x2:end.x,y2:end.y,vertices:[first,vertex,end],radius:25,reflex:false,label:''}];
  }
-  function draw(full=true){if(kind==='diagram')value=qwResolveDiagram(value);if(labelSelected&&labelInfo(labelSelected)?.ownerIndex!==selected)labelSelected='';const scroll=props.scrollTop;stage.innerHTML=kind==='graph'?qwGraphSVG(drag?.creating||polyline.length?{...value,elements:[...value.elements,...(drag?.creating?[drag.draft]:[]),...(polyline.length?[{kind:'polyline',vertices:polyline,label:''}]:[])]}:value,true):qwDiagramSVG([...value,...(drag?.creating?[drag.draft]:[]),...(angleDraft()),...(polyline.length>1?[diagramPolyline(polyline)]:[])],true,showGrid?geometryStep:false);qwRefreshLiveGraphText(stage);decorateSelection();if(selected>=0){const el=stage.querySelector('[data-qw-'+(kind==='graph'?'point':'object')+'="'+selected+'"]');if(el)el.classList.add('qw-visual-selected');}hint.className='';hint.textContent=kind==='graph'?value.points.length+' / 40 точек · '+value.elements.length+' / 60 объектов'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':''):value.length+' / 60 фигур'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':'');if(tool==='angle'||tool==='angleArc')hint.textContent+=' · '+(['Укажите первую точку стороны.','Укажите вершину.','Укажите вторую точку стороны.'][anglePoints.length]||'Укажите первую точку стороны.');if(tool==='rightAngleMark')hint.textContent+=anglePoints.length?' · Нажмите вторую сторону со стороны маркера. Esc — отмена.':' · Нажмите вершину угла или по очереди две стороны в нужном секторе.';if(tool==='freeRight')hint.textContent+=' · Нажмите в вершине. Размер и поворот меняются на холсте.';if(['angle','angleArc','freeRight'].includes(tool))hint.textContent+=' · Привязка к фигурам работает без сетки. Shift — без привязки.';if(['parallel','perpendicular'].includes(tool))hint.textContent+=' · '+(constructionReference<0?'Выберите опорную линию, затем точку.':'Укажите точку для построения.');if(tool==='equalMarks')hint.textContent+=' · Нажмите отрезок: одна, две или три засечки.';if(['midpoint','perpendicularBisector'].includes(tool))hint.textContent+=' · Нажмите исходный отрезок.';if(tool==='angleBisector')hint.textContent+=' · Нажмите исходный угол.';const invalidMarkers=kind==='diagram'?value.filter(o=>o.kind==='rightAngleMark'&&(o.angleRef||o.sideRefs)&&!o.angleValid).length:0;if(invalidMarkers){hint.className='qw-error';hint.textContent+=' · '+invalidMarkers+' маркер(а) отключены: проверьте пересечение сторон и угол 90°.';}d.querySelector('#qw-visual-undo').disabled=!history.length;d.querySelector('#qw-visual-redo').disabled=!future.length;d.querySelector('#qw-visual-delete').disabled=selected<0;d.querySelector('#qw-visual-copy').disabled=selected<0;d.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));d.querySelector('#qw-finish-polyline').disabled=polyline.length<2;if(kind==='graph'){d.querySelector('#qw-coordinate-mode').value=value.coordinateMode||'custom';d.querySelector('#qw-coordinate-hint').textContent=({first:'X и Y начинаются с нуля. Изменить границы можно справа.',positiveX:'X ≥ 0, а Y имеет положительные и отрицательные значения.',math:'Обе оси проходят через нуль, деления подписаны возле осей.',custom:'Свободные числовые диапазоны задаются справа.'})[value.coordinateMode]||'Свободные числовые диапазоны задаются справа.';}
+  function draw(full=true){if(kind==='diagram')value=qwResolveDiagram(value);if(labelSelected&&labelInfo(labelSelected)?.ownerIndex!==selected)labelSelected='';const scroll=props.scrollTop;stage.innerHTML=kind==='graph'?qwGraphSVG(drag?.creating||polyline.length?{...value,elements:[...value.elements,...(drag?.creating?[drag.draft]:[]),...(polyline.length?[{kind:'polyline',vertices:polyline,label:''}]:[])]}:value,true):qwDiagramSVG([...value,...(drag?.creating?[drag.draft]:[]),...(angleDraft()),...(polyline.length>1?[diagramPolyline(polyline)]:[])],true,showGrid?geometryStep:false);qwRefreshLiveGraphText(stage);decorateSelection();if(selected>=0){const el=stage.querySelector('[data-qw-'+(kind==='graph'?'point':'object')+'="'+selected+'"]');if(el)el.classList.add('qw-visual-selected');}hint.className='';hint.textContent=kind==='graph'?value.points.length+' / 40 точек · '+value.elements.length+' / 60 объектов'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':''):value.length+' / 60 фигур'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':'');if(tool==='angle'||tool==='angleArc')hint.textContent+=' · '+(['Укажите первую точку стороны.','Укажите вершину.','Укажите вторую точку стороны.'][anglePoints.length]||'Укажите первую точку стороны.');if(tool==='rightAngleMark')hint.textContent+=anglePoints.length?' · Нажмите вторую сторону со стороны маркера. Esc — отмена.':' · Нажмите вершину угла или по очереди две стороны в нужном секторе.';if(kind==='diagram'&&tool==='text')hint.textContent+=' · Нажмите на холст и введите подпись или формулу.';if(tool==='freeRight')hint.textContent+=' · Нажмите в вершине. Размер и поворот меняются на холсте.';if(['angle','angleArc','freeRight'].includes(tool))hint.textContent+=' · Привязка к фигурам работает без сетки. Shift — без привязки.';if(['parallel','perpendicular'].includes(tool))hint.textContent+=' · '+(constructionReference<0?'Выберите опорную линию, затем точку.':'Укажите точку для построения.');if(tool==='equalMarks')hint.textContent+=' · Нажмите отрезок: одна, две или три засечки.';if(['midpoint','perpendicularBisector'].includes(tool))hint.textContent+=' · Нажмите исходный отрезок.';if(tool==='angleBisector')hint.textContent+=' · Нажмите исходный угол.';const invalidMarkers=kind==='diagram'?value.filter(o=>o.kind==='rightAngleMark'&&(o.angleRef||o.sideRefs)&&!o.angleValid).length:0;if(invalidMarkers){hint.className='qw-error';hint.textContent+=' · '+invalidMarkers+' маркер(а) отключены: проверьте пересечение сторон и угол 90°.';}d.querySelector('#qw-visual-undo').disabled=!history.length;d.querySelector('#qw-visual-redo').disabled=!future.length;d.querySelector('#qw-visual-delete').disabled=selected<0;d.querySelector('#qw-visual-copy').disabled=selected<0;d.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));d.querySelector('#qw-finish-polyline').disabled=polyline.length<2;if(kind==='graph'){d.querySelector('#qw-coordinate-mode').value=value.coordinateMode||'custom';d.querySelector('#qw-coordinate-hint').textContent=({first:'X и Y начинаются с нуля. Изменить границы можно справа.',positiveX:'X ≥ 0, а Y имеет положительные и отрицательные значения.',math:'Обе оси проходят через нуль, деления подписаны возле осей.',custom:'Свободные числовые диапазоны задаются справа.'})[value.coordinateMode]||'Свободные числовые диапазоны задаются справа.';}
   const conflicts=stage.querySelectorAll('[data-label-conflict="true"]').length;if(conflicts){hint.className='qw-error';hint.textContent+=' · Проверьте расположение подписей: '+conflicts+'.';}
   if(!labelSelected)props.querySelector('.qw-label-settings')?.remove();
   if(!full)return;
@@ -3701,9 +3725,9 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    if(e.shiftKey){if(multi.has(hit))multi.delete(hit);else multi.add(hit);selected=[...multi].at(-1)??-1;draw();return;}
    if(!multi.has(hit))selectOnly(hit);else selected=hit;
   }else{
-   if(value.length>=60)return;let label='';if(tool==='text'){label=prompt('Подпись','')||'';if(!label)return;}
-   if(['point','text','junction'].includes(tool)){
-    remember();value.push({kind:tool,x:p.x,y:p.y,x2:p.x,y2:p.y,label,...(tool==='junction'?{id:qwId()}: {})});
+   if(value.length>=60)return;if(tool==='text'){newCaption(p);return;}
+   if(['point','junction'].includes(tool)){
+    remember();value.push({kind:tool,x:p.x,y:p.y,x2:p.x,y2:p.y,label:'',...(tool==='junction'?{id:qwId()}: {})});
     selectOnly(value.length-1);draw();return;
    }
    creating=true;draft={kind:tool,x:p.x,y:p.y,x2:p.x,y2:p.y,label:'',...(qwIsSolid(tool)?{solid:qwSolidDefaults(tool)}:tool==='arc'?{startAngle:0,endAngle:90}:tool==='regularPolygon'?{sides:6}:{})};

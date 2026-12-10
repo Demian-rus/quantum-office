@@ -1122,3 +1122,8 @@ body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="
 .qw-visual-diagram .qw-selected-settings .qw-solid-hidden{display:flex;align-items:center;gap:6px}
 .qw-visual-diagram .qw-solid-hidden input[type=checkbox]{width:auto}
 .qw-visual-dialog .qw-object-style .qw-palette button[data-style-color]{background-color:var(--qw-swatch)}
+
+#qw-caption-dialog{position:fixed;inset:auto;margin:0;width:min(330px,calc(100vw - 16px))}
+#qw-caption-dialog::backdrop{background:transparent}
+#qw-caption-dialog input{width:100%;font-size:16px}
+#qw-caption-dialog [role=alert]{color:var(--qo-danger)}
