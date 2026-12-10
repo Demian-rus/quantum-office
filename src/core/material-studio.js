@@ -559,7 +559,8 @@ function materialCloseMenu(restore=false){
  const {menu,panel,observer}=materialMenu;materialMenu=null;
  observer.disconnect();globalThis.CSS?.highlights?.delete('studio-selection');
  if(panel.matches(':popover-open'))panel.hidePopover();
- menu.open=false;
+ if(menu.matches('details'))menu.open=false;
+ else menu.firstElementChild.setAttribute('aria-expanded','false');
  const list=menu.closest('[data-ms=list]');
  if(list?.dataset.pendingRefresh){
   const id=menu.closest('.ms-catalog-row').querySelector('[data-material-id]').dataset.materialId;
@@ -595,12 +596,15 @@ document.addEventListener('pointerdown',e=>{
  materialCloseMenu(Boolean(background));
 },true);
 document.addEventListener('click',e=>{
- const summary=e.target.closest('#material-studio summary');
+ const summary=e.target.closest('#material-studio summary,#material-studio [data-ms=archive]');
  if(!summary||!summary.closest('.ms-tools,.ms-bar,.ms-section-head,.ms-object-menu,.ms-catalog-menu,.ms-outline-menu,.ms-gap'))return;
  const menu=summary.parentElement,panel=menu.querySelector(':scope > div');if(!panel)return;
  e.preventDefault();if(summary.getAttribute('aria-disabled')==='true')return;
  if(materialMenu?.menu===menu){materialCloseMenu(true);return;}
- materialCloseMenu();menu.open=true;panel.popover='manual';panel.classList.add('ms-flyout');panel.showPopover();
+ materialCloseMenu();
+ if(menu.matches('details'))menu.open=true;
+ else summary.setAttribute('aria-expanded','true');
+ panel.popover='manual';panel.classList.add('ms-flyout');panel.showPopover();
  const observer=new ResizeObserver(materialPositionMenu);materialMenu={menu,panel,observer};materialPositionMenu();observer.observe(panel);
  if(menu.matches('.ms-paragraph,.qw-author-library')&&globalThis.CSS?.highlights&&materialSession.bookmark){
   const el=materialRoot().querySelector('[data-ms-text="'+materialSession.active+'"]');

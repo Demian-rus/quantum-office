@@ -66,6 +66,8 @@ Object.assign(QO_WORKSPACE_ICONS,{
  'pipette':'<path d="m14 4 6 6M3 21l3-1 12-12-4-4L2 16l-1 5h2Zm11-17 2-2a3 3 0 0 1 4 4l-2 2"/>',
  'move':'<path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4"/>',
  'rotate-ccw':'<path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7"/>',
+ 'opaque-cover':'<path d="M3 5h18M3 19h12"/><rect x="3" y="9" width="18" height="6" fill="currentColor"/>',
+ 'soft-focus':'<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="6" stroke-dasharray="1 3" opacity=".8"/><circle cx="12" cy="12" r="10" stroke-dasharray="1 4" opacity=".55"/>',
  'check':'<path d="m4 12 5 5L20 6"/>',
  'x':'<path d="m6 6 12 12M6 18 18 6"/>'
 });

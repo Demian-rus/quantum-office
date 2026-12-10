@@ -2,7 +2,7 @@ const illustrationTools={
  select:'Выделение',hand:'Перемещение вида',brush:'Карандаш',line:'Линия',arrow:'Стрелка',both:'Двусторонняя стрелка',
  rect:'Прямоугольник',ellipse:'Эллипс',text:'Подпись',marker:'Маркер',number:'Номер',blur:'Размытие',pixel:'Пикселизация',cover:'Закрашивание'
 };
-const illustrationToolIcons={select:'mouse-pointer',hand:'hand',brush:'brush',line:'line',arrow:'arrow-up-to-line',both:'move',rect:'square',ellipse:'ellipse',text:'type',marker:'highlighter',number:'numbered',blur:'palette',pixel:'table',cover:'square'};
+const illustrationToolIcons={select:'mouse-pointer',hand:'hand',brush:'brush',line:'line',arrow:'arrow-up-to-line',both:'move',rect:'square',ellipse:'ellipse',text:'type',marker:'highlighter',number:'numbered',blur:'soft-focus',pixel:'table',cover:'opaque-cover'};
 const illustrationPhotoTool={arrow:'line',both:'line',marker:'brush',number:'ellipse',blur:'rect',pixel:'rect',cover:'rect'};
 function illustrationCheckLayers(layers){
  if(!Array.isArray(layers)||layers.length>256)throw Error('Допускается до 256 слоёв');
@@ -31,11 +31,14 @@ function illustrationRedact(ctx,o){
  ctx.save();ctx.resetTransform();ctx.globalAlpha=1;ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
  if(o.effect==='cover'){ctx.fillStyle=o.color;ctx.fillRect(x,y,w,h);}
  else{
-  const sample=document.createElement('canvas'),block=o.effect==='pixel'?Math.max(4,o.size):1;
+  const sample=document.createElement('canvas'),blur=o.effect==='blur';
+  const block=Math.max(blur?2:4,o.size);
   sample.width=Math.max(1,Math.ceil(w/block));sample.height=Math.max(1,Math.ceil(h/block));
-  sample.getContext('2d').drawImage(canvas,x,y,w,h,0,0,sample.width,sample.height);
-  if(o.effect==='blur')ctx.filter='blur('+Math.max(2,o.size)+'px)';
-  ctx.imageSmoothingEnabled=o.effect!=='pixel';ctx.drawImage(sample,0,0,sample.width,sample.height,x,y,w,h);
+  const sampleCtx=sample.getContext('2d');sampleCtx.imageSmoothingQuality='high';
+  sampleCtx.drawImage(canvas,x,y,w,h,0,0,sample.width,sample.height);
+  // Replace rather than composite: soft edges and transparent pixels must not reveal the original.
+  ctx.clearRect(x,y,w,h);ctx.imageSmoothingEnabled=blur;
+  ctx.drawImage(sample,0,0,sample.width,sample.height,x,y,w,h);
  }
  ctx.restore();
 }
@@ -68,12 +71,12 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
  const selection=document.createElement('div');selection.className='ie-selection';selection.hidden=true;
  selection.innerHTML='<span data-resize title="Изменить размер"></span><span data-endpoint="0" title="Начало линии"></span><span data-endpoint="1" title="Конец линии"></span>';surface.append(selection);
  const layers=document.createElement('details');layers.className='ie-layers';layers.open=true;
- layers.innerHTML='<summary>Слои</summary><div></div>';props.prepend(layers);
+ layers.innerHTML='<summary>Слои</summary><div></div>';props.append(layers);
  let tool='select',selected=null,gesture=null;const toolStyles=Object.create(null);
  const current=()=>model.layers.find(o=>o.id===selected);
  function toolGroup(title){
   const section=document.createElement('details');section.className='ie-tool-group';section.open=true;
-  const summary=document.createElement('summary');summary.textContent=title;
+  const summary=document.createElement('summary');summary.textContent=title;summary.title=title;
   const content=document.createElement('div');content.className='ie-tool-group-items';section.append(summary,content);toolbar.append(section);return content;
  }
  const navigation=toolGroup('Навигация');navigation.append(toolbar.querySelector('[data-ie=crop]'),toolbar.querySelector('[data-ie=preview]'));
@@ -145,8 +148,8 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
   if(illustrationPrivate(o)){
    if(o.effect==='cover')field('color','Цвет покрытия','color',o.color);
    else{
-    field('size',o.effect==='blur'?'Радиус, px':'Размер пикселя, px','number',o.size,2,100);
-    const note=document.createElement('small');note.textContent='Для надёжного скрытия используйте непрозрачное закрашивание.';fields.append(note);
+    field('size',o.effect==='blur'?'Сила размытия, px':'Размер пикселя, px','number',o.size,o.effect==='blur'?2:4,500);
+    const note=document.createElement('small');note.textContent='Для скрытия текста и лиц используй «Закрашивание». Публикуй обработанный PNG или JPEG, не QMATERIAL с оригиналом.';fields.append(note);
    }
    return;
   }
@@ -174,7 +177,7 @@ function illustrationAnnotations({dialog,surface,stage,image,model,paint,setMode
  function create(p){
   const o={id:materialId(),tool:illustrationPhotoTool[tool]||tool,color:'#a73829',size:4,opacity:1,points:[p,[...p]]};
   if(o.tool!==tool)o.effect=tool;
-  if(illustrationPrivate(o))Object.assign(o,{color:'#25313b',size:12});
+  if(illustrationPrivate(o))Object.assign(o,{color:'#25313b',size:tool==='blur'?Math.min(500,Math.max(36,Math.round(Math.min(image.naturalWidth,image.naturalHeight)*.055))):12});
   if(tool==='marker')Object.assign(o,{color:'#f1b820',size:24,opacity:.4});
   if(tool==='text')Object.assign(o,{points:[p],text:'Подпись',size:26});
   if(tool==='number'){o.number=Math.min(999,1+Math.max(0,...model.layers.map(l=>l.number||0)));o.points[1]=[p[0]+34,p[1]+34];}

@@ -69,8 +69,8 @@ function materialArchiveIDB(db,op,p){
  });
 }
 function materialArchiveControls(){
- return '<details class="ms-archive"><summary>Архив Studio</summary><div>'+
- materialButton('backup','Скачать весь каталог')+materialButton('restore','Восстановить из архива')+'</div></details><input hidden type="file" data-ms="archive-file" accept=".qmcatalog">';
+ return '<div class="ms-archive">'+materialButton('archive','Архив Studio ▾','aria-expanded="false" aria-controls="ms-archive-actions"')+'<div id="ms-archive-actions" popover="manual">'+
+ materialButton('backup','Скачать весь каталог')+materialButton('restore','Восстановить из архива')+'</div></div><input hidden type="file" data-ms="archive-file" accept=".qmcatalog">';
 }
 function materialArchiveBind(){
  materialControl('backup').onclick=()=>materialAction(async()=>{
