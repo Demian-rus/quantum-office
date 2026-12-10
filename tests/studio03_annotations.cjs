@@ -128,21 +128,48 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await line('line',60,240,460,240);await line('dashed',260,240,260,40);
   await line('arrow',100,80,260,240);await line('arrow',260,240,420,80);
   await arc([100,80],[260,240],[260,40],'α_1',48);
-  await arc([260,40],[260,240],[420,80],'α_2',48);
+  await arc([260,40],[260,240],[420,80],'α_2',68);
   assert.equal(await stage.locator('[data-qw-science-math]').count(),2);
-  await arc([260,40],[260,240],[420,80],'',54);await save(4);
+  await arc([260,40],[260,240],[420,80],'',74);await save(4);
   const saved=await page.evaluate(()=>materialSession.doc);
   const models=saved.blocks[0].items.map(i=>i.model);
   assert.deepEqual(models[0][1].vertices[1],{x:80,y:260});
   assert.equal(models[0][1].labelPosition.mode,'manual');
   const square=models[2].at(-1);assert.equal(square.x2,400);assert.equal(square.y2,260);
   assert.equal(models[3].at(-1).angleValid,true);
+  const arcs=models[4].slice(4);
+  const coords=[{x:100,y:80},{x:260,y:240},{x:260,y:40},{x:420,y:80}];
+  const paths=await figure.nth(4).locator('[data-qw-angle-arc]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('d')));
+  assert.equal(paths.length,3);
+  for(const [i,arc] of arcs.entries()){
+   assert.deepEqual(arc.vertices,i?[coords[2],coords[1],coords[3]]:coords.slice(0,3));
+   const [x,y,r,ry,rotation,large,sweep,u,v]=paths[i].match(/-?[0-9.]+/g).map(Number);
+   assert.deepEqual([r,ry,rotation,large,sweep,arc.reflex],[arc.radius,arc.radius,0,0,1,false]);
+   for(const [px,py,angle] of [[x,y,i?-90:-135],[u,v,i?-45:-90]]){
+    assert.ok(Math.abs(Math.atan2(py-240,px-260)*180/Math.PI-angle)<.002);
+    assert.ok(Math.abs(Math.hypot(px-260,py-240)-r)<.002);
+   }
+   assert.ok(fs.readFileSync(path.join(out,'optics.svg'),'utf8').includes(paths[i]));
+  }
   await page.reload();await figure.first().waitFor();
   assert.deepEqual(await page.evaluate(()=>materialSession.doc),saved);
   const html=await page.evaluate(()=>materialPrintHTML(materialSession.doc,false));
   assert.doesNotMatch(html,/data-angle-warning|data-angle-resize/);
   const print=await browser.newPage({offline:true});await print.setContent(html);
   await print.pdf({path:path.join(out,'figures.pdf'),format:'A4',printBackground:true});
+  await figure.nth(2).dblclick();
+  await line('regularPolygon',100,20,260,180);await tool('select');
+  const sides=page.locator('[data-polygon-sides]');
+  await sides.selectOption('4');
+  await linked([140,140],[140,60]);
+  await page.locator('#qw-visual-undo').click();await page.locator('#qw-visual-redo').click();
+  if(await list.getAttribute('open')===null)await list.locator('summary').click();
+  await page.locator('[data-object-select="4"]').click();await sides.selectOption('3');
+  assert.match(await page.locator('#qw-visual-state').innerText(),/удалите связанный маркер/);
+  assert.equal(await sides.inputValue(),'4');
+  await page.locator('[data-qw-action=visual-apply]').click();await page.evaluate(()=>materialFlush());
+  await page.reload();await figure.nth(2).dblclick();
+  assert.equal(await stage.locator('[data-qw-object="5"] path').count(),1);
   assert.deepEqual(errors,[]);console.log('PASS',out);
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

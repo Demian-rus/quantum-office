@@ -80,3 +80,27 @@ test('arc annotation has no selectable or printed arms',()=>{
  assert.doesNotMatch(qwDiagramSVG([arc]),/M80 100L120 100/);
  assert.equal(qwAngleGeometry({...arc,radius:55}).radius,55);
 });
+
+test('signed sectors cross the branch cut and reverse without changing the minor measure',()=>{
+ const v={x:250,y:150},point=d=>({x:v.x+100*Math.cos(d*Math.PI/180),y:v.y+100*Math.sin(d*Math.PI/180)});
+ for(const [a,b,delta] of [[170,-160,30],[-135,-90,45],[-90,-45,45],[45,120,75],[135,-135,90]]){
+  for(const sign of [1,-1])for(const reflex of [true,false]){
+   const vertices=sign===1?[point(a),v,point(b)]:[point(b),v,point(a)];
+   const [o]=qwValidateDiagram([{...rightAngle(),vertices,arcOnly:true,reflex}]);
+   assert.ok(Math.abs(qwAngleGeometry(o).delta*180/Math.PI-sign*(reflex?delta-360:delta))<1e-8);
+  }
+ }
+});
+
+test('missing polyline edges are rejected and reversed supports cannot produce a false square',()=>{
+ const path={kind:'polyline',id:'p',x:10,y:10,x2:110,y2:110,vertices:[{x:10,y:10},{x:110,y:10},{x:110,y:110}],label:''};
+ const mark={kind:'rightAngleMark',x:0,y:0,x2:12,y2:12,label:'',size:12,sideRefs:[{id:'p',edge:0,sign:-1},{id:'p',edge:1,sign:1}]};
+ assert.ok(qwValidateDiagram([path,mark])[1].angleValid);
+ assert.throws(()=>qwValidateDiagram([{...path,vertices:path.vertices.slice(0,2)},mark]),/сторона/);
+ const reversed={...path,vertices:[...path.vertices].reverse().map(p=>({...p}))};
+ assert.ok(qwValidateDiagram([reversed,mark])[1].angleValid);
+ const line={kind:'line',id:'h',x:110,y:10,x2:10,y2:10,label:''};
+ const changed=qwValidateDiagram([path,line,{...mark,sideRefs:[{id:'h',edge:0,sign:-1},mark.sideRefs[1]]}]);
+ assert.equal(changed[2].angleValid,false);
+ assert.doesNotMatch(qwDiagramSVG(changed),/data-angle-warning/);
+});
