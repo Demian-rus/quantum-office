@@ -1,6 +1,6 @@
 {
   "name": "quantum-office",
-  "version": "0.4.14",
+  "version": "0.4.15",
   "private": true,
   "type": "module",
   "description": "Local-first cross-platform office suite, beginning with Sheets",
