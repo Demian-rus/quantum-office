@@ -3086,7 +3086,7 @@ const QW_VISUAL_TOOLS=[
  ['quadrilateral','Четырёхугольник'],['block','Брусок'],['incline','Наклонная плоскость'],
  ['pulley','Неподвижный блок'],['movablePulley','Подвижный блок'],['spring','Пружина'],['ground','Опора'],
  ['forceVector','Вектор силы'],['velocityVector','Вектор скорости'],['accelerationVector','Вектор ускорения'],['torque','Момент силы'],['dynamometer','Динамометр'],['weightSet','Система грузов'],
- ['coordinateAxes','Координатные оси'],['rightAngleMark','Маркер прямого угла'],
+ ['coordinateAxes','Координатные оси'],['rightAngleMark','Связанный угол 90°'],['freeRight','Свободный маркер 90°'],['angleArc','Дуга угла'],
  ['mirror','Плоское зеркало'],['convergingLens','Собирающая линза'],['divergingLens','Рассеивающая линза'],['focusMark','Фокусная отметка'],['opticalAxis','Главная оптическая ось'],
  ['capacitor','Конденсатор'],['inductor','Катушка'],['resistor','Резистор'],['rheostat','Реостат'],['cell','Элемент питания'],['battery','Батарея'],['lamp','Лампа'],['switchOpen','Выключатель разомкнут'],['switchClosed','Выключатель замкнут'],
  ['ammeter','Амперметр'],['voltmeter','Вольтметр'],['wireOrth','Проводник'],['junction','Узел']
@@ -3130,6 +3130,7 @@ function qwVisualIcon(kind){
  capacitor:'<path d="M2 12h8m4 0h8M10 5v14m4-14v14"/>',
  inductor:'<path d="M1 14h3a2 4 0 0 1 4 0 2 4 0 0 1 4 0 2 4 0 0 1 4 0 2 4 0 0 1 4 0h3"/>',
  coordinateAxes:'<path d="M2 15h19l-4-3m4 3-4 3M8 22V2l-3 4m3-4 3 4"/>',
+ freeRight:'<path d="M5 19h13V6"/>',angleArc:'<path d="M4 19A15 15 0 0 0 19 4"/>',
  rightAngleMark:'<path d="M4 20h15V5"/>',
  mirror:'<path d="M10 2v20m0-16 5 4m-5 2 5 4m-5 2 5 4"/>',
  divergingLens:'<path d="M12 7v10M7 2l5 5 5-5M7 22l5-5 5 5"/>',
@@ -3202,7 +3203,7 @@ function qwPhysicsPreset(kind){
 }
 function qwVisualPalette(selected){
  const titles={select:'Выделение',point:'Точка',line:'Отрезок',arrow:'Стрелка',text:'Подпись',rightTriangle:'Прям. треугольник',quadrilateral:'4-угольник',dashed:'Вспом. линия',pulley:'Неподвижный блок',movablePulley:'Подвижный блок',rope:'Нить'};
- return [['Основные',['select','point','line','dashed','arrow','text']],['Геометрия',['coordinateAxes','rightAngleMark','rect','circle','ellipse','regularPolygon','polyline','arc','dimension','doubleArrow','angle','triangle','rightTriangle','quadrilateral','ray','infiniteLine','parallel','perpendicular','midpoint','angleBisector','perpendicularBisector','equalMarks']],['Стереометрия',Object.keys(QW_SOLIDS)],['Механика',['block','incline','pulley','movablePulley','rope','spring','ground','forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet']],['Оптика',['mirror','convergingLens','divergingLens','opticalAxis','focusMark']],['Электричество',['capacitor','inductor','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction']]].map(([title,keys])=>
+ return [['Основные',['select','point','line','dashed','arrow','text']],['Геометрия',['coordinateAxes','rightAngleMark','freeRight','angleArc','rect','circle','ellipse','regularPolygon','polyline','arc','dimension','doubleArrow','angle','triangle','rightTriangle','quadrilateral','ray','infiniteLine','parallel','perpendicular','midpoint','angleBisector','perpendicularBisector','equalMarks']],['Стереометрия',Object.keys(QW_SOLIDS)],['Механика',['block','incline','pulley','movablePulley','rope','spring','ground','forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet']],['Оптика',['mirror','convergingLens','divergingLens','opticalAxis','focusMark']],['Электричество',['capacitor','inductor','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction']]].map(([title,keys])=>
   '<details class="qw-tool-group" open><summary>'+title+'</summary><div>'+keys.map(kind=>{
    const title=titles[kind]||Object.fromEntries(QW_VISUAL_TOOLS)[kind];
    return '<button type="button" class="qw-tool-tile" data-tool="'+kind+'" title="'+qwEsc(title)+'" aria-label="'+qwEsc(title)+'" aria-pressed="'+(selected===kind)+'">'+qwVisualIcon(kind)+'<span>'+qwEsc(({rect:'Прямоуг.',solidBox:'Параллеле\u00adпипед',solidPyramid:'Пирамида',solidTriPrism:'Призма · 3',solidHexPrism:'Призма · 6',solidTetrahedron:'Тетраэдр',solidPyramidFrustum:'Усечённая пирамида',solidConeFrustum:'Усечённый конус'})[kind]||title)+'</span></button>';
@@ -3269,7 +3270,10 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   openLabelEquation(field);
  });
  let inspectorSelection='';
- const point=e=>{const svg=stage.querySelector('svg'),box=svg.getBoundingClientRect(),v=svg.viewBox.baseVal,expanded=v.x!==0||v.y!==0||v.width!==520||v.height!==320,p=expanded?new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()):{x:(e.clientX-box.left)/box.width*520,y:(e.clientY-box.top)/box.height*320},x=qwNum(p.x,0,520,0),y=qwNum(p.y,0,320,0);return kind==='diagram'&&tool!=='select'&&snapGeometry&&!e.shiftKey?(tool==='select'&&!drag?{x:Math.round(x/geometryStep)*geometryStep,y:Math.round(y/geometryStep)*geometryStep}:qwSnapDiagramPoint({x,y},value,geometryStep,drag?selected:-1)):{x,y};};
+ const point=e=>{const svg=stage.querySelector('svg'),box=svg.getBoundingClientRect(),v=svg.viewBox.baseVal,expanded=v.x!==0||v.y!==0||v.width!==520||v.height!==320,p=expanded?new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()):{x:(e.clientX-box.left)/box.width*520,y:(e.clientY-box.top)/box.height*320},x=qwNum(p.x,0,520,0),y=qwNum(p.y,0,320,0);if(kind!=='diagram'||tool==='select'||tool==='rightAngleMark'||e.shiftKey)return {x,y};
+  const annotation=['angle','angleArc','freeRight'].includes(tool);
+  return snapGeometry||annotation?qwSnapDiagramPoint({x,y},value,geometryStep,drag?selected:-1,snapGeometry,annotation):{x,y};
+ };
   const gridPoint=p=>{const b=QW_PLOT;return qwSnapGraphPoint(value,value.xmin+(p.x-b.left)/(b.right-b.left)*(value.xmax-value.xmin),value.ymin+(b.bottom-p.y)/(b.bottom-b.top)*(value.ymax-value.ymin));};
  function selectOnly(index){selected=index;labelSelected='';multi=new Set(index<0?[]:[index]);}
  function selectedIndices(){return [...multi].sort((a,b)=>a-b);}
@@ -3321,7 +3325,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   return '<section class="qw-object-style"><h2>Оформление'+(multi.size>1?' · '+multi.size+' объектов':'')+'</h2>'+[['stroke','Цвет линии / контура',defaultStroke],['fill','Цвет заливки','#ffffff'],['text','Цвет подписи',kind==='graph'?(paint.stroke||defaultStroke):'#162735']].filter(([key])=>key!=='fill'||kind==='diagram'&&selectedIndices().some(i=>['rect','circle','ellipse','regularPolygon','triangle','rightTriangle','quadrilateral','block','incline','pulley','movablePulley'].includes(objectAt(i)?.kind))).map(([key,title,fallback])=>'<div class="qw-paint-row"><label>'+title+'<input type="color" data-style="'+key+'" value="'+(paint[key]&&paint[key]!=='none'?paint[key]:fallback)+'"></label><div class="qw-palette">'+['#162735','#dc2626','#16a34a','#2563eb','#9333ea','#ea580c'].map(color=>'<button type="button" data-style-key="'+key+'" data-style-color="'+color+'" style="--qw-swatch:'+color+'" aria-label="'+title+' '+color+'" title="'+title+' '+color+'"></button>').join('')+(key==='fill'?'<button type="button" data-style-key="fill" data-style-color="none" aria-label="Без заливки" title="Без заливки">'+qoWorkIcon('x')+'</button>':'')+'</div></div>').join('')+'<label>Толщина линии<input data-style="width" type="number" min="0.5" max="12" step="0.5" value="'+paint.width+'"></label></section>';
  }
  function rotationPanel(){
-  const o=value[selected];if(!o||multi.size!==1||['point','ray','infiniteLine'].includes(o.kind))return '';
+  const o=value[selected];if(!o||o.angleRef||o.sideRefs||multi.size!==1||['point','ray','infiniteLine'].includes(o.kind))return '';
   return '<section class="qw-object-rotation"><label>'+(o.kind==='block'?'Поворот бруска, °':qwIsSolid(o.kind)?'Поворот на листе, °':'Поворот, °')+'<input id="qw-block-rotation" type="number" min="-180" max="180" step="1" value="'+Number((o.rotation||0).toFixed(2))+'"></label><div class="qw-row">'+[15,45,90,-90].map(n=>'<button type="button" data-rotate="'+n+'">'+(n>0?'+':'')+n+'°</button>').join('')+'</div>'+(o.kind==='block'&&value.some(p=>p.kind==='incline')?'<label>Наклонная плоскость<select id="qw-align-plane">'+value.map((p,i)=>p.kind==='incline'?'<option value="'+i+'">Плоскость '+(i+1)+'</option>':'').join('')+'</select></label><button type="button" id="qw-align-block">Выровнять брусок по плоскости</button>':'')+'</section>';
  }
  function alignmentPanel(){
@@ -3383,17 +3387,18 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   }else if(o?.construction&&['midpoint','angleBisector','perpendicularBisector'].includes(o.construction.kind)){
    parameters='<p class="qw-muted">Зависимое построение: геометрия пересчитывается при изменении исходной фигуры. Настройте подпись и оформление здесь.</p>';
   }else if(o&&(QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)||QW_CONSTRUCTION_SYMBOLS.includes(o.kind))){
-   const coords=o.kind==='rightAngleMark'&&o.angleRef?'':'<div class="qw-primitive-settings">'+['x','y','x2','y2'].map(k=>
+   const coords=o.kind==='rightAngleMark'&&(o.angleRef||o.sideRefs)?'':'<div class="qw-primitive-settings">'+['x','y','x2','y2'].map(k=>
     '<label>'+k.toUpperCase()+'<input data-diagram-field="'+k+'" type="number" min="0" max="'+(k[0]==='x'?520:320)+'" step="any" value="'+o[k]+'"></label>').join('')+'</div>';
-   const options=o.kind==='rightAngleMark'&&o.angleRef?'<label>Размер маркера<input type="number" min="6" max="60" step="1" data-angle-mark-size value="'+(o.size||12)+'"></label>'+(o.angleValid?'<p class="qw-muted">Маркер связан с углом 90° и следует за его вершинами.</p>':'<p class="qw-error" role="status">Угол изменился и больше не равен 90°. Маркер отключён.</p>'):o.kind==='torque'?'<label>Направление<select data-physics-field="direction">'+qwOptions([['cw','По часовой'],['ccw','Против часовой']],o.direction||'cw')+'</select></label>':
+   const options=o.kind==='rightAngleMark'&&(o.angleRef||o.sideRefs)?'<label>Размер маркера<input type="number" min="6" max="60" step="1" data-angle-mark-size value="'+(o.size||12)+'"></label>'+(o.angleValid?'<p class="qw-muted">Маркер связан с углом 90° и следует за его вершинами.</p>':'<p class="qw-error" role="status">Маркер скрыт на рисунке. Проверьте пересечение сторон и угол 90°.</p>'):o.kind==='torque'?'<label>Направление<select data-physics-field="direction">'+qwOptions([['cw','По часовой'],['ccw','Против часовой']],o.direction||'cw')+'</select></label>':
     o.kind==='weightSet'?'<label>Количество грузов<input data-physics-field="count" type="number" min="2" max="6" step="1" value="'+(o.count||2)+'"></label>':
     o.kind==='dynamometer'?'<label>Показание, Н<input data-physics-field="reading" type="number" min="0" max="100" step="any" value="'+(o.reading||0)+'"></label>':
     o.kind==='wireOrth'?'<label>X изгиба<input data-physics-field="bend" type="number" min="0" max="520" step="1" value="'+(o.bend??(o.x+o.x2)/2)+'"></label>'+
      (o.links&&Object.keys(o.links).length?'<button type="button" id="qw-unlink-wire">Отключить привязки</button>':''):'';
-   parameters=coords+options;
+   parameters=o.kind==='rightAngleMark'&&!o.angleRef&&!o.sideRefs?
+    '<label>Размер маркера<input type="number" min="6" max="60" data-angle-mark-size value="'+Math.abs(o.x2-o.x)+'"></label><p class="qw-muted">Свободный маркер. Перетащите угол для размера, круг для поворота.</p>':coords+options;
   }else if(o?.kind==='angle'){
    const coords=o.vertices?'':'<div class="qw-primitive-settings">'+['x','y','x2','y2'].map((key,i)=>'<label>'+['Вершина X','Вершина Y','Вторая сторона X','Вторая сторона Y'][i]+'<input data-diagram-field="'+key+'" type="number" min="0" max="'+(key[0]==='x'?520:320)+'" step="any" value="'+o[key]+'"></label>').join('')+'</div>';
-   parameters=coords+'<div class="qw-primitive-settings"><label>Радиус дуги<input type="number" min="8" max="80" step="1" data-angle-field="radius" value="'+(o.radius||25)+'"></label><label>Сектор<select data-angle-field="sector">'+qwOptions([['minor','Обычный'],['reflex','Внешний'] ],o.reflex?'reflex':'minor')+'</select></label></div>'+
+   parameters=coords+'<div class="qw-primitive-settings"><label>Радиус дуги<input type="number" min="8" max="80" step="1" data-angle-field="radius" value="'+(o.radius||25)+'"></label><label>Сектор<select data-angle-field="sector">'+qwOptions([['minor','Малый'],['reflex','Большой'] ],o.reflex?'reflex':'minor')+'</select></label></div>'+
     (o.vertices?'<p class="qw-muted">Точки на холсте: первая сторона, вершина, вторая сторона. Их можно перетаскивать.</p>':'<p class="qw-muted">Старая схема угла. Для редактирования по трём точкам постройте новый угол.</p>');
   }else if(o?.kind==='arc'){
    const values={cx:(o.x+o.x2)/2,cy:(o.y+o.y2)/2,radius:(o.x2-o.x)/2,startAngle:o.startAngle,endAngle:o.endAngle};
@@ -3437,6 +3442,16 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    const a=drag.start,b=drag.end||a;svg.insertAdjacentHTML('beforeend','<rect data-qw-marquee x="'+Math.min(a.x,b.x)+'" y="'+Math.min(a.y,b.y)+'" width="'+Math.abs(a.x-b.x)+'" height="'+Math.abs(a.y-b.y)+'" fill="#1686ed18" stroke="#136bb1" stroke-dasharray="5 3" pointer-events="none"/>');
   }else if(kind==='diagram'&&!labelSelected&&multi.size===1&&value[selected]&&tool==='select'){
    const o=value[selected],c=qwObjectCenter(o),b=qwObjectBounds(o),p={x:c.x,y:b.y-22};
+   if(o.kind==='angle'||o.kind==='rightAngleMark'&&o.angleValid!==false){
+    let h={x:o.x2,y:o.y2};
+    if(o.kind==='angle'){
+     const g=qwAngleGeometry(o),mid=g.start+g.delta/2;
+     h={x:g.vertex.x+g.radius*Math.cos(mid),y:g.vertex.y+g.radius*Math.sin(mid)};
+    }else if(o.markerPoints)h=o.markerPoints[1];
+    h=qwRotatePoint(h,c,o.rotation||0);
+    svg.insertAdjacentHTML('beforeend','<rect data-qw-editor-only data-angle-resize x="'+(h.x-5)+'" y="'+(h.y-5)+'" width="10" height="10" fill="white" stroke="#136bb1" stroke-width="2" style="cursor:nwse-resize"><title>Изменить размер</title></rect>');
+   }
+   if(o.angleRef||o.sideRefs)return;
    if(qwIsSolid(o.kind)){
     svg.insertAdjacentHTML('beforeend',solidHandles(b));
    }else svg.insertAdjacentHTML('beforeend','<g data-qw-editor-only><line x1="'+c.x+'" y1="'+c.y+'" x2="'+p.x+'" y2="'+p.y+'" stroke="#136bb1" stroke-dasharray="3 3" pointer-events="none"/><circle data-rotation-handle cx="'+p.x+'" cy="'+p.y+'" r="7" fill="white" stroke="#136bb1" stroke-width="2" style="cursor:grab" aria-label="Повернуть объект"><title>Повернуть · Shift — шаг 90°</title></circle></g>');
@@ -3447,6 +3462,19 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   const style=qwValidateStyle({[key]:next});if(!indices.length)return;
   remember();for(const i of indices){const o=objectAt(i);if(o&&(key!=='fill'||['rect','circle','ellipse','regularPolygon','triangle','rightTriangle','quadrilateral','block','incline','pulley','movablePulley'].includes(o.kind)))o.style={...o.style,...style};}draw();
  }
+ // The empty corner of a free square is the vertex placed by the teacher.
+ function keepMarkerVertex(o,change){
+  const vertex=qwRotatePoint(o,qwObjectCenter(o),o.rotation||0);
+  change();
+  const moved=qwRotatePoint(o,qwObjectCenter(o),o.rotation||0);
+  o.x+=vertex.x-moved.x;o.x2+=vertex.x-moved.x;
+  o.y+=vertex.y-moved.y;o.y2+=vertex.y-moved.y;
+ }
+ function setRotation(o,angle){
+  const apply=()=>{o.rotation=((angle+180)%360+360)%360-180;};
+  if(o.kind==='rightAngleMark'&&!o.angleRef&&!o.sideRefs)keepMarkerVertex(o,apply);
+  else apply();
+ }
  function dragRotation(snap){
   const axis=drag.axis,raw=drag.rawAngle;
   if(snap){
@@ -3455,9 +3483,9 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    if(drag.snapped===null||Math.abs(((raw+axis-drag.snapped+540)%360+360)%360-180)>48)drag.snapped=nearest;
   }else drag.snapped=null;
   const angle=snap?drag.snapped-axis:raw;
-  value[selected].rotation=((angle+180)%360+360)%360-180;
+  setRotation(value[selected],angle);
  }
- function rotateSelected(angle){if(selected<0)return;remember();value[selected].rotation=((angle+180)%360+360)%360-180;draw();}
+ function rotateSelected(angle){if(selected<0)return;remember();setRotation(value[selected],angle);draw();}
  function remember(){history.push(structuredClone(value));history=history.slice(-30);future=[];}
  function copySelection(){
   if(!multi.size)return;
@@ -3477,6 +3505,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    }
    if(c.construction?.reference&&idMap.has(c.construction.reference))c.construction.reference=idMap.get(c.construction.reference);
    if(c.kind==='rightAngleMark'&&c.angleRef&&idMap.has(c.angleRef))c.angleRef=idMap.get(c.angleRef);
+   if(c.sideRefs)c.sideRefs=c.sideRefs.map(ref=>({...ref,id:idMap.get(ref.id)||ref.id}));
    if(c.links)for(const p of Object.values(c.links))if(idMap.has(p.id))p.id=idMap.get(p.id);
   }
   const next=structuredClone(value);
@@ -3491,14 +3520,20 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    remember();value=validated;selected=objects().length-1;multi=new Set(copies.map((_,i)=>selected-copies.length+1+i));draw();
   }catch(e){hint.textContent=e.message;hint.className='qw-error';}
  }
+ function resizeMarker(o,size){
+  if(!Number.isFinite(size)||size<6||size>60)throw Error('Размер маркера: 6–60');
+  if(o.angleRef||o.sideRefs){o.size=size;return;}
+  const dx=Math.sign(o.x2-o.x)||1,dy=Math.sign(o.y2-o.y)||1;
+  keepMarkerVertex(o,()=>{o.x2=o.x+dx*size;o.y2=o.y+dy*size;});
+ }
  function angleDraft(){
-  if(kind!=='diagram'||!anglePoints.length)return [];
+  if(kind!=='diagram'||tool==='rightAngleMark'||!anglePoints.length)return [];
   const [first,vertex]=anglePoints;
   if(anglePoints.length===1)return angleHover?[{kind:'dashed',x:first.x,y:first.y,x2:angleHover.x,y2:angleHover.y,label:''}]:[];
   const dx=vertex.x-first.x,dy=vertex.y-first.y,defaultEnd={x:vertex.x+dy,y:vertex.y-dx},end=angleHover||defaultEnd;
-  return [{kind:'angle',x:vertex.x,y:vertex.y,x2:end.x,y2:end.y,vertices:[first,vertex,end],radius:25,reflex:false,label:''}];
+  return [{kind:'angle',arcOnly:tool==='angleArc',x:vertex.x,y:vertex.y,x2:end.x,y2:end.y,vertices:[first,vertex,end],radius:25,reflex:false,label:''}];
  }
-  function draw(full=true){if(kind==='diagram')value=qwResolveDiagram(value);if(labelSelected&&labelInfo(labelSelected)?.ownerIndex!==selected)labelSelected='';const scroll=props.scrollTop;stage.innerHTML=kind==='graph'?qwGraphSVG(drag?.creating||polyline.length?{...value,elements:[...value.elements,...(drag?.creating?[drag.draft]:[]),...(polyline.length?[{kind:'polyline',vertices:polyline,label:''}]:[])]}:value,true):qwDiagramSVG([...value,...(drag?.creating?[drag.draft]:[]),...(angleDraft()),...(polyline.length>1?[diagramPolyline(polyline)]:[])],true,showGrid?geometryStep:false);qwRefreshLiveGraphText(stage);decorateSelection();if(selected>=0){const el=stage.querySelector('[data-qw-'+(kind==='graph'?'point':'object')+'="'+selected+'"]');if(el)el.classList.add('qw-visual-selected');}hint.className='';hint.textContent=kind==='graph'?value.points.length+' / 40 точек · '+value.elements.length+' / 60 объектов'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':''):value.length+' / 60 фигур'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':'');if(tool==='angle')hint.textContent+=' · '+(['Укажите первую точку стороны.','Укажите вершину.','Укажите вторую точку стороны.'][anglePoints.length]||'Укажите первую точку стороны.');if(tool==='rightAngleMark')hint.textContent+=' · Выберите вершину построенного угла 90°.';if(['parallel','perpendicular'].includes(tool))hint.textContent+=' · '+(constructionReference<0?'Выберите опорную линию, затем точку.':'Укажите точку для построения.');if(tool==='equalMarks')hint.textContent+=' · Нажмите отрезок: одна, две или три засечки.';if(['midpoint','perpendicularBisector'].includes(tool))hint.textContent+=' · Нажмите исходный отрезок.';if(tool==='angleBisector')hint.textContent+=' · Нажмите исходный угол.';const invalidMarkers=kind==='diagram'?value.filter(o=>o.kind==='rightAngleMark'&&o.angleRef&&!o.angleValid).length:0;if(invalidMarkers){hint.className='qw-error';hint.textContent+=' · '+invalidMarkers+' маркер(а) отключены: исходный угол изменился и больше не равен 90°.';}d.querySelector('#qw-visual-undo').disabled=!history.length;d.querySelector('#qw-visual-redo').disabled=!future.length;d.querySelector('#qw-visual-delete').disabled=selected<0;d.querySelector('#qw-visual-copy').disabled=selected<0;d.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));d.querySelector('#qw-finish-polyline').disabled=polyline.length<2;if(kind==='graph'){d.querySelector('#qw-coordinate-mode').value=value.coordinateMode||'custom';d.querySelector('#qw-coordinate-hint').textContent=({first:'X и Y начинаются с нуля. Изменить границы можно справа.',positiveX:'X ≥ 0, а Y имеет положительные и отрицательные значения.',math:'Обе оси проходят через нуль, деления подписаны возле осей.',custom:'Свободные числовые диапазоны задаются справа.'})[value.coordinateMode]||'Свободные числовые диапазоны задаются справа.';}
+  function draw(full=true){if(kind==='diagram')value=qwResolveDiagram(value);if(labelSelected&&labelInfo(labelSelected)?.ownerIndex!==selected)labelSelected='';const scroll=props.scrollTop;stage.innerHTML=kind==='graph'?qwGraphSVG(drag?.creating||polyline.length?{...value,elements:[...value.elements,...(drag?.creating?[drag.draft]:[]),...(polyline.length?[{kind:'polyline',vertices:polyline,label:''}]:[])]}:value,true):qwDiagramSVG([...value,...(drag?.creating?[drag.draft]:[]),...(angleDraft()),...(polyline.length>1?[diagramPolyline(polyline)]:[])],true,showGrid?geometryStep:false);qwRefreshLiveGraphText(stage);decorateSelection();if(selected>=0){const el=stage.querySelector('[data-qw-'+(kind==='graph'?'point':'object')+'="'+selected+'"]');if(el)el.classList.add('qw-visual-selected');}hint.className='';hint.textContent=kind==='graph'?value.points.length+' / 40 точек · '+value.elements.length+' / 60 объектов'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':''):value.length+' / 60 фигур'+(polyline.length?' · Ломаная: '+polyline.length+' вершин':'');if(tool==='angle'||tool==='angleArc')hint.textContent+=' · '+(['Укажите первую точку стороны.','Укажите вершину.','Укажите вторую точку стороны.'][anglePoints.length]||'Укажите первую точку стороны.');if(tool==='rightAngleMark')hint.textContent+=anglePoints.length?' · Нажмите вторую сторону со стороны маркера. Esc — отмена.':' · Нажмите вершину угла или по очереди две стороны в нужном секторе.';if(tool==='freeRight')hint.textContent+=' · Нажмите в вершине. Размер и поворот меняются на холсте.';if(['angle','angleArc','freeRight'].includes(tool))hint.textContent+=' · Привязка к фигурам работает без сетки. Shift — без привязки.';if(['parallel','perpendicular'].includes(tool))hint.textContent+=' · '+(constructionReference<0?'Выберите опорную линию, затем точку.':'Укажите точку для построения.');if(tool==='equalMarks')hint.textContent+=' · Нажмите отрезок: одна, две или три засечки.';if(['midpoint','perpendicularBisector'].includes(tool))hint.textContent+=' · Нажмите исходный отрезок.';if(tool==='angleBisector')hint.textContent+=' · Нажмите исходный угол.';const invalidMarkers=kind==='diagram'?value.filter(o=>o.kind==='rightAngleMark'&&(o.angleRef||o.sideRefs)&&!o.angleValid).length:0;if(invalidMarkers){hint.className='qw-error';hint.textContent+=' · '+invalidMarkers+' маркер(а) отключены: проверьте пересечение сторон и угол 90°.';}d.querySelector('#qw-visual-undo').disabled=!history.length;d.querySelector('#qw-visual-redo').disabled=!future.length;d.querySelector('#qw-visual-delete').disabled=selected<0;d.querySelector('#qw-visual-copy').disabled=selected<0;d.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===tool)));d.querySelector('#qw-finish-polyline').disabled=polyline.length<2;if(kind==='graph'){d.querySelector('#qw-coordinate-mode').value=value.coordinateMode||'custom';d.querySelector('#qw-coordinate-hint').textContent=({first:'X и Y начинаются с нуля. Изменить границы можно справа.',positiveX:'X ≥ 0, а Y имеет положительные и отрицательные значения.',math:'Обе оси проходят через нуль, деления подписаны возле осей.',custom:'Свободные числовые диапазоны задаются справа.'})[value.coordinateMode]||'Свободные числовые диапазоны задаются справа.';}
   const conflicts=stage.querySelectorAll('[data-label-conflict="true"]').length;if(conflicts){hint.className='qw-error';hint.textContent+=' · Проверьте расположение подписей: '+conflicts+'.';}
   if(!labelSelected)props.querySelector('.qw-label-settings')?.remove();
   if(!full)return;
@@ -3595,31 +3630,51 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    if(constructionReference<0){if(hit>=0&&linear(value[hit])){constructionReference=hit;selectOnly(hit);draw();}return;}
    if(value.length>=60)return;remember();const base=value[constructionReference];base.id??=qwId();
    value=qwValidateDiagram([...value,{kind:'infiniteLine',id:qwId(),x:p.x,y:p.y,x2:p.x+1,y2:p.y+1,label:'',construction:{kind:tool,reference:base.id}}]);selectOnly(value.length-1);tool='select';constructionReference=-1;draw();return;
-  }else if(tool==='angle'){
+  }else if(tool==='angle'||tool==='angleArc'){
    if(value.length>=60){hint.className='qw-error';hint.textContent='Максимум 60 фигур';return;}
    if(anglePoints.length===0){anglePoints=[p];angleHover=null;draw(false);return;}
    if(anglePoints.length===1){
     if(Math.hypot(p.x-anglePoints[0].x,p.y-anglePoints[0].y)<.01){hint.className='qw-error';hint.textContent='Выберите другую точку для вершины угла.';return;}
     anglePoints.push(p);angleHover=null;draw(false);return;
    }
-   const vertices=[...anglePoints,p],candidate={kind:'angle',id:qwId(),x:p.x,y:p.y,x2:p.x,y2:p.y,vertices,radius:25,reflex:false,label:''};
+   const vertices=[...anglePoints,p],candidate={kind:'angle',...(tool==='angleArc'?{arcOnly:true}:{}),id:qwId(),x:p.x,y:p.y,x2:p.x,y2:p.y,vertices,radius:25,reflex:false,label:''};
    const [start,vertex,end]=vertices;
    if(Math.hypot(end.x-vertex.x,end.y-vertex.y)<.01||qwAngleMeasure(candidate)<.1){hint.className='qw-error';hint.textContent='Стороны угла должны иметь разное направление. Укажите другую третью точку.';angleHover=p;draw(false);return;}
    candidate.x=Math.min(...vertices.map(q=>q.x));candidate.y=Math.min(...vertices.map(q=>q.y));candidate.x2=Math.max(...vertices.map(q=>q.x));candidate.y2=Math.max(...vertices.map(q=>q.y));
    try{const next=qwValidateDiagram([...value,candidate]);remember();value=next;anglePoints=[];angleHover=null;selectOnly(value.length-1);tool='select';draw();}
    catch(error){hint.className='qw-error';hint.textContent=error.message;angleHover=p;draw(false);}
    return;
-  }else if(tool==='rightAngleMark'){
-   const tolerance=Math.max(14,18/scale),angles=value.map((o,i)=>({o,i,d:o.kind==='angle'&&o.vertices?.length===3?Math.hypot(o.vertices[1].x-p.x,o.vertices[1].y-p.y):Infinity})).filter(a=>a.d<=tolerance).sort((a,b)=>a.d-b.d);
-   const target=angles[0];
-   if(!target){hint.className='qw-error';hint.textContent='Нажмите вершину угла, чтобы связать маркер с ним.';return;}
-   const source=target.o;
-   if(source.reflex===true||Math.abs(qwAngleMeasure(source)-90)>2){hint.className='qw-error';hint.textContent='Для маркера выберите угол 90°. Исходная геометрия не изменена.';return;}
-   if(value.length>=60){hint.className='qw-error';hint.textContent='Максимум 60 фигур';return;}
-   const next=structuredClone(value);next[target.i].id??=qwId();
-   next.push({kind:'rightAngleMark',id:qwId(),angleRef:next[target.i].id,size:12,x:0,y:0,x2:8,y2:8,label:''});
-   try{const validated=qwValidateDiagram(next);remember();value=validated;selectOnly(value.length-1);tool='select';draw();}
-   catch(error){hint.className='qw-error';hint.textContent=error.message;}
+  }else if(tool==='rightAngleMark'||tool==='freeRight'){
+   const next=structuredClone(value),marker={kind:'rightAngleMark',id:qwId(),x:p.x,y:p.y,x2:p.x+(p.x>508?-12:12),y2:p.y+(p.y>308?-12:12),label:''};
+   try{
+    if(tool==='rightAngleMark'){
+     const angle=!anglePoints.length&&next.find(o=>{
+      if(o.kind!=='angle'||o.arcOnly||!o.vertices)return false;
+      const v=qwRotatePoint(o.vertices[1],qwObjectCenter(o),o.rotation||0);
+      return Math.hypot(v.x-p.x,v.y-p.y)<=Math.max(7,12/scale);
+     });
+     marker.size=12;
+     if(angle)marker.angleRef=angle.id??=qwId();
+     else{
+      let hit=null,best=Math.max(6,10/scale);
+      next.forEach((o,index)=>qwAnnotationSides(o).forEach((side,edge)=>{
+       const q=qwSideProjection(side,p),distance=Math.hypot(q.x-p.x,q.y-p.y);
+       if(distance<=best){best=distance;hit={index,edge,side,p};}
+      }));
+      if(anglePoints.length&&anglePoints[0].snapshot!==JSON.stringify(value))anglePoints=[];
+      if(!hit)throw Error('Нажмите на сторону угла или выберите свободный маркер.');
+      if(!anglePoints.length){anglePoints=[{...hit,snapshot:JSON.stringify(value)}];selectOnly(hit.index);draw();return;}
+      const first=anglePoints[0],v=qwSideIntersection(first.side,hit.side);
+      if(!v)throw Error('Стороны должны пересекаться. Выберите другую сторону или нажмите Esc.');
+      marker.sideRefs=[first,hit].map(({index,edge,side,p})=>({
+       id:next[index].id??=qwId(),edge,sign:(p.x-v.x)*side.dx+(p.y-v.y)*side.dy>=0?1:-1
+      }));
+     }
+    }
+    const validated=qwValidateDiagram([...next,marker]);
+    if(validated.at(-1).angleValid===false)throw Error('Для маркера выберите угол 90°. Исходная геометрия не изменена.');
+    remember();value=validated;anglePoints=[];selectOnly(value.length-1);tool='select';draw();
+   }catch(error){hint.className='qw-error';hint.textContent=error.message;}
    return;
   }else if(tool==='polyline'){
    if(value.length>=60)return;if(polyline.length<40&&(!polyline.length||Math.hypot(polyline.at(-1).x-p.x,polyline.at(-1).y-p.y)>.01))polyline.push(p);draw(false);return;
@@ -3632,13 +3687,16 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    if(resize){
     drag={before,previous,selection:prior,solidResize:true,start:p,sx:+resize.dataset.sx,sy:+resize.dataset.sy};stage.setPointerCapture(e.pointerId);return;
    }
+   if(e.target.closest('[data-angle-resize]')){
+    drag={before,previous,selection:prior,angleResize:true};stage.setPointerCapture(e.pointerId);return;
+   }
    if(e.target.closest('[data-rotation-handle]')&&selected>=0){
-    const o=value[selected],c=qwObjectCenter(o);
+    const o=value[selected],c=o.kind==='rightAngleMark'?qwRotatePoint(o,qwObjectCenter(o),o.rotation||0):qwObjectCenter(o);
     const axial=['line','arrow','doubleArrow','dashed','ground','rope','spring','dimension','forceVector','velocityVector','accelerationVector','opticalAxis'].includes(o.kind);
     const axis=axial?Math.atan2(o.y2-o.y,o.x2-o.x)*180/Math.PI:0;
     drag={before,previous,selection:prior,rotating:true,axis,snapped:null,rawAngle:o.rotation||0,startAngle:Math.atan2(p.y-c.y,p.x-c.x),center:c,angle:value[selected].rotation||0};stage.setPointerCapture(e.pointerId);return;
    }
-   const text=e.target.closest('text')?.closest('[data-qw-object]'),hit=text?Number(text.dataset.qwObject):qwHitDiagram(value,p,5/scale);
+   const text=e.target.closest('text,[data-qw-vertex]')?.closest('[data-qw-object]'),hit=text?Number(text.dataset.qwObject):qwHitDiagram(value,p,5/scale);
    if(hit<0){if(!e.shiftKey)selectOnly(-1);drag={marquee:true,before,previous,selection:prior,start:p,prior:e.shiftKey?prior:new Set()};stage.setPointerCapture(e.pointerId);draw();return;}
    if(e.shiftKey){if(multi.has(hit))multi.delete(hit);else multi.add(hit);selected=[...multi].at(-1)??-1;draw();return;}
    if(!multi.has(hit))selectOnly(hit);else selected=hit;
@@ -3656,10 +3714,21 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   stage.setPointerCapture(e.pointerId);draw(false);
  };
  stage.onpointermove=e=>{
-  if(!drag){if(kind==='diagram'&&tool==='angle'&&anglePoints.length){angleHover=point(e);draw(false);}return;}const p=point(e),coordinate=kind==='graph'?gridPoint(p):p;
+  if(!drag){if(kind==='diagram'&&(tool==='angle'||tool==='angleArc')&&anglePoints.length){angleHover=point(e);draw(false);}return;}const p=point(e),coordinate=kind==='graph'?gridPoint(p):p;
   if(kind==='diagram'&&drag.creating&&drag.draft?.kind==='rope'&&snapGeometry&&!e.shiftKey){
    if(Math.abs(coordinate.x-drag.start.x)<=7)coordinate.x=drag.start.x;
    if(Math.abs(coordinate.y-drag.start.y)<=7)coordinate.y=drag.start.y;
+  }
+  if(drag.angleResize){
+   const o=drag.before[selected],local=qwRotatePoint(p,qwObjectCenter(o),-(o.rotation||0));
+   if(o.kind==='angle'){
+    const v=qwAngleGeometry(o).vertex;
+    value[selected].radius=Math.round(qwNum(Math.hypot(local.x-v.x,local.y-v.y),8,80,25));
+   }else{
+    const [a,c,b]=o.markerPoints||[],v=c?{x:a.x+b.x-c.x,y:a.y+b.y-c.y}:o;
+    resizeMarker(value[selected],Math.round(qwNum(Math.hypot(local.x-v.x,local.y-v.y)/Math.SQRT2,6,60,12)));
+   }
+   draw(false);return;
   }
   if(drag.label){
    let dx=p.x-drag.start.x,dy=p.y-drag.start.y;const bounds=kind==='graph'?{x:84,y:48,x2:449,y2:260}:{x:3,y:3,x2:517,y2:317};
@@ -3706,7 +3775,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    if(drag.vertexIndex>=0&&o.vertices?.[drag.vertexIndex]){
     const initial=drag.before[selected];
     if(initial.rotation){o.vertices=initial.vertices.map(v=>qwRotatePoint(v,qwObjectCenter(initial),initial.rotation));o.rotation=0;}
-    const location=snapGeometry&&!e.shiftKey?qwSnapDiagramPoint(p,value,geometryStep,selected):p;
+    const location=!e.shiftKey&&(snapGeometry||o.kind==='angle')?qwSnapDiagramPoint(p,value,geometryStep,selected,snapGeometry,o.kind==='angle'):p;
     const at=qwRotatePoint(location,qwObjectCenter(o),-(o.rotation||0));o.vertices[drag.vertexIndex].x=qwNum(at.x,0,520,0);o.vertices[drag.vertexIndex].y=qwNum(at.y,0,320,0);
     const v=o.vertices;o.x=Math.min(...v.map(q=>q.x));o.y=Math.min(...v.map(q=>q.y));o.x2=Math.max(...v.map(q=>q.x));o.y2=Math.max(...v.map(q=>q.y));
    }else{
@@ -3774,7 +3843,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  function cancelDrag(){if(!drag)return;value=drag.before;selected=drag.previous;multi=drag.selection||new Set();drag=null;draw();}
  stage.onpointercancel=cancelDrag;stage.onlostpointercapture=cancelDrag;
  d.addEventListener('cancel',e=>{if(polyline.length||anglePoints.length||drag||multi.size){e.preventDefault();cancelDrag();polyline=[];anglePoints=[];angleHover=null;selectOnly(-1);draw();}});
- function remove(){if(selected<0)return;const caption=labelSelected&&labelInfo(labelSelected);if(caption&&!caption.free){remember();caption.clear();labelSelected='';draw();return;}remember();if(kind==='graph'){const count=value.points.length;value.points=value.points.filter((_,i)=>!multi.has(i));value.elements=value.elements.filter((_,i)=>!multi.has(i+count));}else{const removed=new Set(value.filter((_,i)=>multi.has(i)).map(o=>o.id).filter(Boolean));value=qwResolveDiagram(value).filter((o,i)=>!multi.has(i)&&!(o.kind==='rightAngleMark'&&removed.has(o.angleRef))).map(o=>{const copy={...o};
+ function remove(){if(selected<0)return;const caption=labelSelected&&labelInfo(labelSelected);if(caption&&!caption.free){remember();caption.clear();labelSelected='';draw();return;}remember();if(kind==='graph'){const count=value.points.length;value.points=value.points.filter((_,i)=>!multi.has(i));value.elements=value.elements.filter((_,i)=>!multi.has(i+count));}else{const removed=new Set(value.filter((_,i)=>multi.has(i)).map(o=>o.id).filter(Boolean));value=qwResolveDiagram(value).filter((o,i)=>!multi.has(i)&&!(o.kind==='rightAngleMark'&&(removed.has(o.angleRef)||o.sideRefs?.some(ref=>removed.has(ref.id))))).map(o=>{const copy={...o};
    if(copy.construction&&removed.has(copy.construction.reference))delete copy.construction;
    if(copy.kind==='wireOrth'&&copy.links){
     copy.links={...copy.links};
@@ -3866,7 +3935,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     const next=structuredClone(value),o=next[selected];if(!o)return;
     if(t.dataset.angleField==='radius')o.radius=Number(t.value);
     else if(t.dataset.angleField==='sector')o.reflex=t.value==='reflex';
-    else o.size=Number(t.value);
+    else resizeMarker(o,Number(t.value));
     const validated=qwValidateDiagram(next);remember();value=validated;draw();return;
    }
    if(t.dataset.arcField!==undefined||t.dataset.diagramField!==undefined||t.dataset.polygonSides!==undefined){
@@ -3885,7 +3954,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    }
    if(t.dataset.style){applyStyle(t.dataset.style,t.type==='number'?Number(t.value):t.value,t._qwTargets||selectedIndices());return;}
    if(t.id==='qw-block-rotation'&&value[selected]){
-    const next=structuredClone(value);next[selected].rotation=Number(t.value);
+    const next=structuredClone(value);setRotation(next[selected],Number(t.value));
     const validated=qwValidateDiagram(next);remember();value=validated;draw();return;
    }if(t.dataset.graphField){const next=structuredClone(value),k=t.dataset.graphField;next[k]=t.type==='checkbox'?t.checked:t.type==='number'?Number(t.value):t.value;if(['xmin','xmax','ymin','ymax'].includes(k))next.coordinateMode='custom';const validated=qwValidateGraph(next);remember();value=validated;draw(false);showRangeWarning();}if(t.dataset.pointField){const next=structuredClone(value),k=t.dataset.pointField;next.points[Number(t.dataset.pointIndex)][k]=k==='label'?t.value:Number(t.value);const validated=qwValidateGraph(next);remember();value=validated;draw(false);}if(t.id==='qw-object-label'&&value[selected]){remember();value[selected].label=t.value;draw(false);}
    if(t.dataset.edgeIndex!==undefined&&value[selected]?.vertices){

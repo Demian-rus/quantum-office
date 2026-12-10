@@ -68,7 +68,8 @@ function qwPhysicsShape(o,interactive=false){
  if(kind==='opticalAxis')return '<line x1="'+o.x+'" y1="'+o.y+'" x2="'+o.x2+'" y2="'+o.y2+'"'+a+' stroke-dasharray="14 4 2 4"/>';
  if(kind==='focusMark')return line(cx,y,cx,y+h)+circle(cx,cy,2,stroke);
  if(kind==='rightAngleMark'){
-  if(o.angleRef){
+  if(o.angleRef||o.sideRefs){
+   if(!interactive&&!o.angleValid)return '';
    if(!o.angleValid)return '<g data-angle-warning="true" aria-label="Угол больше не равен 90 градусам"><circle cx="'+n(o.x+5)+'" cy="'+n(o.y+5)+'" r="9" fill="#fff7ed" stroke="#b42318" stroke-width="2"/><text x="'+n(o.x+5)+'" y="'+n(o.y+9)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#b42318" stroke="none">!</text></g>';
    const [start,corner,end]=o.markerPoints;return path('M'+n(start.x)+' '+n(start.y)+' L'+n(corner.x)+' '+n(corner.y)+' L'+n(end.x)+' '+n(end.y));
   }

@@ -45,7 +45,7 @@ const sameBox=(a,b,message)=>{for(const k of ['x','y','width','height'])assert.o
     const legacyTools=['select','point','line','dashed','arrow','text','rect','circle','ellipse','regularPolygon','polyline','arc','dimension','doubleArrow','angle','triangle','rightTriangle','quadrilateral','ray','infiniteLine','parallel','perpendicular','midpoint','angleBisector','perpendicularBisector','equalMarks','block','incline','pulley','movablePulley','rope','spring','ground'];
     const newTools=['forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction'];
     const solids = ['solidCube', 'solidBox', 'solidPyramid', 'solidCylinder', 'solidCone', 'solidSphere', 'solidTriPrism', 'solidTetrahedron', 'solidHexPrism', 'solidPyramidFrustum', 'solidConeFrustum', 'solidHemisphere'];
-    const palette = [...legacyTools.slice(0,6),'coordinateAxes','rightAngleMark',...legacyTools.slice(6,26),
+    const palette = [...legacyTools.slice(0,6),'coordinateAxes','rightAngleMark','freeRight','angleArc',...legacyTools.slice(6,26),
      ...solids,...legacyTools.slice(26),...newTools.slice(0,6),'mirror','convergingLens','divergingLens','opticalAxis','focusMark',
      'capacitor','inductor',...newTools.slice(6)];
     assert.equal(new Set(palette).size,palette.length,'tool IDs must remain unique');

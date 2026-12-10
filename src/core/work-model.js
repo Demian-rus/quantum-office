@@ -326,8 +326,52 @@ function qwAngleMeasure(object){
  if(lu<.01||lw<.01)return NaN;
  return Math.acos(Math.max(-1,Math.min(1,(u.x*w.x+u.y*w.y)/(lu*lw))))*180/Math.PI;
 }
+// Side references store the edge index and the chosen direction along that edge.
+// Resolve in canvas coordinates so rotations and reversed endpoints stay meaningful.
+function qwAnnotationSides(o){
+ if(!o)return [];
+ let points,closed=false;
+ if(['triangle','rightTriangle','quadrilateral','regularPolygon','rect','incline'].includes(o.kind)){
+  points=qwGeometryVertices(o);
+  if(o.kind==='incline')points=points.slice(0,3);
+  closed=true;
+ }else if(o.kind==='polyline')points=o.vertices;
+ else if(['line','dashed','arrow','doubleArrow','dimension','ray','infiniteLine','forceVector','velocityVector','accelerationVector','opticalAxis','ground'].includes(o.kind))
+  points=[{x:o.x,y:o.y},{x:o.x2,y:o.y2}];
+ else return [];
+ const cx=(o.x+o.x2)/2,cy=(o.y+o.y2)/2,r=(o.rotation||0)*Math.PI/180;
+ const world=points.map(p=>({x:cx+(p.x-cx)*Math.cos(r)-(p.y-cy)*Math.sin(r),y:cy+(p.x-cx)*Math.sin(r)+(p.y-cy)*Math.cos(r)}));
+ return world.slice(0,closed?world.length:-1).map((a,i)=>{
+  const b=world[(i+1)%world.length],length=Math.hypot(b.x-a.x,b.y-a.y);
+  return {a,dx:(b.x-a.x)/(length||1),dy:(b.y-a.y)/(length||1),min:o.kind==='infiniteLine'?-Infinity:0,max:['ray','infiniteLine'].includes(o.kind)?Infinity:length};
+ });
+}
+function qwSideProjection(side,p){
+ const {a,dx,dy,min,max}=side,t=Math.max(min,Math.min(max,(p.x-a.x)*dx+(p.y-a.y)*dy));
+ return {x:a.x+t*dx,y:a.y+t*dy};
+}
+function qwSideIntersection(a,b){
+ const det=a.dx*b.dy-a.dy*b.dx;
+ if(Math.abs(det)<1e-9)return null;
+ const x=b.a.x-a.a.x,y=b.a.y-a.a.y,t=(x*b.dy-y*b.dx)/det,u=(x*a.dy-y*a.dx)/det;
+ if(t<a.min-1e-6||t>a.max+1e-6||u<b.min-1e-6||u>b.max+1e-6)return null;
+ return {x:a.a.x+t*a.dx,y:a.a.y+t*a.dy};
+}
+function qwSideMarkerAngle(refs,byId){
+ const sides=refs.map(ref=>qwAnnotationSides(byId.get(ref.id))[ref.edge]);
+ if(sides.some(side=>!side))throw Error('Не найдена сторона маркера прямого угла');
+ const v=qwSideIntersection(...sides);
+ if(!v)return null;
+ const ends=sides.map(({dx,dy,a,min,max},i)=>{
+  const t=(v.x-a.x)*dx+(v.y-a.y)*dy,sign=refs[i].sign;
+  if((sign>0?max-t:t-min)<.01)return null;
+  return {x:v.x+sign*dx,y:v.y+sign*dy};
+ });
+ return ends.every(Boolean)?{kind:'angle',vertices:[ends[0],v,ends[1]]}:null;
+}
+// 1e-5 degrees absorbs floating point rotation error without accepting visible skew.
 function qwRightAngleMarkerPoints(angle,size=12){
- if(!angle||angle.kind!=='angle'||!Array.isArray(angle.vertices)||angle.vertices.length!==3||angle.reflex===true||Math.abs(qwAngleMeasure(angle)-90)>2)return null;
+ if(!angle||angle.kind!=='angle'||!Array.isArray(angle.vertices)||angle.vertices.length!==3||angle.reflex===true||Math.abs(qwAngleMeasure(angle)-90)>1e-5)return null;
  let [a,v,b]=angle.vertices;
  if(angle.rotation){
   const xs=angle.vertices.map(p=>p.x),ys=angle.vertices.map(p=>p.y),center={x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2},r=angle.rotation*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
@@ -356,7 +400,7 @@ function qwTriangleConstruction(object,kind,vertexIndex=0){
  return {kind:'dashed',x:a.x,y:a.y,x2:Number(x.toFixed(4)),y2:Number(y.toFixed(4)),label:''};
 }
 /* Anchor drawing endpoints to nearby vertices/edges before falling back to the grid. */
-function qwSnapDiagramPoint(point,objects,step=20,excludeIndex=-1){
+function qwSnapDiagramPoint(point,objects,step=20,excludeIndex=-1,grid=true,sides=false){
  const target={x:qwNum(point.x,0,520,0),y:qwNum(point.y,0,320,0)};
  const anchors=[];
  (Array.isArray(objects)?objects:[]).forEach((o,i)=>{
@@ -391,7 +435,15 @@ function qwSnapDiagramPoint(point,objects,step=20,excludeIndex=-1){
  }
  if(best&&distance<=Math.min(step*.9,16))
   return {x:qwNum(best.x,0,520,0),y:qwNum(best.y,0,320,0)};
- return {x:Math.round(target.x/step)*step,y:Math.round(target.y/step)*step};
+ if(sides){
+  let nearest=null,distance=6;
+  objects.forEach((o,i)=>{if(i!==excludeIndex)for(const side of qwAnnotationSides(o)){
+   const p=qwSideProjection(side,target),d=Math.hypot(p.x-target.x,p.y-target.y);
+   if(d<distance){nearest=p;distance=d;}
+  }});
+  if(nearest)return nearest;
+ }
+ return grid?{x:Math.round(target.x/step)*step,y:Math.round(target.y/step)*step}:target;
 }
 function qwValidateStyle(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Некорректное оформление');
@@ -425,6 +477,10 @@ function qwValidateDiagram(raw){
   }
   if(o.id!==undefined){if(typeof o.id!=='string'||!o.id||o.id.length>80||ids.has(o.id))throw Error('Некорректный или повторный ID фигуры');value.id=o.id;ids.add(o.id);}
   if(o.kind==='angle'){
+   if(o.arcOnly!==undefined){
+    if(typeof o.arcOnly!=='boolean'||!o.vertices)throw Error('Для обозначения угла нужны три точки');
+    value.arcOnly=o.arcOnly;
+   }
    if(o.vertices!==undefined){
     if(!Array.isArray(o.vertices)||o.vertices.length!==3)throw Error('Угол: задайте первую точку, вершину и вторую точку');
     value.vertices=o.vertices.map(p=>{
@@ -438,6 +494,15 @@ function qwValidateDiagram(raw){
    }
    if(o.radius!==undefined){if(!Number.isFinite(o.radius)||o.radius<8||o.radius>80)throw Error('Радиус дуги: 8–80');value.radius=o.radius;}
    if(o.reflex!==undefined){if(typeof o.reflex!=='boolean')throw Error('Область угла должна быть обычной или развёрнутой');value.reflex=o.reflex;}
+  }
+  if(o.kind==='rightAngleMark'&&o.sideRefs!==undefined){
+   if(o.angleRef!==undefined||!Array.isArray(o.sideRefs)||o.sideRefs.length!==2)throw Error('Укажите две стороны маркера');
+   value.sideRefs=o.sideRefs.map(ref=>{
+    if(!ref||typeof ref.id!=='string'||!Number.isInteger(ref.edge)||ref.edge<0||![1,-1].includes(ref.sign))throw Error('Некорректная сторона маркера');
+    return {id:ref.id,edge:ref.edge,sign:ref.sign};
+   });
+   if(!Number.isFinite(o.size)||o.size<6||o.size>60)throw Error('Размер маркера: 6–60');
+   value.size=o.size;
   }
   if(o.kind==='rightAngleMark'&&o.angleRef!==undefined){
    if(typeof o.angleRef!=='string'||!o.angleRef||o.angleRef.length>80)throw Error('Некорректная связь маркера с углом');
@@ -579,12 +644,13 @@ function qwResolveDiagram(objects){
    }
   }active.delete(o);done.add(o);
  }result.forEach(resolve);
- for(const o of result)if(o.kind==='rightAngleMark'&&o.angleRef){
-  const angle=byId.get(o.angleRef);resolve(angle);
+ for(const o of result)if(o.kind==='rightAngleMark'&&(o.angleRef||o.sideRefs)){
+  const angle=o.sideRefs?qwSideMarkerAngle(o.sideRefs,byId):byId.get(o.angleRef);
+  delete o.rotation;
   const points=qwRightAngleMarkerPoints(angle,o.size||12);
   o.angleValid=!!points;
   if(points){o.markerPoints=points;o.x=Math.min(...points.map(p=>p.x));o.y=Math.min(...points.map(p=>p.y));o.x2=Math.max(...points.map(p=>p.x));o.y2=Math.max(...points.map(p=>p.y));}
-  else{const vertex=angle.vertices[1];o.markerPoints=[];o.x=vertex.x;o.y=vertex.y;o.x2=vertex.x+10;o.y2=vertex.y+10;}
+  else{const vertex=angle?.vertices[1]||{x:o.x,y:o.y};o.markerPoints=[];o.x=vertex.x;o.y=vertex.y;o.x2=vertex.x+10;o.y2=vertex.y+10;}
  }
  // A wire has geometry determined by its referenced component ports. Recompute
  // in the model before rendering, hit testing and exporting, never in CSS.
@@ -602,4 +668,4 @@ function qwReorder(d,id,gap,part){const i=d.tasks.findIndex(q=>q.id===id);if(i<0
 function qwMove(d,id,delta){const i=d.tasks.findIndex(q=>q.id===id),j=i+delta;if(i<0||j<0||j>=d.tasks.length)return false;return qwReorder(d,id,delta>0?j+1:j,d.tasks[j].part);}
 function qwDuplicate(d,id){const i=d.tasks.findIndex(q=>q.id===id);if(i<0)return null;const q=structuredClone(d.tasks[i]);q.id=qwId();d.tasks.splice(i+1,0,q);return q;}
 function qwFromDiagnostic(q){const t=qwTask(q.type==='practice'?'extended':q.type==='numeric'?'short':'short');t.prompt=qwText(q.prompt);t.answer=qwText(q.answer);t.criteria=qwText(q.criteria);t.points=qwNum(q.points,0,100,2);t.source={kind:'diagnostic',id:qwText(q.id,80)};return t;}
-export {qwFigurePosition,qwExamPublication,qwExamVariant,qwExamNumberText,qwSetFigureWidth,qwPublishSettings,qwPublishStyle,qwLabelPosition,qwPrintSettings,QW_TYPES,QW_SUBJECTS,QW_LIMITS,qwProject,qwTask,qwQuickTask,qwValidate,qwValidateGraph,qwValidateDiagram,qwMove,qwReorder,qwResolveDiagram,qwDuplicate,qwFromDiagnostic,qwGraphGridStep,qwSnapGraphPoint,qwEvaluateCurve,qwGeometryVertices,qwRegularPolygonVertices,qwAngleVertices,qwAngleMeasure,qwRightAngleMarkerPoints,qwTriangleConstruction,qwSnapDiagramPoint,qwValidateStyle,qwValidateGraphElements,qwCoordinatePreset,QW_PLOT,qwPlotXY,QW_MECHANICS,QW_ELECTRICS,qwDiagramPorts,qwNearestDiagramPort};
+export {qwAnnotationSides,qwSideProjection,qwSideIntersection,qwFigurePosition,qwExamPublication,qwExamVariant,qwExamNumberText,qwSetFigureWidth,qwPublishSettings,qwPublishStyle,qwLabelPosition,qwPrintSettings,QW_TYPES,QW_SUBJECTS,QW_LIMITS,qwProject,qwTask,qwQuickTask,qwValidate,qwValidateGraph,qwValidateDiagram,qwMove,qwReorder,qwResolveDiagram,qwDuplicate,qwFromDiagnostic,qwGraphGridStep,qwSnapGraphPoint,qwEvaluateCurve,qwGeometryVertices,qwRegularPolygonVertices,qwAngleVertices,qwAngleMeasure,qwRightAngleMarkerPoints,qwTriangleConstruction,qwSnapDiagramPoint,qwValidateStyle,qwValidateGraphElements,qwCoordinatePreset,QW_PLOT,qwPlotXY,QW_MECHANICS,QW_ELECTRICS,qwDiagramPorts,qwNearestDiagramPort};

@@ -698,6 +698,7 @@ function qwFrameDiagram(markup,mode){
 }
 function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
  objects=qwResolveDiagram(objects);
+ if(!interactive)objects=objects.filter(o=>o.kind!=='rightAngleMark'||o.angleValid!==false);
  const key=qwSVGKey(objects);
  const spacing=[10,20,40].includes(showGuides)?showGuides:20;
  const guides=interactive&&showGuides?
@@ -793,7 +794,7 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
    const g=qwAngleGeometry(o),start={x:g.vertex.x+g.radius*Math.cos(g.start),y:g.vertex.y+g.radius*Math.sin(g.start)},
     end={x:g.vertex.x+g.radius*Math.cos(g.start+g.delta),y:g.vertex.y+g.radius*Math.sin(g.start+g.delta)},
     large=Math.abs(g.delta)>Math.PI?1:0,sweep=g.delta>=0?1:0;
-   shape='<path d="M'+g.startPoint.x+' '+g.startPoint.y+'L'+g.vertex.x+' '+g.vertex.y+'L'+g.endPoint.x+' '+g.endPoint.y+'"'+a+'/>'+
+   shape=(o.arcOnly?'':'<path d="M'+g.startPoint.x+' '+g.startPoint.y+'L'+g.vertex.x+' '+g.vertex.y+'L'+g.endPoint.x+' '+g.endPoint.y+'"'+a+'/>')+
     '<path data-qw-angle-arc="true" d="M'+numeric(start.x)+' '+numeric(start.y)+' A'+numeric(g.radius)+' '+numeric(g.radius)+' 0 '+large+' '+sweep+' '+numeric(end.x)+' '+numeric(end.y)+'"'+a+'/>';
    if(interactive&&o.vertices?.length===3)shape+=o.vertices.map((p,j)=>'<circle data-qw-vertex="'+j+'" cx="'+p.x+'" cy="'+p.y+'" r="7" fill="#fff" stroke="#136bb1" stroke-width="2"/>').join('');
   }

@@ -77,7 +77,7 @@ function qwAngleGeometry(o){
   first=Math.hypot(startPoint.x-vertex.x,startPoint.y-vertex.y),second=Math.hypot(endPoint.x-vertex.x,endPoint.y-vertex.y);
  let delta=b-a;while(delta>Math.PI)delta-=2*Math.PI;while(delta<=-Math.PI)delta+=2*Math.PI;
  if(o.reflex===true)delta=delta>0?delta-2*Math.PI:delta+2*Math.PI;
- const radius=Math.max(2,Math.min(Number(o.radius)||25,Math.min(first,second)*.68));
+ const radius=o.arcOnly?(o.radius||25):Math.max(2,Math.min(Number(o.radius)||25,Math.min(first,second)*.68));
  return {startPoint,vertex,endPoint,start:a,delta,radius};
 }
 function qwAngleArcPoints(o){
@@ -118,7 +118,7 @@ function qwHitObject(o,point,tolerance=6){
  if(QW_CONSTRUCTION_SYMBOLS.includes(o.kind)){
   const c=qwObjectCenter(o),top=Math.min(a.y,b.y),bottom=Math.max(a.y,b.y);
   if(o.kind==='rightAngleMark'){
-   if(o.angleRef){
+   if(o.angleRef||o.sideRefs){
     if(o.angleValid&&o.markerPoints?.length===3){const [start,corner,end]=o.markerPoints;return qwSegmentDistance(p,start,corner)<=t||qwSegmentDistance(p,corner,end)<=t;}
     return Math.hypot(p.x-(o.x+5),p.y-(o.y+5))<=t+9;
    }
@@ -151,7 +151,7 @@ function qwHitObject(o,point,tolerance=6){
  if(o.kind==='spring'){const ps=qwSpringPoints(o);return ps.slice(1).some((b,i)=>qwSegmentDistance(p,ps[i],b)<=t);}
  if(o.kind==='angle'){
   const [start,vertex,end]=qwAngleVertices(o),arc=qwAngleArcPoints(o);
-  return qwSegmentDistance(p,start,vertex)<=t||qwSegmentDistance(p,vertex,end)<=t||arc.slice(1).some((q,i)=>qwSegmentDistance(p,arc[i],q)<=t);
+  return (!o.arcOnly&&(qwSegmentDistance(p,start,vertex)<=t||qwSegmentDistance(p,vertex,end)<=t))||arc.slice(1).some((q,i)=>qwSegmentDistance(p,arc[i],q)<=t);
  }
  const vs=qwObjectPolygon(o);
  const filled=o.style?.fill!==undefined?o.style.fill!=='none':['block','incline'].includes(o.kind);
