@@ -43,7 +43,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task152');
   assert.equal(await stage().locator('[data-qw-object="3"] circle').count(),1);
   const mid=async()=>stage().locator('[data-qw-object="3"] circle').evaluate(e=>({x:+e.getAttribute('cx'),y:+e.getAttribute('cy')}));
   const m0=await mid();closeEnough(m0.x,150);closeEnough(m0.y,240);
-  await tool('angle');await drag(300,220,420,290);
+  await tool('angle');await click(420,220);await click(300,220);await click(420,290);
   await tool('angleBisector');await click(355,220);
   assert.equal(await stage().locator('[data-qw-object="6"] [data-qw-extended="ray"]').count(),1);
   await tool('select');await drag(90,240,100,270);

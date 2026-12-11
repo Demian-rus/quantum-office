@@ -1,4 +1,4 @@
-const { editPromptFigure } = require('./work_editor_controls.cjs');
+const { selectDiagramObject, editPromptFigure } = require('./work_editor_controls.cjs');
 /* TASK146 continuation: compact exam PDF, worksheet layout, icon palette, physics illustration. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
@@ -29,7 +29,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
   const slope=Math.atan2(top[1]-base[1],top[0]-base[0])*180/Math.PI;
   const transform=await p.locator('#qw-visual-stage [data-qw-object="1"]').getAttribute('transform');
   assert.ok(Math.abs(Number(transform.match(/rotate\(([-.\d]+)/)[1])-slope)<.001,'preset block must align with the actual inclined surface');
-  await p.locator('[data-object-select="1"]').click();
+  await selectDiagramObject(p, 1);
   await p.locator('#qw-block-rotation').fill('-20');await p.locator('#qw-block-rotation').dispatchEvent('change');
   assert.ok(await p.locator('#qw-visual-stage [transform*="rotate(-20"]').count()>0);
   const inputBox=await p.locator('#qw-object-label').boundingBox();

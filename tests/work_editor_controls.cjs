@@ -21,4 +21,10 @@ async function toolbarControl(panel, selector) {
   return control;
 }
 
-module.exports = { editPromptFigure, toolbarControl };
+async function selectDiagramObject(page, index) {
+  const section = page.locator('.qw-objects-section');
+  if (await section.getAttribute('open') === null) await section.locator('summary').click();
+  await section.locator('[data-object-select="' + index + '"]').click();
+}
+
+module.exports = { editPromptFigure, toolbarControl, selectDiagramObject };

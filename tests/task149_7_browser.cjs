@@ -1,4 +1,4 @@
-const { editPromptFigure } = require('./work_editor_controls.cjs');
+const { selectDiagramObject, editPromptFigure } = require('./work_editor_controls.cjs');
 /* TASK149.7: real pointer coverage for the bounds used by marquee and movement. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -37,8 +37,8 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task149.7')
   await p.locator('[data-action="work-new"]').click();await p.locator('[data-qw-action="quick-add"][data-type="diagram"]').click();await editPromptFigure(p, 'diagram');await p.locator('#qw-snap-geometry').uncheck();
   await tool('line');await drag(100,100,300,140);await tool('parallel');
   const b=await stage.boundingBox();await p.mouse.click(b.x+120*b.width/520,b.y+220*b.height/320);
-  await tool('select');await p.locator('[data-object-select="0"]').click();await tool('perpendicular');await p.mouse.click(b.x+350*b.width/520,b.y+200*b.height/320);
-  const prior=await geometry();await p.locator('[data-object-select="0"]').click();await p.locator('[data-diagram-field="y2"]').fill('180');await p.locator('[data-diagram-field="y2"]').press('Tab');
+  await tool('select');await selectDiagramObject(p, 0);await tool('perpendicular');await p.mouse.click(b.x+350*b.width/520,b.y+200*b.height/320);
+  const prior=await geometry();await selectDiagramObject(p, 0);await p.locator('[data-diagram-field="y2"]').fill('180');await p.locator('[data-diagram-field="y2"]').press('Tab');
   const linked=await geometry(),u={x:200,y:80};assert.ok(Math.abs(u.x*(linked[0].y2-linked[0].y1)-u.y*(linked[0].x2-linked[0].x1))<.01);assert.ok(Math.abs(u.x*(linked[1].x2-linked[1].x1)+u.y*(linked[1].y2-linked[1].y1))<.01);
   await p.locator('#qw-visual-undo').click();assert.deepEqual(await geometry(),prior);await action('visual-apply').click();
   assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'marquee-result.json'),JSON.stringify({status:'PASS',checks,linkedEdit:true,errors},null,2));

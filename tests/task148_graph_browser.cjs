@@ -1,4 +1,4 @@
-const { editPromptFigure } = require('./work_editor_controls.cjs');
+const { selectDiagramObject, editPromptFigure } = require('./work_editor_controls.cjs');
 /* TASK148: full user workflows, export/import, desktop/scaling matrix and real PDF. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -47,7 +47,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   const paths=await stage.locator('[data-qw-object] [data-qw-arrow-shaft]').evaluateAll(es=>es.map(e=>e.getAttribute('points')));assert.equal(paths.length,3);
   await drag(340,160,360,170);assert.notDeepEqual(await stage.locator('[data-qw-object] [data-qw-arrow-shaft]').evaluateAll(es=>es.map(e=>e.getAttribute('points'))),paths,'group pointer move');
   await p.locator('#qw-visual-undo').click();assert.deepEqual(await stage.locator('[data-qw-object] [data-qw-arrow-shaft]').evaluateAll(es=>es.map(e=>e.getAttribute('points'))),paths,'group move is one undo');
-  await p.locator('[data-object-select="0"]').click();await p.locator('[data-layer="front"]').click();
+  await selectDiagramObject(p, 0);await p.locator('[data-layer="front"]').click();
   assert.match(await p.locator('[data-object-select="2"]').textContent(),/F₁/);await p.locator('[data-layer="back"]').click();
   await p.screenshot({path:path.join(out,'colored-forces.png')});await action('visual-apply').click();
   await newTask('graph','Отрицательные координаты, независимые отрезки, ломаная и функции');
@@ -104,7 +104,8 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
    for(const [index,kind] of [[0,'diagram'],[3,'graph']]){
     if(width<1200)await page.locator('[data-qw-action="left"]').click();await page.locator('.qw-nav-task').nth(index).click();await editPromptFigure(page, kind);
     const before=await page.locator('#qw-visual-stage svg').boundingBox();
-    await page.locator(kind==='diagram'?'[data-object-select="1"]':'[data-graph-object="1"]').click();
+    if(kind==='diagram')await selectDiagramObject(page, 1);
+    else await page.locator('[data-graph-object="1"]').click();
     const after=await page.locator('#qw-visual-stage svg').boundingBox();for(const k of ['x','y','width','height'])assert.ok(Math.abs(before[k]-after[k])<1);
     assert.ok(await page.locator('#qw-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1));
     assert.ok(await page.locator('[data-qw-action="visual-apply"]').isVisible());

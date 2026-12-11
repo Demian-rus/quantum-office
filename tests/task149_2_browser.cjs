@@ -1,4 +1,4 @@
-const { editPromptFigure } = require('./work_editor_controls.cjs');
+const { selectDiagramObject, editPromptFigure } = require('./work_editor_controls.cjs');
 /* New diagram tools exercised through actual pointers, forms and QWORK UI. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -26,10 +26,10 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   await tool('polyline');for(const a of [[100,110],[180,70],[230,150]])await click(...a);await p.locator('#qw-finish-polyline').click();
   assert.equal(await stage.locator('polyline:not([data-qw-arrow-shaft])').count(),1);const points=await stage.locator('polyline:not([data-qw-arrow-shaft])').getAttribute('points');
   await tool('polyline');await click(50,50);await click(80,60);await p.keyboard.press('Enter');assert.equal(await stage.locator('polyline:not([data-qw-arrow-shaft])').count(),2,'Enter commits a polyline');
-  await p.keyboard.press('Control+z');assert.equal(await stage.locator('polyline:not([data-qw-arrow-shaft])').count(),1);await p.locator('[data-object-select="0"]').click();
+  await p.keyboard.press('Control+z');assert.equal(await stage.locator('polyline:not([data-qw-arrow-shaft])').count(),1);await selectDiagramObject(p, 0);
   await tool('select');await drag(180,70,195,90);assert.notEqual(await stage.locator('polyline:not([data-qw-arrow-shaft])').getAttribute('points'),points,'pointer moves one vertex');
   await p.keyboard.press('Control+z');assert.equal(await stage.locator('polyline:not([data-qw-arrow-shaft])').getAttribute('points'),points);
-  await p.locator('[data-object-select="0"]').click();await p.locator('[data-style-key="stroke"][data-style-color="#dc2626"]').click();await change('[data-style="width"]',4);
+  await selectDiagramObject(p, 0);await p.locator('[data-style-key="stroke"][data-style-color="#dc2626"]').click();await change('[data-style="width"]',4);
   await change('#qw-object-label','Ломаная с тремя вершинами и индивидуальным цветом');
   await tool('arc');await drag(350,90,400,90);await tool('select');await click(325,115);
   assert.equal(await stage.locator('.qw-visual-selected').count(),0,'empty arc quadrant is not selectable');
@@ -43,7 +43,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   const arrow=stage.locator('[data-qw-object="3"]');assert.equal(await arrow.locator('[data-qw-arrow-shaft]').count(),1);assert.equal(await arrow.locator('[data-qw-arrow-head]').count(),2);assert.match(await arrow.getAttribute('transform'),/rotate\(20/);assert.deepEqual(await arrow.locator('[data-qw-arrow-head]').evaluateAll(es=>es.map(e=>e.getAttribute('fill'))),['#2563eb','#2563eb']);
   await tool('select');
   for(const [i,x,y] of [[0,140,90],[1,372.5,51.03],[2,170,240],[3,380,240]]){
-   await p.locator('[data-object-select="'+i+'"]').click();
+   await selectDiagramObject(p, i);
    const shape=stage.locator('[data-qw-object="'+i+'"]'),before=await shape.evaluate(e=>e.innerHTML+e.getAttribute('transform'));
    await drag(x,y,x+5,y+5);assert.notEqual(await shape.evaluate(e=>e.innerHTML+e.getAttribute('transform')),before,'individual pointer move '+i);
    await p.keyboard.press('Control+z');assert.equal(await shape.evaluate(e=>e.innerHTML+e.getAttribute('transform')),before,'individual move undo '+i);
@@ -65,7 +65,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
    const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:dpr});const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
    await page.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);await page.evaluate(theme=>{qoThemePreference=theme;qoApplyAppearance();route('writer');},theme);await page.locator('.global-bar [data-target="work"]').click();await page.locator('#qw-file').setInputFiles(file);await page.waitForFunction(()=>qwDoc.tasks.length===1);await editPromptFigure(page, 'diagram');
    for(const selected of [false,true]){
-    if(selected)await page.locator('[data-object-select="0"]').click();
+    if(selected)await selectDiagramObject(page, 0);
     const geometry=await page.locator('#qw-visual-properties').evaluate(e=>{
      const inputs=[...e.querySelectorAll('input')].filter(x=>x.getClientRects().length).map(x=>x.getBoundingClientRect());
      const titles=[...e.querySelectorAll('h2,summary')].filter(x=>x.getClientRects().length).map(x=>x.getBoundingClientRect());

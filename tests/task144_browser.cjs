@@ -1,4 +1,4 @@
-const { editPromptFigure, toolbarControl } = require('./work_editor_controls.cjs');
+const { selectDiagramObject, editPromptFigure, toolbarControl } = require('./work_editor_controls.cjs');
 /* TASK144: teacher workflows, real pointer editors and native PDF/QWORK downloads. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -31,10 +31,22 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  await add('extended',('Рассмотрите опыт нагревания воды. Измерения выполняли при одинаковых условиях. ').repeat(24)+' Запишите формулу \\(Q=cm\\Delta t\\), обоснуйте вывод и оцените погрешность.');assert.ok(await p.evaluate(()=>qwCurrent().prompt.length>1500));assert.equal(await p.evaluate(()=>qwCurrent().solutionVisible),true);
  await add('diagram','Постройте схему сил и подпишите геометрические элементы.');await editPromptFigure(p, 'diagram');
  for(const [i,tool] of ['line','arrow','rect','circle','point','text','angle'].entries()){
-  await p.locator('[data-tool="'+tool+'"]').click();const box=await p.locator('#qw-visual-stage svg').boundingBox(),x=box.x+box.width*(.14+i*.09),y=box.y+box.height*(.25+(i%2)*.3);await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+box.width*.08,y+box.height*.12,{steps:3});await p.mouse.up();
+  await p.locator('[data-tool="'+tool+'"]').click();const box=await p.locator('#qw-visual-stage svg').boundingBox(),x=box.x+box.width*(.14+i*.09),y=box.y+box.height*(.25+(i%2)*.3);if(tool==='text'){
+   await p.mouse.click(x,y);
+   await p.locator('[data-new-caption]').fill('A');
+   await p.locator('#qw-caption-dialog [data-add]').click();
+   continue;
+  }
+  if(tool==='angle'){
+   await p.mouse.click(x+box.width*.08,y);
+   await p.mouse.click(x,y);
+   await p.mouse.click(x,y+box.height*.12);
+   continue;
+  }
+  await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+box.width*.08,y+box.height*.12,{steps:3});await p.mouse.up();
  }
  assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),7);
- await p.locator('[data-tool="select"]').click();const object=await p.locator('[data-object-select="0"]').boundingBox();await p.locator('[data-object-select="0"]').click();await p.locator('#qw-visual-stage').focus();await p.keyboard.press('Delete');assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),6);await p.locator('#qw-visual-undo').click();assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),7);
+ await p.locator('[data-tool="select"]').click();await selectDiagramObject(p, 0);await p.locator('#qw-visual-stage').focus();await p.keyboard.press('Delete');assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),6);await p.locator('#qw-visual-undo').click();assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),7);
  await shot('diagram_editor');await p.locator('[data-qw-action="visual-apply"]').click();assert.equal(await p.evaluate(()=>qwCurrent().diagram.length),7);
  await add('blanks','Заполните: сила — [[blank:4]], единица энергии — [[blank:6]].');await add('combined','Дано изображение. Запишите ответ и полное решение.');
  const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=','base64');
