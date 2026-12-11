@@ -266,10 +266,11 @@ let connection,dialogs;
   await page.locator('[data-bank-add="native-'+i+'"]').click();
   await page.waitForFunction(count=>qwDoc.tasks.length===count&&qwDoc.tasks.every(q=>q.image),i+1);
  }
+ // Leaving Work can wait for the pending native draft write before mounting Writer.
+ await page.evaluate(()=>route('writer'));
+ await page.locator('#qo-writer-title').fill('TASK1664 Writer');
  await page.evaluate(async()=>{
   // Real editor persistence functions and actual data structures.
-  route('writer');
-  const title=document.getElementById('qo-writer-title');title.value='TASK1664 Writer';
   document.getElementById('qo-writer-page').innerHTML='<h1>Newton</h1><p>Force equals mass times acceleration.</p>';qoPersistWriter();
   // The diagnostic workspace intentionally starts with zero sections (qdBlank on mount).
   // Create an actual section/question before attaching media; never assume a default card exists.
