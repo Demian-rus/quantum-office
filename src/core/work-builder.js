@@ -2291,6 +2291,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  const operations='<details class="qw-bank-operations"><summary>'+qoWorkIcon('folder')+' Файлы и данные</summary><div>'+
   qwButton('bank-import','Импорт QWBANK')+qwButton('bank-export','Экспорт QWBANK')+
   qwButton('bank-backup','Создать резервную копию')+qwButton('bank-restore','Восстановить из копии')+
+  '<small>Копия QWBANK v3 содержит задания банка с вложениями, постоянные номера, избранное, подборки и справочник тем. Каталог Studio и работы сохраняются отдельно.</small>'+
   qwButton('bank-clean-assets','Очистить вложения')+(qoNativeDesktop?
    '<button type="button" id="qw-native-folder">Открыть папку данных</button><button type="button" id="qw-native-snapshot">Снимок SQLite</button>':'')+
   '</div></details>';

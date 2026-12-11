@@ -272,23 +272,23 @@ async function openBookFromDisk(){
   status('Файл с диска открыт. Изменения записываются только по команде «Сохранить».');
  }catch(error){if(error.name!=='AbortError')status(error.message||'Ошибка открытия',true);}
 }
-/* TASK134: full-project, versioned backup. Never say the download is a cloud save. */
+const officeBackupScope='QBACKUP сохраняет книги таблиц, текущие текст, презентацию, проект «Фото» и резервную копию банка заданий. Каталог Studio сохраняйте в QMCATALOG. Работы, диагностики, отдельные файлы и настройки приложения сохраняются отдельно.';
 async function backup(){
  commitEditor();
  if(page==='writer')qoPersistWriter();
  if(page==='slides')qoPersistSlides();
  if(page==='photo')qoPhotoPersist();
  try{
-  status('Снимок банка IndexedDB и расчёт SHA-256…');
+  status('Снимок банка заданий и расчёт SHA-256…');
   await qwBankOpen();
   const bank=await qwBankRepository.createVerifiedBackup();
   status('Проверка архива четырёх редакторов и банка…');
   const content=await encodeOfficeBackupWithBank(workspace,qoWriter,qoSlides,qoPhotoState(),bank);
-  const saved=await download('Quantum-Office-все-данные-'+new Date().toISOString().slice(0,10)+'.qbackup',
+  const saved=await download('Quantum-Office-редакторы-и-банк-'+new Date().toISOString().slice(0,10)+'.qbackup',
    content,'application/json;charset=utf-8');
   if(qoNativeDesktop&&!saved)return;
   if(!qoNativeDesktop)status('Архив с банком SHA-256 подготовлен. Скачивание запрошено; проверьте файл на диске. Восстановление разделяется по хранилищам.','success');
- }catch(error){status('Полный архив НЕ создан: '+(error.message||'ошибка сохранения')+'. Можно отдельно экспортировать старый .qbackup v2 через функцию encodeOfficeBackup.',true);}
+ }catch(error){status('Не удалось создать QBACKUP. '+(error.message||'Ошибка сохранения'),true);}
 }
 /* A failed import must never leave half-restored documents or overwritten local drafts. */
 function qoRestoreOfficeBackup(snapshot){
@@ -331,8 +331,7 @@ async function importFile(file){if(!file)return;const maxSize=file.name.toLowerC
    const checked=await decodeOfficeBackupWithBank(text);
    const answer=confirm('Архив проверен SHA-256: четыре редактора и банк из '+
     checked.bankSummary.count+' заданий.\n\n' +
-    'У IndexedDB и черновиков Office нет общей атомарной транзакции. '+
-    'Для безопасности банк извлекается отдельным файлом, а редакторы восстанавливаются отдельно.\n\n'+
+     'Для безопасности банк извлекается отдельным файлом, а редакторы восстанавливаются отдельно.\n\n'+
     'Скачать проверенный QWBANK v3 из общего архива?');
    if(!answer)return;
    const saved=await download('QuantumOffice_банк_из_архива_Office.qwbank',
@@ -348,7 +347,7 @@ async function importFile(file){if(!file)return;const maxSize=file.name.toLowerC
   const restored=decodeOfficeBackup(text);
   const detail=restored.legacy?
    'Этот архив старого формата содержит только книги таблиц.':
-   'Архив содержит таблицы ('+restored.workspace.books.length+'), документ «Тексты», презентацию и проект Студии.';
+   'Архив содержит таблицы ('+restored.workspace.books.length+'), документ «Тексты», презентацию и проект «Фото».';
   if(!confirm(detail+'\n\nВосстановление заменит текущие черновики в указанных разделах. Сохраните их отдельную копию перед продолжением. Восстановить?'))return;
   if(restored.legacy){
    workspace=restored.workspace;directFiles.clear();dirtyFiles.clear();
@@ -1192,7 +1191,7 @@ function topbar(){
  const brand=`<button class="logo" data-action="route" data-target="home" title="На главную"><span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 28 28" class="shell-brand"><rect x="3" y="3" width="22" height="22" rx="7" fill="url(#qoBrandUnified)"/><path d="M8.5 8.5h4.5a4 4 0 0 1 0 8H8.5z" fill="#DDF6EA"/><path d="M14 19.7h4.9" stroke="#DDF6EA" stroke-width="2.1" stroke-linecap="round"/><path d="M17.35 16.35a4.2 4.2 0 1 1 0-5.94" stroke="#DDF6EA" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" fill="none"/><defs><linearGradient id="qoBrandUnified" x1="4" y1="4" x2="24" y2="24" gradientUnits="userSpaceOnUse"><stop stop-color="#2FB580"/><stop offset="1" stop-color="#156548"/></linearGradient></defs></svg></span><span class="logo-wordmark">QUANTUM <b>OFFICE</b></span></button>`;
  const title=page==='studio'?'<span class="qo-shell-placeholder">Студия</span>':page==='writer'?`<input id="qo-writer-title" class="qo-shell-title-input" aria-label="Название текстового документа" maxlength="120" value="${esc(qoWriter.name)}" title="Переименовать документ">`:page==='slides'?`<input id="qo-slides-title" class="qo-shell-title-input" aria-label="Название презентации" maxlength="120" value="${esc(qoSlides.name)}" title="Переименовать презентацию">`:page==='photo'?`<input id="qs-project-title" class="qo-shell-title-input" aria-label="Название проекта" maxlength="120" value="${esc(qoPhotoFile)}">`:['diagnostics','work','bank'].includes(page)?`<span class="qo-shell-placeholder"${page==='work'?' id="qw-shell-title"':''}>${esc(page==='diagnostics'?'Диагностики':page==='work'?qwDoc.title:'Банк заданий')}</span>`:current?`<input id="book-name" aria-label="Название книги" value="${esc(current.name)}" maxlength="200" title="Изменить название книги">`:
   '<span class="qo-shell-placeholder">Quantum Office '+esc(QO_RELEASE_VERSION)+'</span>';
- const actions=`<div class="global-right"><button class="icon-button" id="qo-about-version" title="О программе" aria-label="О программе: Quantum Office ${esc(QO_RELEASE_VERSION)}" data-action="release-about">ⓘ</button><button class="qo-theme-toggle" data-action="theme-toggle" title="Оформление" aria-label="Выбрать тему оформления" aria-haspopup="dialog" aria-expanded="false">${qoHeaderIcon(qoGlobalTheme==='dark'?'sun':'moon')}</button><button class="shell-action" data-action="import" title="Открыть файл"><span class="shell-btn-icon" aria-hidden="true">${qoHeaderIcon('open')}</span><span>Открыть</span></button><button class="shell-action primary" data-action="save" title="Сохранить документ" ${(page==='sheet'&&current||['writer','slides','photo','diagnostics','work','bank','studio'].includes(page))?'':'disabled'}><span class="shell-btn-icon" aria-hidden="true">${qoHeaderIcon('save')}</span><span>Сохранить</span></button><button class="icon-button" data-action="backup" title="Общий архив v3: четыре редактора и проверенный банк SHA-256. Восстановление отдельно по хранилищам" aria-label="Резервная копия Office и банка">${qoHeaderIcon('backup')}</button></div>`;
+ const actions=`<div class="global-right"><button class="icon-button" id="qo-about-version" title="О программе" aria-label="О программе: Quantum Office ${esc(QO_RELEASE_VERSION)}" data-action="release-about">ⓘ</button><button class="qo-theme-toggle" data-action="theme-toggle" title="Оформление" aria-label="Выбрать тему оформления" aria-haspopup="dialog" aria-expanded="false">${qoHeaderIcon(qoGlobalTheme==='dark'?'sun':'moon')}</button><button class="shell-action" data-action="import" title="Открыть файл"><span class="shell-btn-icon" aria-hidden="true">${qoHeaderIcon('open')}</span><span>Открыть</span></button><button class="shell-action primary" data-action="save" title="Сохранить документ" ${(page==='sheet'&&current||['writer','slides','photo','diagnostics','work','bank','studio'].includes(page))?'':'disabled'}><span class="shell-btn-icon" aria-hidden="true">${qoHeaderIcon('save')}</span><span>Сохранить</span></button><button class="icon-button" data-action="backup" title="${officeBackupScope}" aria-label="Резервная копия Office и банка">${qoHeaderIcon('backup')}</button></div>`;
  return `<header class="global-bar compact-shell qo-unified-shell">${brand}${tabs}<div class="shell-document"><div class="shell-doc-wrap">${title}<span class="shell-save" id="storage-indicator">● Черновик в браузере</span></div></div>${actions}</header>`;
 }
 function launcherIcon(kind){
@@ -1258,7 +1257,7 @@ function homepage(){
  <h2 class="qo-launcher-heading">Образовательные инструменты</h2><div class="launcher-tools qo-education-launcher" aria-label="Образовательные инструменты">
  ${[['diagnostics','Диагностики','Диагностика знаний и занятия','writer','route'],['work','Конструктор заданий','Работы, варианты и PDF','slides','launcher-work'],['bank','Банк заданий','Каталог и подбор заданий','sheet','launcher-bank'],['studio','Студия','Лекции, сценарии и публикации','writer','route']].map(([id,name,description,ico,action])=>`<button class="launcher-tile ${ico==='sheet'?'sheets':ico}" data-action="${action}" data-target="${id}"><span class="launcher-art">${qoHeaderIcon(id)}</span><span class="launcher-name">${name}</span><span class="launcher-description">${description}</span></button>`).join('')}</div>
  <div class="launcher-secondary"><button data-action="example">Открыть пример таблицы</button><button data-action="import">Открыть файл XLSX / QBOOK / CSV</button><button data-action="open-disk">Открыть QBOOK с диска</button></div>
- <div class="launcher-files"><div class="launcher-files-top"><span>Недавние файлы</span><button data-action="backup" title="Полная резервная копия: редакторы и банк заданий. Для восстановления нужны отдельные подтверждения">Резервная копия</button></div><div class="files-grid">${cards||'<div class="empty-files"><span>◇</span><strong>Нет сохранённых черновиков</strong><p>Создайте таблицу или начните с шаблона расписания.</p></div>'}</div></div><div class="launcher-note">Черновики хранятся в браузере. Для надёжного хранения сохраняйте .qbook на диск.</div></main>`;
+ <div class="launcher-files"><div class="launcher-files-top"><span>Недавние файлы</span><button data-action="backup" title="${officeBackupScope}">Резервная копия</button></div><div class="files-grid">${cards||'<div class="empty-files"><span>◇</span><strong>Нет сохранённых черновиков</strong><p>Создайте таблицу или начните с шаблона расписания.</p></div>'}</div></div><div class="launcher-note">${officeBackupScope}</div></main>`;
 }
 // TASK089: First usable offline Writer and Slides workspaces, independently saved.
 const qoDeskRead=(key,otherwise)=>{try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):otherwise;}catch{return otherwise;}};

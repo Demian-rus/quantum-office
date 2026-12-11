@@ -1,24 +1,41 @@
 const MATERIAL_ARCHIVE_LIMIT=128*1024*1024;
 const MATERIAL_ARCHIVE_COUNT=2000;
+const MATERIAL_ARCHIVE_WARNING=112*1024*1024;
+const MATERIAL_ARCHIVE_TOO_LARGE='QMCATALOG превышает 128 МиБ. Сохраните материалы по отдельности через экспорт QMATERIAL.';
+function materialCheckArchiveBytes(bytes){
+ if(bytes>MATERIAL_ARCHIVE_LIMIT)throw Error(MATERIAL_ARCHIVE_TOO_LARGE);
+}
+// JSON key ordering in the digest changes neither UTF-8 length nor escaping.
+function materialArchiveFileBytes(body,documentBytes){
+ const envelope={...body,documents:[]};
+ const members=documentBytes+Math.max(0,body.documents.length-1);
+ const bytes=new Blob([JSON.stringify(envelope)]).size+members;
+ const manifest={bytes,sha256:'0'.repeat(64)};
+ return new Blob([JSON.stringify({...envelope,manifest})]).size+members;
+}
 function materialArchiveSize(docs){
  if(!Array.isArray(docs)||docs.length>MATERIAL_ARCHIVE_COUNT)throw Error('В архиве допускается до 2000 материалов');
  const ids=new Set();let bytes=0;
  for(const doc of docs){
   materialValidate(doc);if(ids.has(doc.id))throw Error('Повторный ID материала в архиве');ids.add(doc.id);
   bytes+=new TextEncoder().encode(JSON.stringify(doc)).length;
-  if(bytes>MATERIAL_ARCHIVE_LIMIT)throw Error('Архив Studio превышает 128 МиБ');
+  materialCheckArchiveBytes(bytes);
  }
+ return bytes;
 }
-async function materialMakeArchive(){
- const {documents,directory}=await materialStore('snapshot',{withDirectory:true});materialArchiveSize(documents);
- for(const doc of documents)await materialCheckImages(doc);
+async function materialMakeArchive(confirmLarge){
+ const {documents,directory}=await materialStore('snapshot',{withDirectory:true});const documentBytes=materialArchiveSize(documents);
  const body={format:'quantum-office-material-catalog',version:2,createdAt:new Date().toISOString(),documents,directory:directory.data};
+ const fileBytes=materialArchiveFileBytes(body,documentBytes);
+ materialCheckArchiveBytes(fileBytes);
+ if(fileBytes>=MATERIAL_ARCHIVE_WARNING&&confirmLarge&&!confirmLarge(fileBytes))return null;
+ for(const doc of documents)await materialCheckImages(doc);
  const manifest=await qoOfficeDigest(body),raw=JSON.stringify({...body,manifest});
- if(new Blob([raw]).size>MATERIAL_ARCHIVE_LIMIT)throw Error('Архив Studio превышает 128 МиБ');
+ materialCheckArchiveBytes(new Blob([raw]).size);
  return raw;
 }
 async function materialReadArchive(file){
- if(file.size>MATERIAL_ARCHIVE_LIMIT)throw Error('Архив Studio превышает 128 МиБ');
+ materialCheckArchiveBytes(file.size);
  const {manifest,...body}=JSON.parse(await file.text());
  if(body.format!=='quantum-office-material-catalog'||![1,2].includes(body.version)||!Number.isFinite(Date.parse(body.createdAt))||!Array.isArray(body.documents)||!manifest)throw Error('Неверный формат архива Studio');
  const digest=await qoOfficeDigest(body);
@@ -62,7 +79,7 @@ function materialArchiveIDB(db,op,p){
    const req=docs.openCursor();req.onsuccess=()=>{
     const cursor=req.result;if(!cursor)return;
     const doc=cursor.value.doc;bytes+=new TextEncoder().encode(JSON.stringify(doc)).length;
-    if(result.length>=MATERIAL_ARCHIVE_COUNT||bytes>MATERIAL_ARCHIVE_LIMIT){problem=Error('Каталог превышает предел архива Studio');tx.abort();return;}
+    if(result.length>=MATERIAL_ARCHIVE_COUNT||bytes>MATERIAL_ARCHIVE_LIMIT){problem=Error(result.length>=MATERIAL_ARCHIVE_COUNT?'В архиве допускается до 2000 материалов':MATERIAL_ARCHIVE_TOO_LARGE);tx.abort();return;}
     result.push(doc);cursor.continue();
    };
   }
@@ -70,11 +87,14 @@ function materialArchiveIDB(db,op,p){
 }
 function materialArchiveControls(){
  return '<div class="ms-archive">'+materialButton('archive','Архив Studio ▾','aria-expanded="false" aria-controls="ms-archive-actions"')+'<div id="ms-archive-actions" popover="manual">'+
+ '<small>QMCATALOG сохраняет материалы Studio с оригиналами изображений, папками и избранным. Банк и другие редакторы сохраняются отдельно. Предел — 128 МиБ и 2000 материалов.</small>'+
  materialButton('backup','Скачать весь каталог')+materialButton('restore','Восстановить из архива')+'</div></div><input hidden type="file" data-ms="archive-file" accept=".qmcatalog">';
 }
 function materialArchiveBind(){
  materialControl('backup').onclick=()=>materialAction(async()=>{
-  materialCloseMenu();await download('Quantum-Studio.qmcatalog',await materialMakeArchive(),'application/json');
+  materialCloseMenu();
+  const raw=await materialMakeArchive(bytes=>confirm('Размер QMCATALOG '+(bytes/1024/1024).toFixed(1)+' МиБ из 128 МиБ. При дальнейшем росте каталога сохраните отдельные QMATERIAL. Скачать архив сейчас?'));
+  if(raw!==null)await download('Quantum-Studio.qmcatalog',raw,'application/json');
  },null,false);
  const input=materialControl('archive-file');materialControl('restore').onclick=()=>{materialCloseMenu();input.click();};
  input.onchange=()=>{

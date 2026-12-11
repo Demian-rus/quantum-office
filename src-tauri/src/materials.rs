@@ -73,7 +73,8 @@ pub fn command(path: &Path, op: &str, p: &Value) -> Result<Value> {
         let (count, bytes): (i64, i64) = tx.query_row(
             "SELECT count(*), coalesce(sum(length(cast(body as blob))),0) FROM materials", [],
             |r| Ok((r.get(0)?, r.get(1)?)))?;
-        ensure!(count <= 2000 && bytes <= 128*1024*1024, "Каталог превышает предел архива Studio");
+        ensure!(count <= 2000, "В архиве допускается до 2000 материалов");
+        ensure!(bytes <= 128*1024*1024, "QMCATALOG превышает 128 МиБ. Сохраните материалы по отдельности через экспорт QMATERIAL.");
         let mut documents = Vec::with_capacity(count as usize);
         {
             let mut query = tx.prepare("SELECT body FROM materials ORDER BY id")?;
