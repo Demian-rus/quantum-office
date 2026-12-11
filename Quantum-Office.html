@@ -34858,7 +34858,7 @@ async function illustrationExport(kind,image,entry,model){
  const canvas=illustrationCanvas(image,model);
  if(kind==='project'){
   const doc=materialNew('mini');doc.title=(entry.caption||'Иллюстрация').slice(0,240);
-  doc.blocks[0].items=[materialCopyItem({...entry,data:canvas.toDataURL('image/png'),illustration:model})];
+  doc.blocks[0].items=[materialCopyItem({...materialDetach(entry),data:canvas.toDataURL('image/png'),illustration:model})];
   materialValidate(doc);await download(name+'.qmaterial',JSON.stringify(doc),'application/json');return;
  }
  if(kind==='jpeg'){const ctx=canvas.getContext('2d');ctx.save();ctx.resetTransform();ctx.globalCompositeOperation='destination-over';ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.restore();}
