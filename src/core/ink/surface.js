@@ -13,14 +13,11 @@
     const ink = layer('ink-strokes'), preview = layer('ink-preview');
     const page = () => notebook.model.pages.find(p => p.id === pageId);
     let active = null, frame = 0;
-    function paint() {
-      ink.replaceChildren();
-      for (const stroke of page().strokes) {
-        const g = document.createElementNS(ns, 'g');
-        g.dataset.stroke = stroke.id;
-        g.innerHTML = strokeSVG(stroke);
-        ink.append(g);
-      }
+    function appendStroke(stroke) {
+      const group = document.createElementNS(ns, 'g');
+      group.dataset.stroke = stroke.id;
+      group.innerHTML = strokeSVG(stroke);
+      ink.append(group);
     }
     function position(event) {
       const p = new DOMPoint(event.clientX,event.clientY).matrixTransform(active.inverse);
@@ -38,7 +35,7 @@
         for (const stroke of page().strokes) {
           if (!active.hidden.has(stroke.id) && hitStroke(stroke, active.last, point, active.radius)) {
             active.hidden.add(stroke.id);
-            ink.querySelector('[data-stroke="'+stroke.id+'"]').style.display = 'none';
+            ink.querySelector('[data-stroke="'+stroke.id+'"]').setAttribute('display','none');
           }
         }
       }
@@ -58,10 +55,15 @@
       if (commit && gesture) {
         const stroke = gesture.finish();
         notebook.editPage(pageId, p => ({...p, strokes:[...p.strokes,stroke]}));
+        appendStroke(stroke);
       } else if (commit && hidden.size) {
         notebook.editPage(pageId, p => ({...p, strokes:p.strokes.filter(s => !hidden.has(s.id))}));
       }
-      paint();
+      for (const strokeId of hidden) {
+        const node = ink.querySelector('[data-stroke="'+strokeId+'"]');
+        if (commit) node.remove();
+        else node.removeAttribute('display');
+      }
       if (commit) onCommit();
     }
     const controller = new AbortController();
@@ -93,7 +95,7 @@
       }
       if (active && event.key === 'Escape') stop(false);
     });
-    paint();
+    for (const stroke of page().strokes) appendStroke(stroke);
     return {cancel:()=>stop(false), destroy:()=>{stop(false); controller.abort();}};
   }
   globalThis.QuantumInkSurface = Object.freeze({bindSurface});
