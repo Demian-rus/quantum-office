@@ -521,6 +521,7 @@ class BankRepository{
   return {...result,resources:data.resources};
  }
  async saveInk(record,expected,previousHash=null,resources=[]){
+  record=structuredClone(record);resources=structuredClone(resources);
   await InkContract.verify(record);
   // Hash and decode BEFORE opening IDB. The write transaction only performs
   // synchronous comparisons and queues IDB requests. No await can auto-close it.

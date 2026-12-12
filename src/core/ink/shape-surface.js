@@ -153,6 +153,7 @@
       const box=bounds();if(!box)return;
       const originals=items(),images=originals.filter(s=>s.tool==='image'),single=originals.length===1&&images.length?images[0]:null;
       drag={mode:handle?'resize':'move',old,point,box,handle:Number(handle?.dataset.handle),corner:handle?.dataset.corner,single,images,originals,sx:1,sy:1,dx:0,dy:0,groups:groupRuns()};
+      if(handle&&images.length&&!single){const corner=drag.corner||'se';drag.anchor={x:corner.endsWith('e')?box.x:box.u,y:corner.startsWith('s')?box.y:box.v};drag.limits=QuantumInkImageGeometry.uniformInkScaleInterval(originals,drag.anchor);}
     }
     function move(p,event){
       if(!drag)return;
@@ -175,16 +176,13 @@
          const next=QuantumInkImageGeometry.resizeImageCorner(d.single,corner,{x:original.x+p.x-d.point.x,y:original.y+p.y-d.point.y});
          k=next.width/d.single.width;dx=next.x-d.single.x*k;dy=next.y-d.single.y*k;
         }else{
-         const ax=east?b.x:b.u,ay=south?b.y:b.v,vx=(east?1:-1)*(b.u-b.x),vy=(south?1:-1)*(b.v-b.y);
-         k=Math.max(.01,1+((p.x-d.point.x)*vx+(p.y-d.point.y)*vy)/(vx*vx+vy*vy));
+         const {x:ax,y:ay}=d.anchor,vx=(east?1:-1)*(b.u-b.x),vy=(south?1:-1)*(b.v-b.y);
+         if(d.limits.max<d.limits.min)return;
+         k=clamp(1+((p.x-d.point.x)*vx+(p.y-d.point.y)*vy)/(vx*vx+vy*vy),d.limits.min,d.limits.max);
          dx=ax*(1-k);dy=ay*(1-k);
         }
-        // Never squash an image or clip its group by independently clamping coordinates.
-        try{
-         for(const s of d.images)QuantumInkImages.validate(shifted(s,k,k,dx,dy));
-         if(d.originals.some(s=>s.tool!=='image'&&s.points.some(([x,y])=>x*k+dx<0||x*k+dx>210||y*k+dy<0||y*k+dy>297)))return;
-         d.sx=d.sy=k;d.dx=dx;d.dy=dy;
-        }catch{return;}
+        // For a group, all affine/SAT limits were computed once at pointerdown.
+        try{if(d.single)shifted(d.single,k,k,dx,dy);d.sx=d.sy=k;d.dx=dx;d.dy=dy;}catch{return;}
       }else{
         const ax=d.handle?b.x:b.u,ay=d.handle?b.y:b.v;
         d.sx=Math.max(.01,1+(p.x-d.point.x)/((d.handle?1:-1)*Math.max(.1,b.u-b.x)));
@@ -197,9 +195,9 @@
       notebook.editPage(pageId,p=>({...p,strokes:p.strokes.map(s=>map.get(s.id)||s)}));
       for(const [id,s] of map){const old=node(id),fresh=appendStroke(s);old.replaceWith(fresh);nodes.set(id,fresh);}
     }
-    function shifted(s,sx,sy,dx,dy){
+    function shifted(s,sx,sy,dx,dy,uniform=false){
       if(s.tool==='image')return QuantumInkImages.validate({...s,x:s.x*sx+dx,y:s.y*sy+dy,width:s.width*sx,height:s.height*sy});
-      return {...s,points:s.points.map(([x,y])=>[clamp(x*sx+dx,0,210),clamp(y*sy+dy,0,297)])};
+      return {...s,...(uniform?{widthMm:clamp(s.widthMm*sx,.1,25),...(s.captureScale?{captureScale:clamp(s.captureScale/sx,.01,100)}:{})}:{}),points:s.points.map(([x,y])=>[clamp(x*sx+dx,0,210),clamp(y*sy+dy,0,297)])};
     }
     function finish(commit){
       if(!drag)return;
@@ -216,7 +214,7 @@
           selected=intersect(d.point.x,d.point.y,d.end.x,d.end.y);
           if(d.add)selected=toggle(selected,d.old);
         }else if(d.dx||d.dy||d.sx!==1||d.sy!==1)
-          replace(new Map(items().map(s=>[s.id,shifted(s,d.sx,d.sy,d.dx,d.dy)])));
+          replace(new Map(items().map(s=>[s.id,shifted(s,d.sx,d.sy,d.dx,d.dy,d.images.length>0&&d.mode==='resize')])));
       }
       handles();
     }

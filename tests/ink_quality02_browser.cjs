@@ -52,7 +52,7 @@ const http=require('node:http'),{chromium}=require('playwright');
    const b=el.getBoundingClientRect();el.dispatchEvent(new DragEvent('drop',{bubbles:true,cancelable:true,dataTransfer:dt,clientX:b.left+100,clientY:b.top+150}));
   },png);await waitCount(4);
   await f.locator('#image-width').fill('60');await f.locator('#image-width').press('Tab');
-  await f.locator('#crop-left').fill('10');await f.locator('#crop-apply').click();
+  await f.locator('#image-properties details summary').click();await f.locator('#crop-left').fill('10');await f.locator('#crop-apply').click();
   await f.locator('#crop-reset').click();
   await f.locator('[data-layer=back]').click();
   await f.locator('#save').click();await f.getByText('Сохранена редакция 1',{exact:true}).waitFor();

@@ -48,27 +48,29 @@ export function inkRasterHeader(bytes){
   const riffEnd=d.getUint32(4,true)+8;
   if(riffEnd!==bytes.length)invalid();
   const u24=i=>bytes[i]+bytes[i+1]*256+bytes[i+2]*65536;
-  let i=12;
+  let i=12,header=null;
   while(i+8<=riffEnd){
    const kind=ascii(bytes,i,4),len=d.getUint32(i+4,true),p=i+8;
    if(p+len+(len%2)>riffEnd)invalid();
+   if(kind==='ANIM'||kind==='ANMF')throw Error('Анимированные изображения не поддерживаются');
    if(kind==='VP8X'){
     if(len!==10)invalid();
     // Animated sources are not stable backgrounds for a handwritten overlay.
     if(bytes[p]&2)throw Error('Анимированные изображения не поддерживаются');
-    return dimensions('image/webp',1+u24(p+4),1+u24(p+7));
+    header=dimensions('image/webp',1+u24(p+4),1+u24(p+7));
    }
    if(kind==='VP8 '){
     if(len<10||bytes[p]&1||bytes[p+3]!==0x9d||bytes[p+4]!==1||bytes[p+5]!==0x2a)invalid();
-    return dimensions('image/webp',d.getUint16(p+6,true)&0x3fff,d.getUint16(p+8,true)&0x3fff);
+    header??=dimensions('image/webp',d.getUint16(p+6,true)&0x3fff,d.getUint16(p+8,true)&0x3fff);
    }
    if(kind==='VP8L'){
     if(len<5||bytes[p]!==0x2f)invalid();
     const bits=d.getUint32(p+1,true);
-    return dimensions('image/webp',1+(bits&0x3fff),1+((bits>>>14)&0x3fff));
+    header??=dimensions('image/webp',1+(bits&0x3fff),1+((bits>>>14)&0x3fff));
    }
    i=p+len+(len%2);
   }
+  if(header&&i===riffEnd)return header;
  }
  return invalid();
 }
