@@ -102,9 +102,9 @@
     session.book[name]();redraw();
   }
   function keyboard(e){
-    if(!session||e.defaultPrevented||e.isComposing)return;
+    if(!session||busy||e.defaultPrevented||e.isComposing)return;
     const text=e.target.closest?.('input,textarea,[contenteditable]');
-    if(text&&(text.isContentEditable||text.tagName==='TEXTAREA'||['text','number','search','url','email','tel','password'].includes(text.type)))return;
+    if(e.target.isContentEditable||text&&(text.isContentEditable||text.tagName==='TEXTAREA'||['text','number','search','url','email','tel','password'].includes(text.type)))return;
     let cmd;
     if(e.ctrlKey&&!e.altKey&&!e.metaKey){
       if(e.code==='KeyA')cmd='all';
@@ -113,7 +113,7 @@
     }else if(!e.altKey&&!e.ctrlKey&&!e.metaKey){
       const key=tools.shortcut(e.code);if(key){e.preventDefault();tools.activate(key);return;}
       if(e.key==='Escape')cmd='escape';
-      if(e.key==='Delete')cmd='delete';
+      if(e.key==='Delete'||e.key==='Backspace')cmd='delete';
     }
     if(cmd){e.preventDefault();command(cmd);}
   }
