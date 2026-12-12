@@ -22,7 +22,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright');
     assert.equal(await frame.locator('[data-stroke]').count(),1);await draw(35,90);await p.click('#add');
     await p.locator('#grid').uncheck();assert.equal(await frame.locator('.lab-grid').first().isVisible(),false);
     await frame.locator('.ink-layer').last().click({position:{x:80,y:60}});await save(2);
-    await p.click('#back');await p.click('#student');await p.locator('#print').waitFor();
+    await p.click('#back');await p.locator('#library').waitFor({state:'visible'});assert.equal(await p.locator('#message').textContent(),'','Closing Ink must complete without an error');await p.click('#student');await p.locator('#print').waitFor();
     assert.equal(await frame.locator('.ink-layer,[data-stroke],.qw-answer-caption').count(),0);
     const inspect=async name=>{
       await p.evaluate(()=>{delete window.__printed;});await p.click('#print');await p.waitForFunction(()=>!!window.__printed);

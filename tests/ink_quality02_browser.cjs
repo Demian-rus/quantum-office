@@ -91,6 +91,25 @@ const http=require('node:http'),{chromium}=require('playwright');
   });
   assert.equal(evidence.backup.schema,4);assert.equal(evidence.versions,2);assert.equal(evidence.resources,2);assert.equal(evidence.diag.count,2);
   if(old){
+   const full=await p.evaluate(bank=>encodeOfficeBackupWithBank(workspace,qoWriter,qoSlides,qoPhotoState(),bank),evidence.backup);
+   assert.equal(await p.evaluate(async text=>(await decodeOfficeBackupWithBank(text)).bank.schema,full),4);
+   // Old application in a separate origin storage context, with real old user data.
+   const legacyContext=await browser.newContext(),legacy=await legacyContext.newPage();
+   try{
+    await legacy.goto(origin+'/old');
+    await legacy.evaluate(async()=>{
+     await qwBankRepository.open();const t=qwTask('short');t.prompt='НЕ ИЗМЕНЯТЬ: старое задание';
+     await qwBankRepository.createTask({id:'legacy-sentinel',subject:'physics',task:t});
+     localStorage.setItem('ink02-sentinel','legacy-value');
+     window.__confirmCalls=0;window.confirm=()=>{window.__confirmCalls++;return true;};
+    });
+    const capture=()=>legacy.evaluate(async()=>({drafts:Object.entries(localStorage).sort(),bank:await qwBankRepository._captureBackupSnapshot(),office:encodeOfficeBackup(workspace,qoWriter,qoSlides,qoPhotoState()).replace(/"createdAt":"[^"]+"/,'"createdAt":"fixed"')}));
+    const before=await capture();
+    assert.equal(await legacy.evaluate(async text=>{try{await decodeOfficeBackupWithBank(text);return false;}catch(e){return /схем/i.test(e.message);}},full),true);
+    await legacy.evaluate(text=>importFile(new File([text],'incompatible.qbackup',{type:'application/json'})),full);
+    assert.equal(await legacy.evaluate(()=>window.__confirmCalls),0,'no confirmation or restore prompt before rejection');
+    assert.deepEqual(await capture(),before,'old application changed storage during incompatible QBACKUP import');
+   }finally{await legacyContext.close();}
    const oldPage=await ctx.newPage();await oldPage.goto(origin+'/old');
    assert.equal(await oldPage.evaluate(async archive=>{try{await verifyBankBackupV3(archive);return false;}catch(e){return /схем/i.test(e.message);}},evidence.backup),true);
    assert.equal(await oldPage.evaluate(async()=>{try{await qwBankRepository.open();return false;}catch(e){return true;}}),true);
@@ -107,6 +126,16 @@ const http=require('node:http'),{chromium}=require('playwright');
   await tab.setContent(teacherHtml);await tab.evaluate(()=>document.fonts.ready);
   await fs.mkdir('evidence/ink-quality02',{recursive:true});await tab.pdf({path:'evidence/ink-quality02/teacher.pdf',preferCSSPageSize:true,printBackground:true});
   await tab.close();await f.locator('#back').click();
+  // Student production publisher must not access the solution assets at all.
+  const student=await p.evaluate(async()=>{
+   const row=await qwBankRepository.getTask('ink02'),task={...row.task,source:{kind:'bank',id:row.id,createdAt:row.createdAt,number:row.bankNumber}};
+   const work={...qwProject(),layout:'booklet',tasks:[task]};
+   return qwPrintDocumentHTML(work,false,{format:'booklet'});
+  });
+  assert.doesNotMatch(student,/data-ink-image|ink-layer|ink-strokes|data:image\/png;base64,/);
+  const studentTab=await ctx.newPage();await studentTab.setContent(student);await studentTab.evaluate(()=>document.fonts.ready);
+  const studentPdf=await studentTab.pdf({path:'evidence/ink-quality02/student.pdf',preferCSSPageSize:true,printBackground:true});
+  assert.doesNotMatch(studentPdf.toString('latin1'),/\/Subtype\s*\/Image\b/,'student graph-only PDF contains a raster image');await studentTab.close();
   assert.deepEqual(errors,[]);
   console.log('PASS production HTML: raster, vector, paste/drop, edit, history, v5, schema4, dedup, restore, historical GC, teacher PDF');
   await fs.writeFile('evidence/ink-quality02/result.json',JSON.stringify({versions:evidence.versions,resources:evidence.resources,diag:evidence.diag,after:evidence.after},null,2));
