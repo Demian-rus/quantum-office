@@ -53,18 +53,26 @@
     if(!session)return;
     const doc=session.doc, choice=$('zoom').value;
     const width=doc.documentElement.clientWidth;
-    doc.body.style.zoom=choice==='fit'?width/(210*96/25.4+26):Number(choice);
-    toolChanged();tools.scale(Number(doc.body.style.zoom));bindings.forEach(b=>b.refresh());tools.locate();
+    const next=choice==='fit'?Math.max(.5,Math.min(4,width/(210*96/25.4+26))):Number(choice);
+    if(!Number.isFinite(next)||next<=0)return;
+    if(bindings.some(b=>b.active))return;
+    if(Number(doc.body.style.zoom)!==next){
+      doc.body.style.zoom=next;
+      toolChanged();tools.scale(next);bindings.forEach(b=>b.refresh());
+    }
+    tools.locate();
   }
   function wheelZoom(event){
     if(!event.ctrlKey||!event.cancelable||!session)return;
     event.preventDefault();
+    if(bindings.some(b=>b.active))return;
     const doc=session.doc,root=doc.scrollingElement,menu=$('zoom');
     const page=event.target.closest?.('[data-ink-page]')||doc.querySelector('[data-ink-page="'+$('page').value+'"]');
-    if(!page)return;
+    if(!page||!Number.isFinite(event.deltaY)||event.deltaY===0)return;
     const before=page.getBoundingClientRect(),x=(event.clientX-before.left)/before.width,y=(event.clientY-before.top)/before.height;
     const units=event.deltaMode===1?16:event.deltaMode===2?root.clientHeight:1;
     const next=Math.max(.5,Math.min(4,Number(doc.body.style.zoom)*Math.exp(-event.deltaY*units*.002)));
+    if(next===Number(doc.body.style.zoom))return;
     let custom=menu.querySelector('[data-custom]');
     if(!custom){custom=new Option();custom.dataset.custom='';menu.add(custom);}
     custom.value=String(next);custom.textContent=Math.round(next*100)+'%';menu.value=custom.value;
@@ -128,7 +136,7 @@
       for(const entry of entries){
         const index=Number(entry.target.dataset.inkPage);
         if(entry.isIntersecting)mountPage(index);
-        else if(bindings[index]){
+        else if(bindings[index]&&!bindings[index].active&&!bindings[index].selection?.items().length){
           bindings[index].destroy();delete bindings[index];entry.target.querySelector('.ink-layer')?.remove();
         }
       }
@@ -242,7 +250,7 @@
   }
   $('zoom').onchange=scalePage;
   $('page').onchange=navigate;
-  new ResizeObserver(()=>{if(session)scalePage();}).observe($('publication'));
+  new ResizeObserver(()=>{if(session){if($('zoom').value==='fit')scalePage();else tools.locate();}}).observe($('publication'));
   $('full').onclick=async()=>{
     try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
     catch(error){message(error.message);}
