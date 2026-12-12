@@ -48,6 +48,8 @@
     }
     function intersect(x,y,u,v){
       const rect={x:Math.min(x,u),y:Math.min(y,v),u:Math.max(x,u),v:Math.max(y,v)};
+      // Index current DOM nodes once rather than running a selector for every cold object.
+      for(const n of ink.children)if(n.dataset.stroke)nodes.set(n.dataset.stroke,n);
       const hits=new Set(),boundaryShapes=[];
       for(const s of page().strokes){
         const b=paintedBounds(s);
@@ -194,7 +196,7 @@
         if((key==='lineStyle'&&s.tool!=='shape')||(key==='fill'&&!(s.tool==='shape'&&shapes.closed(s.shape)))||(key==='opacity'&&s.tool!=='marker'))continue;
         if(s[key]!==value)updated.set(s.id,{...s,[key]:value});
       }
-      if(updated.size)replace(updated);
+      if(updated.size){replace(updated);handles();}
     }
     return {begin,move,finish,clear,remove,duplicate,change,items,refresh:handles,all(){selected=new Set(page().strokes.map(s=>s.id));handles();}};
   }
