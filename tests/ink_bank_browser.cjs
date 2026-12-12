@@ -98,7 +98,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright');
     for(const [kind,rejected,number,comment,equal] of transfers)assert.deepEqual([rejected,number,comment,equal],[true,101,'Текстовое решение 1',true],kind);
     const storage=await p.evaluate(async()=>{
       const db=await InkLabStore.open(),id='motion',read=()=>InkLabStore.read(db,id);
-      const {task,ink}=await read(),ident={bankId:ink.bankId,taskId:id,born:ink.born};
+      const {task,ink}=await read(),ident=InkLabStore.identity(ink.bankId,task);
       const next=await InkContract.attachment(ident,3,ink.source,ink.layout,ink.ink);
       const race=await Promise.allSettled([InkLabStore.save(db,next,1),InkLabStore.save(db,next,1)]);
       const tx=db.transaction('tasks','readwrite');task.task.comment='Изменён только текст';task.revision++;
@@ -112,6 +112,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright');
     assert.doesNotMatch(await frame.locator('body').innerText(),/Новое условие/);await p.click('#back');
     await p.click('#teacher');await p.getByText(/Изменилось условие задания/).waitFor();
     assert.equal(await p.locator('#print').isVisible(),false);
+    await require('./ink_lifecycle.cjs')(p);
     await require('./ink_ergonomics.cjs')(browser,url,output);
     assert.deepEqual(errors,[]);console.log('PASS publish, CAS, old writer, stale condition, reopen. Student pages '+student.pages+', teacher pages '+teacher.pages+'. '+output);
   }finally{await browser?.close();server.kill();}

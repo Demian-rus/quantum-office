@@ -111,10 +111,20 @@
     message('Задание № '+task.number);
   }
   async function open(id,reset=false){
-    const {task,ink}=await store.read(db,id);
+    let stored=await store.read(db,id);
+    const requiredBinding=stored.unbound;
+    if(stored.unbound){
+      const candidate=stored.candidates.filter(l=>!l.deleted && l.born===stored.task.born);
+      if(!reset && stored.candidates.length && candidate.length!==1)throw Error('Принадлежность прежних редакций неоднозначна. Они сохранены в архиве. Можно начать независимое решение.');
+      const chosen=!reset && candidate[0];
+      if(!confirm(chosen?'Подтвердите принадлежность прежней рукописи этому заданию № '+stored.task.number+' ('+stored.task.born+', редакция '+chosen.revision+').\n\nСохранённое условие: '+String(chosen.prompt||'').slice(0,320)+'\n\nТекущее условие: '+stored.task.task.prompt.slice(0,320):'Создать независимое решение? Архив прежних редакций сохранится.'))return;
+      await store.bind(db,stored.task,chosen?.generation);
+      stored=await store.read(db,id);
+    }
+    const {task,ink,bank}=stored;
     const current=InkContract.condition(task.task);
     const stale=ink&&ink.sourceHash!==await InkContract.digest(current);
-    if(reset&&!confirm('Начать новое решение для текущего условия? Предыдущая редакция останется в истории вложения.'))return;
+    if(reset&&!requiredBinding&&!confirm('Начать новое решение для текущего условия? Предыдущая редакция останется в истории вложения.'))return;
     const source=reset||!ink?current:ink.source;
     const proof=await publisher.prepared(source,reset?null:ink?.layout);
     const book=new QuantumInk.Notebook();
@@ -122,7 +132,7 @@
     while(book.model.pages.length<proof.sheets.length)book.addPage(false);
     book.past.length=0;
     view(true);const doc=await publisher.shell(source);
-    session={task,revision:ink?.revision||0,source,book,doc,...proof,saved:book.serialize()};
+    session={task,bank,revision:ink?.revision||0,source,book,doc,...proof,saved:book.serialize()};
     const screenStyle=doc.createElement('style');
     screenStyle.textContent='@media screen{html,body{background:#e8edf1}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}.ink-layer:focus{outline:none}}.selecting [data-stroke]:not([data-shape]){pointer-events:none}.selecting [data-shape]{cursor:move}';
     doc.head.append(screenStyle);
@@ -133,7 +143,7 @@
   }
   async function save(){
     bindings.forEach(b=>b.cancel());
-    const s=session,identity={bankId:store.bankId,taskId:s.task.id,born:s.task.born};
+    const s=session,identity=store.identity(s.bank,s.task);
     const record=await InkContract.attachment(identity,s.revision+1,s.source,s.layout,s.book.model);
     await store.save(db,record,s.task.revision);s.saved=s.book.serialize();s.revision=record.revision;
     message('Сохранена редакция '+s.revision);
@@ -143,6 +153,7 @@
     if(!ids.length)throw Error('Выберите задания для работы');
     if(teacher){
       const rows=await Promise.all(ids.map(id=>store.read(db,id)));
+      if(rows.some(r=>r.unbound&&r.candidates.length))throw Error('Откройте решение и подтвердите принадлежность прежней рукописи перед печатью.');
       const missing=rows.filter(r=>!r.ink?.ink.pages.some(p=>p.strokes.length)).map(r=>r.task.number);
       if(missing.length&&!confirm('Отсутствует рукописное решение для № '+missing.join(', ')+'. Продолжить печать с имеющимися ответами?'))return;
       view(false);$('print').hidden=true;await publisher.teacher(rows,$('print-grid').checked,$('format').value);

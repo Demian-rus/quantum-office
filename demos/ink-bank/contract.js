@@ -2,10 +2,22 @@
 (() => {
   'use strict';
   const canonical = value => {
-    if (value === null || typeof value==='string' || typeof value==='boolean' || Number.isFinite(value)) return JSON.stringify(value);
-    if(typeof value!=='object')throw Error('Недопустимое значение в контракте Ink');
-    if (Array.isArray(value)) return '['+value.map(canonical).join(',')+']';
-    return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical(value[k])).join(',')+'}';
+    // Flush small fragments in batches: dense numeric point arrays are written
+    // natively, without retaining a separate character tree for every stroke.
+    const blocks=[], pending=[];
+    function append(text){pending.push(text);if(pending.length>=2048){blocks.push(pending.join(''));pending.length=0;}}
+    function write(v){
+      if(v===null || typeof v==='boolean' || typeof v==='string' || Number.isFinite(v)){append(JSON.stringify(v));return;}
+      if(Array.isArray(v)){
+        if(v.length && Array.isArray(v[0]) && v.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1]))){
+          append(JSON.stringify(v));return;
+        }
+        append('[');v.forEach((entry,i)=>{if(i)append(',');write(entry);});append(']');return;
+      }
+      if(typeof v!=='object')throw Error('Недопустимое значение в контракте Ink');
+      append('{');Object.keys(v).sort().forEach((key,i)=>{if(i)append(',');append(JSON.stringify(key));append(':');write(v[key]);});append('}');
+    }
+    write(value);blocks.push(pending.join(''));return blocks.join('');
   };
   async function digest(value) {
     const bytes=new TextEncoder().encode(canonical(value));
@@ -22,19 +34,20 @@
     return result;
   }
   function valid(record) {
-    if(record?.kind!=='quantum-ink-attachment'||record.version!==1||record.unit!=='mm'||record.paper!=='A4-portrait'||!Number.isSafeInteger(record.revision)||record.revision<1||
+    if(record?.kind!=='quantum-ink-attachment'||![1,2].includes(record.version)||record.unit!=='mm'||record.paper!=='A4-portrait'||!Number.isSafeInteger(record.revision)||record.revision<1||
       !record.bankId||!record.taskId||!record.born||!record.source||!Array.isArray(record.layout)||!record.layout.length||
       record.layout.length>record.ink.pages.length||record.ink.pages.length>100)throw Error('Повреждено вложение Ink');
+    if(record.version===2 && (typeof record.generation!=='string'||!record.generation||record.generation.length>100))throw Error('Недопустимое поколение задания');
     if(![record.bankId,record.taskId,record.born].every(x=>typeof x==='string' && x.length>0 && x.length<=100))throw Error('Некорректная идентичность задания');
     for(const [i,page] of record.layout.entries()){
       if(page.pageId!==record.ink.pages[i].id||typeof page.markup!=='string'||!Array.isArray(page.boxes)||!Array.isArray(page.lines)||
         !/^[a-f0-9]{64}$/.test(page.cssHash)||page.lines.some(line=>line.length!==4||!line.every(Number.isFinite))||
         page.boxes.some(box=>box.length!==5||typeof box[0]!=='string'||!box.slice(1).every(Number.isFinite)))throw Error('Повреждена раскладка страницы');
     }
-    QuantumInk.restoreModel(JSON.stringify(record.ink));
+    QuantumInk.validateModel(record.ink);
   }
   async function attachment(identity, revision, source, layout, ink) {
-    const record={kind:'quantum-ink-attachment',version:1,unit:'mm',paper:'A4-portrait',...identity,revision,source,sourceHash:await digest(source),layout:layout.map((p,i)=>({...p,pageId:ink.pages[i].id})),ink};
+    const record={kind:'quantum-ink-attachment',version:identity.generation?2:1,unit:'mm',paper:'A4-portrait',...identity,revision,source,sourceHash:await digest(source),layout:layout.map((p,i)=>({...p,pageId:ink.pages[i].id})),ink};
     valid(record);return {...record,sha256:await digest(record)};
   }
   async function verify(input) {

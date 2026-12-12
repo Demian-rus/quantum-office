@@ -82,7 +82,62 @@ def run(folder):
     reopened.close()
 
 
+def generation_witness(folder):
+    """Proposed single-file transaction boundary, exclusively in a temporary bank."""
+    bank = folder / "witness.db"
+    db = sqlite3.connect(bank, isolation_level=None)
+    db.executescript((ROOT / "src-tauri/src/schema.sql").read_text(encoding="utf-8"))
+    db.executescript("""
+      PRAGMA journal_mode=WAL;
+      CREATE TABLE generations(gen TEXT PRIMARY KEY,id TEXT,born TEXT,live INTEGER,body TEXT);
+      CREATE UNIQUE INDEX current_generation ON generations(id) WHERE live=1;
+      CREATE TABLE revisions(gen TEXT,rev INTEGER,payload BLOB,PRIMARY KEY(gen,rev));
+      CREATE TRIGGER observe_insert AFTER INSERT ON tasks BEGIN
+        UPDATE generations SET live=0 WHERE id=NEW.id AND live=1;
+        INSERT INTO generations VALUES(lower(hex(randomblob(16))),NEW.id,NEW.created_at,1,NEW.body);
+      END;
+      CREATE TRIGGER observe_delete AFTER DELETE ON tasks BEGIN
+        UPDATE generations SET live=0,body=OLD.body WHERE id=OLD.id AND live=1;
+      END;
+      CREATE TRIGGER observe_update AFTER UPDATE ON tasks
+        WHEN OLD.id=NEW.id AND OLD.created_at=NEW.created_at BEGIN
+        UPDATE generations SET body=NEW.body WHERE id=NEW.id AND live=1;
+      END;
+      CREATE TRIGGER observe_new_birth AFTER UPDATE ON tasks
+        WHEN OLD.id!=NEW.id OR OLD.created_at!=NEW.created_at BEGIN
+        UPDATE generations SET live=0 WHERE id=OLD.id AND live=1;
+        INSERT INTO generations VALUES(lower(hex(randomblob(16))),NEW.id,NEW.created_at,1,NEW.body);
+      END;
+    """)
+    row = ("motion", 101, 1, "same-birth", "now", '{"task":{}}', "", "")
+    db.execute("INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?)", row)
+    current = lambda: db.execute("SELECT gen FROM generations WHERE id='motion' AND live=1").fetchone()[0]
+    generation = current()
+    db.execute("INSERT INTO revisions VALUES (?,1,?)", (generation, b"synthetic vector payload"))
+    old = sqlite3.connect(bank, isolation_level=None)
+    edited = json.dumps({"task": {"comment": "edited"}})
+    old.execute("UPDATE tasks SET revision=2,body=? WHERE id='motion'", (edited,))
+    assert current() == generation
+    old.execute("PRAGMA recursive_triggers=OFF")
+    old.execute("INSERT OR REPLACE INTO tasks VALUES (?,?,?,?,?,?,?,?)", row)
+    assert current() != generation
+    old.execute("DELETE FROM tasks")
+    old.execute("INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?)", row)
+    assert current() != generation
+    assert not db.execute("SELECT 1 FROM revisions WHERE gen=?", (current(),)).fetchall()
+    assert db.execute("SELECT body FROM generations WHERE gen=?", (generation,)).fetchone() == (edited,)
+    old.execute("UPDATE tasks SET created_at='different'")
+    db.execute("VACUUM INTO ?", (str(folder / "snapshot.db"),))
+    backup = sqlite3.connect(folder / "snapshot.db")
+    assert backup.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    assert backup.execute("SELECT payload FROM revisions WHERE gen=?", (generation,)).fetchone() == (b"synthetic vector payload",)
+    backup.close()
+    old.close()
+    db.close()
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as temp:
         run(Path(temp))
-    print("PASS SQLite: isolated sidecar, two connections, rollback, legacy rewrite, ID reuse and reopen")
+        generation_witness(Path(temp))
+    print("PASS SQLite: isolated sidecar, two connections, rollback, legacy rewrite, generation on replacement, WAL snapshot and reopen")

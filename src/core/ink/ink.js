@@ -17,8 +17,7 @@
     }
   }
 
-  function restoreModel(json) {
-    const model = JSON.parse(json);
+  function validateModel(model) {
     if (![1,2].includes(model?.version) || !Array.isArray(model.pages) || !model.pages.length) throw Error('Некорректный документ Ink');
     const ids = new Set();
     function checkId(value) {
@@ -36,6 +35,8 @@
     }
     return model;
   }
+
+  function restoreModel(json) { return validateModel(JSON.parse(json)); }
 
   // Revisions share unchanged pages and strokes. A gesture publishes exactly one revision.
   class Notebook {
@@ -197,5 +198,5 @@
     if (stroke.tool === 'shape') return QuantumInkShapes.svg(stroke);
     return strokeSVG(stroke, trace(stroke.points,stroke.tool,stroke.captureScale));
   }
-  globalThis.QuantumInk = Object.freeze({Notebook, Gesture, commands, strokeSVG, publishStroke, hitStroke, restoreModel});
+  globalThis.QuantumInk = Object.freeze({Notebook, Gesture, commands, strokeSVG, publishStroke, hitStroke, validateModel, restoreModel});
 })();
