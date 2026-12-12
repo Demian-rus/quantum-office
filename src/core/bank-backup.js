@@ -56,12 +56,23 @@ async function digestBytes(bytes){
  const hash=new Uint8Array(await subtle.digest(BANK_SHA,bytes));
  return Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('');
 }
+export function bankOrganization(value){
+ const validIds=a=>Array.isArray(a)&&a.length<=20000&&a.every(id=>typeof id==='string'&&id.length>0&&id.length<=200)&&new Set(a).size===a.length;
+ if(!value||!validIds(value.favorites)||!validIds(value.recent)||!Array.isArray(value.collections)||
+  !validIds(value.collections.map(c=>c?.id))||value.collections.some(c=>typeof c.name!=='string'||!c.name.trim()||c.name.length>150||!validIds(c.ids)))
+  throw Error('Некорректные данные подборок банка');
+ if(value.taxonomy!==undefined&&(!Array.isArray(value.taxonomy)||value.taxonomy.length>20000||value.taxonomy.some(r=>!r||['subject','section','topic','subtopic'].some(k=>typeof r[k]!=='string'||r[k].length>120)||!r.subject||!r.topic)))throw Error('Некорректный справочник тем');
+ return value;
+}
+export function bankOrganizationIds(org){return new Set([...org.favorites,...org.recent,...org.collections.flatMap(c=>c.ids)]);}
+export function bankEmptyOrganization(){return {favorites:[],recent:[],collections:[]};}
 export function validateBankBackupStructure(body){
+ if(body?.meta?.organization!==undefined)bankOrganization(body.meta.organization);
  if(!body||typeof body!=='object'||Array.isArray(body)||
   body.format!==BANK_BACKUP_FORMAT)throw new BankBackupError('Это не резервная копия банка QWBANK v3','BACKUP_FORMAT');
  if(body.version!==BANK_BACKUP_VERSION)
   throw new BankBackupError('Неподдерживаемая версия резервной копии: '+String(body.version),'BACKUP_VERSION');
- if(body.schema!==1)
+ if(![1,2].includes(body.schema))
   throw new BankBackupError('Неподдерживаемая версия схемы: '+String(body.schema),'BACKUP_SCHEMA');
  if(!Number.isFinite(Date.parse(body.createdAt))||typeof body.createdAt!=='string')
   throw new BankBackupError('Дата создания копии некорректна');
@@ -95,6 +106,7 @@ export function validateBankBackupStructure(body){
   if(numbers.has(record.bankNumber))throw new BankBackupError('Повторяется постоянный номер','BACKUP_DUPLICATE_NUMBER');
   ids.add(record.id);numbers.add(record.bankNumber);max=Math.max(max,record.bankNumber);
  }
+ if(body.meta.organization){for(const id of bankOrganizationIds(body.meta.organization))if(!ids.has(id))throw new BankBackupError('Подборка ссылается на отсутствующее задание','BACKUP_REFERENCE');}
  if(body.meta.sequence<max)throw new BankBackupError('Счётчик ниже последнего постоянного номера','BACKUP_SEQUENCE');
  return {count:body.count,createdAt:body.createdAt,version:body.version,schema:body.schema,
   sequence:body.meta.sequence,maxBankNumber:max};
@@ -102,7 +114,8 @@ export function validateBankBackupStructure(body){
 export async function createBankBackupV3(snapshot,{signal}={}){
  if(signal?.aborted)throw new BankBackupError('Создание архива отменено','BACKUP_CANCELLED');
  // Snapshot must originate from ONE readonly IndexedDB transaction.
- const body={format:BANK_BACKUP_FORMAT,version:BANK_BACKUP_VERSION,schema:1,
+ const extended=!!snapshot.meta?.organization||snapshot.records.some(r=>r.task?.illustrations?.length||r.task?.type==='matching');
+ const body={format:BANK_BACKUP_FORMAT,version:BANK_BACKUP_VERSION,schema:extended?2:1,
   createdAt:new Date().toISOString(),count:snapshot.records.length,
   meta:structuredClone(snapshot.meta),
   records:structuredClone(snapshot.records).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)};

@@ -56,6 +56,7 @@ function qwLiveInline(node) {
  if(!node)return '';
  if(node.nodeType===Node.TEXT_NODE)return qwLiveEscape(node.data);
  if(node.nodeType!==Node.ELEMENT_NODE)return '';
+ if(node.hasAttribute('data-inline-gallery'))return '';
  if(node.hasAttribute('data-qw-live-atom'))return qwLiveAtomSource(node);
  if(node.tagName==='BR')return '\n';
  if(node.tagName==='CODE'&&!node.textContent.includes('\x60'))return '\x60'+node.textContent+'\x60';
@@ -125,6 +126,7 @@ function qwLiveSource(surface) {
  const parts=[];
  let inline='';
  for(const node of surface.childNodes){
+  if(node.hasAttribute?.('data-inline-gallery'))continue;
   const known=surface.qwSourceBlocks?.get(node);
   if(node.nodeType===Node.ELEMENT_NODE&&node.matches('p,div,section,aside,h1,h2,h3,h4,h5,h6,ul,ol,blockquote,table,pre,hr')){
    if(inline.trim())parts.push(inline);inline='';
@@ -143,6 +145,24 @@ function qwLiveRange(surface) {
  return surface.contains(range.startContainer)&&surface.contains(range.endContainer)?range:null;
 }
 
+function qwLivePlaceFormula(surface,next,atom){
+ const range=qwLiveRange(surface);
+ if(atom)atom.replaceWith(next);
+ else{
+  // A bookmark at the end of the editor belongs inside its last text paragraph.
+  if(range.collapsed&&range.startContainer===surface){
+   const previous=surface.childNodes[range.startOffset-1];
+   if(previous?.matches?.('p,h1,h2,h3,h4,h5,h6')){
+    range.selectNodeContents(previous);range.collapse(false);
+   }
+  }
+  range.deleteContents();range.insertNode(next);
+ }
+ const cursor=document.createRange();
+ cursor.setStartAfter(next);cursor.collapse(true);
+ const selection=getSelection();selection.removeAllRanges();selection.addRange(cursor);
+}
+
 function qwLiveBookmark(surface) {
  const range=qwLiveRange(surface);
  if(!range)return null;
@@ -157,8 +177,7 @@ function qwLiveBookmark(surface) {
  return [mark(range.startContainer,range.startOffset),mark(range.endContainer,range.endOffset)];
 }
 
-function qwLiveRestore(surface,bookmark) {
- surface.focus({preventScroll:true});
+function qwLiveBookmarkRange(surface,bookmark) {
  const range=document.createRange();
  range.selectNodeContents(surface);range.collapse(false);
  if(bookmark){
@@ -174,6 +193,11 @@ function qwLiveRestore(surface,bookmark) {
   const [start,end]=bookmark.map(point);
   range.setStart(...start);range.setEnd(...end);
  }
+ return range;
+}
+function qwLiveRestore(surface,bookmark) {
+ surface.focus({preventScroll:true});
+ const range=qwLiveBookmarkRange(surface,bookmark);
  const selection=window.getSelection();
  selection.removeAllRanges();selection.addRange(range);
 }

@@ -8,9 +8,9 @@ import pymupdf
 from pdf_graph_geometry import verify_ab
 
 out = Path(os.environ.get('QW_TASK1495_EVIDENCE', Path(__file__).resolve().parents[1] / 'evidence/task149.5'))
-reports = json.loads((out / 'browser-result.json').read_text())['reports']
+reports = json.loads((out / 'browser-result.json').read_text(encoding='utf-8'))['reports']
 control = next(f for r in reports if r['file'] == 'Compact-Geometry-Polished' for f in r['figures'] if f['task'] == 18)
-graph = json.loads((out / 'Compact-Geometry-Polished.qwork').read_text())['tasks'][17]['graph']
+graph = json.loads((out / 'Compact-Geometry-Polished.qwork').read_text(encoding='utf-8'))['tasks'][17]['graph']
 box = control['boxPt']
 region = pymupdf.Rect(box['x']-1, box['y']-1, box['x']+box['w']+1, box['y']+box['h']+1)
 source = (out / 'Compact-Geometry-Polished.pdf').read_bytes()

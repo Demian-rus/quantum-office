@@ -17,7 +17,7 @@ async function main(){
    await page.waitForFunction(id=>!materialSession.busy&&materialSession.doc?.id===id,d.id);
   }
   for(const doc of docs)await open(p,doc);
-  const menu=p.locator('.ms-archive summary');await menu.click();const wait=p.waitForEvent('download');
+  const menu=p.locator('[data-ms=archive]');await menu.click();const wait=p.waitForEvent('download');
   await p.locator('[data-ms=backup]').click();const dl=await wait;const file=path.join(out,'catalog.qmcatalog');await dl.saveAs(file);
   const pack=JSON.parse(fs.readFileSync(file));assert.equal(pack.documents.length,4);
   const q=await studio();async function restore(page,file){

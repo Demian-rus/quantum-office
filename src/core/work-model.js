@@ -1,12 +1,13 @@
 /* TASK144: independent, portable work projects. No diagnostic/student mutations. */
-import {QW_MECHANICS,QW_ELECTRICS,QW_ELECTRIC_TERMINALS,qwDiagramPorts,qwNearestDiagramPort,qwPhysicsPortPoint} from './work-physics.js';
+import {QW_SOLIDS,qwIsSolid,qwValidateSolid} from './work-solids.js';
+import {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,QW_ELECTRIC_TERMINALS,qwDiagramPorts,qwNearestDiagramPort,qwPhysicsPortPoint} from './work-physics.js';
 import {qwGradeList,qwTags} from './work-classification.js';
 import {QW_PUBLISH_PROFILES,qwTextStyle} from './work-text-style.js';
-const QW_TYPES={short:'Краткий ответ',extended:'Развёрнутый ответ',choice:'Тест',graph:'Задание с графиком',diagram:'Рисунок / схема',blanks:'Пустые вставки',combined:'Комбинированное'};
+const QW_TYPES={short:'Краткий ответ',extended:'Развёрнутый ответ',choice:'Тест',matching:'Установление соответствия',graph:'Задание с графиком',diagram:'Рисунок / схема',blanks:'Пустые вставки',combined:'Комбинированное'};
 const QW_SUBJECTS={math:'Математика',geometry:'Геометрия',algebra:'Алгебра',physics:'Физика',mixed:'Математика и физика',other:'Авторская подборка'};
 const QW_PLOT={left:82,right:451,top:46,bottom:262};
 function qwPlotXY(g,p){return {x:QW_PLOT.left+(p.x-g.xmin)/(g.xmax-g.xmin)*(QW_PLOT.right-QW_PLOT.left),y:QW_PLOT.bottom-(p.y-g.ymin)/(g.ymax-g.ymin)*(QW_PLOT.bottom-QW_PLOT.top)};}
-const QW_LIMITS={tasks:80,text:16000,points:40,objects:60,pages:80,bytes:18000000};
+const QW_LIMITS={text:16000,points:40,objects:60,pages:100,bytes:18000000};
 function qwId(){return 'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
 function qwText(v,max=16000){return typeof v==='string'?v.slice(0,max):'';}
 function qwLabelPosition(raw){
@@ -119,12 +120,60 @@ function qwPublishSettings(raw){
 function qwNum(v,min,max,fallback){return Number.isFinite(Number(v))?Math.min(max,Math.max(min,Number(v))):fallback;}
 function qwGraphDefault(){return {xmin:0,xmax:10,ymin:0,ymax:10,step:1,xlabel:'t, с',ylabel:'v, м/с',coordinateMode:'first',grid:true,connected:true,smooth:false,snapToGrid:true,curveFamily:'points',curve:{a:1,b:0,c:0,amplitude:3,frequency:1,phase:0,offset:0,trig:'sin'},points:[],elements:[]};}
 function qwTask(type='short'){
- return {id:qwId(),type:Object.hasOwn(QW_TYPES,type)?type:'short',...(type==='choice'?{choices:['Вариант 1','Вариант 2','Вариант 3','Вариант 4']}:{}),part:'Часть 1',prompt:'',answer:'',criteria:'',comment:'',grade:'',exam:'general',topic:'',subtopic:'',origin:'original',points:2,answerVisible:true,answerStyle:'line',boxes:6,solutionVisible:['extended','combined'].includes(type),solutionHeight:110,solutionStyle:'lines',figure:['graph','diagram','combined'].includes(type)?type==='diagram'?'diagram':'graph':'none',position:'auto',figureWidth:220,pageBreak:false,graph:qwGraphDefault(),diagram:[],image:''};
+ return {id:qwId(),type:Object.hasOwn(QW_TYPES,type)?type:'short',...(type==='matching'?{matching:qwNewMatching()}:{}),...(type==='choice'?{choices:['Вариант 1','Вариант 2','Вариант 3','Вариант 4']}:{}),part:'Часть 1',prompt:'',answer:'',criteria:'',comment:'',grade:'',exam:'general',topic:'',subtopic:'',origin:'original',points:2,answerVisible:true,answerStyle:'line',boxes:6,solutionVisible:['extended','combined'].includes(type),solutionHeight:110,solutionStyle:'lines',figure:['graph','diagram','combined'].includes(type)?type==='diagram'?'diagram':'graph':'none',position:'auto',figureWidth:220,pageBreak:false,graph:qwGraphDefault(),diagram:[],image:''};
 }
 function qwQuickTask(preset){const q=qwTask(preset==='text'?'short':preset==='test'?'choice':preset);if(preset==='text')q.answerVisible=false;return q;}
+function qwNewMatching(){
+ const make=(text)=>({id:qwId(),text,figure:''}),right=[make('Вариант 1'),make('Вариант 2')];
+ return {leftTitle:'',rightTitle:'',layout:'parallel',response:'table',repeat:false,right,
+  left:right.map((r,i)=>({...make('Утверждение '+(i+1)),target:r.id}))};
+}
+function qwMatchingKey(m){
+ const numbers=m.left.map(r=>m.right.findIndex(o=>o.id===r.target)+1);
+ return numbers.join(m.right.length>9?' ':'');
+}
+function qwValidateMatching(m,illustrations=[]){
+ if(!m||!['parallel','stacked'].includes(m.layout)||!['table','line'].includes(m.response)||typeof m.repeat!=='boolean')throw Error('Проверьте оформление соответствий');
+ const figures=new Set(illustrations.filter(a=>a.part==='matching').map(a=>a.id)),ids=new Set();
+ const str=(s,max)=>{if(typeof s!=='string'||s.length>max)throw Error('Проверьте текст соответствия');return s;};
+ const result={leftTitle:str(m.leftTitle,120),rightTitle:str(m.rightTitle,120),layout:m.layout,response:m.response,repeat:m.repeat};
+ for(const side of ['right','left']){
+  if(!Array.isArray(m[side])||!m[side].length||m[side].length>32)throw Error('В списке соответствий должно быть от 1 до 32 элементов');
+  result[side]=m[side].map(raw=>{if(!raw||typeof raw.id!=='string'||!raw.id||raw.id.length>80||ids.has(raw.id))throw Error('Повторяющийся или пустой ID элемента соответствия');ids.add(raw.id);
+   const item={id:raw.id,text:str(raw.text,4000),figure:str(raw.figure??'',80)};
+   if(item.figure&&!figures.has(item.figure)||!item.text.trim()&&!item.figure)throw Error('Проверьте текст или иллюстрацию элемента соответствия');
+   if(side==='left'){if(!result.right.some(r=>r.id===raw.target))throw Error('Выберите существующий вариант для каждого утверждения');item.target=raw.target;}
+   return item;
+  });
+ }
+ if(!m.repeat&&new Set(result.left.map(r=>r.target)).size!==result.left.length)throw Error('Повторное использование варианта отключено');
+ return result;
+}
+function qwIllustrations(raw){
+ if(!Array.isArray(raw)||raw.length>32)throw Error('До 32 иллюстраций в задании');
+ const ids=new Set();
+ return raw.map(a=>{
+  if(!a||typeof a.id!=='string'||!a.id||a.id.length>80||ids.has(a.id))throw Error('Некорректный ID иллюстрации');ids.add(a.id);
+  if(!['graph','diagram','image'].includes(a.kind)||!['prompt','answer','solution','criteria','matching'].includes(a.part)||!['below','row','left','right'].includes(a.layout)||!['left','center','right'].includes(a.align))throw Error('Некорректные параметры иллюстрации');
+  if(!Number.isFinite(a.width)||a.width<10||a.width>100||typeof a.caption!=='string'||a.caption.length>300||typeof a.numbered!=='boolean')throw Error('Проверьте размер или подпись иллюстрации');
+  if(a.kind==='image'&&(typeof a.data!=='string'||a.data.length>6000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(a.data)))throw Error('Повреждён рисунок');
+  const item={id:a.id,kind:a.kind,part:a.part,layout:a.layout,align:a.align,width:a.width,caption:a.caption,numbered:a.numbered};
+  if(a.rowAlign!==undefined){if(!['flex-start','center','flex-end'].includes(a.rowAlign))throw Error('Проверьте выравнивание строки');item.rowAlign=a.rowAlign;}
+  if(a.rowGap!==undefined){if(!Number.isInteger(a.rowGap)||a.rowGap<0||a.rowGap>30)throw Error('Промежуток от 0 до 30%');item.rowGap=a.rowGap;}
+  if(a.afterBlock!==undefined){
+   if(!Number.isInteger(a.afterBlock)||a.afterBlock<0||a.afterBlock>QW_LIMITS.text)throw Error('Проверьте позицию рисунка');
+   item.afterBlock=a.afterBlock;
+  }
+  if(a.kind==='image'){
+   item.data=a.data;
+   if(a.illustration!==undefined){illustrationValidate(a.illustration);item.illustration=structuredClone(a.illustration);}
+  }else item.model=a.kind==='graph'?qwValidateGraph(a.model):qwValidateDiagram(a.model);
+  return item;
+ });
+}
 function qwProject(){return {format:'quantum-work',version:1,id:qwId(),title:'Новая работа',subject:'physics',grade:'8',topic:'',variant:'1',instructions:'',identity:false,layout:'worksheet',exam:'ege',tasks:[]};}
 function qwValidate(raw){
- if(!raw||raw.format!=='quantum-work'||raw.version!==1||!Array.isArray(raw.tasks)||raw.tasks.length>QW_LIMITS.tasks)throw Error('Неподдерживаемый проект QWORK');
+ if(!raw||raw.format!=='quantum-work'||![1,2].includes(raw.version)||!Array.isArray(raw.tasks))throw Error('Неподдерживаемый проект QWORK');
  const d=qwProject(),ids=new Set();
  for(const key of ['title','grade','topic','variant','instructions'])d[key]=qwText(raw[key],key==='instructions'?4000:key==='title'||key==='topic'?160:24);
  d.title=d.title.trim()||'Новая работа';d.id=qwText(raw.id,80)||qwId();d.subject=Object.hasOwn(QW_SUBJECTS,raw.subject)?raw.subject:'physics';d.identity=raw.identity===true;d.layout=['compact','practice','booklet','exam'].includes(raw.layout)?raw.layout:'worksheet';d.exam=raw.exam==='oge'?'oge':'ege';
@@ -158,9 +207,19 @@ function qwValidate(raw){
   q.answerStyle=['line','box','boxes'].includes(raw.answerStyle)?raw.answerStyle:'line';q.boxes=Math.round(qwNum(raw.boxes,1,30,6));q.solutionHeight=qwNum(raw.solutionHeight,24,500,110);q.solutionStyle=['lines','grid','blank'].includes(raw.solutionStyle)?raw.solutionStyle:'lines';
   q.figure=['none','graph','diagram','image'].includes(raw.figure)?raw.figure:'none';q.position=['auto','left','right','below'].includes(raw.position)?raw.position:'right';q.figureWidth=qwNum(raw.figureWidth,120,470,220);if(raw.figureWidthMode==='manual'&&Number.isFinite(Number(raw.figureWidth))&&Number(raw.figureWidth)>0)q.figureWidthMode='manual';
   const g=raw.graph||qwGraphDefault();q.graph=qwValidateGraph(g);q.diagram=qwValidateDiagram(raw.diagram||[]);
+  if(raw.illustrations!==undefined)q.illustrations=qwIllustrations(raw.illustrations);
+  if(q.type==='matching'){q.matching=qwValidateMatching(raw.matching,q.illustrations);q.answer=qwMatchingKey(q.matching);}
   if(raw.image){if(typeof raw.image!=='string'||raw.image.length>6000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(raw.image))throw Error('Недопустимое изображение');q.image=raw.image;}
   if(raw.source&&typeof raw.source==='object'){
    q.source={kind:qwText(raw.source.kind,30),id:qwText(raw.source.id,80)};
+   if(raw.source.textBase!==undefined){
+    q.source.textBase={};
+    for(const key of ['prompt','answer','comment','criteria']){
+     const digest=raw.source.textBase?.[key];
+     if(typeof digest!=='string'||!/^[0-9a-f]{64}$/.test(digest))throw Error('Повреждены сведения об исходном тексте задания');
+     q.source.textBase[key]=digest;
+    }
+   }
    const number=raw.source.number,slot=raw.source.slot;
    if(raw.source.createdAt!==undefined){
     const stamp=raw.source.createdAt;
@@ -178,6 +237,7 @@ function qwValidate(raw){
   }
   return q;
  });
+ if(d.tasks.some(q=>q.illustrations?.length||q.type==='matching'))d.version=2;
  if(new TextEncoder().encode(JSON.stringify(d)).length>QW_LIMITS.bytes)throw Error('Проект больше 18 МБ');return d;
 }
 function qwValidateGraph(raw){
@@ -257,6 +317,75 @@ function qwGeometryVertices(object){
  if(object.kind==='rightTriangle')return [{x,y:y2,label:'A'},{x:x2,y:y2,label:'B'},{x,y,label:'C'}];
  return [{x,y:y2,label:'A'},{x:x2,y:y2,label:'B'},{x:x2,y,label:'C'},{x,y,label:'D'}];
 }
+function qwAngleVertices(object){
+ if(Array.isArray(object.vertices)&&object.vertices.length===3)return object.vertices;
+ return [{x:object.x2,y:object.y},{x:object.x,y:object.y},{x:object.x2,y:object.y2}];
+}
+function qwAngleMeasure(object){
+ const [a,v,b]=qwAngleVertices(object),u={x:a.x-v.x,y:a.y-v.y},w={x:b.x-v.x,y:b.y-v.y},lu=Math.hypot(u.x,u.y),lw=Math.hypot(w.x,w.y);
+ if(lu<.01||lw<.01)return NaN;
+ return Math.acos(Math.max(-1,Math.min(1,(u.x*w.x+u.y*w.y)/(lu*lw))))*180/Math.PI;
+}
+// Side references store the edge index and the chosen direction along that edge.
+// Resolve in canvas coordinates so rotations and reversed endpoints stay meaningful.
+function qwAnnotationSides(o){
+ if(!o)return [];
+ let points,closed=false;
+ if(['triangle','rightTriangle','quadrilateral','regularPolygon','rect','incline'].includes(o.kind)){
+  points=qwGeometryVertices(o);
+  if(o.kind==='incline')points=points.slice(0,3);
+  closed=true;
+ }else if(o.kind==='polyline')points=o.vertices;
+ else if(['line','dashed','arrow','doubleArrow','dimension','ray','infiniteLine','forceVector','velocityVector','accelerationVector','opticalAxis','ground'].includes(o.kind))
+  points=[{x:o.x,y:o.y},{x:o.x2,y:o.y2}];
+ else return [];
+ const cx=(o.x+o.x2)/2,cy=(o.y+o.y2)/2,r=(o.rotation||0)*Math.PI/180;
+ const world=points.map(p=>({x:cx+(p.x-cx)*Math.cos(r)-(p.y-cy)*Math.sin(r),y:cy+(p.x-cx)*Math.sin(r)+(p.y-cy)*Math.cos(r)}));
+ return world.slice(0,closed?world.length:-1).map((a,i)=>{
+  const b=world[(i+1)%world.length],length=Math.hypot(b.x-a.x,b.y-a.y);
+  return {a,dx:(b.x-a.x)/(length||1),dy:(b.y-a.y)/(length||1),min:o.kind==='infiniteLine'?-Infinity:0,max:['ray','infiniteLine'].includes(o.kind)?Infinity:length};
+ });
+}
+function qwSideProjection(side,p){
+ const {a,dx,dy,min,max}=side,t=Math.max(min,Math.min(max,(p.x-a.x)*dx+(p.y-a.y)*dy));
+ return {x:a.x+t*dx,y:a.y+t*dy};
+}
+function qwSideIntersection(a,b){
+ const det=a.dx*b.dy-a.dy*b.dx;
+ if(Math.abs(det)<1e-9)return null;
+ const x=b.a.x-a.a.x,y=b.a.y-a.a.y,t=(x*b.dy-y*b.dx)/det,u=(x*a.dy-y*a.dx)/det;
+ if(t<a.min-1e-6||t>a.max+1e-6||u<b.min-1e-6||u>b.max+1e-6)return null;
+ return {x:a.a.x+t*a.dx,y:a.a.y+t*a.dy};
+}
+function qwSideMarkerAngle(refs,byId){
+ const sides=refs.map(ref=>qwAnnotationSides(byId.get(ref.id))[ref.edge]);
+ if(sides.some(side=>!side))throw Error('Не найдена сторона маркера прямого угла');
+ const v=qwSideIntersection(...sides);
+ if(!v)return null;
+ const ends=sides.map(({dx,dy,a,min,max},i)=>{
+  const t=(v.x-a.x)*dx+(v.y-a.y)*dy,sign=refs[i].sign;
+  if((sign>0?max-t:t-min)<.01)return null;
+  return {x:v.x+sign*dx,y:v.y+sign*dy};
+ });
+ return ends.every(Boolean)?{kind:'angle',vertices:[ends[0],v,ends[1]]}:null;
+}
+// 1e-5 degrees absorbs floating point rotation error without accepting visible skew.
+function qwRightAngleMarkerPoints(angle,size=12){
+ if(!angle||angle.kind!=='angle'||!Array.isArray(angle.vertices)||angle.vertices.length!==3||angle.reflex===true||Math.abs(qwAngleMeasure(angle)-90)>1e-5)return null;
+ let [a,v,b]=angle.vertices;
+ if(angle.rotation){
+  const xs=angle.vertices.map(p=>p.x),ys=angle.vertices.map(p=>p.y),center={x:(Math.min(...xs)+Math.max(...xs))/2,y:(Math.min(...ys)+Math.max(...ys))/2},r=angle.rotation*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+  [a,v,b]=angle.vertices.map(p=>{const x=p.x-center.x,y=p.y-center.y;return {x:center.x+x*c-y*s,y:center.y+x*s+y*c};});
+ }
+ const u={x:a.x-v.x,y:a.y-v.y},w={x:b.x-v.x,y:b.y-v.y},lu=Math.hypot(u.x,u.y),lw=Math.hypot(w.x,w.y);
+ if(lu<.01||lw<.01)return null;
+ u.x/=lu;u.y/=lu;w.x/=lw;w.y/=lw;
+ return [
+  {x:v.x+u.x*size,y:v.y+u.y*size},
+  {x:v.x+(u.x+w.x)*size,y:v.y+(u.y+w.y)*size},
+  {x:v.x+w.x*size,y:v.y+w.y*size}
+ ];
+}
 /** Exact median/altitude from a triangle vertex to the opposite side. Returns a static
  * auxiliary dashed line; subsequent vertex moves do not automatically mutate it. */
 function qwTriangleConstruction(object,kind,vertexIndex=0){
@@ -271,7 +400,7 @@ function qwTriangleConstruction(object,kind,vertexIndex=0){
  return {kind:'dashed',x:a.x,y:a.y,x2:Number(x.toFixed(4)),y2:Number(y.toFixed(4)),label:''};
 }
 /* Anchor drawing endpoints to nearby vertices/edges before falling back to the grid. */
-function qwSnapDiagramPoint(point,objects,step=20,excludeIndex=-1){
+function qwSnapDiagramPoint(point,objects,step=20,excludeIndex=-1,grid=true,sides=false){
  const target={x:qwNum(point.x,0,520,0),y:qwNum(point.y,0,320,0)};
  const anchors=[];
  (Array.isArray(objects)?objects:[]).forEach((o,i)=>{
@@ -306,7 +435,15 @@ function qwSnapDiagramPoint(point,objects,step=20,excludeIndex=-1){
  }
  if(best&&distance<=Math.min(step*.9,16))
   return {x:qwNum(best.x,0,520,0),y:qwNum(best.y,0,320,0)};
- return {x:Math.round(target.x/step)*step,y:Math.round(target.y/step)*step};
+ if(sides){
+  let nearest=null,distance=6;
+  objects.forEach((o,i)=>{if(i!==excludeIndex)for(const side of qwAnnotationSides(o)){
+   const p=qwSideProjection(side,target),d=Math.hypot(p.x-target.x,p.y-target.y);
+   if(d<distance){nearest=p;distance=d;}
+  }});
+  if(nearest)return nearest;
+ }
+ return grid?{x:Math.round(target.x/step)*step,y:Math.round(target.y/step)*step}:target;
 }
 function qwValidateStyle(raw){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Некорректное оформление');
@@ -321,14 +458,61 @@ function qwValidateStyle(raw){
 function qwValidateDiagram(raw){
  if(!Array.isArray(raw)||raw.length>QW_LIMITS.objects)throw Error('Максимум 60 фигур');
  const ids=new Set(),result=raw.map(o=>{
-  if(!o||!['ray','infiniteLine','line','arrow','doubleArrow','dimension','polyline','arc','dashed','rect','circle','ellipse','regularPolygon','point','text','angle','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley','spring','ground','rope',...QW_MECHANICS,...QW_ELECTRICS].includes(o.kind))throw Error('Неизвестная фигура');
+  if(!o||!['ray','infiniteLine','line','arrow','doubleArrow','dimension','polyline','arc','dashed','rect','circle','ellipse','regularPolygon','point','text','angle','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley','spring','ground','rope',...QW_MECHANICS,...QW_ELECTRICS,...QW_CONSTRUCTION_SYMBOLS,...Object.keys(QW_SOLIDS)].includes(o.kind))throw Error('Неизвестная фигура');
   for(const k of ['x','y','x2','y2'])if(!Number.isFinite(o[k]))throw Error('Повреждены координаты фигуры');
   const value={kind:o.kind,x:qwNum(o.x,0,520,0),y:qwNum(o.y,0,320,0),x2:qwNum(o.x2,0,520,0),y2:qwNum(o.y2,0,320,0),label:qwText(o.label,80)};
+  if(o.kind==='text'&&o.labelSize!==undefined){
+   if(!Number.isFinite(o.labelSize)||o.labelSize<8||o.labelSize>72)throw Error('Размер подписи: 8–72');
+   value.labelSize=o.labelSize;
+  }
+  if(o.canvasFrame!==undefined){
+   if(!['ink','full'].includes(o.canvasFrame))throw Error('Неизвестная область схемы');
+   value.canvasFrame=o.canvasFrame;
+  }
+  if(qwIsSolid(o.kind)){
+   const size=o.x2-o.x;
+   if(o.x<0||o.y<0||o.x2>520||o.y2>320||size<7.999999||Math.abs(o.y2-o.y-size)>1e-6)
+    throw Error('Задайте квадратную область фигуры внутри холста');
+   value.solid=qwValidateSolid(o);
+  }
   if(o.kind==='regularPolygon'){
    if(!Number.isInteger(o.sides)||o.sides<3||o.sides>12)throw Error('Правильный многоугольник: 3–12 сторон');
    value.sides=o.sides;
   }
   if(o.id!==undefined){if(typeof o.id!=='string'||!o.id||o.id.length>80||ids.has(o.id))throw Error('Некорректный или повторный ID фигуры');value.id=o.id;ids.add(o.id);}
+  if(o.kind==='angle'){
+   if(o.arcOnly!==undefined){
+    if(typeof o.arcOnly!=='boolean'||!o.vertices)throw Error('Для обозначения угла нужны три точки');
+    value.arcOnly=o.arcOnly;
+   }
+   if(o.vertices!==undefined){
+    if(!Array.isArray(o.vertices)||o.vertices.length!==3)throw Error('Угол: задайте первую точку, вершину и вторую точку');
+    value.vertices=o.vertices.map(p=>{
+     if(!p||!Number.isFinite(Number(p.x))||!Number.isFinite(Number(p.y))||p.x<0||p.x>520||p.y<0||p.y>320)throw Error('Точка угла вне холста');
+     return {x:qwNum(p.x,0,520,0),y:qwNum(p.y,0,320,0)};
+    });
+    const [a,v,b]=value.vertices;if(Math.hypot(a.x-v.x,a.y-v.y)<.01||Math.hypot(b.x-v.x,b.y-v.y)<.01)throw Error('Стороны угла должны иметь длину');
+    if(qwAngleMeasure(value)<.1)throw Error('Стороны угла не должны совпадать по направлению');
+    value.x=Math.min(...value.vertices.map(p=>p.x));value.y=Math.min(...value.vertices.map(p=>p.y));
+    value.x2=Math.max(...value.vertices.map(p=>p.x));value.y2=Math.max(...value.vertices.map(p=>p.y));
+   }
+   if(o.radius!==undefined){if(!Number.isFinite(o.radius)||o.radius<8||o.radius>80)throw Error('Радиус дуги: 8–80');value.radius=o.radius;}
+   if(o.reflex!==undefined){if(typeof o.reflex!=='boolean')throw Error('Область угла должна быть обычной или развёрнутой');value.reflex=o.reflex;}
+  }
+  if(o.kind==='rightAngleMark'&&o.sideRefs!==undefined){
+   if(o.angleRef!==undefined||!Array.isArray(o.sideRefs)||o.sideRefs.length!==2)throw Error('Укажите две стороны маркера');
+   value.sideRefs=o.sideRefs.map(ref=>{
+    if(!ref||typeof ref.id!=='string'||!Number.isInteger(ref.edge)||ref.edge<0||![1,-1].includes(ref.sign))throw Error('Некорректная сторона маркера');
+    return {id:ref.id,edge:ref.edge,sign:ref.sign};
+   });
+   if(!Number.isFinite(o.size)||o.size<6||o.size>60)throw Error('Размер маркера: 6–60');
+   value.size=o.size;
+  }
+  if(o.kind==='rightAngleMark'&&o.angleRef!==undefined){
+   if(typeof o.angleRef!=='string'||!o.angleRef||o.angleRef.length>80)throw Error('Некорректная связь маркера с углом');
+   if(o.size!==undefined&&(!Number.isFinite(o.size)||o.size<6||o.size>60))throw Error('Размер маркера: 6–60');
+   value.angleRef=o.angleRef;value.size=qwNum(o.size,6,60,12);
+  }
   if(['ray','infiniteLine'].includes(o.kind)){if(Math.abs(o.x2)>1040||Math.abs(o.y2)>1040||Math.hypot(o.x2-o.x,o.y2-o.y)<.01)throw Error('Построение: задайте ненулевое направление');value.x2=o.x2;value.y2=o.y2;}
   if(o.construction!==undefined){const c=o.construction;if(!c||!['parallel','perpendicular','midpoint','angleBisector','perpendicularBisector'].includes(c.kind)
    ||typeof c.reference!=='string'||!c.reference
@@ -336,7 +520,7 @@ function qwValidateDiagram(raw){
    ||(c.kind==='midpoint'&&o.kind!=='point')||(c.kind==='angleBisector'&&o.kind!=='ray'))
    throw Error('Некорректная связь построения');value.construction={kind:c.kind,reference:c.reference};}
   if(o.ticks!==undefined){if(!['line','arrow','dashed','dimension','doubleArrow','ray','infiniteLine'].includes(o.kind)||![0,1,2,3].includes(o.ticks))throw Error('Засечки: от 0 до 3 на линейном объекте');value.ticks=o.ticks;}
-  if(o.kind==='block'||QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)||o.rotation!==undefined){
+  if(o.kind==='block'||QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)||QW_CONSTRUCTION_SYMBOLS.includes(o.kind)||o.rotation!==undefined){
    if(o.rotation!==undefined&&!Number.isFinite(o.rotation))throw Error('Некорректный угол');
    value.rotation=qwNum(o.rotation,-180,180,0);
   }
@@ -369,7 +553,7 @@ function qwValidateDiagram(raw){
     value.links=links;
    }
   }
-  if(QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)){
+  if(QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)||QW_CONSTRUCTION_SYMBOLS.includes(o.kind)){
    if(o.kind!=='junction'&&!(o.kind==='wireOrth'&&o.links&&o.links.start&&o.links.end)&&Math.hypot(value.x2-value.x,value.y2-value.y)<4)
     throw Error('Размер или длина физического объекта слишком малы');
   }
@@ -421,6 +605,10 @@ function qwValidateDiagram(raw){
     !qwDiagramPorts(target).some(p=>p.port===linked.port))throw Error('Соединение с несуществующим контактом');
   }
  }
+ for(const o of result)if(o.kind==='rightAngleMark'&&o.angleRef){
+  const angle=byId.get(o.angleRef);
+  if(!angle||angle.kind!=='angle'||!Array.isArray(angle.vertices)||angle.vertices.length!==3)throw Error('Маркер должен быть связан с углом по трём точкам');
+ }
  return qwResolveDiagram(result);
 }
 function qwResolveDiagram(objects){
@@ -435,10 +623,10 @@ function qwResolveDiagram(objects){
    const rotate=p=>({x:center.x+(p.x-center.x)*cs-(p.y-center.y)*sn,y:center.y+(p.x-center.x)*sn+(p.y-center.y)*cs});
    if(c.kind==='angleBisector'){
     if(ref.kind!=='angle')throw Error('Для биссектрисы нужен угол');
-    const v=rotate({x:ref.x,y:ref.y}),b=rotate({x:ref.x2,y:ref.y}),d=rotate({x:ref.x2,y:ref.y2});
+    const [start,vertex,end]=qwAngleVertices(ref),v=rotate(vertex),b=rotate(start),d=rotate(end);
     const u={x:b.x-v.x,y:b.y-v.y},w={x:d.x-v.x,y:d.y-v.y},lu=Math.hypot(u.x,u.y),lw=Math.hypot(w.x,w.y);
     if(lu<.01||lw<.01)throw Error('Стороны угла должны иметь длину');
-    const direction={x:u.x/lu+w.x/lw,y:u.y/lu+w.y/lw},length=Math.hypot(direction.x,direction.y);
+    const sign=ref.reflex===true?-1:1,direction={x:(u.x/lu+w.x/lw)*sign,y:(u.y/lu+w.y/lw)*sign},length=Math.hypot(direction.x,direction.y);
     if(length<.01)throw Error('Нельзя построить биссектрису развёрнутого угла');
     o.x=v.x;o.y=v.y;o.x2=v.x+direction.x/length*40;o.y2=v.y+direction.y/length*40;o.rotation=0;
    }else{
@@ -460,6 +648,14 @@ function qwResolveDiagram(objects){
    }
   }active.delete(o);done.add(o);
  }result.forEach(resolve);
+ for(const o of result)if(o.kind==='rightAngleMark'&&(o.angleRef||o.sideRefs)){
+  const angle=o.sideRefs?qwSideMarkerAngle(o.sideRefs,byId):byId.get(o.angleRef);
+  delete o.rotation;
+  const points=qwRightAngleMarkerPoints(angle,o.size||12);
+  o.angleValid=!!points;
+  if(points){o.markerPoints=points;o.x=Math.min(...points.map(p=>p.x));o.y=Math.min(...points.map(p=>p.y));o.x2=Math.max(...points.map(p=>p.x));o.y2=Math.max(...points.map(p=>p.y));}
+  else{const vertex=angle?.vertices[1]||{x:o.x,y:o.y};o.markerPoints=[];o.x=vertex.x;o.y=vertex.y;o.x2=vertex.x+10;o.y2=vertex.y+10;}
+ }
  // A wire has geometry determined by its referenced component ports. Recompute
  // in the model before rendering, hit testing and exporting, never in CSS.
  for(const o of result)if(o.kind==='wireOrth'&&o.links){
@@ -474,6 +670,6 @@ function qwResolveDiagram(objects){
 }
 function qwReorder(d,id,gap,part){const i=d.tasks.findIndex(q=>q.id===id);if(i<0||!Number.isInteger(gap)||gap<0||gap>d.tasks.length)return false;const j=gap>i?gap-1:gap,q=d.tasks[i],nextPart=part===undefined?q.part:qwText(part,120);if(i===j&&q.part===nextPart)return false;d.tasks.splice(i,1);q.part=nextPart;d.tasks.splice(j,0,q);return true;}
 function qwMove(d,id,delta){const i=d.tasks.findIndex(q=>q.id===id),j=i+delta;if(i<0||j<0||j>=d.tasks.length)return false;return qwReorder(d,id,delta>0?j+1:j,d.tasks[j].part);}
-function qwDuplicate(d,id){if(d.tasks.length>=QW_LIMITS.tasks)return null;const i=d.tasks.findIndex(q=>q.id===id);if(i<0)return null;const q=structuredClone(d.tasks[i]);q.id=qwId();d.tasks.splice(i+1,0,q);return q;}
+function qwDuplicate(d,id){const i=d.tasks.findIndex(q=>q.id===id);if(i<0)return null;const q=structuredClone(d.tasks[i]);q.id=qwId();d.tasks.splice(i+1,0,q);return q;}
 function qwFromDiagnostic(q){const t=qwTask(q.type==='practice'?'extended':q.type==='numeric'?'short':'short');t.prompt=qwText(q.prompt);t.answer=qwText(q.answer);t.criteria=qwText(q.criteria);t.points=qwNum(q.points,0,100,2);t.source={kind:'diagnostic',id:qwText(q.id,80)};return t;}
-export {qwFigurePosition,qwExamPublication,qwExamVariant,qwExamNumberText,qwSetFigureWidth,qwPublishSettings,qwPublishStyle,qwLabelPosition,qwPrintSettings,QW_TYPES,QW_SUBJECTS,QW_LIMITS,qwProject,qwTask,qwQuickTask,qwValidate,qwValidateGraph,qwValidateDiagram,qwMove,qwReorder,qwResolveDiagram,qwDuplicate,qwFromDiagnostic,qwGraphGridStep,qwSnapGraphPoint,qwEvaluateCurve,qwGeometryVertices,qwRegularPolygonVertices,qwTriangleConstruction,qwSnapDiagramPoint,qwValidateStyle,qwValidateGraphElements,qwCoordinatePreset,QW_PLOT,qwPlotXY,QW_MECHANICS,QW_ELECTRICS,qwDiagramPorts,qwNearestDiagramPort};
+export {qwAnnotationSides,qwSideProjection,qwSideIntersection,qwFigurePosition,qwExamPublication,qwExamVariant,qwExamNumberText,qwSetFigureWidth,qwPublishSettings,qwPublishStyle,qwLabelPosition,qwPrintSettings,QW_TYPES,QW_SUBJECTS,QW_LIMITS,qwProject,qwTask,qwQuickTask,qwValidate,qwValidateGraph,qwValidateDiagram,qwMove,qwReorder,qwResolveDiagram,qwDuplicate,qwFromDiagnostic,qwGraphGridStep,qwSnapGraphPoint,qwEvaluateCurve,qwGeometryVertices,qwRegularPolygonVertices,qwAngleVertices,qwAngleMeasure,qwRightAngleMarkerPoints,qwTriangleConstruction,qwSnapDiagramPoint,qwValidateStyle,qwValidateGraphElements,qwCoordinatePreset,QW_PLOT,qwPlotXY,QW_MECHANICS,QW_ELECTRICS,qwDiagramPorts,qwNearestDiagramPort};

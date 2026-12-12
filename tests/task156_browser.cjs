@@ -1,3 +1,4 @@
+const { editPromptFigure } = require('./work_editor_controls.cjs');
 /* TASK156 browser acceptance: bank editing + 2-column landscape PDF in actual Chromium. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -31,12 +32,12 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task156');
   await app.locator('[data-bank-tab="prompt"]').click();
   await app.locator('[data-bank-edit-field="topic"]').fill('Динамика');
   assert.equal((await app.evaluate(()=>qwBankRead()[0].task.prompt)).startsWith('Исходная'),true,'changes must stay in the draft before Save');
-  await app.locator('[data-bank-visual="diagram"]').click();
+  await editPromptFigure(app, 'diagram');
   assert.ok(await app.locator('.qw-visual-dialog').count(),'shared vector diagram editor must open');
-  await app.locator('[data-qw-close]').click();
+  await app.locator('.qw-visual-dialog [data-qw-close]').click();
   await app.locator('.qw-bank-edit-dialog').waitFor();
   assert.match(await app.locator('[data-bank-task-field="prompt"]').inputValue(),/^Переработанная/,'diagram cancel must preserve bank editing draft');
-  await app.locator('[data-bank-visual="diagram"]').click();
+  await editPromptFigure(app, 'diagram');
   await app.locator('[data-qw-action="visual-apply"]').click();
   await app.locator('.qw-bank-edit-dialog').waitFor();
   assert.match(await app.locator('[data-bank-task-field="prompt"]').inputValue(),/^Переработанная/,'diagram commit retains rest of draft');

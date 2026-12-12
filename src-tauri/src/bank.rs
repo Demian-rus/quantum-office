@@ -34,7 +34,7 @@ fn clean_tags(a:&Value)->Result<Vec<String>>{
 }
 fn filter_sql(filters:&serde_json::Map<String,Value>)->Result<(String,Vec<rusqlite::types::Value>)>{
  let mut clauses=vec!["1=1".to_owned()];let mut args=Vec::new();
- for k in FILTERS{if let Some(v)=filters.get(k).and_then(Value::as_str){if !v.is_empty()&&v!="all"{if k=="grade"{clauses.push("qo_has_grade(json_extract(body,'$.grade'),?)".into());}else{clauses.push(format!("json_extract(body,'$.{}')=?",k));}args.push(v.to_owned().into());}}}
+ for k in FILTERS{if let Some(v)=filters.get(k).and_then(Value::as_str){if !v.is_empty()&&v!="all"{if v=="__empty"&&matches!(k,"topic"|"subtopic"){clauses.push(format!("coalesce(json_extract(body,'$.{}'),'')=''",k));continue;}if k=="grade"{clauses.push("qo_has_grade(json_extract(body,'$.grade'),?)".into());}else{clauses.push(format!("json_extract(body,'$.{}')=?",k));}args.push(v.to_owned().into());}}}
  if let Some(mode)=filters.get("olympiad").and_then(Value::as_str){if matches!(mode,"yes"|"no"){
   clauses.push("coalesce(json_extract(body,'$.task.olympiad'),0)=?".into());args.push(i64::from(mode=="yes").into());
  }}
@@ -106,7 +106,7 @@ pub fn open(path:&Path,create:bool)->Result<Connection>{
  c.pragma_update(None,"synchronous","FULL")?;Ok(c)
 }
 struct Asset{key:String,mime:String,hash:String,bytes:Vec<u8>,suffix:String}
-fn pack(mut r:Value)->Result<(Value,Option<Asset>)>{
+fn pack(c:&Connection,mut r:Value)->Result<(Value,Option<Asset>)>{
  ensure!(r.is_object()&&r.get("imageAsset").is_none(),"INVALID_RECORD: object");
  let id=s(&r,"id")?;ensure!(!id.trim().is_empty()&&id.encode_utf16().count()<=80,"INVALID_RECORD: id");
  let task=r.get("task").and_then(Value::as_object).context("INVALID_RECORD: task")?;
@@ -118,14 +118,29 @@ fn pack(mut r:Value)->Result<(Value,Option<Asset>)>{
  let years=record_years(&r)?;
  if r.get("examYears").is_some(){r["examYears"]=json!(years);}
  let url=s(&r["task"],"image")?;
- let a=if url.is_empty(){ensure!(r["task"]["figure"]!="image","ASSET_MISSING: Пустое изображение");None}else{
+ let a=if url.is_empty(){ensure!(r["task"]["figure"]!="image","ASSET_MISSING: Пустое изображение");None}else{Some(parse_raster(url,r["task"]["figure"]=="image")?)};
+ if let Some(items)=r["task"].get_mut("illustrations"){
+  let items=items.as_array_mut().context("INVALID_RECORD: illustrations")?;ensure!(items.len()<=32,"LIMIT: illustrations");
+  for item in items{ensure!(item.get("asset").is_none(),"ASSET_REFERENCE: external");if item["kind"]=="image"{
+   let image=parse_raster(s(item,"data")?,true)?;store(c,&image)?;
+   item["data"]=json!("");item["asset"]=json!({"key":image.key,"suffix":image.suffix});
+   if let Some(edit)=item.get_mut("illustration"){
+    ensure!(edit.get("asset").is_none(),"ASSET_REFERENCE: original");
+    let original=parse_raster(s(edit,"original")?,true)?;store(c,&original)?;
+    edit["original"]=json!("");edit["asset"]=json!({"key":original.key,"suffix":original.suffix});
+   }
+  }}
+ }
+ r["task"]["image"]=json!("");ensure!(r.to_string().len()<=2_000_000,"INVALID_RECORD: too large");Ok((r,a))
+}
+fn parse_raster(url:&str,visible:bool)->Result<Asset>{
   let (prefix,body)=url.split_once(";base64,").context("ASSET_FORMAT: Base64")?;
   let mime=prefix.strip_prefix("data:").context("ASSET_FORMAT: MIME")?;
   ensure!(["image/png","image/jpeg","image/webp"].contains(&mime),"ASSET_FORMAT: MIME");
   let bytes=decoder().decode(body)?;ensure!(!bytes.is_empty()&&bytes.len()<=4_500_000,"ASSET_SIZE: image");
   let canonical=STANDARD.encode(&bytes);let split=canonical.len().saturating_sub(4);
   ensure!(body.len()>=split&&body.is_ascii()&&body[..split]==canonical[..split],"ASSET_FORMAT: spelling");
-  if r["task"]["figure"]=="image"{
+  if visible{
    let format=image::guess_format(&bytes)?;
    let expected=match mime{"image/png"=>image::ImageFormat::Png,"image/jpeg"=>image::ImageFormat::Jpeg,_=>image::ImageFormat::WebP};
    ensure!(format==expected,"ASSET_RASTER: MIME mismatch");
@@ -133,9 +148,7 @@ fn pack(mut r:Value)->Result<(Value,Option<Asset>)>{
    let mut limits=image::Limits::default();limits.max_image_width=Some(16000);limits.max_image_height=Some(16000);limits.max_alloc=Some(256*1024*1024);reader.limits(limits);
    reader.decode().context("ASSET_RASTER: invalid image")?;
   }
-  let hash=sha(&bytes);Some(Asset{key:format!("{}:{}",mime,hash),mime:mime.into(),hash,bytes,suffix:body[split..].into()})
- };
- r["task"]["image"]=json!("");ensure!(r.to_string().len()<=2_000_000,"INVALID_RECORD: too large");Ok((r,a))
+  let hash=sha(&bytes);Ok(Asset{key:format!("{}:{}",mime,hash),mime:mime.into(),hash,bytes,suffix:body[split..].into()})
 }
 fn signature(r:&Value,asset:&Value)->String{let mut v=r.clone();if let Some(o)=v.as_object_mut(){for k in ["id","bankNumber","revision","createdAt","updatedAt","examYears"]{o.remove(k);}}sha(json!([v,asset]).to_string().as_bytes())}
 fn asset_identity(c:&Connection,id:&str)->Result<Value>{
@@ -173,17 +186,34 @@ fn write(c:&Connection,r:&Value,a:Option<&Asset>,update:bool)->Result<()>{
   c.execute("UPDATE tasks SET number=?2,revision=?3,created_at=?4,updated_at=?5,body=?6,search_text=?7,signature=?8 WHERE id=?1",params![id,number,rev,created,updated,r.to_string(),search,sig])?;
   c.execute("DELETE FROM task_assets WHERE task_id=?1",[id])?;
  }else{c.execute("INSERT INTO tasks(id,number,revision,created_at,updated_at,body,search_text,signature) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)",params![id,number,rev,created,updated,r.to_string(),search,sig])?;}
+ if let Some(items)=r["task"]["illustrations"].as_array(){for (i,item) in items.iter().enumerate(){if item["kind"]=="image"{let asset=&item["asset"];
+  c.execute("INSERT INTO task_assets(task_id,role,asset_key,suffix) VALUES(?1,?2,?3,?4)",params![id,format!("illustration-{i}"),s(asset,"key")?,s(asset,"suffix")?])?;
+   if let Some(original)=item.get("illustration"){
+    let source=&original["asset"];
+    c.execute("INSERT INTO task_assets(task_id,role,asset_key,suffix) VALUES(?1,?2,?3,?4)",params![id,format!("original-{i}"),s(source,"key")?,s(source,"suffix")?])?;
+   }
+  }}}
  if let Some(a)=a{c.execute("INSERT INTO task_assets(task_id,role,asset_key,suffix) VALUES(?1,'image',?2,?3)",params![id,a.key,a.suffix])?;}Ok(())
 }
 fn hydrate(c:&Connection,mut r:Value)->Result<Value>{
- let id=s(&r,"id")?;
- let row=c.query_row("SELECT a.key,a.mime,a.sha256,a.size,a.bytes,t.suffix FROM task_assets t JOIN assets a ON a.key=t.asset_key WHERE t.task_id=?1 AND t.role='image'",[id],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,i64>(3)?,r.get::<_,Vec<u8>>(4)?,r.get::<_,String>(5)?))).optional()?;
+ let id=s(&r,"id")?.to_owned();
+ if let Some(items)=r["task"].get_mut("illustrations").and_then(Value::as_array_mut){for (i,item) in items.iter_mut().enumerate(){if item["kind"]=="image"{let (key,url)=read_image(c,&id,&format!("illustration-{i}"))?.context("ASSET_MISSING: illustration")?;ensure!(item["asset"]["key"]==key,"ASSET_CHECKSUM: illustration");item.as_object_mut().unwrap().remove("asset");item["data"]=json!(url);
+   if let Some(edit)=item.get_mut("illustration"){
+    let (key,source)=read_image(c,&id,&format!("original-{i}"))?.context("ASSET_MISSING: original")?;
+    ensure!(edit["asset"]["key"]==key,"ASSET_CHECKSUM: original");
+    edit.as_object_mut().unwrap().remove("asset");edit["original"]=json!(source);
+   }
+  }}}
+ if let Some((_,url))=read_image(c,&id,"image")?{r["task"]["image"]=json!(url);}else{ensure!(r["task"]["figure"]!="image","ASSET_MISSING: Изображение недоступно");}Ok(r)
+}
+fn read_image(c:&Connection,id:&str,role:&str)->Result<Option<(String,String)>>{
+ let row=c.query_row("SELECT a.key,a.mime,a.sha256,a.size,a.bytes,t.suffix FROM task_assets t JOIN assets a ON a.key=t.asset_key WHERE t.task_id=?1 AND t.role=?2",[id,role],|r|Ok((r.get::<_,String>(0)?,r.get::<_,String>(1)?,r.get::<_,String>(2)?,r.get::<_,i64>(3)?,r.get::<_,Vec<u8>>(4)?,r.get::<_,String>(5)?))).optional()?;
  if let Some((key,mime,hash,size,bytes,suffix))=row{
   ensure!(key==format!("{}:{}",mime,hash)&&size==bytes.len() as i64&&sha(&bytes)==hash,"ASSET_CHECKSUM: повреждённое вложение");
   let encoded=STANDARD.encode(&bytes);let split=encoded.len().saturating_sub(4);
   ensure!(suffix.len()<=4&&decoder().decode(&suffix)?==decoder().decode(&encoded[split..])?,"ASSET_CORRUPT: suffix");
-  r["task"]["image"]=json!(format!("data:{};base64,{}{}",mime,&encoded[..split],suffix));
- }else{ensure!(r["task"]["figure"]!="image","ASSET_MISSING: Изображение недоступно");}Ok(r)
+  Ok(Some((key,format!("data:{};base64,{}{}",mime,&encoded[..split],suffix))))
+ }else{Ok(None)}
 }
 fn get(c:&Connection,id:&str,images:bool)->Result<Option<Value>>{let body:Option<String>=c.query_row("SELECT body FROM tasks WHERE id=?1",[id],|r|r.get(0)).optional()?;body.map(|x|{let v=serde_json::from_str(&x)?;if images{hydrate(c,v)}else{Ok(v)}}).transpose()}
 fn count(c:&Connection)->Result<i64>{Ok(c.query_row("SELECT count(*) FROM tasks",[],|r|r.get(0))?)}
@@ -191,7 +221,15 @@ fn rows(c:&Connection,sql:&str,args:&[rusqlite::types::Value],images:bool,f:&Ato
  let mut st=c.prepare(sql)?;let mut q=st.query(params_from_iter(args.iter()))?;let mut out=Vec::new();
  while let Some(r)=q.next()?{cancel(f)?;let x:String=r.get(0)?;let v=serde_json::from_str(&x)?;out.push(if images{hydrate(c,v)?}else{v});}Ok(out)
 }
-fn snapshot(c:&Connection,f:&AtomicBool)->Result<Value>{Ok(json!({"records":rows(c,"SELECT body FROM tasks ORDER BY id",&[],true,f)?,"meta":{"sequence":meta(c,"sequence")?,"legacyMigration":meta(c,"legacyMigration")?,"legacyBackup":meta(c,"legacyBackup")?},"generation":gen(c)?}))}
+fn organization(c:&Connection)->Result<Value>{let v:Option<String>=c.query_row("SELECT value FROM meta WHERE key='organization'",[],|r|r.get(0)).optional()?;Ok(match v{Some(raw)=>serde_json::from_str(&raw)?,None=>Value::Null})}
+fn organization_ids(value:&Value)->Result<std::collections::HashSet<&str>>{
+ let mut ids=std::collections::HashSet::new();
+ let mut lists=vec![&value["favorites"],&value["recent"]];
+ for collection in value["collections"].as_array().context("INVALID_COLLECTIONS")?{lists.push(&collection["ids"]);}
+ for list in lists{for id in list.as_array().context("INVALID_COLLECTIONS")?{ids.insert(id.as_str().context("INVALID_COLLECTION_ID")?);}}
+ Ok(ids)
+}
+fn snapshot(c:&Connection,f:&AtomicBool)->Result<Value>{let mut snap=json!({"records":rows(c,"SELECT body FROM tasks ORDER BY id",&[],true,f)?,"meta":{"sequence":meta(c,"sequence")?,"legacyMigration":meta(c,"legacyMigration")?,"legacyBackup":meta(c,"legacyBackup")?},"generation":gen(c)?});let org=organization(c)?;if !org.is_null(){snap["meta"]["organization"]=org;}Ok(snap)}
 fn next(c:&Connection)->Result<i64>{Ok(meta(c,"sequence")?.as_i64().context("CORRUPT: sequence")?.max(c.query_row("SELECT coalesce(max(number),0) FROM tasks",[],|r|r.get(0))?))}
 fn alloc(r:&mut Value,n:i64,rev:i64,created:&str,now:&str){r["bankNumber"]=json!(n);r["revision"]=json!(rev);r["createdAt"]=json!(created);r["updatedAt"]=json!(now);}
 fn backup(c:&Connection,path:&Path,protect:bool)->Result<PathBuf>{
@@ -209,11 +247,18 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  if op=="open"{return Ok(json!({"storage":"SQLite"}));}
  if op=="native_backup"{return Ok(json!({"path":backup(&conn,path,false)?}));}
  let protective=if op=="restore"&&p["mode"]=="replace"{ensure!(gen(&conn)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");Some(backup(&conn,path,true)?)}else{None};
- let writable=matches!(op,"create"|"update"|"delete"|"import"|"restore"|"year_update"|"class_update")||(op=="diagnostics"&&p["clean"]==true);
+ let writable=matches!(op,"create"|"update"|"delete"|"import"|"restore"|"year_update"|"class_update"|"save_organization")||(op=="diagnostics"&&p["clean"]==true);
  let tx=conn.transaction_with_behavior(if writable{TransactionBehavior::Immediate}else{TransactionBehavior::Deferred})?;let c=&*tx;
  let result=match op{
   "state"=>json!({"generation":gen(c)?,"count":count(c)?}),
   "statistics"=>{let pages:i64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let free:i64=c.pragma_query_value(None,"freelist_count",|r|r.get(0))?;let page_size:i64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;let bytes=fs::metadata(path)?.len()+fs::metadata(format!("{}-wal",path.display())).map(|m|m.len()).unwrap_or(0);json!({"count":count(c)?,"storage":"SQLite","path":path,"estimatedBytes":bytes,"usedPageBytes":(pages-free)*page_size,"freePageBytes":free*page_size,"migration":"none","assetMigrationError":null,"lastBackupAt":null})},
+  "coverage"=>json!(rows(c,"SELECT json_object('subject',body->>'$.subject','grade',body->>'$.grade','exam',body->>'$.exam','topic',body->>'$.topic','subtopic',body->>'$.subtopic','difficulty',body->>'$.difficulty','illustrated',coalesce(body->>'$.task.figure','none')!='none' OR coalesce(json_array_length(body,'$.task.illustrations'),0)>0,'solution',length(trim(coalesce(body->>'$.task.comment','')))>0 OR EXISTS(SELECT 1 FROM json_each(body,'$.task.illustrations') WHERE value->>'$.part'='solution'),'criteria',length(trim(coalesce(body->>'$.task.criteria','')))>0 OR EXISTS(SELECT 1 FROM json_each(body,'$.task.illustrations') WHERE value->>'$.part'='criteria'),'olympiad',coalesce(body->>'$.task.olympiad',0)) FROM tasks",&[],false,f)?),
+  "organization"=>organization(c)?,
+  "save_organization"=>{let mut old=organization(c)?;if old.is_null(){old=json!({"favorites":[],"recent":[],"collections":[]});}ensure!(old==p["before"],"REVISION_CONFLICT: Подборки изменились");let previous=organization_ids(&old)?;
+   let mut exists=c.prepare("SELECT EXISTS(SELECT 1 FROM tasks WHERE id=?)")?;
+   for id in organization_ids(&p["value"])?.difference(&previous){ensure!(exists.query_row([*id],|r|r.get::<_,bool>(0))?,"Задание уже удалено. Обновите список.");}
+   set(c,"organization",&p["value"])?;p["value"].clone()},
+  "summaries"=>{let ids=p["ids"].as_array().context("INVALID_REQUEST: ids")?;ensure!(ids.len()<=80,"LIMIT: ids");let mut out=Vec::new();for id in ids{if let Some(row)=get(c,id.as_str().context("INVALID_REQUEST: id")?,false)?{out.push(row);}}json!(out)},
   "snapshot"=>snapshot(c,f)?,
   "metadata"=>{ensure!(count(c)?<=500,"LIMIT: metadata");json!(rows(c,"SELECT body FROM tasks ORDER BY number",&[],false,f)?)},
   "get"=>get(c,s(p,"id")?,true)?.unwrap_or(Value::Null),
@@ -226,7 +271,8 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    let (cond,mut args)=filter_sql(p["filters"].as_object().context("INVALID_REQUEST: filters")?)?;
    let total:i64=c.query_row(&format!("SELECT count(*) FROM tasks WHERE {cond}"),params_from_iter(args.iter()),|r|r.get(0))?;
    let offset=n(p,"offset")?.clamp(0,100000);let limit=n(p,"limit")?.clamp(1,80);args.push(limit.into());args.push(offset.into());
-   let items=rows(c,&format!("SELECT body FROM tasks WHERE {cond} ORDER BY number LIMIT ? OFFSET ?"),&args,p["includeImages"]!=false,f)?;
+   let direction=if p["descending"]==true{"DESC"}else{"ASC"};
+   let items=rows(c,&format!("SELECT body FROM tasks WHERE {cond} ORDER BY number {direction} LIMIT ? OFFSET ?"),&args,p["includeImages"]!=false,f)?;
    json!({"total":total,"offset":offset,"limit":limit,"hasMore":offset+(items.len() as i64)<total,"items":items})
   },
   "year_targets"=>{
@@ -278,17 +324,17 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    json!({"changed":changed})
   },
   "create"|"update"=>{
-   let (mut r,a)=pack(p["record"].clone())?;let id=s(&r,"id")?.to_owned();let now=s(p,"now")?;
+   let (mut r,a)=pack(c,p["record"].clone())?;let id=s(&r,"id")?.to_owned();let now=s(p,"now")?;
    if op=="create"{ensure!(get(c,&id,false)?.is_none(),"DUPLICATE_ID: existing");let seq=next(c)?+1;alloc(&mut r,seq,1,now,now);set(c,"sequence",&json!(seq))?;}
    else{let old=get(c,&id,false)?.context("NOT_FOUND: Запись удалена")?;ensure!(n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Задание изменено");if old["exam"]==r["exam"]&&r.get("examYears").is_none(){if let Some(years)=old.get("examYears"){r["examYears"]=years.clone();}}
    ensure!(old["exam"]==r["exam"]||record_years(&old)?.is_empty()||p["confirmExamReset"]==true,"EXAM_RESET_REQUIRED: Подтвердите сброс годов");alloc(&mut r,n(&old,"bankNumber")?,n(&old,"revision")?.checked_add(1).context("revision overflow")?,s(&old,"createdAt")?,now);}
    write(c,&r,a.as_ref(),op=="update")?;hydrate(c,r)?
   },
-  "delete"=>{let id=s(p,"id")?;let old=get(c,id,true)?.context("NOT_FOUND: Запись удалена")?;ensure!(p["revision"].is_null()||n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Запись изменена");c.execute("DELETE FROM tasks WHERE id=?1",[id])?;old},
+  "delete"=>{let id=s(p,"id")?;let old=get(c,id,true)?.context("NOT_FOUND: Запись удалена")?;ensure!(p["revision"].is_null()||n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Запись изменена");c.execute("DELETE FROM tasks WHERE id=?1",[id])?;let mut org=organization(c)?;if !org.is_null(){for key in ["favorites","recent"]{if let Some(ids)=org[key].as_array_mut(){ids.retain(|v|v!=id);}}if let Some(groups)=org["collections"].as_array_mut(){for group in groups{if let Some(ids)=group["ids"].as_array_mut(){ids.retain(|v|v!=id);}}}set(c,"organization",&org)?;}old},
   "import"=>{
    let input=p["records"].as_array().context("INVALID_REQUEST: records")?;ensure!(input.len()<=20000,"LIMIT: import");
    let now=s(p,"now")?;let mut seq=next(c)?;let(mut imported,mut skipped,mut year_conflicts,mut classification_conflicts)=(0,0,0,0);
-   for v in input{cancel(f)?;let(mut r,a)=pack(v.clone())?;let asset=json!(a.as_ref().map(|x|(&x.key,&x.suffix)));let sig=signature(&r,&asset);
+   for v in input{cancel(f)?;let(mut r,a)=pack(c,v.clone())?;let asset=json!(a.as_ref().map(|x|(&x.key,&x.suffix)));let sig=signature(&r,&asset);
     let found:Option<String>=c.query_row("SELECT body FROM tasks WHERE signature=?1 ORDER BY number LIMIT 1",[sig],|r|r.get(0)).optional()?;let found=match found{Some(body)=>Some(serde_json::from_str(&body)?),None=>{let old=matching_content(c,&r,&asset)?;if old.is_some(){classification_conflicts+=1;}old}};if let Some(old)=found{if record_years(&old)?!=record_years(&r)?{year_conflicts+=1;}skipped+=1;continue;}
     let requested=r["bankNumber"].as_i64().unwrap_or(0);seq=if requested>seq&&requested<=99999{requested}else{seq+1};ensure!(seq<=99999,"BANK_NUMBERS_EXHAUSTED: limit");
     let id=s(&r,"id")?.to_owned();if get(c,&id,false)?.is_some(){r["id"]=json!(format!("b{}",uuid::Uuid::new_v4()));}
@@ -300,12 +346,12 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    ensure!(gen(c)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");
    let mode=s(p,"mode")?;ensure!(mode=="replace"||mode=="empty"&&count(c)?==0,"RESTORE_MODE: mode");
    let canonical=s(p,"canonical")?;ensure!(canonical.len()<=260_000_000&&sha(canonical.as_bytes())==s(p,"sha256")?,"BACKUP_CHECKSUM: SHA-256");
-   let body:Value=serde_json::from_str(canonical)?;ensure!(body["format"]=="quantum-work-bank-backup"&&body["version"]==3&&body["schema"]==1,"BACKUP_FORMAT: version");
+   let body:Value=serde_json::from_str(canonical)?;ensure!(body["format"]=="quantum-work-bank-backup"&&body["version"]==3&&matches!(body["schema"].as_i64(),Some(1|2)),"BACKUP_FORMAT: version");
    let input=body["records"].as_array().context("BACKUP_FORMAT: rows")?;ensure!(input.len()<=20000&&n(&body,"count")?==input.len() as i64,"BACKUP_COUNT: count");
    let seq=n(&body["meta"],"sequence")?;ensure!((0..=99999).contains(&seq),"BACKUP_SEQUENCE: sequence");
    c.execute("DELETE FROM tasks",[])?;c.execute("DELETE FROM assets",[])?;
-   for v in input{cancel(f)?;let(r,a)=pack(v.clone())?;ensure!(n(&r,"bankNumber")?<=seq,"BACKUP_SEQUENCE: number");write(c,&r,a.as_ref(),false)?;ensure!(get(c,s(&r,"id")?,true)?.as_ref()==Some(v),"RESTORE_VERIFY: row mismatch");}
-   for k in ["sequence","legacyMigration","legacyBackup"]{set(c,k,&body["meta"][k])?;}
+   for v in input{cancel(f)?;let(r,a)=pack(c,v.clone())?;ensure!(n(&r,"bankNumber")?<=seq,"BACKUP_SEQUENCE: number");write(c,&r,a.as_ref(),false)?;ensure!(get(c,s(&r,"id")?,true)?.as_ref()==Some(v),"RESTORE_VERIFY: row mismatch");}
+   for k in ["sequence","legacyMigration","legacyBackup","organization"]{set(c,k,&body["meta"][k])?;}
    ensure!(count(c)?==input.len() as i64,"RESTORE_VERIFY: count");json!({"restored":input.len(),"sequence":seq,"verified":true,"protectiveSnapshot":protective})
   },
   "diagnostics"=>{
@@ -325,6 +371,77 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  use super::*;
  fn record(id:&str)->Value{json!({"id":id,"bankNumber":0,"subject":"physics","grade":"8","exam":"general","year":"","part":"","slot":"","difficulty":"","type":"short","topic":"Механика","subtopic":"","origin":"original","task":{"id":id,"type":"short","figure":"none","image":"","prompt":"Скорость","answer":"2","comment":"решение","criteria":"1"}})}
 
+ #[test]
+ fn bank06_additional_raster_roundtrip()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  let mut task=record("figures");let mut pics=json!([{"id":"a","kind":"image","data":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAADCAIAAADZSiLoAAAAE0lEQVR4nGP8//8/AxgwQSgUFgBUJAMDB977AAAAAABJRU5ErkJggg=="},{"id":"b","kind":"diagram","model":[]}]);
+  let original=pics[0]["data"].clone();
+  pics[0]["part"]=json!("solution");
+  pics[0]["illustration"]=json!({"version":1,"original":original,"crop":{"x":0,"y":0,"w":1,"h":1},"layers":[]});
+  pics[1]["part"]=json!("criteria");
+  pics.as_array_mut().unwrap().push(json!({"id":"c","part":"answer","kind":"image","data":original}));
+  task["task"]["figure"]=json!("graph");task["task"]["graph"]=json!({"points":[{"x":0,"y":2},{"x":4,"y":6}]});
+  task["task"]["comment"]=json!("");task["task"]["criteria"]=json!("");
+  task["task"]["illustrations"]=pics.clone();call("create",json!({"record":task,"now":"2026-12-03"}))?;
+  assert_eq!(call("get",json!({"id":"figures"}))?["task"]["illustrations"],pics);
+  let coverage=call("coverage",json!({}))?;
+  for key in ["illustrated","solution","criteria"]{assert_eq!(coverage[0][key],1);}
+  let diag=call("diagnostics",json!({}))?;assert_eq!(diag["references"],3);
+  let db=open(&path,false)?;assert_eq!(db.query_row("SELECT count(*) FROM assets",[],|r|r.get::<_,i64>(0))?,1);drop(db);
+  let snap=call("snapshot",json!({}))?;let canonical=json!({"format":"quantum-work-bank-backup","version":3,"schema":2,"count":1,"records":snap["records"],"meta":snap["meta"]}).to_string();
+  call("delete",json!({"id":"figures"}))?;call("diagnostics",json!({"clean":true}))?;
+  let generation=call("snapshot",json!({}))?["generation"].clone();
+  call("restore",json!({"mode":"empty","generation":generation,"canonical":canonical,"sha256":sha(canonical.as_bytes())}))?;
+  assert_eq!(call("get",json!({"id":"figures"}))?["task"]["illustrations"],pics);
+  assert_eq!(call("get",json!({"id":"figures"}))?["task"]["graph"],task["task"]["graph"]);
+  task["task"]["illustrations"][0]["data"]=json!("data:image/png;base64,QUJD");assert!(call("update",json!({"record":task,"revision":1,"now":"2026-12-03"})).is_err());
+  assert_eq!(call("get",json!({"id":"figures"}))?["task"]["illustrations"],pics);Ok(())
+ }
+ #[test]
+ fn bank06_matching_backup()->Result<()>{
+  let dir=tempfile::tempdir()?; let path=dir.path().join("bank.db"); let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  let mut task=record("matching");
+  let sample:Value=serde_json::from_str(include_str!("../../content/author-kit/bank-06-school.qwbank"))?;
+  task["task"]=sample["items"][2]["task"].clone(); task["type"]=json!("matching");
+  call("create",json!({"record":task,"now":"2026-12-03"}))?;
+  let empty=json!({"favorites":[],"recent":[],"collections":[]});let mut stale=empty.clone();stale["favorites"]=json!(["deleted"]);
+  assert!(call("save_organization",json!({"before":empty,"value":stale})).is_err());
+  let original=call("get",json!({"id":"matching"}))?;
+  let snap=call("snapshot",json!({}))?;
+  let canonical=json!({"format":"quantum-work-bank-backup","version":3,"schema":2,"count":1,"records":snap["records"],"meta":snap["meta"]}).to_string();
+  call("delete",json!({"id":"matching"}))?;
+  let generation=call("snapshot",json!({}))?["generation"].clone();
+  call("restore",json!({"mode":"empty","generation":generation,"canonical":canonical,"sha256":sha(canonical.as_bytes())}))?;
+  let restored=call("get",json!({"id":"matching"}))?;assert_eq!(restored,original);
+  assert_eq!(restored["task"]["type"],"matching"); assert_eq!(restored["task"]["answer"],"21"); Ok(())
+ }
+ #[test]
+ fn bank06_coverage()->Result<()>{
+  let dir=tempfile::tempdir()?;let p=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  run(&p,"open",&json!({}),&flag)?;
+  run(&p,"create",&json!({"record":record("a"),"now":"2026-12-03"}),&flag)?;
+  let out=run(&p,"coverage",&json!({}),&flag)?;assert_eq!(out[0]["solution"],1);assert_eq!(out[0]["illustrated"],0);assert_eq!(out[0]["topic"],"Механика");assert!(out[0].get("task").is_none());Ok(())
+ }
+ #[test]
+ fn bank06_organization_snapshot_and_restore()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  call("create",json!({"record":record("a"),"now":"2026-12-02"}))?;
+  let empty=json!({"favorites":[],"recent":[],"collections":[]});let org=json!({"favorites":["a"],"recent":["a"],"collections":[{"id":"g","name":"Работа","ids":["a"]}]});
+  call("save_organization",json!({"before":empty,"value":org}))?;
+  assert!(call("save_organization",json!({"before":empty,"value":empty})).is_err());
+  let snap=call("snapshot",json!({}))?;assert_eq!(snap["meta"]["organization"],org);
+  let canonical=json!({"format":"quantum-work-bank-backup","version":3,"schema":1,"count":1,"records":snap["records"],"meta":snap["meta"]}).to_string();
+  call("delete",json!({"id":"a"}))?;assert_eq!(call("organization",json!({}))?["favorites"],json!([]));
+  let generation=call("snapshot",json!({}))?["generation"].clone();
+  call("restore",json!({"mode":"empty","generation":generation,"canonical":canonical,"sha256":sha(canonical.as_bytes())}))?;
+  assert_eq!(call("organization",json!({}))?,org);Ok(())
+ }
  #[test]
  fn bank05_classification_filters_transactions_and_restore()->Result<()>{
   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let flag=AtomicBool::new(false);

@@ -1,15 +1,17 @@
 {
   "name": "quantum-office",
-  "version": "0.4.8",
+  "version": "0.4.15",
   "private": true,
   "type": "module",
   "description": "Local-first cross-platform office suite, beginning with Sheets",
   "scripts": {
     "dev": "npm run build && node scripts/serve.mjs",
     "build": "node scripts/build.mjs",
+    "ink:bank": "node demos/ink-bank/serve.mjs",
     "preview": "node scripts/serve.mjs dist",
     "test": "node --test --test-concurrency=4 tests/*.test.js",
     "check": "npm test && npm run build",
+    "test:stability": "node scripts/stability01-browser.mjs",
     "test:studio": "node tests/task095_browser.cjs",
     "test:design-system": "node tests/task096_browser.cjs",
     "test:photo-tools": "node tests/task097_browser.cjs",

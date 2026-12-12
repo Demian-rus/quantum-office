@@ -44,6 +44,9 @@ function qwAlignSVGText(svg,options={}){
  }
 }
 function qwMeasureSVGInk(svg){
+ if(svg.dataset.canvasFrame&&svg.hasAttribute('viewBox')){
+  const {x,y,width,height}=svg.viewBox.baseVal;return {x,y,width,height};
+ }
  qwAlignSVGText(svg);
  // Independent graph objects are clipped to the grid, which already belongs to
  // the measured ink. getBBox itself includes their invisible off-range geometry.
@@ -70,6 +73,27 @@ const QW_RADICAL_CSS=`
 }
 `;
 const QW_PUBLISH_CSS=QW_EDUCATION_TEXT_CSS+QW_RADICAL_CSS+`
+.qw-match-lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3mm;margin-block:2mm}.qw-match-lists[data-order=stacked]{grid-template-columns:1fr}
+.qw-match-side,.qw-match-item>div{min-width:0}.qw-match-side>strong{display:block;border-bottom:1px solid currentColor;padding-bottom:1mm}
+.qw-match-item{display:flex;align-items:flex-start;gap:1.5mm;margin-block:1mm;break-inside:avoid}.qw-match-item>div{flex:1}
+.qw-match-side{display:flex;flex-wrap:wrap;align-content:flex-start;column-gap:3mm}
+.qw-match-side>strong,.qw-match-side>.qw-match-item{flex:0 0 100%}
+.qw-match-side>.qw-match-picture{flex:0 1 min(100%,max(40mm,calc(var(--match-width) - 1.6mm)));align-items:flex-start;min-width:0}
+.qw-match-picture .qw-gallery-item{width:100%;float:none;margin:0}
+.qw-match-picture .qw-gallery-ink{line-height:0}
+.qw-match-picture>b{padding-top:1mm}
+.qw-match-answer{display:flex;flex-wrap:wrap;margin:2mm 0;clear:both}.qw-match-answer>span{display:grid;text-align:center;border:1px solid currentColor;min-width:9mm;line-height:1.35}.qw-match-answer i{border-top:1px solid;height:8mm}
+.qw-match-editor-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:10px}
+[data-match-editor]{padding:10px;margin-block:8px;border:1px solid var(--qo-border)}.qw-match-edit-row{display:grid;gap:4px;padding-block:6px;border-bottom:1px solid var(--qo-border)}.qw-match-edit-row textarea{width:100%;box-sizing:border-box;font:inherit}
+.qw-gallery-item{box-sizing:border-box;width:var(--fig-width);max-width:100%;margin:1.5mm 0;break-inside:avoid}
+.qw-gallery-item[data-align=center]{margin-inline:auto}.qw-gallery-item[data-align=right]{margin-left:auto}
+.qw-gallery-item[data-layout=below],.qw-gallery-row{clear:both}.qw-gallery-item[data-layout=left]{float:left;margin:1mm 3mm 1mm 0}.qw-gallery-item[data-layout=right]{float:right;margin:1mm 0 1mm 3mm}
+.qw-gallery-ink>svg,.qw-gallery-ink>img,.qw-ill-preview>svg,.qw-ill-preview>img{display:block;width:100%;height:auto;max-height:105mm;object-fit:contain}
+.qw-gallery-caption{text-align:center;font-size:.88em;overflow-wrap:anywhere}
+.qw-gallery-row{display:flex;flex-wrap:wrap;gap:2%;align-items:center;justify-content:center;break-inside:avoid}.qw-gallery-row>.qw-gallery-item{min-width:min(100%,23mm);margin:1mm 0}
+.qw-ill-editor{margin:8px 0;padding:8px;border:1px solid var(--qo-border);border-radius:5px}
+.qw-ill-tools,.qw-ill-settings{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.qw-ill-settings label{display:grid}.qw-ill-preview{max-width:260px}.qw-ill-preview>*{max-height:100px!important}
+
 :root{--qw-math-family:"QO Math","DejaVu Math TeX Gyre","Cambria Math",serif;--qw-task-marker:7mm;--qw-task-indent:2mm;--qw-task-text-leading:1.27;--qw-task-heading-gap:.8mm;--qw-task-paragraph-gap:.9mm}
 .qw-paper-task.qw-standard-task{display:grid;grid-template-columns:var(--qw-task-marker) minmax(0,1fr);column-gap:var(--qw-task-indent);row-gap:0;align-items:start}
 .qw-paper-task.qw-standard-task>.qw-task-heading{display:grid;grid-column:1/-1;grid-row:1;grid-template-columns:var(--qw-task-marker) minmax(0,1fr);column-gap:var(--qw-task-indent);align-items:center;margin:0 0 var(--qw-task-heading-gap);padding:0;width:auto;height:auto;border:0;min-width:0}
@@ -380,7 +404,9 @@ async function qwPreparePrintDocument(){
  const existing=document.getElementById('qw-print-layout-report');
  if(existing){window.__qwPrintLayout=JSON.parse(existing.textContent);return window.__qwPrintLayout;}
  // Include task identity in image failures; never silently drop a bad asset.
- await Promise.all([...document.images].map(async(img,index)=>{
+ const images=[...document.images];
+ for(let i=0;i<images.length;i+=12)await Promise.all(images.slice(i,i+12).map(async(img,j)=>{
+  const index=i+j;
   try{await img.decode();if(!img.naturalWidth||!img.naturalHeight)throw Error('zero dimensions');}
   catch(error){const task=img.closest('[data-task]')?.dataset.task||'?';throw Error('Иллюстрация задания '+task+' (#'+(index+1)+', '+(img.getAttribute('src')||'').slice(0,40)+'): '+error.message);}
  }));
@@ -401,6 +427,7 @@ async function qwPreparePrintDocument(){
    const gray=Math.round(rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722);e.setAttribute(key,'#'+gray.toString(16).padStart(2,'0').repeat(3));
   }
 
+  for(const svg of section.querySelectorAll('.qw-gallery-ink svg')){const b=qwMeasureSVGInk(svg);svg.setAttribute('viewBox',[b.x,b.y,b.width,b.height].join(' '));}
   const flow=section.querySelector('.qw-task-flow'),figure=flow.querySelector('figure');
   const text=section.querySelector('.qw-task-text');
   // Tables are atomic blocks in the original condition, not extracted tails.
@@ -531,7 +558,6 @@ async function qwPreparePrintDocument(){
  }
  const brand=header.querySelector('.qw-print-brand');brand?.remove();
  function newPage(){
-  if(pages.length>=80)throw Error('Работа превышает 80 страниц');
   const page=document.createElement('section');page.className='qw-print-page';
   const content=document.createElement('div');content.className='qw-page-content';page.append(content);
   if(spread){
@@ -584,13 +610,31 @@ async function qwPreparePrintDocument(){
     for(const word of node.textContent.match(/\S+\s*|\s+/g)||[])items.push({node:document.createTextNode(word),path});
     return;
    }
+   // A continuation keeps each pair of printed entries together and preserves the original labels.
+   if(node.nodeType===1&&node.matches('.qw-match-lists')){
+    const sides=[...node.children],rows=sides.map(side=>[...side.querySelectorAll(':scope>.qw-match-item')]);
+    const stacked=node.dataset.order==='stacked';
+    const emit=(indexes)=>{
+     const group=node.cloneNode(false);
+     indexes.forEach(([side,i])=>{
+      const column=sides[side].cloneNode(false);
+      if(i===0&&sides[side].firstElementChild?.matches('strong'))column.append(sides[side].firstElementChild.cloneNode(true));
+      if(rows[side][i])column.append(rows[side][i].cloneNode(true));
+      group.append(column);
+     });
+     items.push({node:group,path});
+    };
+    if(stacked)rows.forEach((side,s)=>side.forEach((_,i)=>emit([[s,i]])));
+    else for(let i=0;i<Math.max(...rows.map(side=>side.length));i++)emit([[0,i],[1,i]]);
+    return;
+   }
    const callout=node.nodeType===1&&node.matches('.qw-callout');
    // Detailed key captions and rich paragraphs are not atomic illustrations.
    // Preserve the legacy tokenizer for all other print formats. MathML, tables,
    // equations and inline blanks remain indivisible even inside styled text.
    const container=node.nodeType===1&&(splitKey?
     node.matches('.qw-answer-caption,.qw-format-block,p,ul,ol,li,blockquote,strong,b,em,i,s,del,u,span:not(.qw-inline-blank):not(.qw-formula-error)'):
-    (node.matches('.qw-format-block')||path.length&&node.matches('p,h3,h4,h5,h6,ul,ol,li,blockquote,strong,b,em,i,s,u,span,sup,sub')));
+    (node.matches('.qw-format-block,.qw-gallery-row')||path.length&&node.matches('p,h3,h4,h5,h6,ul,ol,li,blockquote,strong,b,em,i,s,u,span,sup,sub')));
    if(callout||container){
     const body=callout?node.querySelector(':scope>.qw-callout-body'):node;
     const first=items.length,trail=[...path,{source:node,body,first,callout,splitKey}];
@@ -752,6 +796,9 @@ async function qwPreparePrintDocument(){
  }
  source.remove();
  const physical=spread?[...host.querySelectorAll(':scope>.qw-print-sheet')]:pages.map(p=>p.page);
+ // Count physical A4 sheets after splitting and balancing the final columns.
+ // This function is also serialized into the standalone print frame.
+ if(physical.length>100)throw Error('Документ содержит '+physical.length+' стр. Максимальный размер одного PDF — 100 страниц. Разделите документ на несколько частей.');
  for(const [i,sheet] of physical.entries()){
   const footer=document.createElement('footer');footer.className='qw-page-footer';
   footer.textContent=format==='booklet'?String(i+1):(i+1)+' / '+physical.length;
