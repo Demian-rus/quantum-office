@@ -53,7 +53,8 @@
     if(!session)return;
     const doc=session.doc, choice=$('zoom').value;
     const width=doc.documentElement.clientWidth;
-    const next=choice==='fit'?Math.max(.5,Math.min(4,width/(210*96/25.4+26))):Number(choice);
+    // Fit is a separate mode: on very narrow windows it may be below 50%.
+    const next=choice==='fit'?Math.min(4,width/(210*96/25.4+26)):Number(choice);
     if(!Number.isFinite(next)||next<=0)return;
     if(bindings.some(b=>b.active))return;
     if(Number(doc.body.style.zoom)!==next){
@@ -120,7 +121,7 @@
   window.addEventListener('keydown',keyboard);
   async function redraw(){
     cancelBindings();const s=session,doc=s.doc,main=doc.querySelector('main');
-    const scroll=doc.scrollingElement.scrollTop;
+    const scroll={left:doc.scrollingElement.scrollLeft,top:doc.scrollingElement.scrollTop};
     main.replaceChildren();
     $('page').replaceChildren(...s.book.model.pages.map((_,i)=>new Option(String(i+1),String(i))));
     const sheets=[];
@@ -149,7 +150,7 @@
       if(visibility)visibility.observe(sheet);else mountPage(i);
     });
     doc.body.classList.toggle('no-view-grid',!$('grid').checked);
-    scalePage();history();doc.scrollingElement.scrollTop=scroll;syncPage();
+    scalePage();history();doc.scrollingElement.scrollTo({...scroll,behavior:'instant'});syncPage();
   }
   async function showTask(id){
     const task=await store.request(db.transaction('tasks').objectStore('tasks').get(id));
