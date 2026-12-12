@@ -1,12 +1,13 @@
 import {qwClassified,qwClassChange,qwTagKey,qwComparableTask} from './work-classification.js';
 import {createBankBackupV3,verifyBankBackupV3,bankStableJSON,bankExamYears,bankValidateExamYears,bankChangeExamYears} from './bank-backup.js';
 import {bankOrganization,bankEmptyOrganization,bankOrganizationIds} from './bank-backup.js';
-import {bankExtraRefs,BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetValidate} from './bank-assets.js';
+import {bankExtraRefs,BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetValidate,bankAssetB64} from './bank-assets.js';
+import {INK_VECTOR_STORE,inkResourceEqual,inkResourceStorage,inkPortableResource,inkVerifyResourceSet,inkVerifyResource,inkArchiveRefs} from './ink/image-resources.js';
 /* TASK166.1 — one durable bank repository for browser HTML.
    Future native SQLite implements the same asynchronous contract; no mock
    SQLite adapter is shipped with this browser implementation. */
 const BANK_DB_NAME='quantum-office-bank';
-const BANK_DB_VERSION=4;
+const BANK_DB_VERSION=5;
 const BANK_LEGACY_KEY='quantum-office.work-bank.v1';
 const BANK_LEGACY_COUNTER_KEY='quantum-office.work-bank.number-sequence.v1';
 const BANK_NUMBER_LIMIT=99999;
@@ -36,13 +37,45 @@ function bankTransaction(db,names,mode,work){
 }
 function bankInkKey(generation,revision){return 'ink:'+generation+':'+String(revision).padStart(12,'0');}
 function bankInkRange(){return IDBKeyRange.bound('ink:','ink;');}
-function bankReadInkArchive(meta,done){
- const bank=meta.get('inkBank');
- bank.onsuccess=()=>{
-  if(!bank.result){done(null);return;}
-  const all=meta.getAll(bankInkRange());
-  all.onsuccess=()=>done({bankId:bank.result.value,versions:all.result.map(r=>r.value)});
- };
+function bankReadInkArchive(meta,done,fail){
+ const bank=meta.get('inkBank'),all=meta.getAll(bankInkRange());
+ bank.onerror=all.onerror=()=>fail(bank.error||all.error);
+ all.onsuccess=()=>{try{
+  if(!bank.result){if(all.result.length)throw Error('История Ink без идентификатора банка');done(null);return;}
+  done({bankId:bank.result.value,versions:all.result.map(r=>r.value)});
+ }catch(e){fail(e);}};
+}
+function bankInkResources(tx,versions,done,fail){
+ try{
+  const refs=inkArchiveRefs(versions),out=[];let left=refs.size;
+  if(!left){done(out);return;}
+  for(const ref of refs.values()){
+   const req=tx.objectStore(ref.kind==='raster'?BANK_ASSET_STORE:INK_VECTOR_STORE).get(ref.key);
+   req.onerror=()=>fail(req.error);
+   req.onsuccess=()=>{try{out.push(inkPortableResource(ref,req.result));if(!--left){out.sort((a,b)=>a.ref.key.localeCompare(b.ref.key));done(out);}}catch(e){fail(e);}};
+  }
+ }catch(e){fail(e);}
+}
+function bankReadCompleteInkArchive(tx,done,fail){
+ bankReadInkArchive(tx.objectStore('meta'),archive=>{
+  if(!archive||!archive.versions.some(a=>a.version===3)){done(archive);return;}
+  bankInkResources(tx,archive.versions,resources=>done({...archive,resources}),fail);
+ },fail);
+}
+function bankInkWriteResources(tx,entries,fail){
+ try{
+  const rasters=new Map();
+  for(const e of entries){
+   const asset=inkResourceStorage(e);
+   if(e.ref.kind==='raster'){rasters.set(asset.key,asset);continue;}
+   const store=tx.objectStore(INK_VECTOR_STORE),get=store.get(asset.key);
+   get.onerror=()=>fail(get.error);get.onsuccess=()=>{try{
+    if(get.result){if(!inkResourceEqual(get.result,asset))throw Error('Коллизия векторного ресурса');}
+    else store.add(asset);
+   }catch(error){fail(error);}};
+  }
+  bankAssetWriteSet(tx,rasters,fail);
+ }catch(error){fail(error);}
 }
 async function bankInkSession(entry,bank,ink){
  if(entry.inkGeneration){
@@ -160,6 +193,7 @@ class BankRepository{
     if(!tasks.indexNames.contains('examYears'))tasks.createIndex('examYears','examYears',{multiEntry:true});
     if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta',{keyPath:'key'});
     if(!db.objectStoreNames.contains(BANK_ASSET_STORE))db.createObjectStore(BANK_ASSET_STORE,{keyPath:'key'});
+    if(!db.objectStoreNames.contains(INK_VECTOR_STORE))db.createObjectStore(INK_VECTOR_STORE,{keyPath:'key'});
    };
    request.onerror=()=>reject(request.error||new BankStorageError('Не удалось открыть IndexedDB'));
    let blocked=false;
@@ -468,15 +502,31 @@ class BankRepository{
   });
  }
  async readInk(id){
-  const entry=await this.getTask(id);
-  if(!entry)throw new BankStorageError('Задание отсутствует','NOT_FOUND');
-  const bank=(await this._meta('inkBank'))?.value;
-  const ink=entry.inkGeneration?(await this._meta(bankInkKey(entry.inkGeneration,entry.inkRevision)))?.value:null;
-  return bankInkSession(entry,bank,ink);
+  const data=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE,INK_VECTOR_STORE],'readonly',(tx,set,fail)=>{
+   const tasks=tx.objectStore('tasks'),meta=tx.objectStore('meta'),row=tasks.get(id),bank=meta.get('inkBank');
+   row.onerror=bank.onerror=()=>fail(row.error||bank.error);
+   bank.onsuccess=()=>{try{
+    const entry=row.result;if(!entry)throw new BankStorageError('Задание отсутствует','NOT_FOUND');
+    const load=ink=>bankAssetCollect(tx,[entry],assets=>{
+     bankInkResources(tx,ink?[ink]:[],resources=>set({entry,bank:bank.result?.value,ink,assets,resources}),fail);
+    },fail);
+    if(!entry.inkGeneration){load(null);return;}
+    const get=meta.get(bankInkKey(entry.inkGeneration,entry.inkRevision));
+    get.onerror=()=>fail(get.error);get.onsuccess=()=>{try{if(!get.result)throw Error('Нет текущей редакции Ink');load(get.result.value);}catch(e){fail(e);}};
+   }catch(e){fail(e);}};
+  });
+  const [entry]=await bankHydrateSet({records:[data.entry],assets:data.assets});
+  const result=await bankInkSession(entry,data.bank,data.ink);
+  if(data.ink?.version===3)await inkVerifyResourceSet([data.ink],data.resources);
+  return {...result,resources:data.resources};
  }
- async saveInk(record,expected,previousHash=null){
+ async saveInk(record,expected,previousHash=null,resources=[]){
   await InkContract.verify(record);
-  return bankTransaction(this._db(),['tasks','meta'],'readwrite',(tx,set,fail)=>{
+  // Hash and decode BEFORE opening IDB. The write transaction only performs
+  // synchronous comparisons and queues IDB requests. No await can auto-close it.
+  await inkVerifyResourceSet([record],resources);
+  const immutable=structuredClone(resources);
+  return bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE,INK_VECTOR_STORE],'readwrite',(tx,set,fail)=>{
    const tasks=tx.objectStore('tasks'),meta=tx.objectStore('meta');
    const row=tasks.get(record.taskId),bank=meta.get('inkBank');
    const previous=meta.get(bankInkKey(record.generation,record.revision-1));
@@ -484,7 +534,8 @@ class BankRepository{
     const old=row.result;
     if(!old||old.revision!==expected||old.createdAt!==record.born||(previous.result?.value.sha256||null)!==previousHash||
        (bank.result&&bank.result.value!==record.bankId)||(old.inkGeneration&&old.inkGeneration!==record.generation)||
-       record.version!==2||record.revision!==(old.inkRevision||0)+1)throw Error('Задание или рукопись изменились. Откройте решение заново.');
+       ![2,3].includes(record.version)||record.revision!==(old.inkRevision||0)+1)throw Error('Задание или рукопись изменились. Откройте решение заново.');
+    bankInkWriteResources(tx,immutable,fail);
     meta.add({key:bankInkKey(record.generation,record.revision),value:record});
     if(!bank.result)meta.add({key:'inkBank',value:record.bankId});
     old.inkGeneration=record.generation;old.inkRevision=record.revision;old.revision++;old.updatedAt=new Date().toISOString();
@@ -645,12 +696,12 @@ class BankRepository{
  /** Consistent bank snapshot, including metadata required to continue numbering.
   * All reads occur inside one IndexedDB readonly transaction. */
  async _captureBackupSnapshot(){
-  const snapshot=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE],'readonly',(tx,set,fail)=>{
+  const snapshot=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE,INK_VECTOR_STORE],'readonly',(tx,set,fail)=>{
    const records=[],result={records,meta:{sequence:0,legacyMigration:null,legacyBackup:null}};
    let remaining=6;
    const finish=()=>{if(!--remaining)bankAssetCollect(tx,records,assets=>set({...result,assets}),fail);};
    const meta=tx.objectStore('meta');
-   bankReadInkArchive(meta,ink=>{if(ink)result.meta.ink=ink;finish();});
+   bankReadCompleteInkArchive(tx,ink=>{if(ink)result.meta.ink=ink;finish();},fail);
    const org=meta.get('organization');org.onsuccess=()=>{if(org.result)result.meta.organization=org.result.value;finish();};
    for(const [key,field] of [['sequence','sequence'],['legacyMigration','legacyMigration'],['legacyBackup','legacyBackup']]){
     const req=meta.get(key);
@@ -668,6 +719,7 @@ class BankRepository{
     records.push(c.value);c.continue();
    };
   });
+  if(snapshot.meta.ink?.resources)await inkVerifyResourceSet(snapshot.meta.ink.versions,snapshot.meta.ink.resources);
   return {records:await bankHydrateSet(snapshot),meta:snapshot.meta};
  }
  async createVerifiedBackup({signal,onProgress}={}){
@@ -724,7 +776,7 @@ class BankRepository{
   const expected=plan.before;
   const archived=validated.archive,packed=await bankAssetPrepareMany(archived.records);
   if(signal?.aborted)throw new BankStorageError('Восстановление отменено','RESTORE_CANCELLED');
-  await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE],'readwrite',(tx,set,fail)=>{
+  await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE,INK_VECTOR_STORE],'readwrite',(tx,set,fail)=>{
    const store=tx.objectStore('tasks'),meta=tx.objectStore('meta');
    const cancelled=()=>fail(new BankStorageError('Восстановление отменено','RESTORE_CANCELLED'));
    if(signal){
@@ -752,7 +804,7 @@ class BankRepository{
     if(index!==expected.records.length){
      fail(new BankStorageError('Количество записей изменилось','RESTORE_CONFLICT'));return;
     }
-    bankReadInkArchive(meta,ink=>compareMetadata(ink));
+    bankReadCompleteInkArchive(tx,ink=>compareMetadata(ink),fail);
     const compareMetadata=ink=>{
     const values={};
     const names=['sequence','legacyMigration','legacyBackup','organization'];
@@ -770,11 +822,19 @@ class BankRepository{
         fail(new BankStorageError('Метаданные банка изменились в другом окне','RESTORE_CONFLICT'));return;
        }
        try{
-        store.clear();tx.objectStore(BANK_ASSET_STORE).clear();
+        store.clear();tx.objectStore(BANK_ASSET_STORE).clear();tx.objectStore(INK_VECTOR_STORE).clear();
         meta.delete(bankInkRange());meta.delete('inkBank');
         if(archived.meta.ink){
          meta.put({key:'inkBank',value:archived.meta.ink.bankId});
          for(const record of archived.meta.ink.versions)meta.add({key:bankInkKey(record.generation,record.revision),value:record});
+        }
+        // Deduplicate task and Ink raster writes before queueing store.add.
+        for(const e of archived.meta.ink?.resources||[]){
+         if(e.ref.kind==='raster'){
+          const a=inkResourceStorage(e),prior=packed.assets.get(a.key);
+          if(prior&&bankAssetB64(new Uint8Array(prior.bytes))!==e.data)throw Error('Коллизия ресурса при восстановлении');
+          packed.assets.set(a.key,a);
+         }else tx.objectStore(INK_VECTOR_STORE).add(inkResourceStorage(e));
         }
         bankAssetWriteSet(tx,packed.assets,fail);
         let writes=0;
@@ -831,34 +891,57 @@ class BankRepository{
  }
  /** Mark-and-sweep: the reference scan and deletion share one write transaction. */
  async assetDiagnostics({clean=false,signal}={}){
-  return bankTransaction(this._db(),['tasks',BANK_ASSET_STORE],clean?'readwrite':'readonly',(tx,set,fail)=>{
-   const refs=new Map(),assets=tx.objectStore(BANK_ASSET_STORE),tasks=tx.objectStore('tasks');
-   const report={count:0,bytes:0,references:0,orphans:0,orphanBytes:0,deleted:0,inline:0};
+  const names=['tasks','meta',BANK_ASSET_STORE,INK_VECTOR_STORE];
+  const snapshot=(tx,done,fail)=>{
+   const data={};let remaining=names.length;
+   for(const name of names){
+    const req=tx.objectStore(name).getAll();req.onerror=()=>fail(req.error);
+    req.onsuccess=()=>{try{data[name]=req.result;if(!--remaining)done(data);}catch(e){fail(e);}};
+   }
+  };
+  const before=await bankTransaction(this._db(),names,'readonly',(tx,set,fail)=>snapshot(tx,set,fail));
+  const rasters=new Map(before[BANK_ASSET_STORE].map(a=>[a.key,a])),vectors=new Map(before[INK_VECTOR_STORE].map(a=>[a.key,a]));
+  // The full hash pass runs outside the transaction; the write pass compares
+  // all original bytes and metadata before deleting anything.
+  await bankAssetVerifyMap(rasters);
+  const versions=before.meta.filter(m=>m.key.startsWith('ink:')).map(m=>m.value);
+  for(const version of versions)await InkContract.verify(version);
+  const refs=inkArchiveRefs(versions),entries=[];
+  for(const ref of refs.values())entries.push(inkPortableResource(ref,(ref.kind==='raster'?rasters:vectors).get(ref.key)));
+  await inkVerifyResourceSet(versions,entries);
+  // Verify orphan vector records too, so corruption never triggers cleanup.
+  for(const [key,a] of vectors)if(!refs.has(key))await inkVerifyResource({ref:a.ref,data:a.data});
+  const used=new Set(refs.keys());
+  const report={count:rasters.size+vectors.size,bytes:0,references:0,orphans:0,orphanBytes:0,deleted:0,inline:0};
+  for(const r of before.tasks){
+   if(r.task?.image)report.inline++;
+   for(const ref of [...(r.imageAsset?[r.imageAsset]:[]),...bankExtraRefs(r)]){
+    bankAssetValidate(rasters.get(ref.key),ref);used.add(ref.key);report.references++;
+   }
+  }
+  for(const a of versions)for(const page of a.ink.pages)for(const s of page.strokes)if(s.tool==='image')report.references++;
+  const orphans=[];
+  for(const [store,map] of [[BANK_ASSET_STORE,rasters],[INK_VECTOR_STORE,vectors]])for(const [key,a] of map){
+   const size=store===BANK_ASSET_STORE?a.size:a.ref.size;report.bytes+=size;
+   if(!used.has(key)){report.orphans++;report.orphanBytes+=size;orphans.push([store,key]);}
+  }
+  if(signal?.aborted)throw new BankAssetError('Очистка отменена','ASSET_CANCELLED');
+  if(!clean)return report;
+  return bankTransaction(this._db(),names,'readwrite',(tx,set,fail)=>{
    const abort=()=>fail(new BankAssetError('Очистка отменена','ASSET_CANCELLED'));
    if(signal){signal.addEventListener('abort',abort,{once:true});for(const event of ['complete','abort'])tx.addEventListener(event,()=>signal.removeEventListener('abort',abort),{once:true});if(signal.aborted){abort();return;}}
-   const req=tasks.openCursor();req.onerror=()=>fail(req.error);
-   req.onsuccess=()=>{try{
-    const c=req.result;
-    if(c){const r=c.value;if(r.task?.image)report.inline++;
-     for(const ref of [...(r.imageAsset?[r.imageAsset]:[]),...bankExtraRefs(r)]){if(r.task?.image||typeof ref.key!=='string')throw new BankAssetError('Повреждена ссылка','ASSET_REFERENCE');
-      const prior=refs.get(ref.key);
-      if(prior&&(prior.mime!==ref.mime||prior.size!==ref.size||prior.sha256!==ref.sha256))throw new BankAssetError('Несогласованные ссылки','ASSET_CORRUPT');
-      refs.set(ref.key,ref);report.references++;}
-     c.continue();return;
-    }
-    const found=new Set(),orphans=[],a=assets.openCursor();a.onerror=()=>fail(a.error);
-    a.onsuccess=()=>{try{
-     const x=a.result;
-     if(x){const v=x.value;bankAssetValidate(v,v);report.count++;report.bytes+=v.size;
-      if(refs.has(x.key)){bankAssetValidate(v,refs.get(x.key));found.add(x.key);}
-      else{report.orphans++;report.orphanBytes+=v.size;orphans.push(x.key);}
-      x.continue();return;
-     }
-     if(found.size!==refs.size)throw new BankAssetError('В банке отсутствуют используемые изображения; очистка запрещена','ASSET_MISSING');
-     if(clean)for(const key of orphans){if(signal?.aborted){abort();return;}assets.delete(key);report.deleted++;}
-     set(report);
-    }catch(error){fail(error);}};
-   }catch(error){fail(error);}};
+   snapshot(tx,current=>{
+    const same=(a,b)=>a.length===b.length&&a.every((x,i)=>bankStableJSON(x)===bankStableJSON(b[i]));
+    const sameRaster=(a,b)=>a.length===b.length&&a.every((x,i)=>{
+     const y=b[i],{bytes:xb,...xm}=x,{bytes:yb,...ym}=y;
+     const xx=new Uint8Array(xb),yy=new Uint8Array(yb);
+     return bankStableJSON(xm)===bankStableJSON(ym)&&xx.length===yy.length&&xx.every((v,j)=>v===yy[j]);
+    });
+    if(!same(current.tasks,before.tasks)||!same(current.meta,before.meta)||!same(current[INK_VECTOR_STORE],before[INK_VECTOR_STORE])||!sameRaster(current[BANK_ASSET_STORE],before[BANK_ASSET_STORE]))
+     throw new BankAssetError('Банк изменился во время проверки; повторите диагностику','ASSET_CONFLICT');
+    for(const [store,key] of orphans){if(signal?.aborted){abort();return;}tx.objectStore(store).delete(key);report.deleted++;}
+    set(report);
+   },fail);
   });
  }
  async getStatistics(){
