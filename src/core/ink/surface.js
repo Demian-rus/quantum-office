@@ -30,8 +30,8 @@
       ink.append(group);
       return group;
     }
-    function position(event) {
-      const p = new DOMPoint(event.clientX,event.clientY).matrixTransform(active.inverse);
+    function position(event,inverse) {
+      const p = new DOMPoint(event.clientX,event.clientY).matrixTransform(inverse);
       return {x:Math.min(210,Math.max(0,p.x)), y:Math.min(297,Math.max(0,p.y))};
     }
     function drawPreview() {
@@ -55,7 +55,8 @@
     }
     function consume(event) {
       if (event.pointerId !== active?.pointerId) return;
-      for (const p of QuantumInkBoard.normalizePointerSamples(event, active.pointerId)) sample(position(p), event);
+      const inverse=svg.getScreenCTM().inverse();
+      for (const p of QuantumInkBoard.normalizePointerSamples(event, active.pointerId)) sample(position(p,inverse), event);
     }
     function stop(commit) {
       if (!active) return;
@@ -89,8 +90,8 @@
       const scale = Math.hypot(matrix.a,matrix.b);
       const style = settings();
       const {tool, color, widthMm, eraserPx} = style;
-      active = {pointerId:event.pointerId, inverse:matrix.inverse(), hidden:new Set(), radius:eraserPx/(2*scale)};
-      active.last = position(event);
+      active = {pointerId:event.pointerId, hidden:new Set(), radius:eraserPx/(2*scale)};
+      active.last = position(event,matrix.inverse());
       active.editShape = tool === 'shape' || tool === 'select';
       if(active.editShape) editor.begin(event,active.last,style);
       else if (tool !== 'eraser') {active.gesture = new Gesture(tool,color,widthMm,scale,active.last);if(tool==='marker')active.gesture.style.opacity=style.opacity??.5;}

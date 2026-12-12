@@ -186,6 +186,20 @@
     }
     return result;
   }
+  function strokeInRect(stroke,rect){
+    if (!polylines.has(stroke)) polylines.set(stroke, flatten(commands(stroke)));
+    const points=polylines.get(stroke);
+    const inside=p=>p.x>=rect.x&&p.x<=rect.u&&p.y>=rect.y&&p.y<=rect.v;
+    if(points.some(inside))return true;
+    const corners=[{x:rect.x,y:rect.y},{x:rect.u,y:rect.y},{x:rect.u,y:rect.v},{x:rect.x,y:rect.v}];
+    const radius=stroke.widthMm/2+.02;
+    return points.some((p,i)=>{
+      const q=points[Math.max(0,i-1)];
+      if(Math.max(p.x,q.x)+radius<rect.x||Math.min(p.x,q.x)-radius>rect.u||
+         Math.max(p.y,q.y)+radius<rect.y||Math.min(p.y,q.y)-radius>rect.v)return false;
+      return corners.some((a,j)=>board.distanceBetweenSegmentsSquared(p,q,a,corners[(j+1)%4])<=radius*radius);
+    });
+  }
   function hitStroke(stroke, from, to, radius) {
     if (!polylines.has(stroke)) polylines.set(stroke, flatten(commands(stroke)));
     const points = polylines.get(stroke);
@@ -198,5 +212,5 @@
     if (stroke.tool === 'shape') return QuantumInkShapes.svg(stroke);
     return strokeSVG(stroke, trace(stroke.points,stroke.tool,stroke.captureScale));
   }
-  globalThis.QuantumInk = Object.freeze({Notebook, Gesture, commands, strokeSVG, publishStroke, hitStroke, validateModel, restoreModel});
+  globalThis.QuantumInk = Object.freeze({Notebook, Gesture, commands, strokeSVG, publishStroke, strokeInRect, hitStroke, validateModel, restoreModel});
 })();

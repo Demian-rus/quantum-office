@@ -39,12 +39,17 @@
       const m=svg.getCTM(),r=svg.createSVGRect();
       r.x=Math.min(x,u)*m.a+m.e;r.y=Math.min(y,v)*m.d+m.f;
       r.width=Math.max(.001,Math.abs(u-x)*m.a);r.height=Math.max(.001,Math.abs(v-y)*m.d);
-      const hits=new Set();
+      const rect={x:Math.min(x,u),y:Math.min(y,v),u:Math.max(x,u),v:Math.max(y,v)};
+      const svgHits=new Set();
       for(const el of svg.getIntersectionList(r,null)){
         const owner=el.parentElement;
-        if(owner?.parentElement===ink&&el===owner.firstElementChild)hits.add(owner.dataset.stroke);
+        if(owner?.parentElement===ink&&el===owner.firstElementChild)svgHits.add(owner.dataset.stroke);
       }
-      return hits;
+      return new Set(page().strokes.filter(s=>{
+        if(s.tool!=='shape')return QuantumInk.strokeInRect(s,rect);
+        const b=node(s.id).firstElementChild.getBBox();
+        return (b.x>=rect.x&&b.y>=rect.y&&b.x+b.width<=rect.u&&b.y+b.height<=rect.v)||svgHits.has(s.id);
+      }).map(s=>s.id));
     }
     function clear(){selected.clear();handles();}
     function toggle(ids,base){const next=new Set(base);for(const id of ids){if(next.has(id))next.delete(id);else next.add(id);}return next;}
