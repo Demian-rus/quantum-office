@@ -1,3 +1,4 @@
+import {inkVerifyResourceSet} from './ink/image-resources.js';
 import {qwComparableTask} from './work-classification.js';
 /* TASK166.4 — native IPC adapter, sharing QWORK/backup validators. */
 const qoNativeDesktop=typeof document!=='undefined'&&!!document.querySelector('meta[name="quantum-office-native"]');
@@ -30,14 +31,15 @@ class SQLiteBankRepository{
  }
  async getTask(id){return (await this._run('get',{id:String(id)}))??undefined;}
  async readInk(id){
-  const {entry,bank,ink}=await this._run('ink_read',{id});
-  return bankInkSession(entry,bank,ink);
+  const {entry,bank,ink,resources=[]}=await this._run('ink_read',{id});
+  const result=await bankInkSession(entry,bank,ink);
+  if(ink?.version===3)await inkVerifyResourceSet([ink],resources);
+  return {...result,resources};
  }
- async saveInk(record,expected,previousHash=null){
-  if(record.version===3)throw new BankStorageError('SQLite: изображения Ink пока не поддерживаются','INK_NATIVE_UNSUPPORTED');
-  await InkContract.verify(record);
+ async saveInk(record,expected,previousHash=null,resources=[]){
+  await InkContract.verify(record);await inkVerifyResourceSet([record],resources);
   const {sha256,...body}=record;
-  return this._run('ink_save',{canonical:InkContract.canonical(body),sha256,previousHash,revision:expected,now:new Date().toISOString()});
+  return this._run('ink_save',{canonical:InkContract.canonical(body),sha256,previousHash,revision:expected,resources,now:new Date().toISOString()});
  }
  async coverageRows(){return this._run('coverage');}
  async organization(){return await this._run('organization')||bankEmptyOrganization();}
@@ -68,7 +70,6 @@ class SQLiteBankRepository{
  }
  async inspectRestore(input,{signal}={}){
   this._restorePlan=null;const checked=await verifyBankBackupV3(input,{signal});
-  if(checked.schema===4)throw new BankStorageError('SQLite: архив с изображениями Ink пока не поддерживается','INK_NATIVE_UNSUPPORTED');
   for(const r of checked.archive.records){const clean=this.normalize(structuredClone(r));if(bankStableJSON(clean.task)!==bankStableJSON(qwComparableTask(r.task)))throw new BankStorageError('Нормализация меняет исходное содержание','RESTORE_CONTENT');}
   const meta=checked.archive.meta;
   if(meta.legacyMigration?.state==='complete'&&(bankHash(meta.legacyBackup?.raw||'')!==meta.legacyBackup?.hash||meta.legacyMigration.hash!==meta.legacyBackup.hash))throw new BankStorageError('Исходная копия миграции повреждена','RESTORE_LEGACY');
@@ -86,7 +87,12 @@ class SQLiteBankRepository{
   this._restorePlan=null;return result;
  }
  async exportBank(){const items=(await this._captureBackupSnapshot()).records.map(bankPortable);if(items.some(e=>e.task.illustrations?.length||e.task.type==='matching'))return {format:'quantum-work-bank',version:4,schema:1,count:items.length,checksum:bankHash(JSON.stringify(items)),items};return items.length<=500?{format:'quantum-work-bank',version:1,items}:{format:'quantum-work-bank',version:2,schema:1,count:items.length,checksum:bankHash(JSON.stringify(items)),items};}
- async assetDiagnostics({clean=false,signal}={}){return this._run('diagnostics',{clean},signal);}
+ async assetDiagnostics({clean=false,signal}={}){
+  if(!clean)return this._run('diagnostics',{clean},signal);
+  const {records,meta,generation}=await this._run('snapshot',{},signal);
+  await createBankBackupV3({records,meta},{signal});
+  return this._run('diagnostics',{clean,generation},signal);
+ }
  async getStatistics(){return this._run('statistics');}
  async openDataFolder(){return qoNativeInvoke('open_data_folder');}
  async nativeSnapshot(){return this._run('native_backup');}

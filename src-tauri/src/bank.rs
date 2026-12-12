@@ -90,7 +90,7 @@ pub fn open(path:&Path,create:bool)->Result<Connection>{
  })?;
  c.create_scalar_function("qo_tag_key",1,rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC|rusqlite::functions::FunctionFlags::SQLITE_UTF8,|ctx|Ok(tag_key(&ctx.get::<String>(0)?)))?;
  let version:i64=c.pragma_query_value(None,"user_version",|r|r.get(0))?;
- ensure!(matches!(version,1|2),"SCHEMA: Неподдерживаемая версия {}",version);
+ ensure!(matches!(version,1|2|3),"SCHEMA: Неподдерживаемая версия {}",version);
  if create{
   c.execute_batch("CREATE INDEX IF NOT EXISTS idx_tasks_content_id ON tasks(json_extract(body,'$.task.id'))")?;
   let quick:String=c.query_row("PRAGMA quick_check",[],|r|r.get(0))?;
@@ -234,9 +234,164 @@ fn organization_ids(value:&Value)->Result<std::collections::HashSet<&str>>{
  for list in lists{for id in list.as_array().context("INVALID_COLLECTIONS")?{ids.insert(id.as_str().context("INVALID_COLLECTION_ID")?);}}
  Ok(ids)
 }
+// Migration is lazy: legacy DBs remain readable by the accepted reader until
+// their first v3 commit. All schema DDL shares the writer's transaction.
+fn ink_schema(c:&Connection)->Result<i64>{Ok(c.pragma_query_value(None,"user_version",|r|r.get(0))?)}
+fn ink_upgrade(c:&Connection,version:i64)->Result<()>{
+ let old=ink_schema(c)?;
+ if version==3&&old<3{
+  c.execute_batch("CREATE TABLE ink_vectors(key TEXT PRIMARY KEY, ref TEXT NOT NULL CHECK(json_valid(ref)), data TEXT NOT NULL CHECK(json_valid(data)));
+  CREATE TABLE ink_raster_refs(attachment_key TEXT NOT NULL REFERENCES meta(key) ON DELETE CASCADE, asset_key TEXT NOT NULL REFERENCES assets(key) ON DELETE RESTRICT, ref TEXT NOT NULL CHECK(json_valid(ref)), PRIMARY KEY(attachment_key,asset_key));
+  CREATE TABLE ink_vector_refs(attachment_key TEXT NOT NULL REFERENCES meta(key) ON DELETE CASCADE, asset_key TEXT NOT NULL REFERENCES ink_vectors(key) ON DELETE RESTRICT, ref TEXT NOT NULL CHECK(json_valid(ref)), PRIMARY KEY(attachment_key,asset_key));
+  CREATE INDEX ink_raster_by_asset ON ink_raster_refs(asset_key);
+  CREATE INDEX ink_vector_by_asset ON ink_vector_refs(asset_key);")?;
+ }
+ if version>old{c.pragma_update(None,"user_version",version)?;}
+ Ok(())
+}
+type InkRefs=std::collections::BTreeMap<String,Value>;
+fn ink_ref(v:&Value)->Result<()>{
+ let kind=s(v,"kind")?;let hash=s(v,"sha256")?;let size=n(v,"size")?;
+ ensure!(hash.len()==64&&hash.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f')),"INK_RESOURCE: SHA-256");
+ let w=v["width"].as_f64().context("INK_RESOURCE: width")?;let h=v["height"].as_f64().context("INK_RESOURCE: height")?;
+ ensure!(w.is_finite()&&h.is_finite()&&w>0.0&&h>0.0&&size>0,"INK_RESOURCE: dimensions");
+ match kind{
+  "raster"=>{let mime=s(v,"mime")?;ensure!(matches!(mime,"image/png"|"image/jpeg"|"image/webp")&&s(v,"key")?==format!("{mime}:{hash}")&&size<=32*1024*1024&&w.fract()==0.0&&h.fract()==0.0&&w*h<=40_000_000.0,"INK_RESOURCE: raster");}
+  "vector"=>{ensure!(s(v,"key")?==format!("ink-vector:{hash}")&&v["renderer"]=="qo-vector-v1"&&size<=1024*1024&&w<=100000.0&&h<=100000.0,"INK_RESOURCE: vector");}
+  _=>bail!("INK_RESOURCE: kind")
+ }
+ Ok(())
+}
+fn ink_add_ref(refs:&mut InkRefs,r:&Value)->Result<()>{
+ ink_ref(r)?;let key=s(r,"key")?.to_owned();
+ if let Some(old)=refs.get(&key){ensure!(old==r,"INK_RESOURCE: conflicting references");}else{refs.insert(key,r.clone());}Ok(())
+}
+fn ink_refs(a:&Value)->Result<InkRefs>{
+ let mut refs=InkRefs::new();
+ if a.is_null(){return Ok(refs);}
+ let version=n(a,"version")?;ensure!(matches!(version,2|3),"INK_FORMAT: version");
+ if version==3{ensure!(a["ink"]["version"]==3,"INK_FORMAT: model v3");}
+ else{ensure!(a["ink"]["version"]!=3,"INK_FORMAT: model mismatch");}
+ if let Some(pages)=a["ink"]["pages"].as_array(){
+  for page in pages{for stroke in page["strokes"].as_array().context("INK_FORMAT: strokes")?{
+   if stroke["tool"]=="image"{ensure!(version==3,"INK_FORMAT: image in legacy attachment");ink_add_ref(&mut refs,&stroke["resource"])?;}
+  }}
+ }else{ensure!(version==2,"INK_FORMAT: pages");}
+ Ok(refs)
+}
+fn ink_decode_raster(r:&Value,data:&str)->Result<Vec<u8>>{
+ ensure!(data.len()<=44_739_244,"INK_RESOURCE: base64 size");
+ let bytes=STANDARD.decode(data)?;
+ ensure!(STANDARD.encode(&bytes)==data&&bytes.len() as i64==n(r,"size")?&&sha(&bytes)==s(r,"sha256")?,"INK_RESOURCE: raster checksum");
+ let mime=s(r,"mime")?;
+ let format=match mime{"image/png"=>image::ImageFormat::Png,"image/jpeg"=>image::ImageFormat::Jpeg,"image/webp"=>image::ImageFormat::WebP,_=>bail!("INK_RESOURCE: MIME")};
+ ensure!(image::guess_format(&bytes)?==format,"INK_RESOURCE: MIME mismatch");
+ // Animated PNG and WebP are forbidden as a changing writing background.
+ if format==image::ImageFormat::Png{
+  let mut i=8usize;while i+12<=bytes.len(){
+   let len=u32::from_be_bytes(bytes[i..i+4].try_into()?) as usize;
+   ensure!(len<=bytes.len()-i-12,"INK_RESOURCE: PNG chunk");
+   let tag=&bytes[i+4..i+8];ensure!(tag!=b"acTL"&&tag!=b"fcTL"&&tag!=b"fdAT","INK_RESOURCE: animated PNG");i+=len+12;if tag==b"IEND"{break;}
+  }
+ }else if format==image::ImageFormat::WebP{
+  ensure!(bytes.len()>=12,"INK_RESOURCE: WebP");
+  let mut i=12usize;while i+8<=bytes.len(){
+   let len=u32::from_le_bytes(bytes[i+4..i+8].try_into()?) as usize;
+   ensure!(len<=bytes.len()-i-8,"INK_RESOURCE: WebP chunk");
+   let tag=&bytes[i..i+4];ensure!(tag!=b"ANIM"&&tag!=b"ANMF"&&!(tag==b"VP8X"&&len>0&&bytes[i+8]&2!=0),"INK_RESOURCE: animated WebP");
+   i+=8+len+(len%2);
+  }
+ }
+ use image::ImageDecoder;
+ let mut reader=image::ImageReader::with_format(std::io::Cursor::new(&bytes),format);
+ let mut limits=image::Limits::default();limits.max_alloc=Some(200_000_000);reader.limits(limits);
+ let mut decoder=reader.into_decoder()?;
+ let (w,h)=decoder.dimensions();ensure!(u64::from(w)*u64::from(h)<=40_000_000,"INK_RESOURCE: pixel limit");
+ let orient=decoder.orientation()?;
+ let mut decoded=image::DynamicImage::from_decoder(decoder)?;
+ decoded.apply_orientation(orient);
+ ensure!(f64::from(decoded.width())==r["width"].as_f64().unwrap_or(0.0)&&f64::from(decoded.height())==r["height"].as_f64().unwrap_or(0.0),"INK_RESOURCE: decoded dimensions");
+ Ok(bytes)
+}
+fn ink_vector_payload(r:&Value,data:&str)->Result<()>{
+ ensure!(data.len() as i64==n(r,"size")?&&sha(data.as_bytes())==s(r,"sha256")?,"INK_RESOURCE: vector checksum");
+ let v:Value=serde_json::from_str(data)?;
+ ensure!(v.as_object().map(|o|o.len())==Some(5)&&v["renderer"]==r["renderer"]&&matches!(v["kind"].as_str(),Some("graph"|"diagram"))&&v["viewBox"][2]==r["width"]&&v["viewBox"][3]==r["height"]&&s(&v,"witness")?.len()==64,"INK_RESOURCE: vector payload");
+ ensure!(if v["kind"]=="graph"{v["model"].is_object()}else{v["model"].is_array()},"INK_RESOURCE: vector model");
+ // JS adapter validates normalized model and renderer witness before any IPC;
+ // native code stores only immutable JSON and independently verifies its hash.
+ Ok(())
+}
+fn ink_verify_entries(refs:&InkRefs,entries:&Value)->Result<Vec<Value>>{
+ let empty=Vec::new();let rows=if entries.is_null(){&empty}else{entries.as_array().context("INK_RESOURCE: entries")?};
+ ensure!(rows.len()==refs.len(),"INK_RESOURCE: missing or extra payload");
+ let mut seen=std::collections::BTreeSet::new();
+ for e in rows{
+  let r=&e["ref"];let key=s(r,"key")?;
+  ensure!(refs.get(key)==Some(r)&&seen.insert(key),"INK_RESOURCE: conflicting payload");
+  let data=s(e,"data")?;
+  if r["kind"]=="raster"{ink_decode_raster(r,data)?;}else{ink_vector_payload(r,data)?;}
+ }
+ Ok(rows.clone())
+}
+fn ink_store_entries(c:&Connection,entries:&[Value])->Result<()>{
+ for e in entries{
+  let r=&e["ref"];let data=s(e,"data")?;let key=s(r,"key")?;
+  if r["kind"]=="raster"{
+   let bytes=STANDARD.decode(data)?;
+   store(c,&Asset{key:key.into(),mime:s(r,"mime")?.into(),hash:s(r,"sha256")?.into(),bytes,suffix:String::new()})?;
+  }else{
+   c.execute("INSERT OR IGNORE INTO ink_vectors(key,ref,data) VALUES(?1,?2,?3)",params![key,r.to_string(),data])?;
+   let old:(String,String)=c.query_row("SELECT ref,data FROM ink_vectors WHERE key=?1",[key],|row|Ok((row.get(0)?,row.get(1)?)))?;
+   ensure!(serde_json::from_str::<Value>(&old.0)?==*r&&old.1==data,"INK_RESOURCE: vector collision");
+  }
+ }
+ Ok(())
+}
+fn ink_index(c:&Connection,a:&Value)->Result<()>{
+ let key=ink_key(s(a,"generation")?,n(a,"revision")?);
+ for (asset,r) in ink_refs(a)?{
+  let table=if r["kind"]=="raster"{"ink_raster_refs"}else{"ink_vector_refs"};
+  c.execute(&format!("INSERT INTO {table}(attachment_key,asset_key,ref) VALUES(?1,?2,?3)"),params![key,asset,r.to_string()])?;
+ }
+ Ok(())
+}
+fn ink_payload(c:&Connection,r:&Value)->Result<Value>{
+ let key=s(r,"key")?;
+ let data=if r["kind"]=="raster"{
+  let (mime,hash,size,bytes):(String,String,i64,Vec<u8>)=c.query_row("SELECT mime,sha256,size,bytes FROM assets WHERE key=?1",[key],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?)))?;
+  ensure!(mime==s(r,"mime")?&&hash==s(r,"sha256")?&&size==n(r,"size")?&&size==bytes.len() as i64&&sha(&bytes)==hash,"INK_RESOURCE: missing or corrupt raster");
+  STANDARD.encode(bytes)
+ }else{
+  let (stored,data):(String,String)=c.query_row("SELECT ref,data FROM ink_vectors WHERE key=?1",[key],|row|Ok((row.get(0)?,row.get(1)?)))?;
+  ensure!(serde_json::from_str::<Value>(&stored)?==*r,"INK_RESOURCE: conflicting vector ref");ink_vector_payload(r,&data)?;data
+ };
+ Ok(json!({"ref":r,"data":data}))
+}
+fn ink_archive_resources(c:&Connection,versions:&[Value])->Result<Vec<Value>>{
+ let mut refs=InkRefs::new();let mut expected=std::collections::BTreeMap::new();
+ for a in versions{
+  let key=ink_key(s(a,"generation")?,n(a,"revision")?);
+  for (asset,r) in ink_refs(a)?{ink_add_ref(&mut refs,&r)?;expected.insert((key.clone(),asset),r);}
+ }
+ if ink_schema(c)?<3{ensure!(expected.is_empty(),"INK_RESOURCE: schema mismatch");return Ok(Vec::new());}
+ let mut actual=std::collections::BTreeMap::new();
+ for (table,kind) in [("ink_raster_refs","raster"),("ink_vector_refs","vector")]{
+  let mut stmt=c.prepare(&format!("SELECT attachment_key,asset_key,ref FROM {table}"))?;
+  let mut q=stmt.query([])?;while let Some(row)=q.next()?{
+   let key:String=row.get(0)?;let asset:String=row.get(1)?;let r:Value=serde_json::from_str(&row.get::<_,String>(2)?)?;
+   ensure!(r["kind"]==kind&&actual.insert((key,asset),r).is_none(),"INK_RESOURCE: duplicate index");
+  }
+ }
+ ensure!(actual==expected,"INK_RESOURCE: historical resource index differs from revisions");
+ refs.values().map(|r|ink_payload(c,r)).collect()
+}
 fn snapshot(c:&Connection,f:&AtomicBool)->Result<Value>{let mut snap=json!({"records":rows(c,"SELECT body FROM tasks ORDER BY id",&[],true,f)?,"meta":{"sequence":meta(c,"sequence")?,"legacyMigration":meta(c,"legacyMigration")?,"legacyBackup":meta(c,"legacyBackup")?},"generation":gen(c)?});let org=organization(c)?;if !org.is_null(){snap["meta"]["organization"]=org;}
  let bank=optional_meta(c,"inkBank")?;
- if !bank.is_null(){snap["meta"]["ink"]=json!({"bankId":bank,"versions":rows(c,"SELECT value FROM meta WHERE key LIKE 'ink:%' ORDER BY key",&[],false,f)?});}
+ let versions=rows(c,"SELECT value FROM meta WHERE key LIKE 'ink:%' ORDER BY key",&[],false,f)?;
+ let resources=ink_archive_resources(c,&versions)?;
+ if !bank.is_null(){snap["meta"]["ink"]=json!({"bankId":bank,"versions":versions});if versions.iter().any(|a|a["version"]==3){snap["meta"]["ink"]["resources"]=json!(resources);}}
+ else{ensure!(versions.is_empty(),"INK_FORMAT: archive without bank");}
  Ok(snap)}
 fn next(c:&Connection)->Result<i64>{Ok(meta(c,"sequence")?.as_i64().context("CORRUPT: sequence")?.max(c.query_row("SELECT coalesce(max(number),0) FROM tasks",[],|r|r.get(0))?))}
 fn alloc(r:&mut Value,n:i64,rev:i64,created:&str,now:&str){r["bankNumber"]=json!(n);r["revision"]=json!(rev);r["createdAt"]=json!(created);r["updatedAt"]=json!(now);}
@@ -334,7 +489,8 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   "ink_read"=>{
    let entry=get(c,s(p,"id")?,true)?.context("NOT_FOUND: Задание удалено")?;
    let ink=if let Some(g)=entry["inkGeneration"].as_str(){meta(c,&ink_key(g,n(&entry,"inkRevision")?))?}else{Value::Null};
-   json!({"entry":entry,"bank":optional_meta(c,"inkBank")?,"ink":ink})
+   let refs=ink_refs(&ink)?;let resources:Vec<Value>=refs.values().map(|r|ink_payload(c,r)).collect::<Result<_>>()?;
+   json!({"entry":entry,"bank":optional_meta(c,"inkBank")?,"ink":ink,"resources":resources})
   },
   "ink_save"=>{
    let canonical=s(p,"canonical")?;let hash=s(p,"sha256")?;
@@ -343,17 +499,20 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    let a=&attachment;let id=s(a,"taskId")?;let g=s(a,"generation")?;let rev=n(a,"revision")?;
    let mut row=get(c,id,false)?.context("NOT_FOUND: Задание удалено")?;
    let bank=optional_meta(c,"inkBank")?;
-   ensure!(a["version"]==2&&a["kind"]=="quantum-ink-attachment"&&s(a,"sha256")?.len()==64&&!g.is_empty()&&g.len()<=100,"INK_FORMAT: Вложение повреждено");
+   ensure!(matches!(a["version"].as_i64(),Some(2|3))&&a["kind"]=="quantum-ink-attachment"&&s(a,"sha256")?.len()==64&&!g.is_empty()&&g.len()<=100,"INK_FORMAT: Вложение повреждено");
    let previous_hash:Option<String>=c.query_row("SELECT json_extract(value,'$.sha256') FROM meta WHERE key=?1",[ink_key(g,rev.checked_sub(1).context("invalid revision")?)],|r|r.get(0)).optional()?;
    ensure!(previous_hash.as_deref()==p["previousHash"].as_str()&&row["revision"]==p["revision"]&&row["createdAt"]==a["born"]&&
       (bank.is_null()||bank==a["bankId"])&&(row["inkGeneration"].is_null()||row["inkGeneration"]==g)&&
       rev==row["inkRevision"].as_i64().unwrap_or(0)+1,"REVISION_CONFLICT: Откройте рукопись заново");
+   let refs=ink_refs(a)?;let entries=ink_verify_entries(&refs,&p["resources"])?;
+   ink_upgrade(c,n(a,"version")?)?;ink_store_entries(c,&entries)?;
    c.execute("INSERT INTO meta(key,value) VALUES(?1,?2)",params![ink_key(g,rev),a.to_string()])?;
+   if a["version"]==3{ink_index(c,a)?;}
    if bank.is_null(){set(c,"inkBank",&a["bankId"])?;}
    let next_rev=n(&row,"revision")?.checked_add(1).context("revision overflow")?;
    row["inkGeneration"]=json!(g);row["inkRevision"]=json!(rev);row["revision"]=json!(next_rev);row["updatedAt"]=p["now"].clone();
    c.execute("UPDATE tasks SET body=?,revision=?,updated_at=? WHERE id=?",params![row.to_string(),next_rev,s(p,"now")?,id])?;
-   c.pragma_update(None,"user_version",2)?;json!(next_rev)
+   json!(next_rev)
   },
   "create"|"update"=>{
    let (mut r,a)=pack(c,p["record"].clone())?;let id=s(&r,"id")?.to_owned();let now=s(p,"now")?;
@@ -379,29 +538,54 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    ensure!(gen(c)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");
    let mode=s(p,"mode")?;ensure!(mode=="replace"||mode=="empty"&&count(c)?==0&&optional_meta(c,"inkBank")?.is_null(),"RESTORE_MODE: mode");
    let canonical=s(p,"canonical")?;ensure!(canonical.len()<=260_000_000&&sha(canonical.as_bytes())==s(p,"sha256")?,"BACKUP_CHECKSUM: SHA-256");
-   let body:Value=serde_json::from_str(canonical)?;ensure!(body["format"]=="quantum-work-bank-backup"&&body["version"]==3&&matches!(body["schema"].as_i64(),Some(1|2|3)),"BACKUP_FORMAT: version");
+   let body:Value=serde_json::from_str(canonical)?;ensure!(body["format"]=="quantum-work-bank-backup"&&body["version"]==3&&matches!(body["schema"].as_i64(),Some(1|2|3|4)),"BACKUP_FORMAT: version");
    let input=body["records"].as_array().context("BACKUP_FORMAT: rows")?;ensure!(input.len()<=20000&&n(&body,"count")?==input.len() as i64,"BACKUP_COUNT: count");
    let seq=n(&body["meta"],"sequence")?;ensure!((0..=99999).contains(&seq),"BACKUP_SEQUENCE: sequence");
-   c.execute("DELETE FROM tasks",[])?;c.execute("DELETE FROM assets",[])?;
+   let mut refs=InkRefs::new();
+   let ink=&body["meta"]["ink"];
+   if body["schema"]==4{for a in ink["versions"].as_array().context("INK_FORMAT: versions")?{for r in ink_refs(a)?.values(){ink_add_ref(&mut refs,r)?;}}}
+   let entries=ink_verify_entries(&refs,&ink["resources"])?;
+   if body["schema"]==4{ink_upgrade(c,3)?;}
+   if ink_schema(c)?==3{c.execute("DELETE FROM ink_raster_refs",[])?;c.execute("DELETE FROM ink_vector_refs",[])?;c.execute("DELETE FROM ink_vectors",[])?;}
+   c.execute("DELETE FROM tasks",[])?;c.execute("DELETE FROM assets",[])?;ink_store_entries(c,&entries)?;
    for v in input{cancel(f)?;let(r,a)=pack(c,v.clone())?;ensure!(n(&r,"bankNumber")?<=seq,"BACKUP_SEQUENCE: number");write(c,&r,a.as_ref(),false)?;ensure!(get(c,s(&r,"id")?,true)?.as_ref()==Some(v),"RESTORE_VERIFY: row mismatch");}
    c.execute("DELETE FROM meta WHERE key='inkBank' OR key LIKE 'ink:%'",[])?;
-   if body["schema"]==3{
+   if body["schema"]==3||body["schema"]==4{
     let ink=&body["meta"]["ink"];set(c,"inkBank",&ink["bankId"])?;
     for a in ink["versions"].as_array().context("INK_FORMAT: versions")?{cancel(f)?;
+     ensure!(body["schema"]==4||a["version"]==2,"INK_FORMAT: archive schema mismatch");
      c.execute("INSERT INTO meta(key,value) VALUES(?1,?2)",params![ink_key(s(a,"generation")?,n(a,"revision")?),a.to_string()])?;
+     if a["version"]==3{ink_index(c,a)?;}
     }
-    c.pragma_update(None,"user_version",2)?;
+    ink_upgrade(c,2)?;
    }
    for k in ["sequence","legacyMigration","legacyBackup","organization"]{set(c,k,&body["meta"][k])?;}
    ensure!(count(c)?==input.len() as i64,"RESTORE_VERIFY: count");json!({"restored":input.len(),"sequence":seq,"verified":true,"protectiveSnapshot":protective})
   },
   "diagnostics"=>{
    let bad:i64=c.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get(0))?;ensure!(bad==0,"ASSET_MISSING: invalid links");
-   let(num,bytes):(i64,i64)=c.query_row("SELECT count(*),coalesce(sum(size),0) FROM assets",[],|r|Ok((r.get(0)?,r.get(1)?)))?;
-   let refs:i64=c.query_row("SELECT count(*) FROM task_assets",[],|r|r.get(0))?;
+   let versions=rows(c,"SELECT value FROM meta WHERE key LIKE 'ink:%' ORDER BY key",&[],false,f)?;
+   let _resources=ink_archive_resources(c,&versions)?;
+   if let Some(g)=p["generation"].as_i64(){ensure!(gen(c)?==g,"ASSET_CONFLICT: bank changed");}
+   let v3=ink_schema(c)?==3;
+   let(mut num,mut bytes):(i64,i64)=c.query_row("SELECT count(*),coalesce(sum(size),0) FROM assets",[],|r|Ok((r.get(0)?,r.get(1)?)))?;
+   let mut refs:i64=c.query_row("SELECT count(*) FROM task_assets",[],|r|r.get(0))?;
+   if v3{
+    let (n,b):(i64,i64)=c.query_row("SELECT count(*),coalesce(sum(length(CAST(data AS BLOB))),0) FROM ink_vectors",[],|r|Ok((r.get(0)?,r.get(1)?)))?;num+=n;bytes+=b;
+    refs+=c.query_row("SELECT (SELECT count(*) FROM ink_raster_refs)+(SELECT count(*) FROM ink_vector_refs)",[],|r|r.get::<_,i64>(0))?;
+   }
    if p["clean"]==true{let mut stmt=c.prepare("SELECT key,mime,sha256,size,bytes FROM assets")?;let mut q=stmt.query([])?;while let Some(row)=q.next()?{cancel(f)?;let key:String=row.get(0)?;let mime:String=row.get(1)?;let hash:String=row.get(2)?;let size:i64=row.get(3)?;let bytes:Vec<u8>=row.get(4)?;ensure!(key==format!("{}:{}",mime,hash)&&size==bytes.len() as i64&&sha(&bytes)==hash,"ASSET_CHECKSUM: cleanup blocked");}}
-   let (orphans,orphan_bytes):(i64,i64)=c.query_row("SELECT count(*),coalesce(sum(size),0) FROM assets a WHERE NOT EXISTS(SELECT 1 FROM task_assets t WHERE t.asset_key=a.key)",[],|r|Ok((r.get(0)?,r.get(1)?)))?;
-   let deleted=if p["clean"]==true{c.execute("DELETE FROM assets WHERE NOT EXISTS(SELECT 1 FROM task_assets WHERE asset_key=assets.key)",[])?}else{0};
+   let extra=if v3{" AND NOT EXISTS(SELECT 1 FROM ink_raster_refs i WHERE i.asset_key=assets.key)"}else{""};
+   let condition=format!("NOT EXISTS(SELECT 1 FROM task_assets WHERE asset_key=assets.key){extra}");
+   let (mut orphans,mut orphan_bytes):(i64,i64)=c.query_row(&format!("SELECT count(*),coalesce(sum(size),0) FROM assets WHERE {condition}"),[],|r|Ok((r.get(0)?,r.get(1)?)))?;
+   let mut deleted=0;
+   if v3{
+    let mut stmt=c.prepare("SELECT ref,data FROM ink_vectors")?;let mut q=stmt.query([])?;
+    while let Some(row)=q.next()?{cancel(f)?;ink_vector_payload(&serde_json::from_str(&row.get::<_,String>(0)?)?,&row.get::<_,String>(1)?)?;}
+    let (n,b):(i64,i64)=c.query_row("SELECT count(*),coalesce(sum(length(CAST(data AS BLOB))),0) FROM ink_vectors WHERE NOT EXISTS(SELECT 1 FROM ink_vector_refs WHERE asset_key=ink_vectors.key)",[],|r|Ok((r.get(0)?,r.get(1)?)))?;orphans+=n;orphan_bytes+=b;
+    if p["clean"]==true{deleted+=c.execute("DELETE FROM ink_vectors WHERE NOT EXISTS(SELECT 1 FROM ink_vector_refs WHERE asset_key=ink_vectors.key)",[])?;}
+   }
+   if p["clean"]==true{deleted+=c.execute(&format!("DELETE FROM assets WHERE {condition}"),[])?;}
    json!({"count":num,"bytes":bytes,"references":refs,"orphans":orphans,"orphanBytes":orphan_bytes,"deleted":deleted,"inline":0})
   },
   _=>bail!("INVALID_REQUEST: unknown operation")
