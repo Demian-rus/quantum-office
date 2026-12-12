@@ -114,7 +114,7 @@
       if (active && event.key === 'Escape') stop(false);
     });
     for (const stroke of page().strokes) appendStroke(stroke);
-    return {pageId, clearSelection:()=>editor?.clear(), refresh:()=>editor?.refresh(),
+    return {pageId, get active(){return active!==null;}, clearSelection:()=>editor?.clear(), refresh:()=>editor?.refresh(),
       selection:editor, removeSelected:()=>editor?.remove(), cancel:()=>stop(false), destroy:()=>{stop(false); controller.abort();}};
   }
   globalThis.QuantumInkSurface = Object.freeze({bindSurface});
