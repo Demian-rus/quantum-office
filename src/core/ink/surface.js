@@ -13,11 +13,22 @@
     const ink = layer('ink-strokes'), preview = layer('ink-preview');
     const page = () => notebook.model.pages.find(p => p.id === pageId);
     let active = null, frame = 0;
+    const editor = globalThis.QuantumInkShapeSurface?.bind({svg,ink,page,notebook,pageId,appendStroke});
     function appendStroke(stroke) {
       const group = document.createElementNS(ns, 'g');
       group.dataset.stroke = stroke.id;
-      group.innerHTML = strokeSVG(stroke);
+      if(stroke.tool === 'shape'){
+        group.dataset.shape = stroke.shape;
+        group.innerHTML = QuantumInkShapes.svg(stroke);
+        const hit = group.firstElementChild.cloneNode();
+        hit.removeAttribute('data-ink-shape');
+        hit.setAttribute('fill',QuantumInkShapes.closed(stroke.shape)?'transparent':'none');
+        hit.setAttribute('stroke','transparent');
+        hit.setAttribute('stroke-width',Math.max(3,stroke.widthMm));
+        group.append(hit);
+      }else group.innerHTML = strokeSVG(stroke);
       ink.append(group);
+      return group;
     }
     function position(event) {
       const p = new DOMPoint(event.clientX,event.clientY).matrixTransform(active.inverse);
@@ -28,12 +39,13 @@
       if (active?.gesture) preview.innerHTML = strokeSVG(active.gesture.style, active.gesture.preview());
     }
     function sample(point, modifiers) {
-      if (active.gesture) {
+      if (active.editShape) editor.move(point,modifiers);
+      else if (active.gesture) {
         active.gesture.move(point, modifiers);
         if (!frame) frame = requestAnimationFrame(drawPreview);
       } else {
         for (const stroke of page().strokes) {
-          if (!active.hidden.has(stroke.id) && hitStroke(stroke, active.last, point, active.radius)) {
+          if (stroke.tool !== 'shape' && !active.hidden.has(stroke.id) && hitStroke(stroke, active.last, point, active.radius)) {
             active.hidden.add(stroke.id);
             ink.querySelector('[data-stroke="'+stroke.id+'"]').setAttribute('display','none');
           }
@@ -48,11 +60,12 @@
     function stop(commit) {
       if (!active) return;
       cancelAnimationFrame(frame); frame = 0;
-      const {pointerId, gesture, hidden} = active;
+      const {pointerId, gesture, hidden, editShape} = active;
       active = null;
       if (svg.hasPointerCapture(pointerId)) svg.releasePointerCapture(pointerId);
       preview.replaceChildren();
-      if (commit && gesture) {
+      if (editShape) editor.finish(commit);
+      else if (commit && gesture) {
         const stroke = gesture.finish();
         notebook.editPage(pageId, p => ({...p, strokes:[...p.strokes,stroke]}));
         appendStroke(stroke);
@@ -71,12 +84,16 @@
     listen(svg, 'pointerdown', event => {
       if (active || !event.isPrimary || event.button !== 0 || !['pen','mouse','touch'].includes(event.pointerType)) return;
       onFocus(pageId);
+      svg.setAttribute('tabindex','-1');svg.focus({preventScroll:true});
       const matrix = svg.getScreenCTM();
       const scale = Math.hypot(matrix.a,matrix.b);
-      const {tool, color, widthMm, eraserPx} = settings();
+      const style = settings();
+      const {tool, color, widthMm, eraserPx} = style;
       active = {pointerId:event.pointerId, inverse:matrix.inverse(), hidden:new Set(), radius:eraserPx/(2*scale)};
       active.last = position(event);
-      if (tool !== 'eraser') active.gesture = new Gesture(tool,color,widthMm,scale,active.last);
+      active.editShape = tool === 'shape' || tool === 'select';
+      if(active.editShape) editor.begin(event,active.last,style);
+      else if (tool !== 'eraser') active.gesture = new Gesture(tool,color,widthMm,scale,active.last);
       svg.setPointerCapture(event.pointerId);
       sample(active.last,event);
       event.preventDefault();
@@ -90,13 +107,14 @@
     });
     listen(svg.ownerDocument.defaultView,'blur',()=>stop(false));
     for (const type of ['keydown','keyup']) listen(svg.ownerDocument.defaultView,type,event => {
-      if (active?.gesture && ['Shift','Alt'].includes(event.key)) {
+      if ((active?.gesture || active?.editShape) && ['Shift','Alt'].includes(event.key)) {
         event.preventDefault(); sample(active.last,event);
       }
       if (active && event.key === 'Escape') stop(false);
     });
     for (const stroke of page().strokes) appendStroke(stroke);
-    return {cancel:()=>stop(false), destroy:()=>{stop(false); controller.abort();}};
+    return {pageId, clearSelection:()=>editor?.clear(), refresh:()=>editor?.refresh(),
+      removeSelected:()=>editor?.remove(), cancel:()=>stop(false), destroy:()=>{stop(false); controller.abort();}};
   }
   globalThis.QuantumInkSurface = Object.freeze({bindSurface});
 })();

@@ -117,7 +117,10 @@ const InkPublisher=(()=>{
         foot=bottom(layout[i]);
         for(const stroke of inkPages[i]?.strokes||[]){
           svg.insertAdjacentHTML('beforeend',QuantumInk.publishStroke(stroke));
-          for(const pt of stroke.points)foot=Math.max(foot,pt[1]+stroke.widthMm/2);
+          if(stroke.tool==='shape'){
+            const bounds=svg.lastElementChild.getBBox();
+            foot=Math.max(foot,bounds.y+bounds.height+stroke.widthMm/2);
+          }else for(const pt of stroke.points)foot=Math.max(foot,pt[1]+stroke.widthMm/2);
         }
       }
       if(task.task.answer.trim()||task.task.illustrations?.some(a=>a.part==='answer')){

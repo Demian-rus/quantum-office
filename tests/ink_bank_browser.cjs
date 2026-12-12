@@ -112,6 +112,7 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright');
     assert.doesNotMatch(await frame.locator('body').innerText(),/Новое условие/);await p.click('#back');
     await p.click('#teacher');await p.getByText(/Изменилось условие задания/).waitFor();
     assert.equal(await p.locator('#print').isVisible(),false);
+    await require('./ink_ergonomics.cjs')(browser,url,output);
     assert.deepEqual(errors,[]);console.log('PASS publish, CAS, old writer, stale condition, reopen. Student pages '+student.pages+', teacher pages '+teacher.pages+'. '+output);
   }finally{await browser?.close();server.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

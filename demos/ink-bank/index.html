@@ -1,20 +1,34 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quantum Office · Рукописные решения</title><link rel="stylesheet" href="/demos/ink/ink.css"><link rel="stylesheet" href="/demos/ink-bank/bank.css">
-<script defer src="/src/core/ink/board-geometry.js"></script><script defer src="/src/core/ink/ink.js"></script><script defer src="/src/core/ink/surface.js"></script>
+<script defer src="/src/core/ink/board-geometry.js"></script><script defer src="/src/core/ink/ink.js"></script><script defer src="/src/core/ink/shapes.js"></script><script defer src="/src/core/ink/shape-surface.js"></script><script defer src="/src/core/ink/surface.js"></script>
 <script defer src="/demos/ink/cursor.js"></script><script defer src="/demos/ink-bank/contract.js"></script><script defer src="/demos/ink-bank/store.js"></script>
-<script defer src="/demos/ink-bank/publisher.js"></script><script defer src="/demos/ink-bank/transfer.js"></script><script defer src="/demos/ink-bank/app.js"></script></head><body>
+<script defer src="/demos/ink-bank/publisher.js"></script><script defer src="/demos/ink-bank/transfer.js"></script><script defer src="/demos/ink-bank/tools.js"></script><script defer src="/demos/ink-bank/app.js"></script></head><body>
 <header><div class="brand">Quantum Office</div><h1>Рукописные решения</h1></header>
 <main id="library"><h2>Учебная подборка</h2><p>Синтетический банк для проверки редактирования и печати.</p><div id="rows"></div>
 <div class="commands"><label>Макет работы <select id="format"><option value="booklet">Сборник</option><option value="compact">Компактный</option></select></label>
 <button id="student">Ученический PDF</button><button id="teacher">PDF с ответами и решениями</button></div></main>
 <div id="bar" class="viewbar" hidden><button id="back">К подборке</button>
-<span id="detail" hidden><button id="open-ink">Открыть рукописное решение</button> <button id="reset-ink">Начать заново</button></span><div id="edit" hidden><select id="tool" aria-label="Инструмент"><option value="pen">Ручка</option><option value="marker">Маркер</option><option value="eraser">Ластик</option></select>
-<span id="colors"></span><input id="color" type="color" aria-label="Произвольный цвет"><label>Толщина <input type="range" id="width"><output id="readout"></output></label>
-<button id="undo">Отменить</button><button id="redo">Повторить</button><button id="add">+ Лист</button><label><input id="grid" type="checkbox" checked> Клетка</label>
-<label>Масштаб <select id="zoom"><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.5">150%</option></select></label>
-<button id="save">Сохранить</button></div><button id="print" hidden>Печать / PDF</button></div>
+<span id="detail" hidden><button id="open-ink">Открыть рукописное решение</button> <button id="reset-ink">Начать заново</button></span><div id="edit" hidden>
+<label>Лист <select id="page"></select></label><button id="add">+ Лист</button>
+<label>Масштаб <select id="zoom"><option value="fit">По ширине листа</option><option value="0.75">75%</option><option value="1" selected>100%</option><option value="1.5">150%</option></select></label>
+<button id="full" aria-pressed="false">Полный экран</button>
+<label><input id="grid" type="checkbox" checked> Клетка</label><button id="save">Сохранить</button>
+</div><button id="print" hidden>Печать / PDF</button></div>
 <label id="print-option"><input id="print-grid" type="checkbox"> Клетка при печати решений</label>
 <p id="message" role="status">Открытие синтетического банка…</p>
-<iframe id="publication" hidden title="Листы публикации"></iframe><iframe id="measure" class="offscreen" title="Пагинация" aria-hidden="true" tabindex="-1"></iframe>
+<div id="workspace" hidden>
+<aside id="dock" hidden aria-label="Инструменты рисования">
+<div class="rail" role="toolbar" aria-label="Рисование" aria-orientation="vertical">
+<button id="grip" aria-label="Переместить панель" title="Перетащите панель">⠿</button>
+<button id="collapse" aria-expanded="true" aria-controls="tool-list" title="Свернуть панель" aria-label="Свернуть панель"></button>
+<div id="tool-list"></div></div>
+<section id="options" hidden aria-labelledby="option-title">
+<div class="option-heading"><strong id="option-title"></strong><button id="dismiss" aria-label="Закрыть настройки">×</button></div>
+<label id="shape-option">Фигура <select id="shape-kind"></select></label>
+<div id="width-option"><label>Толщина <input type="number" id="width" inputmode="decimal"><span id="unit"></span></label><div id="presets"></div></div>
+<div id="palette-option"><div id="colors"></div><label>Свой цвет <input id="color" type="color"></label></div>
+<div id="fill-option"><label><input id="filled" type="checkbox"> Заливка</label><input type="color" id="fill" aria-label="Цвет заливки"></div>
+</section></aside>
+<iframe id="publication" hidden title="Листы публикации"></iframe></div><iframe id="measure" class="offscreen" title="Пагинация" aria-hidden="true" tabindex="-1"></iframe>
 <iframe id="office" class="offscreen" src="/Quantum-Office.html" title="Издательский движок" aria-hidden="true" tabindex="-1"></iframe>
 </body></html>

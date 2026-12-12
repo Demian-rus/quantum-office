@@ -2,7 +2,7 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const publisher=InkPublisher,store=InkLabStore;
-  const styles={pen:{color:'#000000',widthMm:.6},marker:{color:'#f4cc43',widthMm:5},eraser:{eraserPx:24}};
+  const tools=createInkTools(toolChanged);
   let db,session=null,detail=null,bindings=[],busy=false;
   const message=text=>{$('message').textContent=text;};
   const action=(id,fn)=>$(id).onclick=()=>run(fn);
@@ -17,37 +17,87 @@
   function cancelBindings(){for(const b of bindings)b.destroy();bindings=[];}
   function leave(){
     if(session && session.book.serialize()!==session.saved && !confirm('Закрыть без сохранения изменений рукописи?'))return;
-    cancelBindings();session=null;
+    cancelBindings();session=null;tools.close();
+    $('workspace').hidden=true;$('dock').hidden=true;
+    $('message').before($('print-option'));
+    if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
     $('library').hidden=false;$('bar').hidden=true;$('publication').hidden=true;$('publication').srcdoc='';
     detail=null;$('detail').hidden=true;message('');
   }
   function view(edit){
+    $('workspace').hidden=false;$('dock').hidden=!edit;
+    $('workspace').classList.toggle('editing',edit);
+    if(edit)$('save').before($('print-option'));
+    else $('message').before($('print-option'));
     $('detail').hidden=true;$('library').hidden=true;$('bar').hidden=false;$('publication').hidden=false;
     $('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=false;
   }
   function history(){$('undo').disabled=!session.book.past.length;$('redo').disabled=!session.book.future.length;}
-  function style(){
-    const tool=$('tool').value,s=styles[tool],eraser=tool==='eraser';
-    $('color').disabled=eraser;$('color').value=s.color||'#000000';
-    for(const b of $('colors').children)b.disabled=eraser;
-    const w=$('width');w.min=eraser?4:.2;w.max=eraser?100:tool==='marker'?15:4;w.step=eraser?1:.1;w.value=eraser?s.eraserPx:s.widthMm;
-    $('readout').value=w.value+(eraser?' px':' мм');
-    const doc=$('publication').contentDocument;
-    if(doc)doc.documentElement.style.setProperty('--ink-cursor',QuantumInkCursor(tool,s,Number($('zoom').value)));
+  function toolChanged(){
+    if(!session)return;
+    const style=tools.settings(), doc=session.doc;
+    bindings.forEach(binding=>{binding.cancel();if(style.tool!=='select')binding.clearSelection();});
+    doc.body.classList.toggle('selecting',style.tool==='select');
+    const cursor=style.tool==='select'?'default':style.tool==='shape'?'crosshair':QuantumInkCursor(style.tool,style,Number(doc.body.style.zoom)||1);
+    doc.documentElement.style.setProperty('--ink-cursor',cursor);
   }
+  function scalePage(){
+    if(!session)return;
+    const doc=session.doc, choice=$('zoom').value;
+    const width=doc.documentElement.clientWidth;
+    doc.body.style.zoom=choice==='fit'?width/(210*96/25.4+26):Number(choice);
+    toolChanged();bindings.forEach(b=>b.refresh());tools.locate();
+  }
+  function navigate(){
+    bindings.forEach(b=>{b.cancel();b.clearSelection();});tools.close();
+    const i=Number($('page').value);
+    session.doc.querySelector('main').children[i]?.scrollIntoView({block:'start'});
+  }
+  function syncPage(){
+    if(!session)return;
+    const sheets=[...session.doc.querySelector('main').children];
+    const index=sheets.findIndex(s=>s.getBoundingClientRect().bottom>48);
+    if(index>=0)$('page').value=String(index);
+  }
+  function command(name){
+    if(!session||busy)return;
+    bindings.forEach(b=>b.cancel());
+    if(name==='delete'){bindings.forEach(b=>b.removeSelected());history();return;}
+    if(name==='escape'){bindings.forEach(b=>b.clearSelection());tools.close();return;}
+    session.book[name]();redraw();
+  }
+  function keyboard(e){
+    if(!session||e.defaultPrevented||e.isComposing)return;
+    const text=e.target.closest?.('input,textarea,[contenteditable]');
+    if(text&&(text.isContentEditable||text.tagName==='TEXTAREA'||['text','number','search','url','email','tel','password'].includes(text.type)))return;
+    let cmd;
+    if(e.ctrlKey&&!e.altKey&&!e.metaKey){
+      if(e.code==='KeyZ')cmd=e.shiftKey?'redo':'undo';
+      if(e.code==='KeyY'&&!e.shiftKey)cmd='redo';
+    }else if(!e.altKey&&!e.ctrlKey&&!e.metaKey){
+      if(e.key==='Escape')cmd='escape';
+      if(e.key==='Delete')cmd='delete';
+    }
+    if(cmd){e.preventDefault();command(cmd);}
+  }
+  window.addEventListener('keydown',keyboard);
   async function redraw(){
     cancelBindings();const s=session,doc=s.doc,main=doc.querySelector('main');
     const scroll=doc.scrollingElement.scrollTop;
     main.replaceChildren();
+    $('page').replaceChildren(...s.book.model.pages.map((_,i)=>new Option(String(i+1),String(i))));
     s.book.model.pages.forEach((p,i)=>{
       const sheet=s.sheets[i]?.cloneNode(true)||publisher.emptySheet(s.sheets[0]);
       const label=sheet.querySelector('.qw-task-number');if(label)label.textContent=String(s.task.number)+'.';
       main.append(sheet);
       const svg=publisher.overlay(sheet,publisher.bottom(s.layout[i]));
-      bindings.push(QuantumInkSurface.bindSurface(svg,{notebook:s.book,pageId:p.id,settings:()=>({tool:$('tool').value,...styles[$('tool').value]}),onFocus:()=>{},onCommit:history}));
+      bindings.push(QuantumInkSurface.bindSurface(svg,{notebook:s.book,pageId:p.id,settings:tools.settings,onFocus:id=>{
+        tools.close();$('page').value=String(i);
+        bindings.forEach(b=>{if(b.pageId!==id)b.clearSelection();});
+      },onCommit:history}));
     });
     doc.body.classList.toggle('no-view-grid',!$('grid').checked);
-    doc.body.style.zoom=$('zoom').value;style();history();doc.scrollingElement.scrollTop=scroll;
+    scalePage();history();doc.scrollingElement.scrollTop=scroll;syncPage();
   }
   async function showTask(id){
     const task=await store.request(db.transaction('tasks').objectStore('tasks').get(id));
@@ -73,6 +123,11 @@
     book.past.length=0;
     view(true);const doc=await publisher.shell(source);
     session={task,revision:ink?.revision||0,source,book,doc,...proof,saved:book.serialize()};
+    const screenStyle=doc.createElement('style');
+    screenStyle.textContent='@media screen{html,body{background:#e8edf1}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}.ink-layer:focus{outline:none}}.selecting [data-stroke]:not([data-shape]){pointer-events:none}.selecting [data-shape]{cursor:move}';
+    doc.head.append(screenStyle);
+    doc.defaultView.addEventListener('keydown',keyboard);
+    doc.addEventListener('scroll',syncPage,{passive:true});
     await redraw();
     message(stale&&!reset?'Условие изменилось. Открыта закреплённая редакция. Для новой привязки выберите «Начать заново».':'Задание № '+task.number);
   }
@@ -116,17 +171,21 @@
     }
     message('');
   }
-  for(const [color,title] of [['#000000','Чёрный'],['#2266ab','Синий'],['#19805e','Зелёный'],['#be4237','Красный'],['#f4cc43','Жёлтый']]){
-    const b=document.createElement('button');b.title=title;b.setAttribute('aria-label',title);b.style.background=color;
-    b.onclick=()=>{styles[$('tool').value].color=color;style();};$('colors').append(b);
-  }
-  $('tool').onchange=style;$('color').oninput=e=>{styles[$('tool').value].color=e.target.value;style();};
-  $('width').oninput=e=>{const tool=$('tool').value;styles[tool][tool==='eraser'?'eraserPx':'widthMm']=Number(e.target.value);style();};
-  $('zoom').onchange=()=>{session.doc.body.style.zoom=$('zoom').value;style();};
+  $('zoom').onchange=scalePage;
+  $('page').onchange=navigate;
+  new ResizeObserver(()=>{if(session)scalePage();}).observe($('publication'));
+  $('full').onclick=async()=>{
+    try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
+    catch(error){message(error.message);}
+  };
+  document.addEventListener('fullscreenchange',()=>{
+    $('full').setAttribute('aria-pressed',String(!!document.fullscreenElement));
+    $('full').textContent=document.fullscreenElement?'Выйти из полного экрана':'Полный экран';
+  });
   $('grid').onchange=()=>session.doc.body.classList.toggle('no-view-grid',!$('grid').checked);
   $('print-grid').onchange=()=>{if(!$('print').hidden)leave();};
   action('add',async()=>{session.book.addPage(false);await redraw();session.doc.querySelector('main').lastElementChild.scrollIntoView();});
-  for(const op of ['undo','redo'])action(op,async()=>{session.book[op]();await redraw();});
+  for(const op of ['undo','redo'])$(op).onclick=()=>command(op);
   action('open-ink',()=>open(detail));action('reset-ink',()=>open(detail,true));
   action('back',leave);action('save',save);action('student',()=>publish(false));action('teacher',()=>publish(true));action('print',publisher.print);
   window.addEventListener('beforeunload',event=>{
