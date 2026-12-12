@@ -6,7 +6,7 @@ import {resolve,dirname,extname} from 'node:path';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..');
 const files=['index.html','app.js','tools.js','publisher.js','store.js','contract.js','bank.css','publisher-profile.js','transfer.js'].map(f=>'demos/ink-bank/'+f);
 files.push('Quantum-Office.html','demos/ink/cursor.js','demos/ink/ink.css',
-  ...['board-geometry','ink','shapes','shape-surface','surface'].map(f=>'src/core/ink/'+f+'.js'));
+  ...['board-geometry','image-model','image-view','image-geometry','ink','shapes','shape-surface','surface'].map(f=>'src/core/ink/'+f+'.js'));
 const routes=new Map(files.map(f=>['/'+f,f]));
 routes.set('/','demos/ink-bank/index.html');
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
