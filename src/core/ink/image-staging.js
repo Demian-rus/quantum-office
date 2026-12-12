@@ -15,6 +15,13 @@ export function inkRasterHeader(bytes){
  const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
  if(pngSignature.every((v,i)=>bytes[i]===v)){
   if(bytes.length<33||d.getUint32(8)!==13||ascii(bytes,12,4)!=='IHDR')invalid();
+  let offset=8;
+  while(offset+12<=bytes.length){
+   const length=d.getUint32(offset),kind=ascii(bytes,offset+4,4);
+   if(length>bytes.length-offset-12)invalid();
+   if(kind==='acTL'||kind==='fcTL'||kind==='fdAT')throw Error('Анимированные изображения не поддерживаются');
+   offset+=length+12;if(kind==='IEND')break;
+  }
   return dimensions('image/png',d.getUint32(16),d.getUint32(20));
  }
  if(bytes[0]===255&&bytes[1]===216){
@@ -66,18 +73,16 @@ export function inkRasterHeader(bytes){
  return invalid();
 }
 
-export async function stageInkRaster(blob,{maxPixels,decode=bankAssetValidateRaster}={}){
+export async function stageInkRaster(blob,{maxPixels,maxBytes=Math.floor((URL_LIMIT-32)*3/4),decode=bankAssetValidateRaster}={}){
  // The decoded-pixel budget must be explicit, not an unreviewed product limit.
- if(!Number.isSafeInteger(maxPixels)||maxPixels<1)throw Error('Не задан лимит декодирования изображения');
+ if(!Number.isSafeInteger(maxPixels)||maxPixels<1||maxPixels>40000000||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>32*1024*1024)throw Error('Не задан лимит декодирования изображения');
  if(!blob||!Number.isSafeInteger(blob.size)||blob.size<1||
-    4*Math.ceil(blob.size/3)+22>URL_LIMIT||typeof blob.arrayBuffer!=='function')
+    blob.size>maxBytes||typeof blob.arrayBuffer!=='function')
   throw Error('Размер изображения превышает действующий лимит или файл пуст');
  const bytes=new Uint8Array(await blob.arrayBuffer());
  if(bytes.length!==blob.size)invalid();
  const header=inkRasterHeader(bytes),{mime}=header;
  if(blob.type&&blob.type!=='application/octet-stream'&&blob.type!==mime)invalid();
- if(4*Math.ceil(bytes.length/3)+('data:'+mime+';base64,').length>URL_LIMIT)
-  throw Error('Размер изображения превышает действующий лимит');
  if(header.width>maxPixels/header.height)throw Error('Изображение превышает допустимое число пикселей');
  const sha256=await bankAssetSHA(bytes),key=mime+':'+sha256,size=bytes.length;
  const asset={key,mime,sha256,size,bytes:bytes.buffer},ref={key,mime,sha256,size};
@@ -86,7 +91,7 @@ export async function stageInkRaster(blob,{maxPixels,decode=bankAssetValidateRas
  // The actual decoder may apply EXIF orientation; retain bytes and use its dimensions.
  if(!decoded||!Number.isSafeInteger(decoded.width)||!Number.isSafeInteger(decoded.height)||
     decoded.width<1||decoded.height<1||decoded.width>maxPixels/decoded.height)invalid();
- return {asset,ref:{...ref,kind:'raster'},width:decoded.width,height:decoded.height};
+ return {asset,ref:{...ref,kind:'raster',width:decoded.width,height:decoded.height},width:decoded.width,height:decoded.height};
 }
 export function inkConditionFigures(source){
  if(!source||typeof source!=='object')throw Error('Нет закреплённого условия');

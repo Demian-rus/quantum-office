@@ -34,10 +34,10 @@
     return result;
   }
   function valid(record) {
-    if(record?.kind!=='quantum-ink-attachment'||![1,2].includes(record.version)||record.unit!=='mm'||record.paper!=='A4-portrait'||!Number.isSafeInteger(record.revision)||record.revision<1||
+    if(record?.kind!=='quantum-ink-attachment'||![1,2,3].includes(record.version)||record.unit!=='mm'||record.paper!=='A4-portrait'||!Number.isSafeInteger(record.revision)||record.revision<1||
       !record.bankId||!record.taskId||!record.born||!record.source||!Array.isArray(record.layout)||!record.layout.length||
       record.layout.length>record.ink.pages.length||record.ink.pages.length>100)throw Error('Повреждено вложение Ink');
-    if(record.version===2 && (typeof record.generation!=='string'||!record.generation||record.generation.length>100))throw Error('Недопустимое поколение задания');
+    if(record.version>=2 && (typeof record.generation!=='string'||!record.generation||record.generation.length>100))throw Error('Недопустимое поколение задания');
     if(![record.bankId,record.taskId,record.born].every(x=>typeof x==='string' && x.length>0 && x.length<=100))throw Error('Некорректная идентичность задания');
     for(const [i,page] of record.layout.entries()){
       if(page.pageId!==record.ink.pages[i].id||typeof page.markup!=='string'||!Array.isArray(page.boxes)||!Array.isArray(page.lines)||
@@ -45,9 +45,11 @@
         page.boxes.some(box=>box.length!==5||typeof box[0]!=='string'||!box.slice(1).every(Number.isFinite)))throw Error('Повреждена раскладка страницы');
     }
     QuantumInk.validateModel(record.ink);
+    if((record.ink.version===3)!==(record.version===3))throw Error('Несовместимая версия вложения Ink');
+    if(record.version===3)QuantumInkImages.refs([record.ink]);
   }
   async function attachment(identity, revision, source, layout, ink) {
-    const record={kind:'quantum-ink-attachment',version:identity.generation?2:1,unit:'mm',paper:'A4-portrait',...identity,revision,source,sourceHash:await digest(source),layout:layout.map((p,i)=>({...p,pageId:ink.pages[i].id})),ink};
+    const record={kind:'quantum-ink-attachment',version:ink.version===3?3:identity.generation?2:1,unit:'mm',paper:'A4-portrait',...identity,revision,source,sourceHash:await digest(source),layout:layout.map((p,i)=>({...p,pageId:ink.pages[i].id})),ink};
     valid(record);return {...record,sha256:await digest(record)};
   }
   async function verify(input) {

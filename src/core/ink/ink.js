@@ -18,7 +18,7 @@
   }
 
   function validateModel(model) {
-    if (![1,2].includes(model?.version) || !Array.isArray(model.pages) || !model.pages.length) throw Error('Некорректный документ Ink');
+    if (![1,2,3].includes(model?.version) || !Array.isArray(model.pages) || !model.pages.length) throw Error('Некорректный документ Ink');
     const ids = new Set();
     function checkId(value) {
       if (typeof value !== 'string' || !/^[\w-]{1,100}$/.test(value) || ids.has(value)) throw Error('Некорректный ID');
@@ -29,7 +29,8 @@
       if (typeof page.grid !== 'boolean' || !Array.isArray(page.strokes)) throw Error('Некорректная страница Ink');
       for (const stroke of page.strokes) {
         checkId(stroke.id);
-        if (model.version === 2 && stroke.tool === 'shape') QuantumInkShapes.validate(stroke);
+        if (model.version >= 2 && stroke.tool === 'shape') QuantumInkShapes.validate(stroke);
+        else if (model.version === 3 && stroke.tool === 'image') globalThis.QuantumInkImages.validate(stroke);
         else validateStroke(stroke);
       }
     }
@@ -55,7 +56,7 @@
       const page = this.model.pages.find(p => p.id === pageId);
       if (!page) throw Error('Страница не найдена');
       const next = change(page);
-      if (next !== page) this.commit({...this.model, version, pages: this.model.pages.map(p => p === page ? next : p)});
+      if (next !== page) this.commit({...this.model, version:Math.max(version,this.model.version), pages: this.model.pages.map(p => p === page ? next : p)});
     }
     addPage(grid) {
       const page = newPage(grid);
@@ -210,6 +211,7 @@
   // in the editing cache unnecessarily keeps the entire expanded document alive.
   function publishStroke(stroke) {
     if (stroke.tool === 'shape') return QuantumInkShapes.svg(stroke);
+    if (stroke.tool === 'image') throw Error('Для публикации изображения требуется ресурс Ink');
     return strokeSVG(stroke, trace(stroke.points,stroke.tool,stroke.captureScale));
   }
   globalThis.QuantumInk = Object.freeze({Notebook, Gesture, commands, strokeSVG, publishStroke, strokeInRect, hitStroke, validateModel, restoreModel});
