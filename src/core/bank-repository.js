@@ -474,14 +474,15 @@ class BankRepository{
   const ink=entry.inkGeneration?(await this._meta(bankInkKey(entry.inkGeneration,entry.inkRevision)))?.value:null;
   return bankInkSession(entry,bank,ink);
  }
- async saveInk(record,expected){
+ async saveInk(record,expected,previousHash=null){
   await InkContract.verify(record);
   return bankTransaction(this._db(),['tasks','meta'],'readwrite',(tx,set,fail)=>{
    const tasks=tx.objectStore('tasks'),meta=tx.objectStore('meta');
    const row=tasks.get(record.taskId),bank=meta.get('inkBank');
-   bank.onsuccess=()=>{try{
+   const previous=meta.get(bankInkKey(record.generation,record.revision-1));
+   previous.onsuccess=()=>{try{
     const old=row.result;
-    if(!old||old.revision!==expected||old.createdAt!==record.born||
+    if(!old||old.revision!==expected||old.createdAt!==record.born||(previous.result?.value.sha256||null)!==previousHash||
        (bank.result&&bank.result.value!==record.bankId)||(old.inkGeneration&&old.inkGeneration!==record.generation)||
        record.version!==2||record.revision!==(old.inkRevision||0)+1)throw Error('Задание или рукопись изменились. Откройте решение заново.');
     meta.add({key:bankInkKey(record.generation,record.revision),value:record});

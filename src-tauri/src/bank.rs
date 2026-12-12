@@ -344,7 +344,8 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    let mut row=get(c,id,false)?.context("NOT_FOUND: Задание удалено")?;
    let bank=optional_meta(c,"inkBank")?;
    ensure!(a["version"]==2&&a["kind"]=="quantum-ink-attachment"&&s(a,"sha256")?.len()==64&&!g.is_empty()&&g.len()<=100,"INK_FORMAT: Вложение повреждено");
-   ensure!(row["revision"]==p["revision"]&&row["createdAt"]==a["born"]&&
+   let previous_hash:Option<String>=c.query_row("SELECT json_extract(value,'$.sha256') FROM meta WHERE key=?1",[ink_key(g,rev.checked_sub(1).context("invalid revision")?)],|r|r.get(0)).optional()?;
+   ensure!(previous_hash.as_deref()==p["previousHash"].as_str()&&row["revision"]==p["revision"]&&row["createdAt"]==a["born"]&&
       (bank.is_null()||bank==a["bankId"])&&(row["inkGeneration"].is_null()||row["inkGeneration"]==g)&&
       rev==row["inkRevision"].as_i64().unwrap_or(0)+1,"REVISION_CONFLICT: Откройте рукопись заново");
    c.execute("INSERT INTO meta(key,value) VALUES(?1,?2)",params![ink_key(g,rev),a.to_string()])?;

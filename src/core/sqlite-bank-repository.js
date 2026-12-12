@@ -33,10 +33,10 @@ class SQLiteBankRepository{
   const {entry,bank,ink}=await this._run('ink_read',{id});
   return bankInkSession(entry,bank,ink);
  }
- async saveInk(record,expected){
+ async saveInk(record,expected,previousHash=null){
   await InkContract.verify(record);
   const {sha256,...body}=record;
-  return this._run('ink_save',{canonical:InkContract.canonical(body),sha256,revision:expected,now:new Date().toISOString()});
+  return this._run('ink_save',{canonical:InkContract.canonical(body),sha256,previousHash,revision:expected,now:new Date().toISOString()});
  }
  async coverageRows(){return this._run('coverage');}
  async organization(){return await this._run('organization')||bankEmptyOrganization();}

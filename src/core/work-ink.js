@@ -8,7 +8,7 @@ async function qwOpenInk({id,work}){
  const store={
   read:(_,key)=>qwBankRepository.readInk(key),
   identity:(bank,t)=>({bankId:bank,taskId:t.id,born:t.born,generation:t.generation}),
-  save:(_,record,revision)=>qwBankRepository.saveInk(record,revision)
+  save:(_,record,revision,previousHash)=>qwBankRepository.saveInk(record,revision,previousHash)
  };
  const rows=[];
  if(work){

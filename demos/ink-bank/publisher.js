@@ -59,7 +59,7 @@ const InkPublisher=(()=>{
     layout.forEach(p=>{p.cssHash=cssHash;});
     const witness=p=>[p.cssHash,p.boxes,p.lines];
     if(savedLayout && await InkContract.digest(savedLayout.map(witness))!==await InkContract.digest(layout.map(witness)))
-      throw Error('Раскладка издателя изменилась. Исходная рукопись сохранена. Требуется сверка расположения.');
+      throw Object.assign(Error('Раскладка издателя изменилась. Исходная рукопись сохранена. Требуется сверка расположения.'),{code:'INK_LAYOUT_CHANGED'});
     return {layout,sheets:sheets.map(p=>p.cloneNode(true))};
   }
   function emptySheet(example) {
@@ -163,6 +163,16 @@ const InkPublisher=(()=>{
         const last=sheets[i]||emptySheet(blankTemplate);
         const label=last.querySelector('.qw-task-number');if(label)label.textContent=labels[index];
         main.append(last);
+        if(label){
+          // Work numbers can include a permanent bank number, wider than the
+          // reserved gutter. Keep the pinned condition and all Ink coordinates.
+          const flow=last.querySelector('.qw-task-flow'),range=doc.createRange();
+          range.selectNodeContents(label);
+          if(flow&&range.getBoundingClientRect().right>flow.getBoundingClientRect().left-2){
+            label.style.display='block';label.style.width='max-content';
+            label.style.transform='translateY(calc(-100% - 1mm))';
+          }
+        }
         const svg=overlay(last,bottom(layout[i]));
         if(!printGrid)svg.querySelector('.lab-grid')?.remove();
         for(const stroke of inkPages[i]?.strokes||[]){

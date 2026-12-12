@@ -12,6 +12,7 @@
     try{await fn();}catch(e){
       if(!session && !$('library').hidden && !$('publication').hidden) $('publication').hidden=true;
       if(!host && !session && $('library').hidden) leave();
+      if(host?.id&&e.code==='INK_LAYOUT_CHANGED')$('recover-current').hidden=false;
       message(e.message);
     }finally{busy=false;document.body.inert=false;}
   }
@@ -159,8 +160,8 @@
     if(proof.sheets.length>100)throw Error('Условие превышает 100 листов.');
     while(book.model.pages.length<proof.sheets.length)book.addPage(false);
     book.past.length=0;
-    view(true);const doc=await publisher.shell(source);
-    session={task,bank,revision:ink?.revision||0,source,book,doc,...proof,saved:book.model};
+    view(true);$('recover-current').hidden=true;const doc=await publisher.shell(source);
+    session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:book.model};
     const screenStyle=doc.createElement('style');
     screenStyle.textContent='@media screen{html,body{overflow-anchor:none;background:#e8edf1}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}.ink-layer:focus{outline:none}}.selecting [data-shape]{cursor:move}';
     doc.head.append(screenStyle);
@@ -173,7 +174,7 @@
     bindings.forEach(b=>b.cancel());
     const s=session,identity=store.identity(s.bank,s.task);
     const record=await InkContract.attachment(identity,s.revision+1,s.source,s.layout,s.book.model);
-    const revision=await store.save(db,record,s.task.revision);if(host)s.task.revision=revision;s.saved=s.book.model;s.revision=record.revision;
+    const revision=await store.save(db,record,s.task.revision,s.previousHash);s.previousHash=record.sha256;if(host)s.task.revision=revision;s.saved=s.book.model;s.revision=record.revision;
     message('Сохранена редакция '+s.revision);
   }
   async function publish(teacher){
@@ -238,6 +239,7 @@
   action('add',async()=>{if(session.book.model.pages.length>=100)throw Error('В одном решении доступны 100 листов.');session.book.addPage(false);await redraw();session.doc.querySelector('main').lastElementChild.scrollIntoView();});
   for(const op of ['undo','redo'])$(op).onclick=()=>command(op);
   action('open-ink',()=>open(detail));action('reset-ink',()=>open(detail,true));
+  action('recover-current',()=>open(host.id,true));
   action('reset-current',async()=>{
     if(session.saved!==session.book.model&&!confirm('Отменить несохранённые изменения?'))return;
     await open(session.task.id,true);
