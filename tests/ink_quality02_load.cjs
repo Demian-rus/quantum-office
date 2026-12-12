@@ -25,11 +25,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    const entries=[];
    for(let j=0;j<3;j++){
     const c=document.createElement('canvas');c.width=3840;c.height=2160;
-    const x=c.getContext('2d'),noise=x.createImageData(3840,540);let seed=1234567+j*1723;
-    for(let i=0;i<noise.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;noise.data[i]=seed>>>24;noise.data[i+1]=seed>>>16;noise.data[i+2]=seed>>>8;noise.data[i+3]=255;}
-    x.fillStyle=['#ffffff','#dbeafe','#fef3c7'][j];x.fillRect(0,0,c.width,c.height);x.putImageData(noise,0,j*540);x.fillStyle='#111111';x.font='80px sans-serif';x.fillText('4K '+j,100,1800);
+    const x=c.getContext('2d'),noise=x.createImageData(3840,720);let seed=1234567+j*1723;
+    for(let i=0;i<noise.data.length;i+=4){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;noise.data[i]=seed>>>24;noise.data[i+1]=(seed>>>16)&255;noise.data[i+2]=(seed>>>8)&255;noise.data[i+3]=255;}
+    x.fillStyle=['#ffffff','#dbeafe','#fef3c7'][j];x.fillRect(0,0,c.width,c.height);x.putImageData(noise,0,j*720);x.fillStyle='#111111';x.font='80px sans-serif';x.fillText('4K '+j,100,1800);
     const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));const e=await inkStageRasterResource(blob);
-    if(e.ref.width!==3840||e.ref.height!==2160)throw Error('4K size changed');entries.push(e);c.width=c.height=1;
+    if(e.ref.width!==3840||e.ref.height!==2160)throw Error('4K size changed');if(e.ref.size<=4500000)throw Error('4K fixture too compressible: '+e.ref.size);entries.push(e);c.width=c.height=1;
    }
    timings.stageMs=now()-start;
    let session=await qwBankRepository.readInk(row.id);const source=InkContract.condition(session.task.task);

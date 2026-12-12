@@ -901,9 +901,9 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   for j in 0..3u32{
    let mut image=image::RgbImage::from_pixel(3840,2160,image::Rgb([235,240,245]));
    let mut seed=1234567+j*1723;
-   for y in 0..540{for x in 0..3840{
-    seed=seed.wrapping_mul(1664525).wrapping_add(1013904223);
-    image.put_pixel(x,y+j*540,image::Rgb([(seed>>24) as u8,(seed>>16) as u8,(seed>>8) as u8]));
+   for y in 0..720{for x in 0..3840{
+    seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
+    image.put_pixel(x,y+j*720,image::Rgb([(seed>>24) as u8,(seed>>16) as u8,(seed>>8) as u8]));
    }}
    let mut out=std::io::Cursor::new(Vec::new());
    image::DynamicImage::ImageRgb8(image).write_to(&mut out,image::ImageFormat::Png)?;
