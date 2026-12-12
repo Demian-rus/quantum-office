@@ -892,6 +892,42 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   let c=Connection::open(&path)?;let count:i64=c.query_row("SELECT count(*) FROM assets",[],|r|r.get(0))?;assert_eq!(count,1);
   Ok(())
  }
+ #[test]
+ fn ink_4k_serialized_command_load()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;call("create",json!({"record":record("a"),"now":"2026-12-12"}))?;
+  let mut entries=Vec::new();let mut strokes=Vec::new();let mut sizes=Vec::new();
+  for j in 0..3u32{
+   let mut image=image::RgbImage::from_pixel(3840,2160,image::Rgb([235,240,245]));
+   let mut seed=1234567+j*1723;
+   for y in 0..540{for x in 0..3840{
+    seed=seed.wrapping_mul(1664525).wrapping_add(1013904223);
+    image.put_pixel(x,y+j*540,image::Rgb([(seed>>24) as u8,(seed>>16) as u8,(seed>>8) as u8]));
+   }}
+   let mut out=std::io::Cursor::new(Vec::new());
+   image::DynamicImage::ImageRgb8(image).write_to(&mut out,image::ImageFormat::Png)?;
+   let bytes=out.into_inner();let hash=sha(&bytes);sizes.push(bytes.len());
+   let reference=json!({"kind":"raster","key":format!("image/png:{hash}"),"mime":"image/png","sha256":hash,"size":bytes.len(),"width":3840,"height":2160});
+   entries.push(json!({"ref":reference,"data":STANDARD.encode(&bytes)}));
+   strokes.push(json!({"id":format!("img{j}"),"tool":"image","resource":reference,"x":10,"y":10+j*70,"width":100,"height":56.25,"rotation":0,"crop":{"left":0,"top":0,"right":1,"bottom":1}}));
+  }
+  assert!(sizes.iter().all(|n|*n>4_500_000));
+  let canonical=json!({"kind":"quantum-ink-attachment","version":3,"taskId":"a","bankId":"bank","born":"2026-12-12","generation":"g","revision":1,"ink":{"version":3,"pages":[{"id":"p","grid":true,"strokes":strokes}]}}).to_string();
+  let hash=sha(canonical.as_bytes());
+  let command=json!({"operation":"ink_save","payload":{"canonical":canonical,"sha256":hash,"revision":1,"now":"2026-12-12","resources":entries},"requestId":"load-4k"});
+  let start=std::time::Instant::now();let wire=serde_json::to_vec(&command)?;let parsed:Value=serde_json::from_slice(&wire)?;let serialize_ms=start.elapsed().as_millis();let wire_bytes=wire.len();drop(wire);drop(command);
+  let start=std::time::Instant::now();run(&path,"ink_save",&parsed["payload"],&flag)?;let save_ms=start.elapsed().as_millis();drop(parsed);
+  let start=std::time::Instant::now();let read=call("ink_read",json!({"id":"a"}))?;let read_ms=start.elapsed().as_millis();
+  assert_eq!(read["resources"].as_array().unwrap().len(),3);assert_eq!(read["ink"]["sha256"],hash);
+  let start=std::time::Instant::now();let snapshot=call("snapshot",json!({}))?;let snapshot_ms=start.elapsed().as_millis();
+  let body=json!({"format":"quantum-work-bank-backup","version":3,"schema":4,"records":snapshot["records"],"count":1,"meta":snapshot["meta"]}).to_string();
+  let target=dir.path().join("restore.db");run(&target,"open",&json!({}),&flag)?;
+  let start=std::time::Instant::now();run(&target,"restore",&json!({"canonical":body,"sha256":sha(body.as_bytes()),"mode":"empty","generation":0}),&flag)?;let restore_ms=start.elapsed().as_millis();
+  assert_eq!(run(&target,"ink_read",&json!({"id":"a"}),&flag)?["ink"]["sha256"],hash);
+  println!("INK4K native JSON boundary bytes={wire_bytes} sizes={sizes:?} serialize_ms={serialize_ms} save_ms={save_ms} read_ms={read_ms} snapshot_ms={snapshot_ms} restore_ms={restore_ms}");
+  Ok(())
+ }
  #[test]fn corrupt_file_is_not_replaced()->Result<()>{let d=tempfile::tempdir()?;let p=d.path().join("bank.sqlite3");fs::write(&p,b"not SQLite")?;assert!(open(&p,true).is_err());assert_eq!(fs::read(&p)?,b"not SQLite");Ok(())}
  #[test]fn shared_binary_restore()->Result<()>{
   let d=tempfile::tempdir()?;let p=d.path().join("bank.sqlite3");let q=d.path().join("other.sqlite3");let f=AtomicBool::new(false);run(&p,"open",&json!({}),&f)?;run(&q,"open",&json!({}),&f)?;

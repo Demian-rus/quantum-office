@@ -38,7 +38,7 @@
  }
  function prepare(entry,renderVector,{portable=false}={}){
   if(entry.ref.kind==='raster'){
-   const raw=atob(entry.data),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+   const raw=atob(entry.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
    return {...entry,href:portable?'data:'+entry.ref.mime+';base64,'+entry.data:URL.createObjectURL(new Blob([bytes],{type:entry.ref.mime}))};
   }
   const p=JSON.parse(entry.data),r=renderVector(p.kind,p.model);

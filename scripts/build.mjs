@@ -21,7 +21,7 @@ const styles=bundleCSS('src/styles.css')+QW_PUBLISH_CSS;const sources=['src/vend
 const draftSources=new Set(['src/core/store.js','src/core/diagnostic-question-bank.js','src/core/diagnostics.js','src/core/diagnostic-workbench.js','src/core/work-builder.js','src/core/material-position.js','src/core/material-studio.js','src/core/education-session.js','src/main.js','src/core/student-hub.js']);
 verifyNativeStorageContract(Object.fromEntries([...draftSources].map(p=>[p,read(p)])),read('src/core/native-drafts-bootstrap.js'),read('src-tauri/src/drafts.rs'));
 const inkTemplate=read('demos/ink-bank/index.html').replace(/<iframe id="office"[^>]*><\/iframe>/,'')
- .replace(/<link rel="stylesheet"[^>]*>|<script defer[^>]*><\/script>/g,'')
+ .replace(/<link rel="stylesheet"[^>]*>|<script (?:defer|type="module")[^>]*><\/script>/g,'')
  .replace('<main id="library">','<main id="library" hidden>').replace('Открытие синтетического банка…','Подготовка листов…');
 const inkCSS=read('demos/ink/ink.css')+'\n'+read('demos/ink-bank/bank.css');
 const inkJS=['src/core/ink/board-geometry.js','src/core/ink/image-model.js','src/core/ink/image-geometry.js','src/core/ink/image-view.js','src/core/ink/ink.js','src/core/ink/shapes.js','src/core/ink/shape-surface.js','src/core/ink/surface.js','demos/ink/cursor.js','demos/ink-bank/contract.js','demos/ink-bank/publisher.js','demos/ink-bank/tools.js','demos/ink-bank/app.js'].map(p=>read(p).replace(/^export /gm,'')).join('\n');

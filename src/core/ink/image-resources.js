@@ -17,7 +17,7 @@ const inkResourceBytes=s=>new TextEncoder().encode(s);
 const inkResourceEqual=(a,b)=>inkResourceCanonical(a)===inkResourceCanonical(b);
 function inkResourceBase64(s){
  if(typeof s!=='string'||s.length>4*Math.ceil(QuantumInkImages.limits.bytes/3)||! /^[A-Za-z0-9+/]+={0,2}$/.test(s))throw Error('Повреждён Base64 ресурса Ink');
- const raw=atob(s),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ const raw=atob(s),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
  if(bankAssetB64(bytes)!==s)throw Error('Неканонический Base64 ресурса Ink');
  return bytes;
 }
