@@ -2,7 +2,7 @@
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Quantum Ink — рукописное решение</title><link rel="stylesheet" href="ink.css">
 <script defer src="../../src/core/ink/board-geometry.js"></script><script defer src="../../src/core/ink/ink.js"></script>
-<script defer src="../../src/core/ink/surface.js"></script><script defer src="demo.js"></script></head>
+<script defer src="../../src/core/ink/surface.js"></script><script defer src="cursor.js"></script><script defer src="demo.js"></script></head>
 <body><header><div class="brand"><span class="logo" aria-hidden="true">Q</span>Quantum Office</div><h1>Quantum Ink</h1>
 <div class="file-actions"><details id="file"><summary>Документ</summary><div class="menu">
 <button id="snapshot">Запомнить в сеансе</button><button id="restore" disabled>Восстановить снимок</button>
@@ -16,7 +16,7 @@
 </nav>
 <div class="viewbar"><label>Страница <select id="page" aria-label="Перейти на страницу"></select></label><button id="add">+ Страница</button>
 <label class="grid-choice"><input type="checkbox" id="grid" checked> Клетка</label>
-<label class="zoom">Масштаб <select id="zoom"><option value="0.65">65%</option><option value="0.85">85%</option><option value="1" selected>100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option></select></label></div>
+<label><input id="print-grid" type="checkbox"> Клетка при печати</label><label class="zoom">Масштаб <select id="zoom"><option value="0.65">65%</option><option value="0.85">85%</option><option value="1" selected>100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option></select></label></div>
 <main id="desk" aria-label="Листы рукописного решения"></main>
 <footer><span id="status" role="status">Изменения хранятся в этом сеансе</span><span class="hint"><kbd>Shift</kbd> по осям &nbsp; <kbd>Alt</kbd> прямая &nbsp; <kbd>Esc</kbd> отменить жест</span></footer>
 </body></html>

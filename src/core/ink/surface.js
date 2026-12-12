@@ -88,8 +88,8 @@
     for (const type of ['pointercancel','lostpointercapture']) listen(svg,type,event => {
       if (event.pointerId === active?.pointerId) stop(false);
     });
-    listen(window,'blur',()=>stop(false));
-    for (const type of ['keydown','keyup']) listen(window,type,event => {
+    listen(svg.ownerDocument.defaultView,'blur',()=>stop(false));
+    for (const type of ['keydown','keyup']) listen(svg.ownerDocument.defaultView,type,event => {
       if (active?.gesture && ['Shift','Alt'].includes(event.key)) {
         event.preventDefault(); sample(active.last,event);
       }

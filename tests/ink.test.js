@@ -20,6 +20,7 @@ for (const tool of ['pen','marker']) test(tool + ' retains Board curves on previ
     assert.deepEqual(g.preview(),commands(g.finish()));
   }
   const stroke = g.finish(), path = commands(stroke);
+  assert.equal(QuantumInk.publishStroke(stroke),strokeSVG(stroke));
   const rounded = path.map(([op,...nums]) => [op,...nums.map(n => +n.toFixed(7))]);
   assert.equal(createHash('sha256').update(JSON.stringify(rounded)).digest('hex'),reference[tool]);
   const book = new Notebook(), original = book.serialize();

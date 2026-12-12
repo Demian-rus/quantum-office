@@ -190,5 +190,10 @@
     return points.some((p,i) => board.distanceBetweenSegmentsSquared(from,to,points[Math.max(0,i-1)],p) <= (radius + stroke.widthMm/2)**2);
   }
 
-  globalThis.QuantumInk = Object.freeze({Notebook, Gesture, commands, strokeSVG, hitStroke, restoreModel});
+  // Publication consumes one stroke at a time; retaining every command stream
+  // in the editing cache unnecessarily keeps the entire expanded document alive.
+  function publishStroke(stroke) {
+    return strokeSVG(stroke, trace(stroke.points,stroke.tool,stroke.captureScale));
+  }
+  globalThis.QuantumInk = Object.freeze({Notebook, Gesture, commands, strokeSVG, publishStroke, hitStroke, restoreModel});
 })();

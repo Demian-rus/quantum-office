@@ -81,7 +81,7 @@ const {chromium}=require('playwright');
     const download=p.waitForEvent('download');await p.locator('#svg-export').click();
     const svgFile=path.join(output,'ink.svg');await (await download).saveAs(svgFile);
     const svg=await fs.readFile(svgFile,'utf8');
-    assert.match(svg,/width="210mm"/);assert.match(svg,/mix-blend-mode:multiply/);assert.match(svg,/Движение по наклонной/);
+    assert.match(svg,/width="210mm"/);assert.match(svg,/mix-blend-mode:multiply/);assert.match(svg,/Брусок начинает скользить/);
     await p.locator('#zoom').selectOption('1');
     await p.locator('[data-tool=pen]').click();
     await p.screenshot({path:path.join(output,'editor.png')});

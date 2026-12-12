@@ -32,3 +32,6 @@ footer{justify-content:space-between;gap:12px;border-top:1px solid var(--line);p
  .sheet{display:block;width:210mm;height:297mm;margin:0;box-shadow:none;break-inside:avoid;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}
  .sheet:last-child{break-after:auto}.ink-preview{display:none}
 }
+
+.ink-grid.off{display:none}
+@media print{body .ink-grid{display:none}body.print-grid .ink-grid{display:inline}}

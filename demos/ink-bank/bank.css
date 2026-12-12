@@ -1,0 +1,4 @@
+[hidden]{display:none!important}.offscreen{position:absolute;left:-2000px;top:0;width:810px;height:1140px;border:0;pointer-events:none}
+#publication{width:100%;flex:1;background:white;border:0;min-height:0}#library{background:white;padding:20px;max-width:950px;margin:20px auto;width:calc(100% - 32px);border:1px solid var(--line);border-radius:8px}
+h2{font-size:20px;margin:0}.row,.commands,#edit,#bar,#colors{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row{padding:10px 0;border-top:1px solid var(--line)}.row span{flex:1}.commands{margin-top:14px}
+#bar{background:white}#width{width:70px}#colors button{width:20px;height:20px;border-radius:50%;padding:0}#message,#print-option{padding:4px 16px;margin:0}#message:empty{display:none}#save{background:#196d58;color:white}
