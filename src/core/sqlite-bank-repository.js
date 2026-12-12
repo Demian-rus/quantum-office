@@ -34,6 +34,7 @@ class SQLiteBankRepository{
   return bankInkSession(entry,bank,ink);
  }
  async saveInk(record,expected,previousHash=null){
+  if(record.version===3)throw new BankStorageError('SQLite: изображения Ink пока не поддерживаются','INK_NATIVE_UNSUPPORTED');
   await InkContract.verify(record);
   const {sha256,...body}=record;
   return this._run('ink_save',{canonical:InkContract.canonical(body),sha256,previousHash,revision:expected,now:new Date().toISOString()});
@@ -67,6 +68,7 @@ class SQLiteBankRepository{
  }
  async inspectRestore(input,{signal}={}){
   this._restorePlan=null;const checked=await verifyBankBackupV3(input,{signal});
+  if(checked.schema===4)throw new BankStorageError('SQLite: архив с изображениями Ink пока не поддерживается','INK_NATIVE_UNSUPPORTED');
   for(const r of checked.archive.records){const clean=this.normalize(structuredClone(r));if(bankStableJSON(clean.task)!==bankStableJSON(qwComparableTask(r.task)))throw new BankStorageError('Нормализация меняет исходное содержание','RESTORE_CONTENT');}
   const meta=checked.archive.meta;
   if(meta.legacyMigration?.state==='complete'&&(bankHash(meta.legacyBackup?.raw||'')!==meta.legacyBackup?.hash||meta.legacyMigration.hash!==meta.legacyBackup.hash))throw new BankStorageError('Исходная копия миграции повреждена','RESTORE_LEGACY');

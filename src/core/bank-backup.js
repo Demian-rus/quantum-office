@@ -1,5 +1,6 @@
 /* TASK166.2 — portable SHA-256 bank archives. No IndexedDB or UI dependencies.
    All future storage adapters (including SQLite) can use this exact format. */
+import {inkVerifyResourceSet,inkArchiveRefs} from './ink/image-resources.js';
 export const BANK_BACKUP_FORMAT='quantum-work-bank-backup';
 export const BANK_BACKUP_VERSION=3;
 export const BANK_BACKUP_MAX_RECORDS=20000;
@@ -72,7 +73,7 @@ export function validateBankBackupStructure(body){
   body.format!==BANK_BACKUP_FORMAT)throw new BankBackupError('Это не резервная копия банка QWBANK v3','BACKUP_FORMAT');
  if(body.version!==BANK_BACKUP_VERSION)
   throw new BankBackupError('Неподдерживаемая версия резервной копии: '+String(body.version),'BACKUP_VERSION');
- if(![1,2,3].includes(body.schema))
+ if(![1,2,3,4].includes(body.schema))
   throw new BankBackupError('Неподдерживаемая версия схемы: '+String(body.schema),'BACKUP_SCHEMA');
  if(!Number.isFinite(Date.parse(body.createdAt))||typeof body.createdAt!=='string')
   throw new BankBackupError('Дата создания копии некорректна');
@@ -115,7 +116,7 @@ export async function createBankBackupV3(snapshot,{signal}={}){
  if(signal?.aborted)throw new BankBackupError('Создание архива отменено','BACKUP_CANCELLED');
  // Snapshot must originate from ONE readonly IndexedDB transaction.
  const extended=!!snapshot.meta?.organization||snapshot.records.some(r=>r.task?.illustrations?.length||r.task?.type==='matching');
- const body={format:BANK_BACKUP_FORMAT,version:BANK_BACKUP_VERSION,schema:snapshot.meta?.ink?3:extended?2:1,
+ const body={format:BANK_BACKUP_FORMAT,version:BANK_BACKUP_VERSION,schema:snapshot.meta?.ink?.versions.some(a=>a.version===3)?4:snapshot.meta?.ink?3:extended?2:1,
   createdAt:new Date().toISOString(),count:snapshot.records.length,
   meta:structuredClone(snapshot.meta),
   records:structuredClone(snapshot.records).sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)};
@@ -149,17 +150,21 @@ export async function verifyBankBackupV3(input,{signal}={}){
  if(signal?.aborted)throw new BankBackupError('Проверка отменена','BACKUP_CANCELLED');
  if(actual!==manifest.sha256)
   throw new BankBackupError('SHA-256 не совпадает. Восстановление запрещено.','BACKUP_CHECKSUM');
- if(body.schema===3 || body.meta.ink || body.records.some(r=>r.inkGeneration||r.inkRevision)){
+ if(body.schema>=3 || body.meta.ink || body.records.some(r=>r.inkGeneration||r.inkRevision)){
   const archive=body.meta.ink;
-  if(body.schema!==3||!archive?.bankId||!Array.isArray(archive.versions))throw new BankBackupError('Нет архива рукописей');
+  if(![3,4].includes(body.schema)||!archive?.bankId||!Array.isArray(archive.versions))throw new BankBackupError('Нет архива рукописей');
   const latest=new Map();
   for(const a of archive.versions){
    await InkContract.verify(a);
    const prev=latest.get(a.generation);
-   if(a.bankId!==archive.bankId||a.version!==2||a.revision!==(prev?.revision||0)+1||
+   if(a.bankId!==archive.bankId||![2,...(body.schema===4?[3]:[])].includes(a.version)||a.revision!==(prev?.revision||0)+1||
      (prev&&(a.taskId!==prev.taskId||a.born!==prev.born)))throw new BankBackupError('Нарушена история рукописи');
    latest.set(a.generation,a);
   }
+  if(body.schema===4){
+   if(!archive.versions.some(a=>a.version===3))throw new BankBackupError('Нет редакций Ink v3');
+   await inkVerifyResourceSet(archive.versions,archive.resources);
+  }else if(archive.resources!==undefined||archive.versions.some(a=>a.version===3))throw new BankBackupError('Несовместимые ресурсы Ink');
   for(const r of body.records){
    if(!r.inkGeneration&&!r.inkRevision)continue;
    const a=latest.get(r.inkGeneration);

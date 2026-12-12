@@ -1,0 +1,96 @@
+/* Content-addressed resources for Ink v3. No persistence or DOM mutation.
+ * Raster keeps the original bytes. Vector payload contains only validated Office
+ * models and a witness of the versioned renderer, never executable SVG/HTML. */
+import './image-model.js';
+import {bankAssetSHA,bankAssetB64,bankAssetValidate,bankAssetValidateRaster} from '../bank-assets.js';
+import {stageInkRaster,inkRasterHeader} from './image-staging.js';
+import {qwValidateGraph,qwValidateDiagram} from '../work-model.js';
+import {qwGraphSVG,qwDiagramSVG} from '../work-content.js';
+const INK_VECTOR_STORE='inkVectors';
+const inkResourceCanonical=v=>{
+ if(v===null||typeof v==='string'||typeof v==='boolean'||Number.isFinite(v))return JSON.stringify(v);
+ if(Array.isArray(v))return '['+v.map(inkResourceCanonical).join(',')+']';
+ if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+inkResourceCanonical(v[k])).join(',')+'}';
+ throw Error('Некорректный ресурс Ink');
+};
+const inkResourceBytes=s=>new TextEncoder().encode(s);
+const inkResourceEqual=(a,b)=>inkResourceCanonical(a)===inkResourceCanonical(b);
+function inkResourceBase64(s){
+ if(typeof s!=='string'||s.length>4*Math.ceil(QuantumInkImages.limits.bytes/3)||! /^[A-Za-z0-9+/]+={0,2}$/.test(s))throw Error('Повреждён Base64 ресурса Ink');
+ const raw=atob(s),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+ if(bankAssetB64(bytes)!==s)throw Error('Неканонический Base64 ресурса Ink');
+ return bytes;
+}
+function inkRenderVector(kind,model){
+ const normalized=kind==='graph'?qwValidateGraph(model):kind==='diagram'?qwValidateDiagram(model):null;
+ if(!normalized)throw Error('Неизвестный вид векторного ресурса');
+ const markup=kind==='graph'?qwGraphSVG(normalized,false,{publishing:true,axisFont:21,titleFont:22}):qwDiagramSVG(normalized);
+ const box=/<svg\b[^>]*\bviewBox="([^"]+)"/.exec(markup)?.[1]?.trim().split(/\s+/).map(Number);
+ if(!box||box.length!==4||!box.every(Number.isFinite)||box[2]<=0||box[3]<=0)throw Error('Некорректная область векторного ресурса');
+ return {normalized,markup,box};
+}
+async function inkStageVector(kind,model){
+ const rendered=inkRenderVector(kind,model);
+ const payload={kind,model:rendered.normalized,renderer:'qo-vector-v1',viewBox:rendered.box,witness:await bankAssetSHA(inkResourceBytes(rendered.markup))};
+ const json=inkResourceCanonical(payload),bytes=inkResourceBytes(json),sha256=await bankAssetSHA(bytes);
+ const ref={kind:'vector',key:'ink-vector:'+sha256,sha256,size:bytes.length,width:rendered.box[2],height:rendered.box[3],renderer:'qo-vector-v1'};
+ QuantumInkImages.validateRef(ref);
+ return {ref,data:json};
+}
+async function inkStageRasterResource(blob,options={}){
+ const {asset,ref}=await stageInkRaster(blob,{maxPixels:QuantumInkImages.limits.pixels,maxBytes:QuantumInkImages.limits.bytes,...options});
+ QuantumInkImages.validateRef(ref);
+ return {ref,data:bankAssetB64(new Uint8Array(asset.bytes))};
+}
+function inkResourceStorage(entry){
+ const {ref,data}=entry;QuantumInkImages.validateRef(ref);
+ if(ref.kind==='raster')return {key:ref.key,mime:ref.mime,sha256:ref.sha256,size:ref.size,bytes:inkResourceBase64(data).buffer};
+ return {key:ref.key,ref,data};
+}
+function inkPortableResource(ref,asset){
+ QuantumInkImages.validateRef(ref);
+ if(ref.kind==='raster'){
+  bankAssetValidate(asset,ref);
+  return {ref,data:bankAssetB64(new Uint8Array(asset.bytes))};
+ }
+ if(!asset||asset.key!==ref.key||!inkResourceEqual(ref,asset.ref)||typeof asset.data!=='string')throw Error('Векторный ресурс отсутствует или повреждён');
+ return {ref,data:asset.data};
+}
+async function inkVerifyResource(entry,{decode=bankAssetValidateRaster}={}){
+ if(!entry||Object.keys(entry).length!==2||!Object.hasOwn(entry,'ref')||!Object.hasOwn(entry,'data'))throw Error('Некорректная запись ресурса Ink');
+ const {ref,data}=entry;QuantumInkImages.validateRef(ref);
+ if(ref.kind==='raster'){
+  const asset=inkResourceStorage(entry),bytes=new Uint8Array(asset.bytes);
+  bankAssetValidate(asset,ref);
+  const header=inkRasterHeader(bytes);
+  if(header.mime!==ref.mime||header.width>QuantumInkImages.limits.pixels/header.height||
+     await bankAssetSHA(bytes)!==ref.sha256)throw Error('Контрольная сумма или формат изображения Ink не совпадает');
+  const actual=await decode(asset);
+  // Node has no decoder; only a conservative header check is possible there.
+  const dimensions=actual||header;
+  if(dimensions.width!==ref.width||dimensions.height!==ref.height)throw Error('Размер изображения Ink не совпадает');
+ }else{
+  if(typeof data!=='string'||data.length>QuantumInkImages.limits.vectorBytes)throw Error('Некорректный векторный ресурс');
+  const bytes=inkResourceBytes(data);
+  if(bytes.length!==ref.size||await bankAssetSHA(bytes)!==ref.sha256)throw Error('Контрольная сумма векторного ресурса не совпадает');
+  const p=JSON.parse(data);
+  if(!p||Object.keys(p).length!==5||p.renderer!==ref.renderer||!Array.isArray(p.viewBox)||! /^[a-f0-9]{64}$/.test(p.witness)||inkResourceCanonical(p)!==data)throw Error('Некорректная модель векторного ресурса');
+  const r=inkRenderVector(p.kind,p.model);
+  if(!inkResourceEqual(r.normalized,p.model)||!inkResourceEqual(r.box,p.viewBox)||r.box[2]!==ref.width||r.box[3]!==ref.height||await bankAssetSHA(inkResourceBytes(r.markup))!==p.witness)
+   throw Error('Несовместимый издатель векторного ресурса Ink');
+ }
+ return entry;
+}
+function inkArchiveRefs(versions){
+ return QuantumInkImages.refs(versions.map(a=>a.ink));
+}
+async function inkVerifyResourceSet(versions,entries,options){
+ const refs=inkArchiveRefs(versions),out=new Map();
+ if(!Array.isArray(entries)||entries.length!==refs.size)throw Error('Неполный набор ресурсов Ink');
+ for(const e of entries){
+  if(!refs.has(e?.ref?.key)||out.has(e.ref.key)||!inkResourceEqual(refs.get(e.ref.key),e.ref))throw Error('Несогласованные ссылки Ink');
+  await inkVerifyResource(e,options);out.set(e.ref.key,e);
+ }
+ return out;
+}
+export {INK_VECTOR_STORE,inkResourceCanonical,inkResourceEqual,inkStageVector,inkStageRasterResource,inkResourceStorage,inkPortableResource,inkVerifyResource,inkVerifyResourceSet,inkArchiveRefs,inkRenderVector};

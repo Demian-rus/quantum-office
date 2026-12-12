@@ -12,10 +12,10 @@
   const vector=r?.kind==='vector';
   if(!exact(r,vector?['kind','key','sha256','size','width','height','renderer']:['kind','key','sha256','size','width','height','mime'])||
    !hash.test(r.sha256)||!Number.isSafeInteger(r.size)||r.size<1||
-   !Number.isSafeInteger(r.width)||!Number.isSafeInteger(r.height)||r.width<1||r.height<1)fail();
+   !Number.isFinite(r.width)||!Number.isFinite(r.height)||r.width<=0||r.height<=0)fail();
   if(vector){
    if(r.renderer!=='qo-vector-v1'||r.key!=='ink-vector:'+r.sha256||r.size>limits.vectorBytes||r.width>100000||r.height>100000)fail();
-  }else if(r.kind!=='raster'||!raster.test(r.mime)||r.key!==r.mime+':'+r.sha256||r.size>limits.bytes||r.width>limits.pixels/r.height)fail();
+  }else if(r.kind!=='raster'||!Number.isSafeInteger(r.width)||!Number.isSafeInteger(r.height)||!raster.test(r.mime)||r.key!==r.mime+':'+r.sha256||r.size>limits.bytes||r.width>limits.pixels/r.height)fail();
   return r;
  }
  function validate(s){
