@@ -47,3 +47,15 @@ jobs:
       - run: node scripts/native-icon.mjs
       - run: cargo test --locked -- --nocapture
         working-directory: src-tauri
+      - run: npm ci
+      - run: cargo build --locked
+        working-directory: src-tauri
+      - run: node tests/ink_quality02_load.cjs
+        env:
+          QO_NATIVE_TEST: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ink-quality02-native-load
+          path: evidence/ink-quality02/native-load.json
+          if-no-files-found: warn
