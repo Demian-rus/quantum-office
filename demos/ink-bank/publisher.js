@@ -96,32 +96,81 @@ const InkPublisher=(()=>{
   async function student(tasks,layout) {
     return render(frame(),selectedWork(tasks,layout),false,{format:layout},false);
   }
-  async function teacher(rows,printGrid,format) {
+  function answerArea(sheet,layout) {
+    const ink=[...sheet.querySelectorAll('.ink-layer > :not(.lab-grid)')].map(el=>{
+      const b=el.getBBox(), pad=Number(el.getAttribute('stroke-width')||0)/2;
+      return {left:b.x-pad,right:b.x+b.width+pad,top:b.y-pad,bottom:b.y+b.height+pad};
+    });
+    return {sheet,svg:sheet.querySelector('.ink-layer'),floor:Math.max(8,bottom(layout)+3),ink};
+  }
+  function placeAnswer(node,area) {
+    const {sheet,ink,floor}=area, gap=2;
+    node.style.cssText='position:absolute;left:8mm;top:8mm;width:max-content;max-width:194mm;margin:0';
+    sheet.append(node);
+    const rect=node.getBoundingClientRect(),width=rect.width/mm,height=rect.height/mm;
+    // Prefer following all handwriting. Then try free bands and side-by-side space.
+    const ys=[...new Set([floor,...ink.map(b=>Math.max(floor,b.bottom+gap))])].sort((a,b)=>b-a);
+    function place(x,y){
+      node.style.left=x+'mm';node.style.top=y+'mm';area.floor=y+height+gap;return true;
+    }
+    const byLeft=[...ink].sort((a,b)=>a.left-b.left);
+    for(const y of ys){
+      if(y+height>289.05)continue;
+      let x=8;
+      for(const b of byLeft){
+        if(y>=b.bottom+gap || y+height<=b.top-gap || x>=b.right+gap)continue;
+        if(x+width<=b.left-gap)break;
+        x=b.right+gap;
+      }
+      if(x+width<=202.05)return place(x,y);
+    }
+    // A long diagonal or hollow polygon may have a sheet-sized bounding box.
+    // Ask the SVG renderer about the painted area before allocating another sheet.
+    if(area.svg && floor+height<=289 && width<=194.05){
+      const matrix=area.svg.getCTM(),probe=area.svg.createSVGRect();
+      probe.width=(width+2*gap)*matrix.a;probe.height=(height+2*gap)*matrix.d;
+      for(let y=floor;y+height<=289.05;y+=gap){
+        probe.y=(y-gap)*matrix.d+matrix.f;
+        for(let x=8;x+width<=202.05;x+=gap){
+          probe.x=(x-gap)*matrix.a+matrix.e;
+          if(!area.svg.getIntersectionList(probe,null).length)return place(x,y);
+        }
+      }
+    }
+    node.remove();return false;
+  }
+  async function teacher(rows,printGrid,format,emitSheet) {
     const work=selectedWork(rows.map(row=>row.task),format);
     const numbered=await render(document.querySelector('#measure'),work,false,{format},false);
     const labels=rows.map((_,i)=>numbered.querySelector('[data-task="'+(i+1)+'"] .qw-task-number, [data-task="'+(i+1)+'"] .qw-print-number')?.textContent);
     if(labels.some(label=>!label))throw Error('Издатель не вернул номер задания');
     const doc=await shell(InkContract.condition(rows[0].task.task)),main=doc.querySelector('main');
+    doc.body.classList.toggle('print-grid',printGrid);
+    let outputCount=0;
+    async function finish(sheet){
+      if(++outputCount>100)throw Error('Максимальный размер одного PDF — 100 страниц');
+      if(emitSheet){await emitSheet(sheet,outputCount,doc);sheet.remove();}
+    }
     for(const [index,{task,ink}] of rows.entries()) {
       const current=InkContract.condition(task.task);
       if(ink && ink.sourceHash!==await InkContract.digest(current))throw Error('Изменилось условие задания '+task.number+'. Сверьте рукопись перед публикацией.');
       const {sheets,layout}=await prepared(ink?.source||current,ink?.layout);
       const inkPages=ink?.ink.pages||[];
-      let last,foot;
+      const taskSheets=[];
+      const lastWritten=Math.max(sheets.length-1,inkPages.findLastIndex(p=>p.strokes.length));
+      const blankTemplate=emptySheet(sheets[0]);
       for(let i=0;i<Math.max(sheets.length,inkPages.length);i++){
-        last=sheets[i]||emptySheet(sheets[0]);
+        const last=sheets[i]||emptySheet(blankTemplate);
         const label=last.querySelector('.qw-task-number');if(label)label.textContent=labels[index];
         main.append(last);
         const svg=overlay(last,bottom(layout[i]));
         if(!printGrid)svg.querySelector('.lab-grid')?.remove();
-        foot=bottom(layout[i]);
         for(const stroke of inkPages[i]?.strokes||[]){
           svg.insertAdjacentHTML('beforeend',QuantumInk.publishStroke(stroke));
-          if(stroke.tool==='shape'){
-            const bounds=svg.lastElementChild.getBBox();
-            foot=Math.max(foot,bounds.y+bounds.height+stroke.widthMm/2);
-          }else for(const pt of stroke.points)foot=Math.max(foot,pt[1]+stroke.widthMm/2);
         }
+        if(i<lastWritten){
+          await finish(last);sheets[i]=null;
+        }else taskSheets.push(last);
       }
       if(task.task.answer.trim()||task.task.illustrations?.some(a=>a.part==='answer')){
         const answerDoc=await render(document.querySelector('#measure'),project([task.task]),true,
@@ -129,29 +178,33 @@ const InkPublisher=(()=>{
         // Keep only the published answer. Existing text solutions remain a separate bank field.
         const answers=[...answerDoc.querySelectorAll('.qw-answer-caption')];
         if(!answers.length)throw Error('Издатель не сформировал ответ');
+        let index=0,area=answerArea(taskSheets[0],layout[lastWritten]);
         for(const answer of answers){
-        const node=doc.importNode(answer,true);
-        const position=()=>{node.style.cssText='position:absolute;left:8mm;right:8mm;top:'+Math.max(8,foot+3)+'mm';last.append(node);};
-        position();
-        if(node.getBoundingClientRect().bottom>last.getBoundingClientRect().bottom-6*mm){
-          node.remove();last=emptySheet(sheets[0]);last.querySelector('.ink-layer')?.remove();main.append(last);foot=5;position();
-          if(node.getBoundingClientRect().bottom>last.getBoundingClientRect().bottom-6*mm)throw Error('Ответ превышает доступную площадь страницы');
-        }
-        foot=(node.getBoundingClientRect().bottom-last.getBoundingClientRect().top)/mm;
+          const node=doc.importNode(answer,true);
+          await Promise.all([...node.querySelectorAll('img')].map(img=>img.decode()));
+          while(!placeAnswer(node,area)){
+            index++;
+            if(index>=taskSheets.length){
+              const blank=emptySheet(blankTemplate);main.append(blank);taskSheets.push(blank);
+              area=answerArea(blank);
+              if(!placeAnswer(node,area))throw Error('Ответ превышает доступную площадь страницы');
+              break;
+            }
+            area=answerArea(taskSheets[index],layout[lastWritten+index]);
+          }
         }
       }
+      for(const sheet of taskSheets)await finish(sheet);
     }
-    if(main.children.length>100)throw Error('Максимальный размер одного PDF — 100 страниц');
-    doc.body.classList.toggle('print-grid',printGrid);
     return doc;
   }
   async function print(){
-    const copy=frame().contentDocument.documentElement.cloneNode(true);
-    copy.querySelectorAll('script').forEach(el=>el.remove());
-    const temp=document.createElement('iframe');temp.className='offscreen';document.body.append(temp);
-    await new Promise(resolve=>{temp.onload=resolve;temp.srcdoc='<!doctype html>'+copy.outerHTML;});
-    await temp.contentDocument.fonts.ready;await Promise.all([...temp.contentDocument.images].map(img=>img.decode()));
-    office().qwPrintPreparedFrame(temp);
+    const preview=frame(), doc=preview.contentDocument;
+    // Pagination already ran. Print the prepared vector DOM directly and retain
+    // it for returning from or cancelling the print dialog.
+    doc.querySelectorAll('script').forEach(el=>el.remove());
+    await doc.fonts.ready;await Promise.all([...doc.images].map(img=>img.decode()));
+    office().qwPrintPreparedFrame(preview,true);
   }
   return {prepared,shell,emptySheet,overlay,bottom,student,teacher,
     print};

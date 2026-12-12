@@ -30303,9 +30303,9 @@ function qwPrintDocumentHTML(project,teacher=false,options={answers:true,criteri
   '" data-qw-exam-standard="'+examStandard+'" data-qw-profile="'+(p.profile||'')+'" data-qw-format="'+format+'" data-practice-count="'+(d.practice?.perPage||2)+'" data-practice-grid="'+(d.practice?.grid||'fine')+'" class="'+(exam?'qw-print-exam':'qw-print-worksheet')+
   '"><main class="qw-print-document" data-qw-numbering="'+(format==='answers'?'auto':numbering)+'"><div class="qw-print-source"><header class="qw-print-header">'+header+'</header>'+tasks+'</div></main>'+(qoNativeDesktop?'<script src="'+qwEsc(new URL('print.js',location.href).href)+'"><\/script>':'<script>'+qwAlignSVGText.toString()+';'+qwMeasureSVGInk.toString()+';'+qwPreparePrintDocument.toString()+';window.qwPrintReady=qwPreparePrintDocument().catch(error=>{window.__qwPrintError=error.message;document.body.textContent=error.message;document.body.className="qw-print-error";return null;});<\/script>')+'</body></html>';
 }
-function qwPrintPreparedFrame(frame){
+function qwPrintPreparedFrame(frame,retainPreview=false){
  const win=frame.contentWindow;
- win.addEventListener('afterprint',()=>frame.remove(),{once:true});
+ if(!retainPreview)win.addEventListener('afterprint',()=>frame.remove(),{once:true});
  win.focus();win.print();status('В окне печати выберите «Сохранить как PDF»');
 }
 function qwPrintTextPDF(teacher=false,options){

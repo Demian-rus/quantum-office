@@ -46,6 +46,22 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright');
     assert.equal(await frame.locator('.ink-layer path[stroke="#000000"]').count(),2);
     await p.click('#back');await p.locator('#print-grid').check();await p.click('#teacher');await p.locator('#print').waitFor();
     assert.ok(await frame.locator('.lab-grid').count()>=3);await p.click('#back');
+    await edit();await layer.waitFor();
+    const fit=await p.evaluate(async()=>{
+      const db=await InkLabStore.open(), row=await InkLabStore.read(db,'motion');db.close();
+      const lastDot={...row.ink.ink.pages[0].strokes[0],points:[[190,290]]};
+      row.ink.ink.pages=row.ink.ink.pages.slice(0,1);row.ink.ink.pages[0].strokes=[lastDot];
+      const doc=await InkPublisher.teacher([row],false,'booklet');
+      const caption=doc.querySelector('.qw-answer-caption').getBoundingClientRect(),dot=doc.querySelector('.ink-layer circle').getBoundingClientRect();
+      const results=[doc.querySelector('main').children.length,caption.bottom<dot.top||caption.right<dot.left];
+      for(const fill of [null,'#000000']){
+        row.ink.ink.pages[0].strokes=[{id:'box',tool:'shape',shape:'rectangle',points:[[0,0],[210,297]],widthMm:1,color:'#000000',fill}];
+        const d=await InkPublisher.teacher([row],false,'booklet');results.push(d.querySelector('main').children.length);
+      }
+      return results;
+    });
+    assert.deepEqual(fit,[1,true,1,2],'Low marginal dot and hollow shape leave space, a filled sheet needs a continuation');
+    await p.click('#back');
     const multipage=await p.evaluate(async()=>{
       const w=document.querySelector('#office').contentWindow,t=w.qwTask('diagram');
       t.prompt=Array.from({length:85},(_,i)=>'Абзац '+(i+1)+'. Найдите длину отрезка по рисунку.').join('\n\n');
