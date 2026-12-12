@@ -81,7 +81,9 @@ export async function stageInkRaster(blob,{maxPixels,maxBytes=Math.floor((URL_LI
  if(!blob||!Number.isSafeInteger(blob.size)||blob.size<1||
     blob.size>maxBytes||typeof blob.arrayBuffer!=='function')
   throw Error('Размер изображения превышает действующий лимит или файл пуст');
- const bytes=new Uint8Array(await blob.arrayBuffer());
+ // Files from the nested Ink frame return a foreign-realm ArrayBuffer.
+ // Copy into this realm before passing to the existing strict asset validator.
+ const bytes=Uint8Array.from(new Uint8Array(await blob.arrayBuffer()));
  if(bytes.length!==blob.size)invalid();
  const header=inkRasterHeader(bytes),{mime}=header;
  if(blob.type&&blob.type!=='application/octet-stream'&&blob.type!==mime)invalid();
