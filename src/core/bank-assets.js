@@ -154,4 +154,4 @@ function bankAssetWriteSet(tx,assets,fail){
  }catch(e){fail(e);}
 }
 function bankAssetWithoutImage(record){const {imageAsset,...portable}=record;return {...portable,task:{...record.task,image:''}};}
-export {bankExtraRefs,BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetSHA,bankAssetB64,bankAssetValidate};
+export {bankExtraRefs,BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetSHA,bankAssetB64,bankAssetValidate,bankAssetValidateRaster};
