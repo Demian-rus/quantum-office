@@ -6,7 +6,7 @@ import {bankExtraRefs,BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankA
    Future native SQLite implements the same asynchronous contract; no mock
    SQLite adapter is shipped with this browser implementation. */
 const BANK_DB_NAME='quantum-office-bank';
-const BANK_DB_VERSION=3;
+const BANK_DB_VERSION=4;
 const BANK_LEGACY_KEY='quantum-office.work-bank.v1';
 const BANK_LEGACY_COUNTER_KEY='quantum-office.work-bank.number-sequence.v1';
 const BANK_NUMBER_LIMIT=99999;
@@ -33,6 +33,25 @@ function bankTransaction(db,names,mode,work){
   const fail=error=>{if(!manualError)manualError=error;try{tx.abort();}catch{}};
   try{work(tx,set,fail);}catch(error){fail(error);}
  });
+}
+function bankInkKey(generation,revision){return 'ink:'+generation+':'+String(revision).padStart(12,'0');}
+function bankInkRange(){return IDBKeyRange.bound('ink:','ink;');}
+function bankReadInkArchive(meta,done){
+ const bank=meta.get('inkBank');
+ bank.onsuccess=()=>{
+  if(!bank.result){done(null);return;}
+  const all=meta.getAll(bankInkRange());
+  all.onsuccess=()=>done({bankId:bank.result.value,versions:all.result.map(r=>r.value)});
+ };
+}
+async function bankInkSession(entry,bank,ink){
+ if(entry.inkGeneration){
+  if(!ink||ink.bankId!==bank||ink.taskId!==entry.id||ink.born!==entry.createdAt||
+     ink.generation!==entry.inkGeneration||ink.revision!==entry.inkRevision)throw Error('Нарушена связь рукописи с заданием');
+  await InkContract.verify(ink);
+ }
+ return {bank:bank||bankIdentity(),task:{id:entry.id,number:entry.bankNumber,born:entry.createdAt,revision:entry.revision,
+  generation:entry.inkGeneration||bankIdentity(),task:entry.task},ink};
 }
 function bankHash(str){
  // FNV-1a is an integrity guard for migration, not a cryptographic signature.
@@ -448,6 +467,30 @@ class BankRepository{
    }
   });
  }
+ async readInk(id){
+  const entry=await this.getTask(id);
+  if(!entry)throw new BankStorageError('Задание отсутствует','NOT_FOUND');
+  const bank=(await this._meta('inkBank'))?.value;
+  const ink=entry.inkGeneration?(await this._meta(bankInkKey(entry.inkGeneration,entry.inkRevision)))?.value:null;
+  return bankInkSession(entry,bank,ink);
+ }
+ async saveInk(record,expected){
+  await InkContract.verify(record);
+  return bankTransaction(this._db(),['tasks','meta'],'readwrite',(tx,set,fail)=>{
+   const tasks=tx.objectStore('tasks'),meta=tx.objectStore('meta');
+   const row=tasks.get(record.taskId),bank=meta.get('inkBank');
+   bank.onsuccess=()=>{try{
+    const old=row.result;
+    if(!old||old.revision!==expected||old.createdAt!==record.born||
+       (bank.result&&bank.result.value!==record.bankId)||(old.inkGeneration&&old.inkGeneration!==record.generation)||
+       record.version!==2||record.revision!==(old.inkRevision||0)+1)throw Error('Задание или рукопись изменились. Откройте решение заново.');
+    meta.add({key:bankInkKey(record.generation,record.revision),value:record});
+    if(!bank.result)meta.add({key:'inkBank',value:record.bankId});
+    old.inkGeneration=record.generation;old.inkRevision=record.revision;old.revision++;old.updatedAt=new Date().toISOString();
+    tasks.put(old);set(old.revision);
+   }catch(error){fail(error);}};
+  });
+ }
  async createTask(input){
   const packed=await bankAssetPrepareMany([this._clean({...input,id:input.id||bankIdentity()})]),candidate=packed.records[0];
   const saved=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE],'readwrite',(tx,set,fail)=>{
@@ -487,7 +530,7 @@ class BankRepository{
     if(old.exam!==candidate.exam&&bankValidateExamYears(old).length&&!confirmExamReset){
      fail(new BankStorageError('Подтвердите сброс годов при смене экзамена','EXAM_RESET_REQUIRED'));return;
     }
-    const next={...candidate,id:old.id,bankNumber:old.bankNumber,revision:old.revision+1,
+    const next={...candidate,...(old.inkGeneration?{inkGeneration:old.inkGeneration,inkRevision:old.inkRevision}:{}),id:old.id,bankNumber:old.bankNumber,revision:old.revision+1,
      createdAt:old.createdAt,updatedAt:new Date().toISOString()};
     store.put(next);set(next);
    };
@@ -603,9 +646,10 @@ class BankRepository{
  async _captureBackupSnapshot(){
   const snapshot=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE],'readonly',(tx,set,fail)=>{
    const records=[],result={records,meta:{sequence:0,legacyMigration:null,legacyBackup:null}};
-   let remaining=5;
+   let remaining=6;
    const finish=()=>{if(!--remaining)bankAssetCollect(tx,records,assets=>set({...result,assets}),fail);};
    const meta=tx.objectStore('meta');
+   bankReadInkArchive(meta,ink=>{if(ink)result.meta.ink=ink;finish();});
    const org=meta.get('organization');org.onsuccess=()=>{if(org.result)result.meta.organization=org.result.value;finish();};
    for(const [key,field] of [['sequence','sequence'],['legacyMigration','legacyMigration'],['legacyBackup','legacyBackup']]){
     const req=meta.get(key);
@@ -659,7 +703,7 @@ class BankRepository{
   return {token,createdAt:checked.createdAt,count:checked.count,version:checked.version,
    schema:checked.schema,sequence:checked.sequence,sha256:checked.sha256,
    bytes:checked.bytes,currentCount:before.records.length,
-   mode:before.records.length?'replace':'empty'};
+   mode:before.records.length||before.meta.ink?'replace':'empty'};
  }
  cancelRestore(){this._restorePlan=null;}
  /** Single IndexedDB readwrite transaction: compare old complete snapshot,
@@ -672,7 +716,7 @@ class BankRepository{
    throw new BankStorageError('Предварительная проверка архива не найдена; проверьте файл заново','RESTORE_NOT_INSPECTED');
   if(!['empty','replace'].includes(mode))
    throw new BankStorageError('Укажите способ восстановления','RESTORE_MODE');
-  if(mode==='empty'&&plan.before.records.length)
+  if(mode==='empty'&&(plan.before.records.length||plan.before.meta.ink))
    throw new BankStorageError('Банк не пуст. Требуется явное подтверждение замены','RESTORE_NOT_EMPTY');
   const validated=await verifyBankBackupV3(plan.archive,{signal});
   if(signal?.aborted)throw new BankStorageError('Восстановление отменено','RESTORE_CANCELLED');
@@ -707,6 +751,8 @@ class BankRepository{
     if(index!==expected.records.length){
      fail(new BankStorageError('Количество записей изменилось','RESTORE_CONFLICT'));return;
     }
+    bankReadInkArchive(meta,ink=>compareMetadata(ink));
+    const compareMetadata=ink=>{
     const values={};
     const names=['sequence','legacyMigration','legacyBackup','organization'];
     let left=names.length;
@@ -718,11 +764,17 @@ class BankRepository{
       if(!--left){
        const current={sequence:values.sequence,legacyMigration:values.legacyMigration,legacyBackup:values.legacyBackup};
        if(values.organization)current.organization=values.organization.value;
+       if(ink)current.ink=ink;
        if(bankStableJSON(current)!==bankStableJSON(expected.meta)){
         fail(new BankStorageError('Метаданные банка изменились в другом окне','RESTORE_CONFLICT'));return;
        }
        try{
         store.clear();tx.objectStore(BANK_ASSET_STORE).clear();
+        meta.delete(bankInkRange());meta.delete('inkBank');
+        if(archived.meta.ink){
+         meta.put({key:'inkBank',value:archived.meta.ink.bankId});
+         for(const record of archived.meta.ink.versions)meta.add({key:bankInkKey(record.generation,record.revision),value:record});
+        }
         bankAssetWriteSet(tx,packed.assets,fail);
         let writes=0;
         for(const record of packed.records){
@@ -747,6 +799,7 @@ class BankRepository{
       }
      };
     }
+    };
    };
   });
   this.migration=archived.meta.legacyMigration||{state:'none'};this.assetMigrationError=null;
@@ -756,6 +809,7 @@ class BankRepository{
   if(after.records.length!==archived.records.length||
    bankStableJSON(after.records.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0))!==
    bankStableJSON(archived.records.slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0))||
+   bankStableJSON(after.meta.ink||null)!==bankStableJSON(archived.meta.ink||null)||
    bankStableJSON(after.meta.organization||null)!==bankStableJSON(archived.meta.organization||null)||after.meta.sequence!==archived.meta.sequence||
    (archived.meta.legacyMigration?
     bankStableJSON(after.meta.legacyMigration)!==bankStableJSON(archived.meta.legacyMigration):

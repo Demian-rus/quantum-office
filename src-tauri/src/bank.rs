@@ -53,6 +53,11 @@ fn filter_sql(filters:&serde_json::Map<String,Value>)->Result<(String,Vec<rusqli
 }
 fn cancel(f:&AtomicBool)->Result<()>{ensure!(!f.load(Ordering::SeqCst),"CANCELLED: Операция отменена");Ok(())}
 fn meta(c:&Connection,k:&str)->Result<Value>{let x:String=c.query_row("SELECT value FROM meta WHERE key=?1",[k],|r|r.get(0))?;Ok(serde_json::from_str(&x)?)}
+fn optional_meta(c:&Connection,k:&str)->Result<Value>{
+ let raw:Option<String>=c.query_row("SELECT value FROM meta WHERE key=?1",[k],|r|r.get(0)).optional()?;
+ Ok(match raw{Some(raw)=>serde_json::from_str(&raw)?,None=>Value::Null})
+}
+fn ink_key(g:&str,rev:i64)->String{format!("ink:{g}:{rev:012}")}
 fn set(c:&Connection,k:&str,v:&Value)->Result<()>{c.execute("INSERT INTO meta(key,value) VALUES(?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value",params![k,v.to_string()])?;Ok(())}
 fn gen(c:&Connection)->Result<i64>{meta(c,"generation")?.as_i64().context("CORRUPT: generation")}
 // Publish a fully initialized database atomically; never create an empty live file.
@@ -85,7 +90,7 @@ pub fn open(path:&Path,create:bool)->Result<Connection>{
  })?;
  c.create_scalar_function("qo_tag_key",1,rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC|rusqlite::functions::FunctionFlags::SQLITE_UTF8,|ctx|Ok(tag_key(&ctx.get::<String>(0)?)))?;
  let version:i64=c.pragma_query_value(None,"user_version",|r|r.get(0))?;
- ensure!(version==1,"SCHEMA: Неподдерживаемая версия {}",version);
+ ensure!(matches!(version,1|2),"SCHEMA: Неподдерживаемая версия {}",version);
  if create{
   c.execute_batch("CREATE INDEX IF NOT EXISTS idx_tasks_content_id ON tasks(json_extract(body,'$.task.id'))")?;
   let quick:String=c.query_row("PRAGMA quick_check",[],|r|r.get(0))?;
@@ -150,13 +155,13 @@ fn parse_raster(url:&str,visible:bool)->Result<Asset>{
   }
   let hash=sha(&bytes);Ok(Asset{key:format!("{}:{}",mime,hash),mime:mime.into(),hash,bytes,suffix:body[split..].into()})
 }
-fn signature(r:&Value,asset:&Value)->String{let mut v=r.clone();if let Some(o)=v.as_object_mut(){for k in ["id","bankNumber","revision","createdAt","updatedAt","examYears"]{o.remove(k);}}sha(json!([v,asset]).to_string().as_bytes())}
+fn signature(r:&Value,asset:&Value)->String{let mut v=r.clone();if let Some(o)=v.as_object_mut(){for k in ["id","bankNumber","revision","createdAt","updatedAt","examYears","inkGeneration","inkRevision"]{o.remove(k);}}sha(json!([v,asset]).to_string().as_bytes())}
 fn asset_identity(c:&Connection,id:&str)->Result<Value>{
  Ok(c.query_row("SELECT asset_key,suffix FROM task_assets WHERE task_id=? AND role='image'",[id],|r|Ok(json!([r.get::<_,String>(0)?,r.get::<_,String>(1)?]))).optional()?.unwrap_or(Value::Null))
 }
 fn content_only(record:&Value)->Value{
  let mut value=record.clone();
- if let Some(obj)=value.as_object_mut(){for k in ["id","bankNumber","revision","createdAt","updatedAt","examYears","subject","grade","exam","year","topic","subtopic","origin","difficulty","slot","part"]{obj.remove(k);}}
+ if let Some(obj)=value.as_object_mut(){for k in ["id","bankNumber","revision","createdAt","updatedAt","examYears","inkGeneration","inkRevision","subject","grade","exam","year","topic","subtopic","origin","difficulty","slot","part"]{obj.remove(k);}}
  if let Some(t)=value["task"].as_object_mut(){for k in ["subject","grade","exam","topic","subtopic","origin","tags","olympiad","part"]{t.remove(k);}}
  value
 }
@@ -229,7 +234,10 @@ fn organization_ids(value:&Value)->Result<std::collections::HashSet<&str>>{
  for list in lists{for id in list.as_array().context("INVALID_COLLECTIONS")?{ids.insert(id.as_str().context("INVALID_COLLECTION_ID")?);}}
  Ok(ids)
 }
-fn snapshot(c:&Connection,f:&AtomicBool)->Result<Value>{let mut snap=json!({"records":rows(c,"SELECT body FROM tasks ORDER BY id",&[],true,f)?,"meta":{"sequence":meta(c,"sequence")?,"legacyMigration":meta(c,"legacyMigration")?,"legacyBackup":meta(c,"legacyBackup")?},"generation":gen(c)?});let org=organization(c)?;if !org.is_null(){snap["meta"]["organization"]=org;}Ok(snap)}
+fn snapshot(c:&Connection,f:&AtomicBool)->Result<Value>{let mut snap=json!({"records":rows(c,"SELECT body FROM tasks ORDER BY id",&[],true,f)?,"meta":{"sequence":meta(c,"sequence")?,"legacyMigration":meta(c,"legacyMigration")?,"legacyBackup":meta(c,"legacyBackup")?},"generation":gen(c)?});let org=organization(c)?;if !org.is_null(){snap["meta"]["organization"]=org;}
+ let bank=optional_meta(c,"inkBank")?;
+ if !bank.is_null(){snap["meta"]["ink"]=json!({"bankId":bank,"versions":rows(c,"SELECT value FROM meta WHERE key LIKE 'ink:%' ORDER BY key",&[],false,f)?});}
+ Ok(snap)}
 fn next(c:&Connection)->Result<i64>{Ok(meta(c,"sequence")?.as_i64().context("CORRUPT: sequence")?.max(c.query_row("SELECT coalesce(max(number),0) FROM tasks",[],|r|r.get(0))?))}
 fn alloc(r:&mut Value,n:i64,rev:i64,created:&str,now:&str){r["bankNumber"]=json!(n);r["revision"]=json!(rev);r["createdAt"]=json!(created);r["updatedAt"]=json!(now);}
 fn backup(c:&Connection,path:&Path,protect:bool)->Result<PathBuf>{
@@ -247,10 +255,10 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  if op=="open"{return Ok(json!({"storage":"SQLite"}));}
  if op=="native_backup"{return Ok(json!({"path":backup(&conn,path,false)?}));}
  let protective=if op=="restore"&&p["mode"]=="replace"{ensure!(gen(&conn)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");Some(backup(&conn,path,true)?)}else{None};
- let writable=matches!(op,"create"|"update"|"delete"|"import"|"restore"|"year_update"|"class_update"|"save_organization")||(op=="diagnostics"&&p["clean"]==true);
+ let writable=matches!(op,"create"|"update"|"delete"|"import"|"ink_save"|"restore"|"year_update"|"class_update"|"save_organization")||(op=="diagnostics"&&p["clean"]==true);
  let tx=conn.transaction_with_behavior(if writable{TransactionBehavior::Immediate}else{TransactionBehavior::Deferred})?;let c=&*tx;
  let result=match op{
-  "state"=>json!({"generation":gen(c)?,"count":count(c)?}),
+  "state"=>json!({"generation":gen(c)?,"count":count(c)?,"hasInk":!optional_meta(c,"inkBank")?.is_null()}),
   "statistics"=>{let pages:i64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let free:i64=c.pragma_query_value(None,"freelist_count",|r|r.get(0))?;let page_size:i64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;let bytes=fs::metadata(path)?.len()+fs::metadata(format!("{}-wal",path.display())).map(|m|m.len()).unwrap_or(0);json!({"count":count(c)?,"storage":"SQLite","path":path,"estimatedBytes":bytes,"usedPageBytes":(pages-free)*page_size,"freePageBytes":free*page_size,"migration":"none","assetMigrationError":null,"lastBackupAt":null})},
   "coverage"=>json!(rows(c,"SELECT json_object('subject',body->>'$.subject','grade',body->>'$.grade','exam',body->>'$.exam','topic',body->>'$.topic','subtopic',body->>'$.subtopic','difficulty',body->>'$.difficulty','illustrated',coalesce(body->>'$.task.figure','none')!='none' OR coalesce(json_array_length(body,'$.task.illustrations'),0)>0,'solution',length(trim(coalesce(body->>'$.task.comment','')))>0 OR EXISTS(SELECT 1 FROM json_each(body,'$.task.illustrations') WHERE value->>'$.part'='solution'),'criteria',length(trim(coalesce(body->>'$.task.criteria','')))>0 OR EXISTS(SELECT 1 FROM json_each(body,'$.task.illustrations') WHERE value->>'$.part'='criteria'),'olympiad',coalesce(body->>'$.task.olympiad',0)) FROM tasks",&[],false,f)?),
   "organization"=>organization(c)?,
@@ -323,10 +331,34 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    }
    json!({"changed":changed})
   },
+  "ink_read"=>{
+   let entry=get(c,s(p,"id")?,true)?.context("NOT_FOUND: Задание удалено")?;
+   let ink=if let Some(g)=entry["inkGeneration"].as_str(){meta(c,&ink_key(g,n(&entry,"inkRevision")?))?}else{Value::Null};
+   json!({"entry":entry,"bank":optional_meta(c,"inkBank")?,"ink":ink})
+  },
+  "ink_save"=>{
+   let canonical=s(p,"canonical")?;let hash=s(p,"sha256")?;
+   ensure!(sha(canonical.as_bytes())==hash,"INK_CHECKSUM: SHA-256");
+   let mut attachment:Value=serde_json::from_str(canonical)?;attachment["sha256"]=json!(hash);
+   let a=&attachment;let id=s(a,"taskId")?;let g=s(a,"generation")?;let rev=n(a,"revision")?;
+   let mut row=get(c,id,false)?.context("NOT_FOUND: Задание удалено")?;
+   let bank=optional_meta(c,"inkBank")?;
+   ensure!(a["version"]==2&&a["kind"]=="quantum-ink-attachment"&&s(a,"sha256")?.len()==64&&!g.is_empty()&&g.len()<=100,"INK_FORMAT: Вложение повреждено");
+   ensure!(row["revision"]==p["revision"]&&row["createdAt"]==a["born"]&&
+      (bank.is_null()||bank==a["bankId"])&&(row["inkGeneration"].is_null()||row["inkGeneration"]==g)&&
+      rev==row["inkRevision"].as_i64().unwrap_or(0)+1,"REVISION_CONFLICT: Откройте рукопись заново");
+   c.execute("INSERT INTO meta(key,value) VALUES(?1,?2)",params![ink_key(g,rev),a.to_string()])?;
+   if bank.is_null(){set(c,"inkBank",&a["bankId"])?;}
+   let next_rev=n(&row,"revision")?.checked_add(1).context("revision overflow")?;
+   row["inkGeneration"]=json!(g);row["inkRevision"]=json!(rev);row["revision"]=json!(next_rev);row["updatedAt"]=p["now"].clone();
+   c.execute("UPDATE tasks SET body=?,revision=?,updated_at=? WHERE id=?",params![row.to_string(),next_rev,s(p,"now")?,id])?;
+   c.pragma_update(None,"user_version",2)?;json!(next_rev)
+  },
   "create"|"update"=>{
    let (mut r,a)=pack(c,p["record"].clone())?;let id=s(&r,"id")?.to_owned();let now=s(p,"now")?;
    if op=="create"{ensure!(get(c,&id,false)?.is_none(),"DUPLICATE_ID: existing");let seq=next(c)?+1;alloc(&mut r,seq,1,now,now);set(c,"sequence",&json!(seq))?;}
    else{let old=get(c,&id,false)?.context("NOT_FOUND: Запись удалена")?;ensure!(n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Задание изменено");if old["exam"]==r["exam"]&&r.get("examYears").is_none(){if let Some(years)=old.get("examYears"){r["examYears"]=years.clone();}}
+   if !old["inkGeneration"].is_null(){r["inkGeneration"]=old["inkGeneration"].clone();r["inkRevision"]=old["inkRevision"].clone();}
    ensure!(old["exam"]==r["exam"]||record_years(&old)?.is_empty()||p["confirmExamReset"]==true,"EXAM_RESET_REQUIRED: Подтвердите сброс годов");alloc(&mut r,n(&old,"bankNumber")?,n(&old,"revision")?.checked_add(1).context("revision overflow")?,s(&old,"createdAt")?,now);}
    write(c,&r,a.as_ref(),op=="update")?;hydrate(c,r)?
   },
@@ -344,13 +376,21 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   },
   "restore"=>{
    ensure!(gen(c)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");
-   let mode=s(p,"mode")?;ensure!(mode=="replace"||mode=="empty"&&count(c)?==0,"RESTORE_MODE: mode");
+   let mode=s(p,"mode")?;ensure!(mode=="replace"||mode=="empty"&&count(c)?==0&&optional_meta(c,"inkBank")?.is_null(),"RESTORE_MODE: mode");
    let canonical=s(p,"canonical")?;ensure!(canonical.len()<=260_000_000&&sha(canonical.as_bytes())==s(p,"sha256")?,"BACKUP_CHECKSUM: SHA-256");
-   let body:Value=serde_json::from_str(canonical)?;ensure!(body["format"]=="quantum-work-bank-backup"&&body["version"]==3&&matches!(body["schema"].as_i64(),Some(1|2)),"BACKUP_FORMAT: version");
+   let body:Value=serde_json::from_str(canonical)?;ensure!(body["format"]=="quantum-work-bank-backup"&&body["version"]==3&&matches!(body["schema"].as_i64(),Some(1|2|3)),"BACKUP_FORMAT: version");
    let input=body["records"].as_array().context("BACKUP_FORMAT: rows")?;ensure!(input.len()<=20000&&n(&body,"count")?==input.len() as i64,"BACKUP_COUNT: count");
    let seq=n(&body["meta"],"sequence")?;ensure!((0..=99999).contains(&seq),"BACKUP_SEQUENCE: sequence");
    c.execute("DELETE FROM tasks",[])?;c.execute("DELETE FROM assets",[])?;
    for v in input{cancel(f)?;let(r,a)=pack(c,v.clone())?;ensure!(n(&r,"bankNumber")?<=seq,"BACKUP_SEQUENCE: number");write(c,&r,a.as_ref(),false)?;ensure!(get(c,s(&r,"id")?,true)?.as_ref()==Some(v),"RESTORE_VERIFY: row mismatch");}
+   c.execute("DELETE FROM meta WHERE key='inkBank' OR key LIKE 'ink:%'",[])?;
+   if body["schema"]==3{
+    let ink=&body["meta"]["ink"];set(c,"inkBank",&ink["bankId"])?;
+    for a in ink["versions"].as_array().context("INK_FORMAT: versions")?{cancel(f)?;
+     c.execute("INSERT INTO meta(key,value) VALUES(?1,?2)",params![ink_key(s(a,"generation")?,n(a,"revision")?),a.to_string()])?;
+    }
+    c.pragma_update(None,"user_version",2)?;
+   }
    for k in ["sequence","legacyMigration","legacyBackup","organization"]{set(c,k,&body["meta"][k])?;}
    ensure!(count(c)?==input.len() as i64,"RESTORE_VERIFY: count");json!({"restored":input.len(),"sequence":seq,"verified":true,"protectiveSnapshot":protective})
   },
@@ -608,6 +648,27 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    assert!(legacy["task"].get(field).is_none(),"{field} must remain optional in existing records");
   }
   Ok(())
+ }
+ #[test]
+ fn ink_revisions_backup_and_legacy_gate()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  call("create",json!({"record":record("a"),"now":"2026-12-12"}))?;
+  let version=||->Result<i64>{Ok(Connection::open(&path)?.pragma_query_value(None,"user_version",|r|r.get(0))?)};
+  assert_eq!(version()?,1);
+  let body=json!({"kind":"quantum-ink-attachment","version":2,"taskId":"a","bankId":"bank","born":"2026-12-12","generation":"g","revision":1}).to_string();
+  let save=json!({"canonical":body,"sha256":sha(body.as_bytes()),"revision":1,"now":"2026-12-12"});
+  let mut corrupt=save.clone();corrupt["sha256"]=json!("bad");assert!(call("ink_save",corrupt).is_err());assert_eq!(version()?,1);
+  assert_eq!(call("ink_save",save.clone())?,2);assert_eq!(version()?,2);
+  assert!(call("ink_save",save).is_err());
+  let old=call("ink_read",json!({"id":"a"}))?;
+  call("update",json!({"record":record("a"),"revision":2,"now":"2026-12-13"}))?;
+  assert_eq!(call("ink_read",json!({"id":"a"}))?["ink"],old["ink"]);
+  let snap=call("snapshot",json!({}))?;let archive=json!({"format":"quantum-work-bank-backup","version":3,"schema":3,"records":snap["records"],"count":1,"meta":snap["meta"]}).to_string();
+  call("delete",json!({"id":"a","revision":3}))?;assert_eq!(call("snapshot",json!({}))?["meta"]["ink"],snap["meta"]["ink"]);
+  call("restore",json!({"canonical":archive,"sha256":sha(archive.as_bytes()),"mode":"replace","generation":call("state",json!({}))?["generation"]}))?;
+  assert_eq!(call("ink_read",json!({"id":"a"}))?["ink"],old["ink"]);Ok(())
  }
  #[test]fn corrupt_file_is_not_replaced()->Result<()>{let d=tempfile::tempdir()?;let p=d.path().join("bank.sqlite3");fs::write(&p,b"not SQLite")?;assert!(open(&p,true).is_err());assert_eq!(fs::read(&p)?,b"not SQLite");Ok(())}
  #[test]fn shared_binary_restore()->Result<()>{

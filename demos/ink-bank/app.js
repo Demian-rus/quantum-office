@@ -1,23 +1,24 @@
 (() => {
   'use strict';
   const $=id=>document.getElementById(id);
-  const publisher=InkPublisher,store=InkLabStore;
+  const host=window.parent!==window&&window.parent.QuantumOfficeInkHost;
+  const publisher=InkPublisher,store=host?host.store:InkLabStore;
   const tools=createInkTools(toolChanged,selectionAction);
-  let db,session=null,detail=null,bindings=[],busy=false;
+  let db,session=null,detail=null,bindings=[],busy=false,visibility=null,mountPage=null;
   const message=text=>{$('message').textContent=text;};
   const action=(id,fn)=>$(id).onclick=()=>run(fn);
   async function run(fn) {
     if(busy)return;busy=true;document.body.inert=true;
     try{await fn();}catch(e){
       if(!session && !$('library').hidden && !$('publication').hidden) $('publication').hidden=true;
-      if(!session && $('library').hidden) leave();
+      if(!host && !session && $('library').hidden) leave();
       message(e.message);
     }finally{busy=false;document.body.inert=false;}
   }
-  function cancelBindings(){for(const b of bindings)b.destroy();bindings=[];}
+  function cancelBindings(){visibility?.disconnect();visibility=null;mountPage=null;bindings.forEach(b=>b.destroy());bindings=[];}
   function leave(){
-    if(session && session.book.serialize()!==session.saved && !confirm('Закрыть без сохранения изменений рукописи?'))return;
-    cancelBindings();session=null;tools.close();
+    if(session && session.book.model!==session.saved && !confirm('Закрыть без сохранения изменений рукописи?'))return;
+    cancelBindings();session=null;tools.close();if(host){host.close();return;}
     $('workspace').hidden=true;$('properties').hidden=$('dock').hidden=true;
     $('message').before($('print-option'));
     if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
@@ -30,10 +31,10 @@
     if(edit)$('save').before($('print-option'));
     else $('message').before($('print-option'));
     $('detail').hidden=true;$('library').hidden=true;$('bar').hidden=false;$('publication').hidden=false;
-    $('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=false;
+    $('reset-current').hidden=!edit||!host;$('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=false;
   }
   function selectionAction(field,value){
-    for(const b of bindings){const e=b.selection;if(!e?.items().length)continue;
+    for(const b of bindings){const e=b?.selection;if(!e?.items().length)continue;
       if(field==='remove')e.remove();else if(field==='duplicate')e.duplicate();else e.change(field,value);
     }
     history();
@@ -57,18 +58,20 @@
   function navigate(){
     bindings.forEach(b=>{b.cancel();b.clearSelection();});tools.close();
     const i=Number($('page').value);
-    session.doc.querySelector('main').children[i]?.scrollIntoView({block:'start'});
+    mountPage?.(i);
+    const target=session.doc.querySelector('[data-ink-page="'+i+'"]');
+    if(target)session.doc.scrollingElement.scrollTop+=target.getBoundingClientRect().top;
   }
   function syncPage(){
     if(!session)return;
-    const sheets=[...session.doc.querySelector('main').children];
+    const sheets=[...session.doc.querySelectorAll('main>[data-ink-page]')];
     const index=sheets.findIndex(s=>s.getBoundingClientRect().bottom>48);
     if(index>=0)$('page').value=String(index);
   }
   function command(name){
     if(!session||busy)return;
     bindings.forEach(b=>b.cancel());
-    if(name==='all'){const active=bindings[Number($('page').value)||0];tools.activate('select');bindings.forEach(b=>b.clearSelection());active?.selection?.all();history();return;}
+    if(name==='all'){const index=Number($('page').value)||0;mountPage?.(index);const active=bindings[index];tools.activate('select');bindings.forEach(b=>b.clearSelection());active?.selection?.all();history();return;}
     if(name==='delete'){bindings.forEach(b=>b.removeSelected());history();return;}
     if(name==='escape'){bindings.forEach(b=>b.clearSelection());tools.close();history();return;}
     session.book[name]();redraw();
@@ -95,15 +98,30 @@
     const scroll=doc.scrollingElement.scrollTop;
     main.replaceChildren();
     $('page').replaceChildren(...s.book.model.pages.map((_,i)=>new Option(String(i+1),String(i))));
+    const sheets=[];
+    mountPage=i=>{
+      if(bindings[i]||!sheets[i])return;
+      const p=s.book.model.pages[i],svg=publisher.overlay(sheets[i],publisher.bottom(s.layout[i]));
+      bindings[i]=QuantumInkSurface.bindSurface(svg,{notebook:s.book,pageId:p.id,settings:tools.settings,onFocus:id=>{
+        $('page').value=String(i);bindings.forEach(b=>{if(b.pageId!==id)b.clearSelection();});
+      },onCommit:history});
+    };
+    if(s.book.model.pages.length>6)visibility=new doc.defaultView.IntersectionObserver((entries,observer)=>{
+      if(session!==s||visibility!==observer)return;
+      for(const entry of entries){
+        const index=Number(entry.target.dataset.inkPage);
+        if(entry.isIntersecting)mountPage(index);
+        else if(bindings[index]){
+          bindings[index].destroy();delete bindings[index];entry.target.querySelector('.ink-layer')?.remove();
+        }
+      }
+      history();
+    },{rootMargin:'100% 0px'});
     s.book.model.pages.forEach((p,i)=>{
       const sheet=s.sheets[i]?.cloneNode(true)||publisher.emptySheet(s.sheets[0]);
       const label=sheet.querySelector('.qw-task-number');if(label)label.textContent=String(s.task.number)+'.';
-      main.append(sheet);
-      const svg=publisher.overlay(sheet,publisher.bottom(s.layout[i]));
-      bindings.push(QuantumInkSurface.bindSurface(svg,{notebook:s.book,pageId:p.id,settings:tools.settings,onFocus:id=>{
-        tools.close();$('page').value=String(i);
-        bindings.forEach(b=>{if(b.pageId!==id)b.clearSelection();});
-      },onCommit:history}));
+      sheet.dataset.inkPage=String(i);sheets.push(sheet);main.append(sheet);
+      if(visibility)visibility.observe(sheet);else mountPage(i);
     });
     doc.body.classList.toggle('no-view-grid',!$('grid').checked);
     scalePage();history();doc.scrollingElement.scrollTop=scroll;syncPage();
@@ -137,13 +155,14 @@
     const source=reset||!ink?current:ink.source;
     const proof=await publisher.prepared(source,reset?null:ink?.layout);
     const book=new QuantumInk.Notebook();
-    if(ink&&!reset)book.restore(JSON.stringify(ink.ink));
+    if(ink&&!reset)book.model=QuantumInk.validateModel(ink.ink);
+    if(proof.sheets.length>100)throw Error('Условие превышает 100 листов.');
     while(book.model.pages.length<proof.sheets.length)book.addPage(false);
     book.past.length=0;
     view(true);const doc=await publisher.shell(source);
-    session={task,bank,revision:ink?.revision||0,source,book,doc,...proof,saved:book.serialize()};
+    session={task,bank,revision:ink?.revision||0,source,book,doc,...proof,saved:book.model};
     const screenStyle=doc.createElement('style');
-    screenStyle.textContent='@media screen{html,body{background:#e8edf1}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}.ink-layer:focus{outline:none}}.selecting [data-shape]{cursor:move}';
+    screenStyle.textContent='@media screen{html,body{overflow-anchor:none;background:#e8edf1}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}.ink-layer:focus{outline:none}}.selecting [data-shape]{cursor:move}';
     doc.head.append(screenStyle);
     doc.defaultView.addEventListener('keydown',keyboard);
     doc.addEventListener('scroll',syncPage,{passive:true});
@@ -154,7 +173,7 @@
     bindings.forEach(b=>b.cancel());
     const s=session,identity=store.identity(s.bank,s.task);
     const record=await InkContract.attachment(identity,s.revision+1,s.source,s.layout,s.book.model);
-    await store.save(db,record,s.task.revision);s.saved=s.book.serialize();s.revision=record.revision;
+    const revision=await store.save(db,record,s.task.revision);if(host)s.task.revision=revision;s.saved=s.book.model;s.revision=record.revision;
     message('Сохранена редакция '+s.revision);
   }
   async function publish(teacher){
@@ -173,7 +192,19 @@
     }
     view(false);message(teacher?'Предпросмотр с ответами и решениями':'Предпросмотр ученической работы');
   }
+  async function hostPublication(){
+    view(false);$('print').hidden=true;
+    await publisher.teacher(host.rows,$('print-grid').checked,host.work.layout,undefined,host.work);
+    view(false);message('Предпросмотр с ответами и решениями');
+  }
   async function init(){
+    if(host){
+      $('workspace').dataset.theme=host.theme;
+      $('library').hidden=true;$('bar').hidden=false;$('edit').hidden=true;$('back').textContent='Закрыть';
+      message('Подготовка листов…');host.dirty=()=>!!session&&session.saved!==session.book.model;host.busy=()=>busy;
+      if(host.work){await hostPublication();return;}
+      await open(host.id);return;
+    }
     const office=$('office');
     if(!office.contentWindow.qwTask)await new Promise(resolve=>office.addEventListener('load',resolve,{once:true}));
     const w=office.contentWindow, born='2026-01-01T00:00:00.000Z';
@@ -203,13 +234,17 @@
     $('full').textContent=document.fullscreenElement?'Выйти из полного экрана':'Полный экран';
   });
   $('grid').onchange=()=>session.doc.body.classList.toggle('no-view-grid',!$('grid').checked);
-  $('print-grid').onchange=()=>{if(!$('print').hidden)leave();};
-  action('add',async()=>{session.book.addPage(false);await redraw();session.doc.querySelector('main').lastElementChild.scrollIntoView();});
+  $('print-grid').onchange=()=>{if(host?.work){run(hostPublication);return;}if(!$('print').hidden)leave();};
+  action('add',async()=>{if(session.book.model.pages.length>=100)throw Error('В одном решении доступны 100 листов.');session.book.addPage(false);await redraw();session.doc.querySelector('main').lastElementChild.scrollIntoView();});
   for(const op of ['undo','redo'])$(op).onclick=()=>command(op);
   action('open-ink',()=>open(detail));action('reset-ink',()=>open(detail,true));
+  action('reset-current',async()=>{
+    if(session.saved!==session.book.model&&!confirm('Отменить несохранённые изменения?'))return;
+    await open(session.task.id,true);
+  });
   action('back',leave);action('save',save);action('student',()=>publish(false));action('teacher',()=>publish(true));action('print',publisher.print);
   window.addEventListener('beforeunload',event=>{
-    if(session && session.book.serialize()!==session.saved){event.preventDefault();event.returnValue='';}
+    if(session && session.book.model!==session.saved){event.preventDefault();event.returnValue='';}
   });
   run(init);
 })();

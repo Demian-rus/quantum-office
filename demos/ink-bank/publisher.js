@@ -1,7 +1,7 @@
 /* Host adapter for Office's existing QWORK paginator and print command. */
 const InkPublisher=(()=>{
   const ns='http://www.w3.org/2000/svg', mm=96/25.4;
-  const office=()=>document.querySelector('#office').contentWindow;
+  const office=()=>window.parent.QuantumOfficeInkHost?.office||document.querySelector('#office').contentWindow;
   const frame=()=>document.querySelector('#publication');
   const pages=doc=>[...doc.querySelectorAll('main>.qw-print-page')];
   const cleanCSS=`
@@ -55,7 +55,7 @@ const InkPublisher=(()=>{
     const host=document.querySelector('#measure');
     const doc=await render(host,project([publicTask(source)]),false,{format:'booklet',singleTaskPreview:true},true);
     const sheets=pages(doc),layout=sheets.map(measured);
-    const cssHash=await InkContract.digest([...doc.querySelectorAll('head style')].map(e=>e.textContent));
+    const cssHash=await InkContract.digest([...doc.querySelectorAll('head style,head link[rel="stylesheet"]')].map(e=>e.tagName==='LINK'?office().qwPrintStyles('portrait','spread'):e.textContent));
     layout.forEach(p=>{p.cssHash=cssHash;});
     const witness=p=>[p.cssHash,p.boxes,p.lines];
     if(savedLayout && await InkContract.digest(savedLayout.map(witness))!==await InkContract.digest(layout.map(witness)))
@@ -139,8 +139,8 @@ const InkPublisher=(()=>{
     }
     node.remove();return false;
   }
-  async function teacher(rows,printGrid,format,emitSheet) {
-    const work=selectedWork(rows.map(row=>row.task),format);
+  async function teacher(rows,printGrid,format,emitSheet,sourceWork) {
+    const work=sourceWork||selectedWork(rows.map(row=>row.task),format);
     const numbered=await render(document.querySelector('#measure'),work,false,{format},false);
     const labels=rows.map((_,i)=>numbered.querySelector('[data-task="'+(i+1)+'"] .qw-task-number, [data-task="'+(i+1)+'"] .qw-print-number')?.textContent);
     if(labels.some(label=>!label))throw Error('Издатель не вернул номер задания');

@@ -1,4 +1,4 @@
-/* Experimental sidecar. Production document readers do not import this module. */
+/* Versioned, editor-independent bank attachment. Canonical bytes are shared with SQLite. */
 (() => {
   'use strict';
   const canonical = value => {
@@ -75,5 +75,5 @@
     }
     return body;
   }
-  globalThis.InkContract=Object.freeze({digest,condition,attachment,verify,pack,unpack});
+  globalThis.InkContract=Object.freeze({canonical,digest,condition,attachment,verify,pack,unpack});
 })();

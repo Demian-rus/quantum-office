@@ -29,6 +29,15 @@ class SQLiteBankRepository{
   if(validateAssets)await bankAssetPrepareMany([record]);return record;
  }
  async getTask(id){return (await this._run('get',{id:String(id)}))??undefined;}
+ async readInk(id){
+  const {entry,bank,ink}=await this._run('ink_read',{id});
+  return bankInkSession(entry,bank,ink);
+ }
+ async saveInk(record,expected){
+  await InkContract.verify(record);
+  const {sha256,...body}=record;
+  return this._run('ink_save',{canonical:InkContract.canonical(body),sha256,revision:expected,now:new Date().toISOString()});
+ }
  async coverageRows(){return this._run('coverage');}
  async organization(){return await this._run('organization')||bankEmptyOrganization();}
  async saveOrganization(before,value){bankOrganization(value);return this._run('save_organization',{before,value});}
@@ -64,12 +73,12 @@ class SQLiteBankRepository{
   await bankAssetPrepareMany(checked.archive.records);
   const before=await this._run('state',{},signal),token=bankIdentity();
   this._restorePlan={token,archive:structuredClone(checked.archive),before};
-  return {token,createdAt:checked.createdAt,count:checked.count,version:checked.version,schema:checked.schema,sequence:checked.sequence,sha256:checked.sha256,bytes:checked.bytes,currentCount:before.count,mode:before.count?'replace':'empty'};
+  return {token,createdAt:checked.createdAt,count:checked.count,version:checked.version,schema:checked.schema,sequence:checked.sequence,sha256:checked.sha256,bytes:checked.bytes,currentCount:before.count,mode:before.count||before.hasInk?'replace':'empty'};
  }
  cancelRestore(){this._restorePlan=null;}
  async restoreVerifiedBackup({token,mode,signal}={}){
   const plan=this._restorePlan;if(!plan||token!==plan.token)throw new BankStorageError('Сначала проверьте архив','RESTORE_NOT_INSPECTED');
-  if(!['empty','replace'].includes(mode)||mode==='empty'&&plan.before.count)throw new BankStorageError('Неверный режим восстановления','RESTORE_MODE');
+  if(!['empty','replace'].includes(mode)||mode==='empty'&&(plan.before.count||plan.before.hasInk))throw new BankStorageError('Неверный режим восстановления','RESTORE_MODE');
   const {archive}=await verifyBankBackupV3(plan.archive,{signal}),{manifest,...body}=archive;
   const result=await this._run('restore',{canonical:bankStableJSON(body),sha256:manifest.sha256,generation:plan.before.generation,mode},signal);
   this._restorePlan=null;return result;
