@@ -76,7 +76,7 @@ const http=require('node:http'),{chromium}=require('playwright');
   const evidence=await p.evaluate(async()=>{
    const r=await qwBankRepository.readInk('ink02');const backup=await qwBankRepository.createVerifiedBackup();
    const diag=await qwBankRepository.assetDiagnostics({clean:true});
-   const target=new BankRepository({dbName:'ink02-restore',normalize:qwBankNormalize,legacyStorage:null});await target.open();
+   const target=new BankRepository({dbName:'ink02-restore',normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});await target.open();
    const plan=await target.inspectRestore(backup);await target.restoreVerifiedBackup({token:plan.token,mode:'empty'});
    const restored=await target.readInk('ink02');if(restored.ink.sha256!==r.ink.sha256)throw Error('restore mismatch');
    const old=backup.meta.ink.versions[0].sha256;
