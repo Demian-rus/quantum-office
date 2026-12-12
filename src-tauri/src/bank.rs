@@ -855,6 +855,43 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   call("restore",json!({"canonical":archive,"sha256":sha(archive.as_bytes()),"mode":"replace","generation":call("state",json!({}))?["generation"]}))?;
   assert_eq!(call("ink_read",json!({"id":"a"}))?["ink"],old["ink"]);Ok(())
  }
+ #[test]
+ fn ink_v3_resource_history_and_restore()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  call("create",json!({"record":record("a"),"now":"2026-12-12"}))?;
+  let mut out=std::io::Cursor::new(Vec::new());
+  image::DynamicImage::new_rgba8(8,4).write_to(&mut out,image::ImageFormat::Png)?;
+  let bytes=out.into_inner();let hash=sha(&bytes);
+  let reference=json!({"kind":"raster","key":format!("image/png:{hash}"),"mime":"image/png","sha256":hash,"size":bytes.len(),"width":8,"height":4});
+  let resource=json!({"ref":reference,"data":STANDARD.encode(&bytes)});
+  let obj=json!({"id":"image","tool":"image","resource":reference,"x":10,"y":20,"width":40,"height":20,"rotation":0,"crop":{"left":0,"top":0,"right":1,"bottom":1}});
+  let make=|version:i64,revision:i64,strokes:Vec<Value>|json!({"kind":"quantum-ink-attachment","version":version,"taskId":"a","bankId":"bank","born":"2026-12-12","generation":"g","revision":revision,"ink":{"version":if version==3{3}else{1},"pages":[{"id":"p","grid":true,"strokes":strokes}]}}).to_string();
+  let first=make(3,1,vec![obj.clone()]);let first_hash=sha(first.as_bytes());
+  let input=json!({"canonical":first,"sha256":first_hash,"revision":1,"now":"2026-12-12","resources":[resource]});
+  let mut bad=input.clone();bad["resources"][0]["data"]=json!("YWJj");assert!(call("ink_save",bad).is_err());
+  assert_eq!(Connection::open(&path)?.pragma_query_value(None,"user_version",|r|r.get::<_,i64>(0))?,1);
+  assert_eq!(call("ink_save",input.clone())?,2);assert!(call("ink_save",input).is_err());
+  let read=call("ink_read",json!({"id":"a"}))?;assert_eq!(read["resources"].as_array().unwrap().len(),1);
+  let second=make(2,2,vec![]);let second_hash=sha(second.as_bytes());
+  call("ink_save",json!({"canonical":second,"sha256":second_hash,"previousHash":first_hash,"revision":2,"now":"2026-12-12"}))?;
+  assert_eq!(Connection::open(&path)?.pragma_query_value(None,"user_version",|r|r.get::<_,i64>(0))?,3);
+  assert_eq!(call("diagnostics",json!({"clean":true}))?["deleted"],0);
+  let snapshot=call("snapshot",json!({}))?;
+  assert_eq!(snapshot["meta"]["ink"]["versions"].as_array().unwrap().len(),2);
+  assert_eq!(snapshot["meta"]["ink"]["resources"].as_array().unwrap().len(),1);
+  call("delete",json!({"id":"a","revision":3}))?;assert_eq!(call("diagnostics",json!({"clean":true}))?["deleted"],0);
+  let archive=json!({"format":"quantum-work-bank-backup","version":3,"schema":4,"records":snapshot["records"],"count":1,"meta":snapshot["meta"]}).to_string();
+  call("restore",json!({"canonical":archive,"sha256":sha(archive.as_bytes()),"mode":"replace","generation":call("state",json!({}))?["generation"]}))?;
+  assert_eq!(call("snapshot",json!({}))?["meta"]["ink"],snapshot["meta"]["ink"]);
+  // Foreign keys still pass if a valid reference row is silently removed.
+  // Cleanup must compare the index to the actual historical model and refuse.
+  let c=Connection::open(&path)?;c.execute("DELETE FROM ink_raster_refs",[])?;drop(c);
+  assert!(call("diagnostics",json!({"clean":true})).is_err());
+  let c=Connection::open(&path)?;let count:i64=c.query_row("SELECT count(*) FROM assets",[],|r|r.get(0))?;assert_eq!(count,1);
+  Ok(())
+ }
  #[test]fn corrupt_file_is_not_replaced()->Result<()>{let d=tempfile::tempdir()?;let p=d.path().join("bank.sqlite3");fs::write(&p,b"not SQLite")?;assert!(open(&p,true).is_err());assert_eq!(fs::read(&p)?,b"not SQLite");Ok(())}
  #[test]fn shared_binary_restore()->Result<()>{
   let d=tempfile::tempdir()?;let p=d.path().join("bank.sqlite3");let q=d.path().join("other.sqlite3");let f=AtomicBool::new(false);run(&p,"open",&json!({}),&f)?;run(&q,"open",&json!({}),&f)?;

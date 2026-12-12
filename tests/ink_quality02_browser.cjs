@@ -24,8 +24,11 @@ const http=require('node:http'),{chromium}=require('playwright');
   const png=await p.evaluate(()=>{
    const c=document.createElement('canvas');c.width=800;c.height=400;const x=c.getContext('2d');x.fillStyle='#3366cc';x.fillRect(0,0,800,400);x.fillStyle='#ffffff';x.fillRect(20,30,500,40);return c.toDataURL('image/png').split(',')[1];
   });
+  const staged=await p.evaluate(async b64=>{const bytes=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));return (await inkStageRasterResource(new Blob([bytes],{type:'image/png'}))).ref;},png);
+  console.log('staged raster',staged);assert.equal(staged.width,800);
   await f.locator('#image-picker').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
-  await images.first().waitFor();
+  console.log('before file',await f.locator('#message').textContent());
+  await images.first().waitFor({state:'attached',timeout:12000}).catch(async e=>{console.error('Ink status:',await f.locator('#message').textContent(),'page errors:',errors);throw e;});
   async function waitCount(n){await p.waitForFunction(n=>document.querySelector('.qw-ink-dialog iframe')?.contentDocument?.querySelector('#publication')?.contentDocument?.querySelectorAll('[data-ink-image]').length===n,n);}
   await waitCount(1);
   // Real browser image decoding, not a mocked decoder.

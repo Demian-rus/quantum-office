@@ -905,8 +905,9 @@ class BankRepository{
   // The full hash pass runs outside the transaction; the write pass compares
   // all original bytes and metadata before deleting anything.
   await bankAssetVerifyMap(rasters);
-  const versions=before.meta.filter(m=>m.key.startsWith('ink:')).map(m=>m.value);
-  for(const version of versions)await InkContract.verify(version);
+  const history=before.meta.filter(m=>m.key.startsWith('ink:')),bank=before.meta.find(m=>m.key==='inkBank')?.value;
+  const versions=history.map(m=>m.value);
+  for(const m of history){if(!bank||m.value.bankId!==bank||m.key!==bankInkKey(m.value.generation,m.value.revision))throw Error('Повреждён индекс истории Ink');await InkContract.verify(m.value);}
   const refs=inkArchiveRefs(versions),entries=[];
   for(const ref of refs.values())entries.push(inkPortableResource(ref,(ref.kind==='raster'?rasters:vectors).get(ref.key)));
   await inkVerifyResourceSet(versions,entries);
