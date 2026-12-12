@@ -18,6 +18,7 @@
     const scale=()=>{const m=svg.getScreenCTM();return Math.hypot(m.a,m.b);};
     function paintedBounds(s){
       let b=geometry.get(s);if(b)return b;
+      if(s.tool==='image'){b=QuantumInkImageGeometry.imageBounds(s);geometry.set(s,b);return b;}
       const el=node(s.id).firstElementChild,box=el.getBBox();
       // Circle geometry already includes its radius; paths need stroke padding.
       // A conservative margin also covers the curve-flattening tolerance.
@@ -44,7 +45,17 @@
       overlay.replaceChildren();if(!b)return;
       const k=scale(),stroke='#168465';
       element('rect',{x:b.x,y:b.y,width:b.u-b.x,height:b.v-b.y,fill:'transparent',stroke,'stroke-width':1/k,'stroke-dasharray':4/k+' '+3/k,cursor:'move','data-selection-box':''});
-      [[b.x,b.y],[b.u,b.v]].forEach(([cx,cy],i)=>element('circle',{cx,cy,r:4.5/k,fill:'white',stroke,'stroke-width':1.5/k,'data-handle':i,cursor:'nwse-resize'}));
+      const list=items(),single=list.length===1&&list[0].tool==='image'?list[0]:null;
+      if(single){
+        const corners=QuantumInkImageGeometry.imageCorners(single),r=overlay.querySelector('[data-selection-box]');
+        r.setAttribute('fill','none');r.setAttribute('stroke','none');r.setAttribute('pointer-events','none');
+        element('polygon',{points:corners.map(p=>p.x+','+p.y).join(' '),fill:'transparent',stroke,'stroke-width':1/k,'stroke-dasharray':4/k+' '+3/k,cursor:'move','data-image-selection':''});
+        [0,2,1,3].forEach((j,i)=>{const p=corners[j];element('circle',{cx:p.x,cy:p.y,r:4.5/k,fill:'white',stroke,'stroke-width':1.5/k,'data-handle':i,'data-corner':['nw','ne','se','sw'][j],cursor:'nwse-resize'});});
+      }else {
+        const corners=[[b.x,b.y,'nw'],[b.u,b.v,'se']];
+        if(list.some(s=>s.tool==='image'))corners.push([b.u,b.y,'ne'],[b.x,b.v,'sw']);
+        corners.forEach(([cx,cy,corner],i)=>element('circle',{cx,cy,r:4.5/k,fill:'white',stroke,'stroke-width':1.5/k,'data-handle':i,'data-corner':corner,cursor:'nwse-resize'}));
+      }
     }
     function intersect(x,y,u,v){
       const rect={x:Math.min(x,u),y:Math.min(y,v),u:Math.max(x,u),v:Math.max(y,v)};
@@ -55,7 +66,8 @@
         const b=paintedBounds(s);
         if(b.u<rect.x||b.x>rect.u||b.v<rect.y||b.y>rect.v)continue;
         if(b.x>=rect.x&&b.u<=rect.u&&b.y>=rect.y&&b.v<=rect.v){hits.add(s.id);continue;}
-        if(s.tool!=='shape'){if(QuantumInk.strokeInRect(s,rect))hits.add(s.id);}
+        if(s.tool==='image'){if(QuantumInkImageGeometry.imageInRect(s,rect))hits.add(s.id);}
+        else if(s.tool!=='shape'){if(QuantumInk.strokeInRect(s,rect))hits.add(s.id);}
         else boundaryShapes.push(s);
       }
       if(boundaryShapes.length){
@@ -95,7 +107,12 @@
       const x=b.x*d.sx+d.dx,y=b.y*d.sy+d.dy,u=b.u*d.sx+d.dx,v=b.v*d.sy+d.dy;
       const r=overlay.querySelector('[data-selection-box]'),circles=overlay.querySelectorAll('[data-handle]');
       if(r){r.setAttribute('x',x);r.setAttribute('y',y);r.setAttribute('width',u-x);r.setAttribute('height',v-y);}
-      [[x,y],[u,v]].forEach(([cx,cy],i)=>{circles[i]?.setAttribute('cx',cx);circles[i]?.setAttribute('cy',cy);});
+      const polygon=overlay.querySelector('[data-image-selection]');
+      if(d.single&&polygon){
+       const corners=QuantumInkImageGeometry.imageCorners(d.single).map(p=>[p.x*d.sx+d.dx,p.y*d.sy+d.dy]);
+       polygon.setAttribute('points',corners.map(p=>p.join(',')).join(' '));
+       [0,2,1,3].forEach((j,i)=>{circles[i]?.setAttribute('cx',corners[j][0]);circles[i]?.setAttribute('cy',corners[j][1]);});
+      }else [[x,y],[u,v],[u,y],[x,v]].forEach(([cx,cy],i)=>{circles[i]?.setAttribute('cx',cx);circles[i]?.setAttribute('cy',cy);});
     }
     function groupRuns(){
       // Only group adjacent selected nodes: never change the paint order of
@@ -123,7 +140,8 @@
           lineStyle:s.lineStyle||'solid',fill:shapes.closed(s.shape)?s.fill:null,points:[[x,y],[x,y]]}};return;
       }
       const old=new Set(selected),b=bounds(),handle=event.target.closest('[data-handle]');
-      const inside=b&&x>=b.x&&x<=b.u&&y>=b.y&&y<=b.v;
+      const prior=items(),singleBefore=prior.length===1&&prior[0].tool==='image'?prior[0]:null;
+      const inside=b&&(singleBefore?QuantumInkImageGeometry.imageInRect(singleBefore,{x,y,u:x,v:y}):x>=b.x&&x<=b.u&&y>=b.y&&y<=b.v);
       if(!handle && (!inside||event.shiftKey)){
         const tol=5/scale(),hits=intersect(x-tol,y-tol,x+tol,y+tol);
         const id=[...hits].at(-1)||event.target.closest('[data-shape]')?.dataset.stroke;
@@ -133,7 +151,8 @@
         if(event.shiftKey)return;
       }
       const box=bounds();if(!box)return;
-      drag={mode:handle?'resize':'move',old,point,box,handle:Number(handle?.dataset.handle),sx:1,sy:1,dx:0,dy:0,groups:groupRuns()};
+      const originals=items(),images=originals.filter(s=>s.tool==='image'),single=originals.length===1&&images.length?images[0]:null;
+      drag={mode:handle?'resize':'move',old,point,box,handle:Number(handle?.dataset.handle),corner:handle?.dataset.corner,single,images,originals,sx:1,sy:1,dx:0,dy:0,groups:groupRuns()};
     }
     function move(p,event){
       if(!drag)return;
@@ -148,6 +167,24 @@
       const b=d.box;
       if(d.mode==='move'){
         d.dx=clamp(p.x-d.point.x,Math.min(0,-b.x),Math.max(0,210-b.u));d.dy=clamp(p.y-d.point.y,Math.min(0,-b.y),Math.max(0,297-b.v));
+      }else if(d.images.length){
+        const corner=d.corner||'se',east=corner.endsWith('e'),south=corner.startsWith('s');
+        let k,dx,dy;
+        if(d.single){
+         const original=QuantumInkImageGeometry.imageCorners(d.single)[['nw','ne','se','sw'].indexOf(corner)];
+         const next=QuantumInkImageGeometry.resizeImageCorner(d.single,corner,{x:original.x+p.x-d.point.x,y:original.y+p.y-d.point.y});
+         k=next.width/d.single.width;dx=next.x-d.single.x*k;dy=next.y-d.single.y*k;
+        }else{
+         const ax=east?b.x:b.u,ay=south?b.y:b.v,vx=(east?1:-1)*(b.u-b.x),vy=(south?1:-1)*(b.v-b.y);
+         k=Math.max(.01,1+((p.x-d.point.x)*vx+(p.y-d.point.y)*vy)/(vx*vx+vy*vy));
+         dx=ax*(1-k);dy=ay*(1-k);
+        }
+        // Never squash an image or clip its group by independently clamping coordinates.
+        try{
+         for(const s of d.images)QuantumInkImages.validate(shifted(s,k,k,dx,dy));
+         if(d.originals.some(s=>s.tool!=='image'&&s.points.some(([x,y])=>x*k+dx<0||x*k+dx>210||y*k+dy<0||y*k+dy>297)))return;
+         d.sx=d.sy=k;d.dx=dx;d.dy=dy;
+        }catch{return;}
       }else{
         const ax=d.handle?b.x:b.u,ay=d.handle?b.y:b.v;
         d.sx=Math.max(.01,1+(p.x-d.point.x)/((d.handle?1:-1)*Math.max(.1,b.u-b.x)));
@@ -160,7 +197,10 @@
       notebook.editPage(pageId,p=>({...p,strokes:p.strokes.map(s=>map.get(s.id)||s)}));
       for(const [id,s] of map){const old=node(id),fresh=appendStroke(s);old.replaceWith(fresh);nodes.set(id,fresh);}
     }
-    function shifted(s,sx,sy,dx,dy){return {...s,points:s.points.map(([x,y])=>[clamp(x*sx+dx,0,210),clamp(y*sy+dy,0,297)])};}
+    function shifted(s,sx,sy,dx,dy){
+      if(s.tool==='image')return QuantumInkImages.validate({...s,x:s.x*sx+dx,y:s.y*sy+dy,width:s.width*sx,height:s.height*sy});
+      return {...s,points:s.points.map(([x,y])=>[clamp(x*sx+dx,0,210),clamp(y*sy+dy,0,297)])};
+    }
     function finish(commit){
       if(!drag)return;
       const d=drag;drag=null;cancelFrame();
@@ -193,12 +233,27 @@
     function change(key,value){
       const updated=new Map();
       for(const s of items()){
+        if(s.tool==='image'){
+          let next=s;
+          if(key==='rotation')next=QuantumInkImageGeometry.rotateImage(s,value);
+          else if(key==='crop')next=QuantumInkImageGeometry.cropImageFrame(s,value);
+          else if(key==='imageWidth'){if(!Number.isFinite(value)||value<=0)throw Error('Некорректная ширина');const height=s.height*value/s.width;next={...s,x:s.x+(s.width-value)/2,y:s.y+(s.height-height)/2,width:value,height};}
+          if(next!==s)updated.set(s.id,QuantumInkImages.validate(next));
+          continue;
+        }
+        if(['rotation','crop','imageWidth'].includes(key))continue;
         if((key==='lineStyle'&&s.tool!=='shape')||(key==='fill'&&!(s.tool==='shape'&&shapes.closed(s.shape)))||(key==='opacity'&&s.tool!=='marker'))continue;
         if(s[key]!==value)updated.set(s.id,{...s,[key]:value});
       }
       if(updated.size){replace(updated);handles();}
     }
-    return {begin,move,finish,clear,remove,duplicate,change,items,refresh:handles,all(){selected=new Set(page().strokes.map(s=>s.id));handles();}};
+    function reorder(action){
+      const old=page().strokes,next=QuantumInkImageGeometry.reorderInkObjects(old,selected,action);
+      if(next===old)return;
+      notebook.editPage(pageId,p=>({...p,strokes:next}));for(const s of next)ink.append(node(s.id));handles();
+    }
+    function selectIds(ids){selected=new Set(page().strokes.filter(s=>ids.includes(s.id)).map(s=>s.id));handles();}
+    return {begin,move,finish,clear,remove,duplicate,change,items,reorder,selectIds,refresh:handles,all(){selected=new Set(page().strokes.map(s=>s.id));handles();}};
   }
   globalThis.QuantumInkShapeSurface={bind};
 })();

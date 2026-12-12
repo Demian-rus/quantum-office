@@ -8,7 +8,7 @@ async function qwOpenInk({id,work}){
  const store={
   read:(_,key)=>qwBankRepository.readInk(key),
   identity:(bank,t)=>({bankId:bank,taskId:t.id,born:t.born,generation:t.generation}),
-  save:(_,record,revision,previousHash)=>qwBankRepository.saveInk(record,revision,previousHash)
+  save:(_,record,revision,previousHash,resources)=>qwBankRepository.saveInk(record,revision,previousHash,resources)
  };
  const rows=[];
  if(work){
@@ -24,7 +24,7 @@ async function qwOpenInk({id,work}){
   const missing=rows.flatMap((r,i)=>r.ink?.ink.pages.some(p=>p.strokes.length)?[]:[i+1]);
   if(missing.length&&!confirm('Отсутствуют рукописные решения для заданий '+missing.join(', ')+'. Продолжить с имеющимися ответами?'))return;
  }
- const host={id,work,rows,store,theme:document.documentElement.dataset.qoTheme||'',
+ const host={id,work,rows,store,images:qoNativeDesktop?null:{stageRaster:inkStageRasterResource,stageVector:inkStageVector,renderVector:inkRenderVector,figures:inkConditionFigures},theme:document.documentElement.dataset.qoTheme||'',
   office:{qwPrintDocumentHTML,qwPrintStyles,qwProject,qwPrintPreparedFrame},close:()=>dialog.close()};
  dialog.oncancel=e=>{if(host.busy?.()||host.dirty?.()&&!confirm('Закрыть без сохранения рукописи?'))e.preventDefault();};
  dialog.onclose=()=>{dialog.remove();if(globalThis.QuantumOfficeInkHost===host)delete globalThis.QuantumOfficeInkHost;};

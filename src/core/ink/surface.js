@@ -1,7 +1,7 @@
 /* Bind an SVG page in millimetres to an in-memory Notebook. */
 (() => {
   'use strict';
-  function bindSurface(svg, {notebook, pageId, settings, onCommit, onFocus}) {
+  function bindSurface(svg, {notebook, pageId, settings, onCommit, onFocus, resources=new Map()}) {
     const {Gesture, strokeSVG, hitStroke} = globalThis.QuantumInk;
     const ns = svg.namespaceURI;
     const layer = name => {
@@ -17,7 +17,9 @@
     function appendStroke(stroke) {
       const group = document.createElementNS(ns, 'g');
       group.dataset.stroke = stroke.id;
-      if(stroke.tool === 'shape'){
+      if(stroke.tool === 'image'){
+        group.append(QuantumInkImageView.create(stroke,resources.get(stroke.resource.key),svg.ownerDocument));
+      }else if(stroke.tool === 'shape'){
         group.dataset.shape = stroke.shape;
         group.innerHTML = QuantumInkShapes.svg(stroke);
         const hit = group.firstElementChild.cloneNode();
@@ -45,7 +47,7 @@
         if (!frame) frame = requestAnimationFrame(drawPreview);
       } else {
         for (const stroke of page().strokes) {
-          if (stroke.tool !== 'shape' && !active.hidden.has(stroke.id) && hitStroke(stroke, active.last, point, active.radius)) {
+          if (['pen','marker'].includes(stroke.tool) && !active.hidden.has(stroke.id) && hitStroke(stroke, active.last, point, active.radius)) {
             active.hidden.add(stroke.id);
             ink.querySelector('[data-stroke="'+stroke.id+'"]').setAttribute('display','none');
           }

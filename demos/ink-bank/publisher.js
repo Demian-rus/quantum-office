@@ -98,6 +98,7 @@ const InkPublisher=(()=>{
   }
   function answerArea(sheet,layout) {
     const ink=[...sheet.querySelectorAll('.ink-layer > :not(.lab-grid)')].map(el=>{
+      if(el.hasAttribute('data-image-bounds')){const b=JSON.parse(el.getAttribute('data-image-bounds'));return {left:b.x,right:b.u,top:b.y,bottom:b.v};}
       const b=el.getBBox(), pad=Number(el.getAttribute('stroke-width')||0)/2;
       return {left:b.x-pad,right:b.x+b.width+pad,top:b.y-pad,bottom:b.y+b.height+pad};
     });
@@ -126,7 +127,7 @@ const InkPublisher=(()=>{
     }
     // A long diagonal or hollow polygon may have a sheet-sized bounding box.
     // Ask the SVG renderer about the painted area before allocating another sheet.
-    if(area.svg && floor+height<=289 && width<=194.05){
+    if(area.svg && !area.svg.querySelector('[data-ink-image]') && floor+height<=289 && width<=194.05){
       const matrix=area.svg.getCTM(),probe=area.svg.createSVGRect();
       probe.width=(width+2*gap)*matrix.a;probe.height=(height+2*gap)*matrix.d;
       for(let y=floor;y+height<=289.05;y+=gap){
@@ -151,7 +152,8 @@ const InkPublisher=(()=>{
       if(++outputCount>100)throw Error('Максимальный размер одного PDF — 100 страниц');
       if(emitSheet){await emitSheet(sheet,outputCount,doc);sheet.remove();}
     }
-    for(const [index,{task,ink}] of rows.entries()) {
+    for(const [index,{task,ink,resources=[]}] of rows.entries()) {
+      const imageResources=new Map(resources.map(entry=>[entry.ref.key,QuantumInkImageView.prepare(entry,window.parent.QuantumOfficeInkHost?.images?.renderVector,{portable:true})]));
       const current=InkContract.condition(task.task);
       if(ink && ink.sourceHash!==await InkContract.digest(current))throw Error('Изменилось условие задания '+task.number+'. Сверьте рукопись перед публикацией.');
       const {sheets,layout}=await prepared(ink?.source||current,ink?.layout);
@@ -176,7 +178,8 @@ const InkPublisher=(()=>{
         const svg=overlay(last,bottom(layout[i]));
         if(!printGrid)svg.querySelector('.lab-grid')?.remove();
         for(const stroke of inkPages[i]?.strokes||[]){
-          svg.insertAdjacentHTML('beforeend',QuantumInk.publishStroke(stroke));
+          if(stroke.tool==='image')svg.append(QuantumInkImageView.create(stroke,imageResources.get(stroke.resource.key),doc));
+          else svg.insertAdjacentHTML('beforeend',QuantumInk.publishStroke(stroke));
         }
         if(i<lastWritten){
           await finish(last);sheets[i]=null;

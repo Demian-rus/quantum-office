@@ -117,3 +117,6 @@ export function reorderInkObjects(objects,selection,action){
  // Preserve identity when no operation is needed, to avoid a spurious Undo entry.
  return result.every((o,i)=>o===objects[i])?objects:result;
 }
+
+// Classic Ink host consumes the same functions, not a second geometry engine.
+globalThis.QuantumInkImageGeometry=Object.freeze({FULL_CROP,validateImageFrame,imageCorners,imageBounds,imageInRect,rotateImage,resizeImageCorner,cropImageFrame,fitImageFrame,translateImage,reorderInkObjects});
