@@ -19,7 +19,7 @@
   function cancelBindings(){visibility?.disconnect();visibility=null;mountPage=null;bindings.forEach(b=>b.destroy());bindings=[];}
   function leave(){
     if(session && session.book.model!==session.saved && !confirm('Закрыть без сохранения изменений рукописи?'))return;
-    cancelBindings();session=null;tools.close();if(host){host.close();return;}
+    cancelBindings();if(session?.resources)QuantumInkImageView.release(session.resources);session=null;tools.close();if(host){host.close();return;}
     $('workspace').hidden=true;$('properties').hidden=$('dock').hidden=true;
     $('message').before($('print-option'));
     if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
@@ -35,9 +35,11 @@
     $('reset-current').hidden=!edit||!host;$('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=false;
   }
   function selectionAction(field,value){
-    for(const b of bindings){const e=b?.selection;if(!e?.items().length)continue;
-      if(field==='remove')e.remove();else if(field==='duplicate')e.duplicate();else e.change(field,value);
-    }
+    if(!session||busy)return;
+    try{for(const b of bindings){const e=b?.selection;if(!e?.items().length)continue;
+      b.cancel();
+      if(field==='remove')e.remove();else if(field==='duplicate')e.duplicate();else if(field==='reorder')e.reorder(value);else e.change(field,value);
+    }}catch(error){message(error.message);}
     history();
   }
   function history(){tools.selection(bindings.flatMap(b=>b.selection?.items()||[]));$('undo').disabled=!session.book.past.length;$('redo').disabled=!session.book.future.length;}
@@ -119,6 +121,64 @@
     if(cmd){e.preventDefault();command(cmd);}
   }
   window.addEventListener('keydown',keyboard);
+  function isTextTarget(target){return !!target?.closest?.('input,textarea,[contenteditable=true]')||target?.isContentEditable;}
+  function targetPage(event){
+    const node=event?.target?.closest?.('[data-ink-page]');
+    return node?Number(node.dataset.inkPage):Number($('page').value)||0;
+  }
+  function pagePoint(event,index){
+    const page=session.doc.querySelector('[data-ink-page="'+index+'"]'),rect=page.getBoundingClientRect();
+    return {x:(event.clientX-rect.left)*210/rect.width,y:(event.clientY-rect.top)*297/rect.height};
+  }
+  async function insertImages(entries,index,point){
+    const s=session,page=s.book.model.pages[index];if(!page)throw Error('Лист недоступен');
+    const objects=[];
+    for(const [i,entry] of entries.entries()){
+      if(!s.resources.has(entry.ref.key))s.resources.set(entry.ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector));
+      const x=Math.max(0,Math.min(110,(point?.x??105)-50+i*3)),y=Math.max(0,Math.min(197,(point?.y??Math.max(120,publisher.bottom(s.layout[index])+55))-50+i*3));
+      const frame=QuantumInkImageGeometry.fitImageFrame(entry.ref.width,entry.ref.height,{x,y,width:100,height:100});
+      const object={id:crypto.randomUUID(),tool:'image',resource:entry.ref,...frame};QuantumInkImages.validate(object);objects.push(object);
+    }
+    if(!objects.length)return;
+    s.book.editPage(page.id,p=>({...p,strokes:[...p.strokes,...objects]}),3);
+    await redraw();$('page').value=String(index);mountPage?.(index);tools.activate('select');bindings[index]?.selection.selectIds(objects.map(o=>o.id));history();
+    message('Вставлено изображений: '+objects.length);
+  }
+  async function insertFiles(files,index,point){
+    if(!host?.images||!session)return;
+    const entries=[];for(const file of files)entries.push(await host.images.stageRaster(file));
+    await insertImages(entries,index,point);
+  }
+  function paste(event){
+    if(!host?.images||!session||busy||isTextTarget(event.target))return;
+    const files=[...(event.clipboardData?.items||[])].filter(item=>item.kind==='file'&&item.type.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean);
+    if(!files.length)return;event.preventDefault();const index=targetPage(event);run(()=>insertFiles(files,index));
+  }
+  window.addEventListener('paste',paste);
+  function dragOver(event){if(host?.images&&session&&event.dataTransfer?.types.includes('Files')){event.preventDefault();event.dataTransfer.dropEffect='copy';}}
+  function drop(event){if(!host?.images||!session||busy||!event.dataTransfer?.files.length)return;
+    event.preventDefault();const index=targetPage(event),point=pagePoint(event,index),files=[...event.dataTransfer.files];run(()=>insertFiles(files,index,point));}
+  async function copyFigure(id,index,point){
+    const figure=session.figures.find(f=>f.id===id);if(!figure)throw Error('Иллюстрация отсутствует');
+    let entry;if(figure.kind==='image'){
+      const [header,data]=figure.value.split(','),mime=header.slice(5,-7),raw=atob(data),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+      entry=await host.images.stageRaster(new Blob([bytes],{type:mime}));
+    }else entry=await host.images.stageVector(figure.kind,figure.value);
+    await insertImages([entry],index,point);
+  }
+  function copyFromCondition(event){
+    if(!host?.images||!session||busy)return;
+    const elements=session.doc.elementsFromPoint(event.clientX,event.clientY),gallery=elements.map(e=>e.closest?.('[data-illustration-id]')).find(Boolean);
+    let figure=gallery?session.figures.find(f=>f.id==='gallery:'+gallery.dataset.illustrationId):null;
+    if(!figure&&elements.some(e=>e.closest?.('figure,[data-figure-kind]')))figure=session.figures.find(f=>f.id==='primary');
+    if(!figure)return;
+    event.preventDefault();const index=targetPage(event);
+    // Explicit, cancellable context action. Right click never changes the source.
+    if(confirm('Копировать иллюстрацию из условия в рукописное решение?'))run(()=>copyFigure(figure.id,index));
+  }
+  $('image-file').onclick=()=>$('image-picker').click();
+  $('image-picker').onchange=()=>{const files=[...$('image-picker').files];$('image-picker').value='';if(files.length)run(()=>insertFiles(files,Number($('page').value)||0));};
+  $('image-copy').onclick=()=>run(()=>copyFigure($('image-source').value,Number($('page').value)||0));
   async function redraw(){
     cancelBindings();const s=session,doc=s.doc,main=doc.querySelector('main');
     const scroll={left:doc.scrollingElement.scrollLeft,top:doc.scrollingElement.scrollTop};
@@ -128,7 +188,7 @@
     mountPage=i=>{
       if(bindings[i]||!sheets[i])return;
       const p=s.book.model.pages[i],svg=publisher.overlay(sheets[i],publisher.bottom(s.layout[i]));
-      bindings[i]=QuantumInkSurface.bindSurface(svg,{notebook:s.book,pageId:p.id,settings:tools.settings,onFocus:id=>{
+      bindings[i]=QuantumInkSurface.bindSurface(svg,{notebook:s.book,pageId:p.id,settings:tools.settings,resources:s.resources,onFocus:id=>{
         $('page').value=String(i);bindings.forEach(b=>{if(b.pageId!==id)b.clearSelection();});
       },onCommit:history});
     };
@@ -186,11 +246,18 @@
     while(book.model.pages.length<proof.sheets.length)book.addPage(false);
     book.past.length=0;
     view(true);$('recover-current').hidden=true;const doc=await publisher.shell(source);
-    session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:book.model};
+    if(session?.resources)QuantumInkImageView.release(session.resources);
+    const resources=new Map(),figures=host?.images?host.images.figures(source):[];
+    for(const entry of reset?[]:stored.resources||[])resources.set(entry.ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector));
+    session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:book.model,resources,figures};
+    $('image-insert').hidden=!host?.images;
+    $('image-source').replaceChildren(...figures.map((figure,i)=>new Option(figure.caption||('Рисунок '+(i+1)+' · '+({graph:'график',diagram:'схема',image:'изображение'}[figure.kind])),figure.id)));
+    $('image-copy').disabled=!figures.length;
     const screenStyle=doc.createElement('style');
     screenStyle.textContent='@media screen{html,body{overflow-anchor:none;background:#e8edf1}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}.ink-layer:focus{outline:none}}.selecting [data-shape]{cursor:move}';
     doc.head.append(screenStyle);
     doc.defaultView.addEventListener('keydown',keyboard);
+    doc.addEventListener('paste',paste);doc.addEventListener('dragover',dragOver);doc.addEventListener('drop',drop);doc.addEventListener('contextmenu',copyFromCondition);
     doc.addEventListener('wheel',wheelZoom,{passive:false});
     doc.addEventListener('scroll',syncPage,{passive:true});
     await redraw();
@@ -200,7 +267,8 @@
     bindings.forEach(b=>b.cancel());
     const s=session,identity=store.identity(s.bank,s.task);
     const record=await InkContract.attachment(identity,s.revision+1,s.source,s.layout,s.book.model);
-    const revision=await store.save(db,record,s.task.revision,s.previousHash);s.previousHash=record.sha256;if(host)s.task.revision=revision;s.saved=s.book.model;s.revision=record.revision;
+    const resources=record.version===3?[...QuantumInkImages.refs([record.ink]).values()].map(ref=>{const r=s.resources.get(ref.key);if(!r)throw Error('Ресурс Ink недоступен');return {ref:r.ref,data:r.data};}):[];
+    const revision=await store.save(db,record,s.task.revision,s.previousHash,resources);s.previousHash=record.sha256;if(host)s.task.revision=revision;s.saved=s.book.model;s.revision=record.revision;
     message('Сохранена редакция '+s.revision);
   }
   async function publish(teacher){

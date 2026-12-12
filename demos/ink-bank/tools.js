@@ -77,13 +77,17 @@ function createInkTools(onChange,selectionAction=()=>{}) {
   }
   function refresh(){
     const s=style(),sel=tool==='select',eraser=tool==='eraser',has=!sel||!!selected.length;
+    const image=sel&&selected.length===1&&selected[0].tool==='image'?selected[0]:null;
+    const imageEnabled=!!window.parent.QuantumOfficeInkHost?.images;
+    $('image-properties').hidden=!imageEnabled||!image;$('image-layers').hidden=!imageEnabled||!sel||!selected.length;
+    if(image){const fields={'image-width':image.width,'image-angle':image.rotation,'crop-left':100*image.crop.left,'crop-top':100*image.crop.top,'crop-right':100*(1-image.crop.right),'crop-bottom':100*(1-image.crop.bottom)};for(const [id,value] of Object.entries(fields))if(document.activeElement!==$(id))$(id).value=Number(value.toFixed(5));}
     const applies=fn=>sel?selected.some(fn):fn(settings());
     for(const k of Object.keys(keys).slice(0,5))$(k).setAttribute('aria-pressed',String(k===tool));
     $('option-title').textContent=names[tool];$('shape-option').hidden=tool!=='shape';
     for(const b of $('shape-kind').children)b.setAttribute('aria-pressed',String(kind===b.dataset.kind));
     $('selection-actions').hidden=!sel;$('selection-count').textContent='Выбрано: '+selected.length;
     $('duplicate').disabled=$('remove').disabled=!selected.length;
-    $('palette-option').hidden=!has||eraser;$('width-option').hidden=!has;
+    $('palette-option').hidden=!has||eraser||!!image;$('width-option').hidden=!has||!!image;
     $('fill-option').hidden=!applies(v=>v.tool==='shape'&&QuantumInkShapes.closed(v.shape));
     $('stroke-option').hidden=!applies(v=>v.tool==='shape');$('opacity-option').hidden=!applies(v=>v.tool==='marker');
     const marker=selected.find(v=>v.tool==='marker')||s,shape=selected.find(v=>v.tool==='shape')||s;
@@ -110,6 +114,11 @@ function createInkTools(onChange,selectionAction=()=>{}) {
   for(const [id,title] of [['duplicate','Дублировать'],['remove','Удалить (Delete)']]){
     $(id).innerHTML=icon(id);$(id).title=title;$(id).setAttribute('aria-label',title);$(id).onclick=()=>selectionAction(id);
   }
+  $('image-width').onchange=e=>selectionAction('imageWidth',e.target.valueAsNumber);
+  $('image-angle').onchange=e=>selectionAction('rotation',e.target.valueAsNumber);
+  $('crop-apply').onclick=()=>selectionAction('crop',{left:$('crop-left').valueAsNumber/100,top:$('crop-top').valueAsNumber/100,right:1-$('crop-right').valueAsNumber/100,bottom:1-$('crop-bottom').valueAsNumber/100});
+  $('crop-reset').onclick=()=>selectionAction('crop',{left:0,top:0,right:1,bottom:1});
+  for(const button of document.querySelectorAll('[data-layer]'))button.onclick=()=>selectionAction('reorder',button.dataset.layer);
   panel('dock','grip','collapse','tool-list',false);panel('properties','grip-right','dismiss','options',true);
   refresh();return {settings,locate,close(){},activate,selection(list){selected=list;refresh();},scale(n){zoom=n;refresh();},shortcut(code){return Object.keys(keys).find(k=>'Key'+keys[k]===code);}};
 }

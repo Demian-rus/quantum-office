@@ -28,3 +28,5 @@ h2{font-size:20px;margin:0}.row,.commands,#edit,#bar,#colors{display:flex;align-
 @media(max-width:1039px){#workspace.editing{padding-right:48px}#properties:not(.folded){width:185px}}
 @media(prefers-color-scheme:dark){#workspace:not([data-theme=light]){--panel:#233136;--fg:#e4eeea;--edge:#506460;--hover:#344b47;--active:#284f42;--accent:#ace7cd;--shadow:#101d2266;background:#182428}}
 #workspace[data-theme=dark]{--panel:#233136;--fg:#e4eeea;--edge:#506460;--hover:#344b47;--active:#284f42;--accent:#ace7cd;--shadow:#101d2266;background:#182428}
+
+#image-insert,#image-properties,#image-layers{display:grid;gap:6px;margin-bottom:8px}#image-insert[hidden],#image-properties[hidden],#image-layers[hidden]{display:none}#image-properties label,#image-insert label{display:flex;align-items:center;justify-content:space-between;gap:4px}#image-properties input{width:72px}#image-properties details{display:grid;gap:4px}#image-properties details label{margin:4px 0}#image-insert select{min-width:0;max-width:110px}#image-layers{grid-template-columns:1fr 1fr}#image-layers button{font-size:11px;padding:4px}
