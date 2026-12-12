@@ -8,7 +8,7 @@
   const newPage = (grid = true) => ({id: id(), grid, strokes: []});
 
   function validateStroke(s) {
-    if (!s || !Object.hasOwn(profiles, s.tool) || s.profile !== profiles[s.tool] ||
+    if (!s || (s.opacity!==undefined && (s.tool!=='marker'||!validNumber(s.opacity,.05,1))) || !Object.hasOwn(profiles, s.tool) || s.profile !== profiles[s.tool] ||
         !/^#[0-9a-f]{6}$/i.test(s.color) || !validNumber(s.widthMm, 0.1, 25) ||
         !validNumber(s.captureScale, 0.01, 100) || !Array.isArray(s.points) || !s.points.length ||
         s.points.some(p => !Array.isArray(p) || p.length !== 2 ||
@@ -153,7 +153,7 @@
     return paths.get(stroke);
   }
   function strokeSVG(stroke, path = commands(stroke)) {
-    const marker = stroke.tool === 'marker' ? ' opacity="0.5" style="mix-blend-mode:multiply"' : '';
+    const marker = stroke.tool === 'marker' ? ' opacity="'+(stroke.opacity??.5)+'" style="mix-blend-mode:multiply"' : '';
     if (path.length === 1) {
       return '<circle cx="'+path[0][1]+'" cy="'+path[0][2]+'" r="'+stroke.widthMm/2+'" fill="'+stroke.color+'"'+marker+'/>';
     }

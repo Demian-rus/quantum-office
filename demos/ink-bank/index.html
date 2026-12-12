@@ -19,16 +19,15 @@
 <div id="workspace" hidden>
 <aside id="dock" hidden aria-label="Инструменты рисования">
 <div class="rail" role="toolbar" aria-label="Рисование" aria-orientation="vertical">
-<button id="grip" aria-label="Переместить панель" title="Перетащите панель">⠿</button>
+<button id="grip" aria-label="Переместить панель" title="Перетащите панель"></button>
 <button id="collapse" aria-expanded="true" aria-controls="tool-list" title="Свернуть панель" aria-label="Свернуть панель"></button>
 <div id="tool-list"></div></div>
-<section id="options" hidden aria-labelledby="option-title">
-<div class="option-heading"><strong id="option-title"></strong><button id="dismiss" aria-label="Закрыть настройки">×</button></div>
-<label id="shape-option">Фигура <select id="shape-kind"></select></label>
+</aside><aside id="properties" hidden aria-label="Свойства инструмента"><div class="property-head"><button id="grip-right" aria-label="Переместить свойства"></button><strong id="option-title"></strong><button id="dismiss" aria-label="Свернуть свойства"></button></div><section id="options" aria-labelledby="option-title">
+<div id="shape-option"><div id="shape-kind" role="group" aria-label="Фигуры"></div></div>
 <div id="width-option"><label>Толщина <input type="number" id="width" inputmode="decimal"><span id="unit"></span></label><div id="presets"></div></div>
 <div id="palette-option"><div id="colors"></div><label>Свой цвет <input id="color" type="color"></label></div>
-<div id="fill-option"><label><input id="filled" type="checkbox"> Заливка</label><input type="color" id="fill" aria-label="Цвет заливки"></div>
-</section></aside>
+<label id="stroke-option">Контур <select id="line-style"><option value="solid">Сплошной</option><option value="dash">Штриховой</option><option value="dot">Точечный</option></select></label><label id="opacity-option">Прозрачность <input type="range" id="opacity" min="0" max="95" step="1"><output id="alpha"></output></label><div id="fill-option"><label><input id="filled" type="checkbox"> Заливка</label><input type="color" id="fill" aria-label="Цвет заливки"></div>
+<svg id="sample" viewBox="0 0 170 34" aria-label="Образец инструмента"></svg><div id="selection-actions"><span id="selection-count"></span><button id="duplicate" title="Дублировать"></button><button id="remove" title="Удалить"></button></div></section></aside>
 <iframe id="publication" hidden title="Листы публикации"></iframe></div><iframe id="measure" class="offscreen" title="Пагинация" aria-hidden="true" tabindex="-1"></iframe>
 <iframe id="office" class="offscreen" src="/Quantum-Office.html" title="Издательский движок" aria-hidden="true" tabindex="-1"></iframe>
 </body></html>

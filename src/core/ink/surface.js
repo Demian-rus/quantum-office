@@ -93,7 +93,7 @@
       active.last = position(event);
       active.editShape = tool === 'shape' || tool === 'select';
       if(active.editShape) editor.begin(event,active.last,style);
-      else if (tool !== 'eraser') active.gesture = new Gesture(tool,color,widthMm,scale,active.last);
+      else if (tool !== 'eraser') {active.gesture = new Gesture(tool,color,widthMm,scale,active.last);if(tool==='marker')active.gesture.style.opacity=style.opacity??.5;}
       svg.setPointerCapture(event.pointerId);
       sample(active.last,event);
       event.preventDefault();
@@ -114,7 +114,7 @@
     });
     for (const stroke of page().strokes) appendStroke(stroke);
     return {pageId, clearSelection:()=>editor?.clear(), refresh:()=>editor?.refresh(),
-      removeSelected:()=>editor?.remove(), cancel:()=>stop(false), destroy:()=>{stop(false); controller.abort();}};
+      selection:editor, removeSelected:()=>editor?.remove(), cancel:()=>stop(false), destroy:()=>{stop(false); controller.abort();}};
   }
   globalThis.QuantumInkSurface = Object.freeze({bindSurface});
 })();

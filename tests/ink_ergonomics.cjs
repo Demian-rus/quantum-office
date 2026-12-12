@@ -33,11 +33,11 @@ module.exports=async function ergonomics(browser,url,output){
     await russian('KeyZ','я');await count(0);await russian('KeyY','н');await count(1);
     await p.click('#marker');await p.locator('#presets button').last().click();
     await russian('KeyZ','я');await count(0);await russian('KeyZ','Я',true);await count(1);
-    await p.click('#palette');await p.getByRole('button',{name:'Зелёный',exact:true}).click();
+    await p.getByRole('button',{name:'Зелёный',exact:true}).click();
     await p.click('#pen');assert.equal(await p.inputValue('#width'),'0.6');
-    await p.click('#palette');assert.equal(await p.inputValue('#color'),'#000000');
+    assert.equal(await p.inputValue('#color'),'#000000');
     await p.click('#marker');assert.equal(await p.inputValue('#width'),'8');
-    await p.click('#palette');assert.equal(await p.inputValue('#color'),'#19805e');
+    assert.equal(await p.inputValue('#color'),'#19805e');
     await p.click('#marker');await p.focus('#width');await p.keyboard.press('Control+a');await p.keyboard.type('6.5');
     await p.keyboard.press('Control+z');await count(1);assert.notEqual(await p.inputValue('#width'),'6.5','Native input undo');
     await p.locator('#width').fill('6.5');await p.keyboard.press('Tab');
@@ -45,8 +45,8 @@ module.exports=async function ergonomics(browser,url,output){
     const kinds=['line','arrow','doubleArrow','rectangle','ellipse','triangle','rightTriangle'];
     for(const [i,kind] of kinds.entries()){
       if(!await p.locator('#shape-option').isVisible())await p.click('#shape');
-      await p.selectOption('#shape-kind',kind);
-      await p.click('#palette');await p.locator('#color').fill('#ff00ff');
+      await p.locator('[data-kind="'+kind+'"]').click();
+      await p.locator('#color').fill('#ff00ff');
       if(kind==='triangle'){
         await p.click('#shape');await p.check('#filled');await p.locator('#fill').fill('#efca83');
       }

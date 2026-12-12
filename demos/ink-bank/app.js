@@ -2,7 +2,7 @@
   'use strict';
   const $=id=>document.getElementById(id);
   const publisher=InkPublisher,store=InkLabStore;
-  const tools=createInkTools(toolChanged);
+  const tools=createInkTools(toolChanged,selectionAction);
   let db,session=null,detail=null,bindings=[],busy=false;
   const message=text=>{$('message').textContent=text;};
   const action=(id,fn)=>$(id).onclick=()=>run(fn);
@@ -18,35 +18,41 @@
   function leave(){
     if(session && session.book.serialize()!==session.saved && !confirm('Закрыть без сохранения изменений рукописи?'))return;
     cancelBindings();session=null;tools.close();
-    $('workspace').hidden=true;$('dock').hidden=true;
+    $('workspace').hidden=true;$('properties').hidden=$('dock').hidden=true;
     $('message').before($('print-option'));
     if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
     $('library').hidden=false;$('bar').hidden=true;$('publication').hidden=true;$('publication').srcdoc='';
     detail=null;$('detail').hidden=true;message('');
   }
   function view(edit){
-    $('workspace').hidden=false;$('dock').hidden=!edit;
+    $('workspace').hidden=false;$('properties').hidden=$('dock').hidden=!edit;
     $('workspace').classList.toggle('editing',edit);
     if(edit)$('save').before($('print-option'));
     else $('message').before($('print-option'));
     $('detail').hidden=true;$('library').hidden=true;$('bar').hidden=false;$('publication').hidden=false;
     $('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=false;
   }
-  function history(){$('undo').disabled=!session.book.past.length;$('redo').disabled=!session.book.future.length;}
+  function selectionAction(field,value){
+    for(const b of bindings){const e=b.selection;if(!e?.items().length)continue;
+      if(field==='remove')e.remove();else if(field==='duplicate')e.duplicate();else e.change(field,value);
+    }
+    history();
+  }
+  function history(){tools.selection(bindings.flatMap(b=>b.selection?.items()||[]));$('undo').disabled=!session.book.past.length;$('redo').disabled=!session.book.future.length;}
   function toolChanged(){
     if(!session)return;
     const style=tools.settings(), doc=session.doc;
     bindings.forEach(binding=>{binding.cancel();if(style.tool!=='select')binding.clearSelection();});
     doc.body.classList.toggle('selecting',style.tool==='select');
     const cursor=style.tool==='select'?'default':style.tool==='shape'?'crosshair':QuantumInkCursor(style.tool,style,Number(doc.body.style.zoom)||1);
-    doc.documentElement.style.setProperty('--ink-cursor',cursor);
+    doc.documentElement.style.setProperty('--ink-cursor',cursor);history();
   }
   function scalePage(){
     if(!session)return;
     const doc=session.doc, choice=$('zoom').value;
     const width=doc.documentElement.clientWidth;
     doc.body.style.zoom=choice==='fit'?width/(210*96/25.4+26):Number(choice);
-    toolChanged();bindings.forEach(b=>b.refresh());tools.locate();
+    toolChanged();tools.scale(Number(doc.body.style.zoom));bindings.forEach(b=>b.refresh());tools.locate();
   }
   function navigate(){
     bindings.forEach(b=>{b.cancel();b.clearSelection();});tools.close();
@@ -62,8 +68,9 @@
   function command(name){
     if(!session||busy)return;
     bindings.forEach(b=>b.cancel());
+    if(name==='all'){const active=bindings[Number($('page').value)||0];tools.activate('select');bindings.forEach(b=>b.clearSelection());active?.selection?.all();history();return;}
     if(name==='delete'){bindings.forEach(b=>b.removeSelected());history();return;}
-    if(name==='escape'){bindings.forEach(b=>b.clearSelection());tools.close();return;}
+    if(name==='escape'){bindings.forEach(b=>b.clearSelection());tools.close();history();return;}
     session.book[name]();redraw();
   }
   function keyboard(e){
@@ -72,9 +79,11 @@
     if(text&&(text.isContentEditable||text.tagName==='TEXTAREA'||['text','number','search','url','email','tel','password'].includes(text.type)))return;
     let cmd;
     if(e.ctrlKey&&!e.altKey&&!e.metaKey){
+      if(e.code==='KeyA')cmd='all';
       if(e.code==='KeyZ')cmd=e.shiftKey?'redo':'undo';
       if(e.code==='KeyY'&&!e.shiftKey)cmd='redo';
     }else if(!e.altKey&&!e.ctrlKey&&!e.metaKey){
+      const key=tools.shortcut(e.code);if(key){e.preventDefault();tools.activate(key);return;}
       if(e.key==='Escape')cmd='escape';
       if(e.key==='Delete')cmd='delete';
     }
@@ -134,7 +143,7 @@
     view(true);const doc=await publisher.shell(source);
     session={task,bank,revision:ink?.revision||0,source,book,doc,...proof,saved:book.serialize()};
     const screenStyle=doc.createElement('style');
-    screenStyle.textContent='@media screen{html,body{background:#e8edf1}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}.ink-layer:focus{outline:none}}.selecting [data-stroke]:not([data-shape]){pointer-events:none}.selecting [data-shape]{cursor:move}';
+    screenStyle.textContent='@media screen{html,body{background:#e8edf1}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}.ink-layer:focus{outline:none}}.selecting [data-shape]{cursor:move}';
     doc.head.append(screenStyle);
     doc.defaultView.addEventListener('keydown',keyboard);
     doc.addEventListener('scroll',syncPage,{passive:true});

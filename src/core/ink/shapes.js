@@ -7,7 +7,7 @@
   const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
   const clamp = (n, low, high) => Math.min(high, Math.max(low,n));
   function validate(s) {
-    if (!kinds.includes(s.shape) || !color(s.color) || !(s.fill === null || (closed(s.shape) && color(s.fill))) ||
+    if ((s.lineStyle!==undefined&&!['solid','dash','dot'].includes(s.lineStyle)) || !kinds.includes(s.shape) || !color(s.color) || !(s.fill === null || (closed(s.shape) && color(s.fill))) ||
         !Number.isFinite(s.widthMm) || s.widthMm < .1 || s.widthMm > 25 ||
         !Array.isArray(s.points) || s.points.length !== 2 ||
         s.points.some(p => !Array.isArray(p) || p.length !== 2 ||
@@ -53,7 +53,9 @@
     }
   }
   function svg(s) {
-    return `<path data-ink-shape="${s.shape}" d="${path(s)}" stroke="${s.color}" stroke-width="${s.widthMm}" fill="${s.fill||'none'}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const dash=s.lineStyle==='dash'?[4*s.widthMm,3*s.widthMm]:s.lineStyle==='dot'?[.01*s.widthMm,2.4*s.widthMm]:null;
+    const pattern=dash?' stroke-dasharray="'+dash.join(' ')+'"':'';
+    return `<path${pattern} data-ink-shape="${s.shape}" d="${path(s)}" stroke="${s.color}" stroke-width="${s.widthMm}" fill="${s.fill||'none'}" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
   globalThis.QuantumInkShapes=Object.freeze({kinds,closed,validate,endpoint,translate,path,svg});
 })();
