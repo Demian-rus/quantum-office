@@ -1,0 +1,236 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "e64260c8-f856-458e-bcf9-d2f68f43a71c",
+  "type": "lecture",
+  "title": "Школьные схемы",
+  "tags": [],
+  "createdAt": "2026-12-02T18:56:49.892Z",
+  "updatedAt": "2026-12-02T18:56:50.678Z",
+  "blocks": [
+    {
+      "id": "dcef30d0-e459-4bfd-846b-46471906091f",
+      "title": "Механика, электричество и оптика",
+      "items": [
+        {
+          "id": "bf4b63b9-9bc0-451a-961a-72deeff5357e",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "ground",
+              "x": 65,
+              "y": 75,
+              "x2": 220,
+              "y2": 75,
+              "label": ""
+            },
+            {
+              "kind": "ground",
+              "x": 350,
+              "y": 35,
+              "x2": 350,
+              "y2": 125,
+              "label": ""
+            },
+            {
+              "kind": "ground",
+              "x": 65,
+              "y": 220,
+              "x2": 240,
+              "y2": 157,
+              "label": ""
+            },
+            {
+              "kind": "ground",
+              "x": 410,
+              "y": 240,
+              "x2": 292,
+              "y2": 240,
+              "label": "",
+              "rotation": 32
+            }
+          ],
+          "width": 58,
+          "align": "center",
+          "caption": "Опоры. Штриховка показывает сторону основания."
+        },
+        {
+          "id": "73c8c8c2-f0cb-4b8c-a669-771c136caf00",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "ground",
+              "x": 70,
+              "y": 220,
+              "x2": 450,
+              "y2": 220,
+              "label": ""
+            },
+            {
+              "kind": "block",
+              "x": 160,
+              "y": 150,
+              "x2": 260,
+              "y2": 220,
+              "label": "m",
+              "rotation": 0
+            },
+            {
+              "kind": "rope",
+              "x": 260,
+              "y": 185,
+              "x2": 350,
+              "y2": 185,
+              "label": ""
+            },
+            {
+              "kind": "forceVector",
+              "x": 350,
+              "y": 185,
+              "x2": 420,
+              "y2": 185,
+              "label": "F",
+              "rotation": 0
+            }
+          ],
+          "width": 58,
+          "align": "center",
+          "caption": "Брусок на горизонтальной опоре. К свободному концу нити приложена сила F."
+        },
+        {
+          "id": "3be55d90-fc2d-4af1-b273-80d6d63687e1",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "capacitor",
+              "x": 95,
+              "y": 90,
+              "x2": 220,
+              "y2": 150,
+              "label": "C",
+              "id": "cap",
+              "rotation": 0
+            },
+            {
+              "kind": "inductor",
+              "x": 270,
+              "y": 90,
+              "x2": 415,
+              "y2": 150,
+              "label": "L",
+              "id": "coil",
+              "rotation": 0
+            },
+            {
+              "kind": "wireOrth",
+              "x": 220,
+              "y": 120,
+              "x2": 270,
+              "y2": 120,
+              "label": "",
+              "rotation": 0,
+              "links": {
+                "start": {
+                  "id": "cap",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "coil",
+                  "port": "L"
+                }
+              }
+            },
+            {
+              "kind": "line",
+              "x": 415,
+              "y": 120,
+              "x2": 415,
+              "y2": 210,
+              "label": ""
+            },
+            {
+              "kind": "line",
+              "x": 415,
+              "y": 210,
+              "x2": 95,
+              "y2": 210,
+              "label": ""
+            },
+            {
+              "kind": "line",
+              "x": 95,
+              "y": 210,
+              "x2": 95,
+              "y2": 120,
+              "label": ""
+            }
+          ],
+          "width": 58,
+          "align": "center",
+          "caption": "Колебательный контур. Конденсатор C разряжается через катушку L."
+        },
+        {
+          "id": "3d8b6e1a-b5ae-4cef-9332-c90996f103ee",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "opticalAxis",
+              "x": 44,
+              "y": 160,
+              "x2": 474,
+              "y2": 160,
+              "label": "",
+              "rotation": 0
+            },
+            {
+              "kind": "focusMark",
+              "x": 164,
+              "y": 152,
+              "x2": 176,
+              "y2": 168,
+              "label": "F",
+              "rotation": 0
+            },
+            {
+              "kind": "focusMark",
+              "x": 344,
+              "y": 152,
+              "x2": 356,
+              "y2": 168,
+              "label": "F′",
+              "rotation": 0
+            },
+            {
+              "kind": "convergingLens",
+              "x": 246,
+              "y": 60,
+              "x2": 274,
+              "y2": 260,
+              "label": "",
+              "rotation": 0
+            },
+            {
+              "kind": "arrow",
+              "x": 50,
+              "y": 105,
+              "x2": 260,
+              "y2": 105,
+              "label": ""
+            },
+            {
+              "kind": "arrow",
+              "x": 260,
+              "y": 105,
+              "x2": 440,
+              "y2": 215,
+              "label": ""
+            }
+          ],
+          "width": 58,
+          "align": "center",
+          "caption": "Тонкая собирающая линза. Луч, параллельный главной оси, проходит через задний фокус F′."
+        }
+      ]
+    }
+  ]
+}

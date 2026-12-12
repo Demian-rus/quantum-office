@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Ink — рукописное решение</title><link rel="stylesheet" href="ink.css">
+<script defer src="../../src/core/ink/board-geometry.js"></script><script defer src="../../src/core/ink/ink.js"></script>
+<script defer src="../../src/core/ink/surface.js"></script><script defer src="cursor.js"></script><script defer src="demo.js"></script></head>
+<body><header><div class="brand"><span class="logo" aria-hidden="true">Q</span>Quantum Office</div><h1>Quantum Ink</h1>
+<div class="file-actions"><details id="file"><summary>Документ</summary><div class="menu">
+<button id="snapshot">Запомнить в сеансе</button><button id="restore" disabled>Восстановить снимок</button>
+<button id="svg-export">Скачать SVG страницы</button></div></details><button id="pdf">Печать / PDF</button></div></header>
+<nav class="tools" aria-label="Инструменты рукописи">
+<div class="group" id="tools"><button data-tool="pen" aria-pressed="true">Ручка</button>
+<button data-tool="marker" aria-pressed="false">Маркер</button><button data-tool="eraser" aria-pressed="false">Ластик</button></div>
+<div class="group palette" id="palette" aria-label="Цвет штриха"><input type="color" id="custom-color" aria-label="Произвольный цвет" title="Произвольный цвет"></div>
+<label class="group width"><span id="width-label">Толщина</span><input id="width" type="range" min="0.2" max="4" step="0.1" value="0.6"><output id="width-value" for="width"></output></label>
+<div class="group history"><button id="undo" aria-label="Отменить" title="Отменить (Ctrl+Z)">↶</button><button id="redo" aria-label="Повторить" title="Повторить (Ctrl+Y)">↷</button></div>
+</nav>
+<div class="viewbar"><label>Страница <select id="page" aria-label="Перейти на страницу"></select></label><button id="add">+ Страница</button>
+<label class="grid-choice"><input type="checkbox" id="grid" checked> Клетка</label>
+<label><input id="print-grid" type="checkbox"> Клетка при печати</label><label class="zoom">Масштаб <select id="zoom"><option value="0.65">65%</option><option value="0.85">85%</option><option value="1" selected>100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option></select></label></div>
+<main id="desk" aria-label="Листы рукописного решения"></main>
+<footer><span id="status" role="status">Изменения хранятся в этом сеансе</span><span class="hint"><kbd>Shift</kbd> по осям &nbsp; <kbd>Alt</kbd> прямая &nbsp; <kbd>Esc</kbd> отменить жест</span></footer>
+</body></html>

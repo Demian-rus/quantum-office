@@ -1,3 +1,4 @@
+const { selectDiagramObject, editPromptFigure } = require('./work_editor_controls.cjs');
 /* TASK146 continuation: compact exam PDF, worksheet layout, icon palette, physics illustration. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
@@ -16,7 +17,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
   const action=k=>p.locator(['diagram','graph'].includes(k)?'[data-bank-visual="'+k+'"]':['save','preview'].includes(k)?'[data-action="work-'+k+'"]':'[data-qw-action="'+k+'"]');
   await p.locator('[data-qw-action="quick-add"][data-type="'+'diagram'+'"]').click();
   await p.locator('[data-bank-source]').click();await p.locator('#qw-prompt').fill('Брусок массой m находится на наклонной плоскости. Найдите работу силы тяжести. \\(A=mgh\\).');
-  await action('diagram').click();
+  await editPromptFigure(p, 'diagram');
   const tools=await p.locator('[data-tool]').evaluateAll(xs=>xs.map(x=>({key:x.dataset.tool,text:x.textContent.trim(),title:x.title,aria:x.getAttribute('aria-label')})));
   assert.deepEqual(tools.slice(0,3).map(x=>x.key),['select','point','line']);
   assert.ok(tools.length>=18);
@@ -28,7 +29,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
   const slope=Math.atan2(top[1]-base[1],top[0]-base[0])*180/Math.PI;
   const transform=await p.locator('#qw-visual-stage [data-qw-object="1"]').getAttribute('transform');
   assert.ok(Math.abs(Number(transform.match(/rotate\(([-.\d]+)/)[1])-slope)<.001,'preset block must align with the actual inclined surface');
-  await p.locator('[data-object-select="1"]').click();
+  await selectDiagramObject(p, 1);
   await p.locator('#qw-block-rotation').fill('-20');await p.locator('#qw-block-rotation').dispatchEvent('change');
   assert.ok(await p.locator('#qw-visual-stage [transform*="rotate(-20"]').count()>0);
   const inputBox=await p.locator('#qw-object-label').boundingBox();

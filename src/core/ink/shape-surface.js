@@ -1,0 +1,204 @@
+/* Finite-page adaptation of Board SelectTool: transforms start from a frozen
+ * baseline. Handles precede dragging the group box, then object hits / marquee. */
+(() => {
+  function bind({svg,ink,page,notebook,pageId,appendStroke}){
+    const doc=svg.ownerDocument, shapes=QuantumInkShapes;
+    const overlay=doc.createElementNS(svg.namespaceURI,'g');
+    overlay.setAttribute('class','ink-preview ink-selection');svg.append(overlay);
+    let selected=new Set(),drag=null,frame=0;
+    const view=doc.defaultView,geometry=new WeakMap();
+    const cancelFrame=()=>{if(frame)view.cancelAnimationFrame(frame);frame=0;};
+    const items=()=>page().strokes.filter(s=>selected.has(s.id));
+    const nodes=new Map();
+    function node(id){
+      let n=nodes.get(id);
+      if(!n?.isConnected){n=ink.querySelector('[data-stroke="'+id+'"]');if(n)nodes.set(id,n);}
+      return n;
+    }
+    const scale=()=>{const m=svg.getScreenCTM();return Math.hypot(m.a,m.b);};
+    function paintedBounds(s){
+      let b=geometry.get(s);if(b)return b;
+      const el=node(s.id).firstElementChild,box=el.getBBox();
+      // Circle geometry already includes its radius; paths need stroke padding.
+      // A conservative margin also covers the curve-flattening tolerance.
+      const pad=(el.localName==='circle'?0:s.widthMm/2)+.02;
+      b={x:box.x-pad,y:box.y-pad,u:box.x+box.width+pad,v:box.y+box.height+pad};
+      geometry.set(s,b);return b;
+    }
+    const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+    function element(tag,attrs){
+      const el=doc.createElementNS(svg.namespaceURI,tag);
+      for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+      overlay.append(el);return el;
+    }
+    function bounds(){
+      if(!selected.size)return null;
+      let x=Infinity,y=Infinity,u=-Infinity,v=-Infinity;
+      for(const s of items()){
+        const b=paintedBounds(s);
+        x=Math.min(x,b.x);y=Math.min(y,b.y);u=Math.max(u,b.u);v=Math.max(v,b.v);
+      }
+      return {x,y,u,v};
+    }
+    function handles(b=bounds()){
+      overlay.replaceChildren();if(!b)return;
+      const k=scale(),stroke='#168465';
+      element('rect',{x:b.x,y:b.y,width:b.u-b.x,height:b.v-b.y,fill:'transparent',stroke,'stroke-width':1/k,'stroke-dasharray':4/k+' '+3/k,cursor:'move','data-selection-box':''});
+      [[b.x,b.y],[b.u,b.v]].forEach(([cx,cy],i)=>element('circle',{cx,cy,r:4.5/k,fill:'white',stroke,'stroke-width':1.5/k,'data-handle':i,cursor:'nwse-resize'}));
+    }
+    function intersect(x,y,u,v){
+      const rect={x:Math.min(x,u),y:Math.min(y,v),u:Math.max(x,u),v:Math.max(y,v)};
+      // Index current DOM nodes once rather than running a selector for every cold object.
+      for(const n of ink.children)if(n.dataset.stroke)nodes.set(n.dataset.stroke,n);
+      const hits=new Set(),boundaryShapes=[];
+      for(const s of page().strokes){
+        const b=paintedBounds(s);
+        if(b.u<rect.x||b.x>rect.u||b.v<rect.y||b.y>rect.v)continue;
+        if(b.x>=rect.x&&b.u<=rect.u&&b.y>=rect.y&&b.v<=rect.v){hits.add(s.id);continue;}
+        if(s.tool!=='shape'){if(QuantumInk.strokeInRect(s,rect))hits.add(s.id);}
+        else boundaryShapes.push(s);
+      }
+      if(boundaryShapes.length){
+        // Keep the existing renderer's painted shape intersection semantics.
+        const m=svg.getCTM(),r=svg.createSVGRect();
+        r.x=rect.x*m.a+m.e;r.y=rect.y*m.d+m.f;
+        r.width=Math.max(.001,(rect.u-rect.x)*m.a);r.height=Math.max(.001,(rect.v-rect.y)*m.d);
+        const svgHits=new Set();
+        for(const el of svg.getIntersectionList(r,null)){
+          const owner=el.parentElement;
+          if(owner?.parentElement===ink&&el===owner.firstElementChild)svgHits.add(owner.dataset.stroke);
+        }
+        for(const s of boundaryShapes){
+          const b=node(s.id).firstElementChild.getBBox();
+          if((b.x>=rect.x&&b.y>=rect.y&&b.x+b.width<=rect.u&&b.y+b.height<=rect.v)||svgHits.has(s.id))hits.add(s.id);
+        }
+      }
+      // Preserve paint order for click hit resolution (last object wins).
+      return new Set(page().strokes.filter(s=>hits.has(s.id)).map(s=>s.id));
+    }
+    function paintMarquee(d){
+      const p=d.end||d.point,k=scale(),r=d.rect;
+      r.setAttribute('x',Math.min(d.point.x,p.x));r.setAttribute('y',Math.min(d.point.y,p.y));
+      r.setAttribute('width',Math.abs(d.point.x-p.x));r.setAttribute('height',Math.abs(d.point.y-p.y));
+      r.setAttribute('stroke-width',1/k);
+    }
+    function queuePaint(){
+      if(!frame)frame=view.requestAnimationFrame(()=>{
+        frame=0;if(!drag)return;
+        if(drag.mode==='marquee')paintMarquee(drag);
+        else if(drag.mode==='move'||drag.mode==='resize')paintTransform(drag);
+      });
+    }
+    function paintTransform(d){
+      const b=d.box,transform=`matrix(${d.sx} 0 0 ${d.sy} ${d.dx} ${d.dy})`;
+      for(const group of d.groups)group.setAttribute('transform',transform);
+      const x=b.x*d.sx+d.dx,y=b.y*d.sy+d.dy,u=b.u*d.sx+d.dx,v=b.v*d.sy+d.dy;
+      const r=overlay.querySelector('[data-selection-box]'),circles=overlay.querySelectorAll('[data-handle]');
+      if(r){r.setAttribute('x',x);r.setAttribute('y',y);r.setAttribute('width',u-x);r.setAttribute('height',v-y);}
+      [[x,y],[u,v]].forEach(([cx,cy],i)=>{circles[i]?.setAttribute('cx',cx);circles[i]?.setAttribute('cy',cy);});
+    }
+    function groupRuns(){
+      // Only group adjacent selected nodes: never change the paint order of
+      // interleaved unselected strokes, including translucent markers.
+      const groups=[];let group=null;
+      for(const n of [...ink.children]){
+        if(!selected.has(n.dataset.stroke)){group=null;continue;}
+        if(!group){group=doc.createElementNS(svg.namespaceURI,'g');ink.insertBefore(group,n);groups.push(group);}
+        group.append(n);
+      }
+      return groups;
+    }
+    function ungroup(groups){
+      for(const group of groups){
+        while(group.firstChild)ink.insertBefore(group.firstChild,group);
+        group.remove();
+      }
+    }
+    function clear(){selected.clear();handles();}
+    function toggle(ids,base){const next=new Set(base);for(const id of ids){if(next.has(id))next.delete(id);else next.add(id);}return next;}
+    function begin(event,point,s){
+      const {x,y}=point;
+      if(s.tool==='shape'){
+        clear();drag={mode:'create',point,shape:{id:crypto.randomUUID(),tool:'shape',shape:s.shape,color:s.color,widthMm:s.widthMm,
+          lineStyle:s.lineStyle||'solid',fill:shapes.closed(s.shape)?s.fill:null,points:[[x,y],[x,y]]}};return;
+      }
+      const old=new Set(selected),b=bounds(),handle=event.target.closest('[data-handle]');
+      const inside=b&&x>=b.x&&x<=b.u&&y>=b.y&&y<=b.v;
+      if(!handle && (!inside||event.shiftKey)){
+        const tol=5/scale(),hits=intersect(x-tol,y-tol,x+tol,y+tol);
+        const id=[...hits].at(-1)||event.target.closest('[data-shape]')?.dataset.stroke;
+        if(!id){if(!event.shiftKey)clear();overlay.replaceChildren();
+          drag={mode:'marquee',old,point,end:point,add:event.shiftKey,rect:element('rect',{x,y,width:0,height:0,fill:'#168465','fill-opacity':.14,stroke:'#168465','stroke-width':1/scale(),'data-marquee':''})};return;}
+        selected=event.shiftKey?toggle([id],selected):new Set([id]);handles();
+        if(event.shiftKey)return;
+      }
+      const box=bounds();if(!box)return;
+      drag={mode:handle?'resize':'move',old,point,box,handle:Number(handle?.dataset.handle),sx:1,sy:1,dx:0,dy:0,groups:groupRuns()};
+    }
+    function move(p,event){
+      if(!drag)return;
+      const d=drag;
+      if(d.mode==='create'){
+        const s=d.shape;s.points[1]=shapes.endpoint(s.points[0],p,event.shiftKey&&['rectangle','ellipse'].includes(s.shape));
+        overlay.innerHTML=shapes.svg(s);return;
+      }
+      if(d.mode==='marquee'){
+        d.end=p;queuePaint();return;
+      }
+      const b=d.box;
+      if(d.mode==='move'){
+        d.dx=clamp(p.x-d.point.x,Math.min(0,-b.x),Math.max(0,210-b.u));d.dy=clamp(p.y-d.point.y,Math.min(0,-b.y),Math.max(0,297-b.v));
+      }else{
+        const ax=d.handle?b.x:b.u,ay=d.handle?b.y:b.v;
+        d.sx=Math.max(.01,1+(p.x-d.point.x)/((d.handle?1:-1)*Math.max(.1,b.u-b.x)));
+        d.sy=Math.max(.01,1+(p.y-d.point.y)/((d.handle?1:-1)*Math.max(.1,b.v-b.y)));
+        d.dx=ax*(1-d.sx);d.dy=ay*(1-d.sy);
+      }
+      queuePaint();
+    }
+    function replace(map){
+      notebook.editPage(pageId,p=>({...p,strokes:p.strokes.map(s=>map.get(s.id)||s)}));
+      for(const [id,s] of map){const old=node(id),fresh=appendStroke(s);old.replaceWith(fresh);nodes.set(id,fresh);}
+    }
+    function shifted(s,sx,sy,dx,dy){return {...s,points:s.points.map(([x,y])=>[clamp(x*sx+dx,0,210),clamp(y*sy+dy,0,297)])};}
+    function finish(commit){
+      if(!drag)return;
+      const d=drag;drag=null;cancelFrame();
+      if(d.mode==='create'){
+        const s=d.shape,[[x,y],[u,v]]=s.points;
+        if(commit&&(shapes.closed(s.shape)?Math.min(Math.abs(u-x),Math.abs(v-y)):Math.hypot(u-x,v-y))>.05){
+          notebook.editPage(pageId,p=>({...p,strokes:[...p.strokes,s]}),2);appendStroke(s);
+        }
+      }else{
+        if(d.groups)ungroup(d.groups);
+        if(!commit)selected=d.old;
+        else if(d.mode==='marquee'){
+          selected=intersect(d.point.x,d.point.y,d.end.x,d.end.y);
+          if(d.add)selected=toggle(selected,d.old);
+        }else if(d.dx||d.dy||d.sx!==1||d.sy!==1)
+          replace(new Map(items().map(s=>[s.id,shifted(s,d.sx,d.sy,d.dx,d.dy)])));
+      }
+      handles();
+    }
+    function remove(){if(!selected.size)return;
+      notebook.editPage(pageId,p=>({...p,strokes:p.strokes.filter(s=>!selected.has(s.id))}));
+      for(const id of selected){node(id)?.remove();nodes.delete(id);}clear();
+    }
+    function duplicate(){if(!selected.size)return;
+      const b=bounds(),dx=b.u+4<=210?4:b.x>=4?-4:0,dy=b.v+4<=297?4:b.y>=4?-4:0;
+      const copies=items().map(s=>({...shifted(s,1,1,dx,dy),id:crypto.randomUUID()}));
+      notebook.editPage(pageId,p=>({...p,strokes:[...p.strokes,...copies]}));copies.forEach(appendStroke);
+      selected=new Set(copies.map(s=>s.id));handles();
+    }
+    function change(key,value){
+      const updated=new Map();
+      for(const s of items()){
+        if((key==='lineStyle'&&s.tool!=='shape')||(key==='fill'&&!(s.tool==='shape'&&shapes.closed(s.shape)))||(key==='opacity'&&s.tool!=='marker'))continue;
+        if(s[key]!==value)updated.set(s.id,{...s,[key]:value});
+      }
+      if(updated.size){replace(updated);handles();}
+    }
+    return {begin,move,finish,clear,remove,duplicate,change,items,refresh:handles,all(){selected=new Set(page().strokes.map(s=>s.id));handles();}};
+  }
+  globalThis.QuantumInkShapeSurface={bind};
+})();

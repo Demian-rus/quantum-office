@@ -1,3 +1,4 @@
+const { selectDiagramObject, editPromptFigure, toolbarControl } = require('./work_editor_controls.cjs');
 /* TASK144: teacher workflows, real pointer editors and native PDF/QWORK downloads. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -16,7 +17,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  await p.evaluate(()=>{route('diagnostics');route('work');});
  const untouched=await p.evaluate(()=>({writer:qoWriter.html,diagnostic:JSON.stringify(qdWorkingDoc())}));assert.equal(await p.evaluate(()=>qwDoc.tasks.length),0);
  await action('settings').click();await p.locator('[data-meta="layout"]').selectOption('worksheet');await p.locator('[data-meta="title"]').fill('Физика и математика TASK144');await p.locator('[data-meta="topic"]').fill('Тренировочная работа');await p.locator('[data-qw-action="meta-apply"]').click();
- await add('short','Вычислите выражение. ');await p.locator('[data-bank-format-select=formula]').selectOption('math');await p.locator('[data-bank-equation-source]').fill('\\frac{\\alpha x^{2}}{\\sqrt{y_{1}}}');await p.locator('[data-bank-equation-apply]').click();await p.locator('[data-bank-format=blank]').click();await p.locator('[data-bank-format-select=symbol]').selectOption('Δ');
+ await add('short','Вычислите выражение. ');await (await toolbarControl(p, '[data-bank-format-select=formula]')).selectOption('math');await p.locator('[data-eq-code] summary').click();await p.locator('[data-eq-code] textarea').fill('\\frac{\\alpha x^{2}}{\\sqrt{y_{1}}}');await p.locator('[data-eq-apply]').click();await (await toolbarControl(p, '[data-bank-format=blank]')).click();await (await toolbarControl(p, '[data-bank-format-select=symbol]')).selectOption('Δ');
  assert.equal(await p.locator('[data-bank-live=prompt] math mfrac').count(),1);assert.equal(await p.locator('[data-bank-live=prompt] math msqrt').count(),1);assert.equal(await p.locator('.qw-inline-blank').count(),1);assert.match(await p.locator('[data-bank-live=prompt]').innerText(),/Δ/);
  await p.locator('[data-qw-field="points"]').fill('5');await p.locator('[data-qw-field="points"]').dispatchEvent('change');assert.match(await p.locator('.qo-office-footer').innerText(),/5 баллов/);
  await p.locator('[data-bank-task-field="type"]').selectOption('graph');assert.equal(await p.evaluate(()=>qwCurrent().figure),'graph');await p.locator('[data-bank-task-field="type"]').selectOption('short');
@@ -25,22 +26,45 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  await p.locator('[data-point-index="0"][data-point-field="label"]').fill('Начало');await p.locator('[data-point-index="0"][data-point-field="label"]').dispatchEvent('change');
  const first=await p.locator('[data-qw-point="1"] circle').boundingBox();await p.mouse.move(first.x+first.width/2,first.y+first.height/2);await p.mouse.down();const graphBox=await p.locator('#qw-visual-stage svg').boundingBox();await p.mouse.move(first.x+graphBox.width*.15,first.y-graphBox.height*.12,{steps:5});await p.mouse.up();
  await p.locator('[data-graph-field="xmax"]').fill('-1');await p.locator('[data-graph-field="xmax"]').dispatchEvent('change');assert.match(await p.locator('#qw-visual-state').innerText(),/диапазон/);
- await shot('graph_editor');await p.locator('[data-qw-action="visual-apply"]').click();assert.equal(await p.evaluate(()=>qwCurrent().graph.points.length),4);assert.notEqual(await p.evaluate(()=>qwCurrent().graph.points[1].x),2);
+ await shot('graph_editor');await p.locator('[data-qw-action="visual-apply"]').click();assert.equal(await p.evaluate(()=>qwCurrent().illustrations.find(i=>i.kind==='graph'&&i.part==='prompt').model.points.length),4);assert.notEqual(await p.evaluate(()=>qwCurrent().illustrations.find(i=>i.kind==='graph'&&i.part==='prompt').model.points[1].x),2);
  await p.locator('[data-bank-tab=answer]').click();await p.locator('[data-bank-live=answer]').fill('PRIVATE_TEACHER_ANSWER');await p.locator('[data-bank-tab=criteria]').click();await p.locator('[data-bank-live=criteria]').fill('PRIVATE_CRITERIA');await p.locator('[data-bank-tab=comment]').click();await p.locator('[data-bank-live=comment]').fill('PRIVATE_COMMENT');await action('bank-save').click();await p.locator('#qw-bank-new-topic').fill('Механика');await p.locator('#qw-bank-new-subtopic').fill('Кинематика');await p.locator('[data-qw-action="confirm-bank-save"]').click();await p.waitForFunction(()=>qwBankRead().length===1);
  await add('extended',('Рассмотрите опыт нагревания воды. Измерения выполняли при одинаковых условиях. ').repeat(24)+' Запишите формулу \\(Q=cm\\Delta t\\), обоснуйте вывод и оцените погрешность.');assert.ok(await p.evaluate(()=>qwCurrent().prompt.length>1500));assert.equal(await p.evaluate(()=>qwCurrent().solutionVisible),true);
- await add('diagram','Постройте схему сил и подпишите геометрические элементы.');await action('diagram').click();
+ await add('diagram','Постройте схему сил и подпишите геометрические элементы.');await editPromptFigure(p, 'diagram');
  for(const [i,tool] of ['line','arrow','rect','circle','point','text','angle'].entries()){
-  await p.locator('[data-tool="'+tool+'"]').click();const box=await p.locator('#qw-visual-stage svg').boundingBox(),x=box.x+box.width*(.14+i*.09),y=box.y+box.height*(.25+(i%2)*.3);await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+box.width*.08,y+box.height*.12,{steps:3});await p.mouse.up();
+  await p.locator('[data-tool="'+tool+'"]').click();const box=await p.locator('#qw-visual-stage svg').boundingBox(),x=box.x+box.width*(.14+i*.09),y=box.y+box.height*(.25+(i%2)*.3);if(tool==='text'){
+   await p.mouse.click(x,y);
+   await p.locator('[data-new-caption]').fill('A');
+   await p.locator('#qw-caption-dialog [data-add]').click();
+   continue;
+  }
+  if(tool==='angle'){
+   await p.mouse.click(x+box.width*.08,y);
+   await p.mouse.click(x,y);
+   await p.mouse.click(x,y+box.height*.12);
+   continue;
+  }
+  await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+box.width*.08,y+box.height*.12,{steps:3});await p.mouse.up();
  }
  assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),7);
- await p.locator('[data-tool="select"]').click();const object=await p.locator('[data-object-select="0"]').boundingBox();await p.locator('[data-object-select="0"]').click();await p.locator('#qw-visual-stage').focus();await p.keyboard.press('Delete');assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),6);await p.locator('#qw-visual-undo').click();assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),7);
+ await p.locator('[data-tool="select"]').click();await selectDiagramObject(p, 0);await p.locator('#qw-visual-stage').focus();await p.keyboard.press('Delete');assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),6);await p.locator('#qw-visual-undo').click();assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),7);
  await shot('diagram_editor');await p.locator('[data-qw-action="visual-apply"]').click();assert.equal(await p.evaluate(()=>qwCurrent().diagram.length),7);
  await add('blanks','Заполните: сила — [[blank:4]], единица энергии — [[blank:6]].');await add('combined','Дано изображение. Запишите ответ и полное решение.');
  const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=','base64');
- await p.locator('#qw-bank-edit-image').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:PNG});await p.waitForFunction(()=>qwCurrent().figure==='image');await p.locator('[data-qw-field="position"]').selectOption('below');await p.locator('[data-qw-field="answerStyle"]').selectOption('boxes');await p.locator('[data-qw-field="boxes"]').fill('8');await p.locator('[data-qw-field="boxes"]').dispatchEvent('change');await action('preview').click();const cells=p.frameLocator('#qw-print-preview-frame').locator('.qw-print-page .qw-answer-preview i');await cells.first().waitFor();assert.equal(await cells.count(),8);await p.locator('[data-qw-close]').click();
- await add('graph','Определите значение по графику.');await action('graph').click();await p.locator('#qw-graph-preset').selectOption('i');await p.locator('[data-qw-action="visual-apply"]').click();assert.equal(await p.evaluate(()=>new Set(qwDoc.tasks.map(q=>q.type)).size),6);
+ const chooser=p.waitForEvent('filechooser');
+ await p.locator('[data-bank-visual=image]').click();
+ await (await chooser).setFiles({name:'fixture.png',mimeType:'image/png',buffer:PNG});
+ await p.waitForFunction(()=>qwCurrent().illustrations?.some(i=>i.kind==='image'));
+ const imageData=await p.evaluate(()=>qwCurrent().illustrations.find(i=>i.kind==='image').data);
+ assert.equal(imageData,'data:image/png;base64,'+PNG.toString('base64'));
+ await p.locator('[data-picture-settings]').click();
+ await p.locator('[data-ill-field=layout]').selectOption('below');
+ await p.locator('[data-qw-field="answerStyle"]').selectOption('boxes');await p.locator('[data-qw-field="boxes"]').fill('8');await p.locator('[data-qw-field="boxes"]').dispatchEvent('change');await action('preview').click();const cells=p.frameLocator('#qw-print-preview-frame').locator('.qw-print-page .qw-answer-preview i');await cells.first().waitFor();assert.equal(await cells.count(),8);await p.locator('[data-qw-close]').click();
+ await add('graph','Определите значение по графику.');await editPromptFigure(p, 'graph');await p.locator('#qw-graph-preset').selectOption('i');await p.locator('[data-qw-action="visual-apply"]').click();assert.equal(await p.evaluate(()=>new Set(qwDoc.tasks.map(q=>q.type)).size),6);
  const originalId=await p.evaluate(()=>qwCurrent().id);await action('duplicate').click();assert.equal(await p.evaluate(()=>qwDoc.tasks.length),7);assert.notEqual(await p.evaluate(()=>qwCurrent().id),originalId);await action('up').click();await action('delete').click();assert.equal(await p.evaluate(()=>qwDoc.tasks.length),6);
- await action('bank').click();await p.locator('[data-bank-add]').first().waitFor();assert.equal(await p.locator('[data-bank-add]').count(),1);await p.locator('#qw-bank-search').fill('не существует');await p.waitForFunction(()=>document.querySelectorAll('[data-bank-add]').length===0);await p.locator('#qw-bank-search').fill('Вычислите');await p.locator('[data-bank-add]').first().waitFor();const bankTask=await p.evaluate(async()=>{const id=document.querySelector('[data-bank-add]').dataset.bankAdd;return (await qwBankRepository.getTask(id)).task;});await p.locator('[data-bank-add]').click();await p.waitForFunction(()=>qwDoc.tasks.length===7&&!document.querySelector('#qw-dialog[open]'));assert.equal(await p.evaluate(()=>qwDoc.tasks.length),7);const copied=await p.evaluate(()=>qwDoc.tasks.at(-1));assert.notEqual(copied.id,bankTask.id);assert.deepEqual({...copied,id:bankTask.id},bankTask);
+ await action('bank').click();await p.locator('[data-bank-add]').first().waitFor();assert.equal(await p.locator('[data-bank-add]').count(),1);await p.locator('#qw-bank-search').fill('не существует');await p.waitForFunction(()=>document.querySelectorAll('[data-bank-add]').length===0);await p.locator('#qw-bank-search').fill('Вычислите');await p.locator('[data-bank-add]').first().waitFor();const entry=await p.evaluate(async()=>{const id=document.querySelector('[data-bank-add]').dataset.bankAdd;return await qwBankRepository.getTask(id);});await p.locator('[data-bank-add]').click();await p.waitForFunction(()=>qwDoc.tasks.length===7&&!document.querySelector('#qw-dialog[open]'));assert.equal(await p.evaluate(()=>qwDoc.tasks.length),7);const copied=await p.evaluate(()=>qwDoc.tasks.at(-1));const bankTask=entry.task;
+ assert.notEqual(copied.id,bankTask.id);
+ const textBase=Object.fromEntries(['prompt','answer','comment','criteria'].map(key=>[key,require('node:crypto').createHash('sha256').update(bankTask[key]).digest('hex')]));
+ assert.deepEqual(copied,{...bankTask,id:copied.id,source:{kind:'bank',id:entry.id,number:entry.bankNumber,createdAt:entry.createdAt,textBase}});
  const saved=await dl(()=>action('save').click(),'roundtrip.qwork'),expected=await p.evaluate(()=>JSON.parse(JSON.stringify(qwDoc)));
  // Native corrupt imports are atomic, including a valid JSON envelope with broken bitmap bytes.
  for(const bad of ['{broken',JSON.stringify({...expected,version:99}),JSON.stringify({...expected,tasks:[{...expected.tasks[0],image:'data:image/png;base64,YmFk'}]})]){

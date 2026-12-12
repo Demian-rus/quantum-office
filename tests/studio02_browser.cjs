@@ -39,8 +39,11 @@ async function main(){
   assert.equal(await page.evaluate(d=>{try{materialValidate(d);return false;}catch{return true;}},bad),true);
   await first.click({button:'right'});await page.locator('.ms-object-menu[open] [data-img=edit]').click();
   await ie('reset').click();await ie('cancel').click();assert.deepEqual(await doc(),saved);
-  await page.reload();await page.locator('.global-bar [data-target=studio]').click();
-  await page.locator('[data-material-id="'+saved.id+'"]').click();
+  await page.reload();await page.waitForFunction(()=>materialSession.ready);
+  if(!await page.evaluate(id=>materialSession.doc?.id===id,saved.id)){
+   if(!await page.locator('[data-ms=list]').count())await page.locator('.global-bar [data-target=studio]').click();
+   await page.locator('[data-ms=list]').waitFor();await page.locator('[data-material-id="'+saved.id+'"]').click();
+  }
   await first.click();await page.locator('.ms-image-settings [data-img=edit]').click();
   await ie('size').filter({hasText:'px'}).waitFor();await ie('preview').click();
   assert.deepEqual(await editor.locator('canvas').evaluate(c=>[c.width,c.height]),dims);

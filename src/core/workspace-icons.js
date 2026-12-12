@@ -30,6 +30,9 @@ const QO_WORKSPACE_ICONS={
  'sun':'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>',
  'new':'<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M15 4h6M18 1v6"/>',
  'download':'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
+ 'chevron-right':'<path d="m9 5 7 7-7 7"/>',
+ 'clock':'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',
+ 'star':'<path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9Z"/>',
  'folder':'<path d="M3 6h7l2 2h9v12H3z"/>',
  'palette':'<path d="M12 3a9 9 0 1 0 0 18c3 0 2-4 4-4h2a4 4 0 0 0 4-4A10 10 0 0 0 12 3Z"/><circle cx="7" cy="10" r="1"/><circle cx="11" cy="7" r="1"/><circle cx="16" cy="8" r="1"/>',
  'fit':'<path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/>',
@@ -63,6 +66,8 @@ Object.assign(QO_WORKSPACE_ICONS,{
  'pipette':'<path d="m14 4 6 6M3 21l3-1 12-12-4-4L2 16l-1 5h2Zm11-17 2-2a3 3 0 0 1 4 4l-2 2"/>',
  'move':'<path d="M12 3v18M3 12h18M8 7l4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4M17 8l4 4-4 4"/>',
  'rotate-ccw':'<path d="M3 11a9 9 0 1 1 2.6 7M3 4v7h7"/>',
+ 'opaque-cover':'<path d="M3 5h18M3 19h12"/><rect x="3" y="9" width="18" height="6" fill="currentColor"/>',
+ 'soft-focus':'<circle cx="12" cy="12" r="3" fill="currentColor"/><circle cx="12" cy="12" r="6" stroke-dasharray="1 3" opacity=".8"/><circle cx="12" cy="12" r="10" stroke-dasharray="1 4" opacity=".55"/>',
  'check':'<path d="m4 12 5 5L20 6"/>',
  'x':'<path d="m6 6 12 12M6 18 18 6"/>'
 });

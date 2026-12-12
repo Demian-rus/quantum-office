@@ -108,7 +108,7 @@ async function authorGraphTask(page) {
   await prompt.waitFor();
   assert.equal(await prompt.inputValue(), condition);
   assert.equal(await toolbar(page, 'undo').isEnabled(), true, 'formatting history survives graph editing');
-  assert.equal(await field(page, 'figure').inputValue(), 'graph');
+  assert.match(await page.locator('[data-picture-list]').innerText(),/График/);
   await appearance(page, 'dark');
   await screenshot(page, 'editor-dark');
   const preview = page.locator('[data-bank-preview-toggle="prompt"]');
@@ -146,11 +146,17 @@ async function authorGraphTask(page) {
   await page.setViewportSize(viewport);
   await section(page, 'criteria');
   await field(page, 'criteria').fill('');
+  if (!await toolbar(page, 'table').isVisible()) await page.getByRole('button',{name:/Ещё/}).first().click();
   await toolbar(page, 'table').click();
   assert.match(await field(page, 'criteria').inputValue(), /\| Величина \| Значение \|/);
   await field(page, 'criteria').fill('| Шаг | Балл |\n| --- | --- |\n| Выбраны участки графика | 1 |\n| Обоснован способ вычисления площади | 1 |');
   await action(page, 'bank-edit-save').click();
   await page.locator('[data-bank-entry]').first().waitFor();
+  const graph=await page.evaluate(async()=>{
+    const id=document.querySelector('[data-bank-entry]').dataset.bankEntry;
+    return (await qwBankRepository.getTask(id)).task.illustrations.find(item=>item.part==='prompt'&&item.kind==='graph');
+  });
+  assert.equal(graph.model.points.length,4);
 }
 
 async function authorSystemTask(page) {
@@ -181,7 +187,7 @@ async function printPdf(context, app, project, format) {
     await page.evaluate(() => window.qwPrintReady);
     assert.equal(await page.evaluate(() => window.__qwPrintError || null), null);
     if (format === 'booklet') {
-      for (const selector of ['mfrac', 'mtable', 'u', '[style*="text-align"]', 'figure svg']) {
+      for (const selector of ['mfrac', 'mtable', 'u', '[style*="text-align"]', '.qw-gallery-item svg[viewBox]']) {
         assert.ok(await page.locator(selector).count(), selector + ' in student PDF');
       }
       assert.doesNotMatch(await page.locator('body').innerText(), /Обоснован способ/);
@@ -209,7 +215,6 @@ async function main() {
     await authorGraphTask(page);
     await authorSystemTask(page);
     await page.reload();
-    await page.locator('[data-action="launcher-bank"]').click();
     await page.locator('[data-bank-view]').nth(1).waitFor();
     await page.locator('[data-bank-view]').first().click();
     await page.locator('.qw-bank-video-canvas svg[viewBox]').first().waitFor();
@@ -296,10 +301,12 @@ async function main() {
     });
     await restore.locator('[data-bank-view]').nth(1).click();
     await restore.locator('[data-bank-edit]').click();
-    await restore.locator('#qw-bank-edit-image').setInputFiles({
+    const chooser=restore.waitForEvent('filechooser');
+    await restore.locator('[data-bank-visual=image]').click();
+    await (await chooser).setFiles({
       name: 'isolated-image.png', mimeType: 'image/png', buffer: Buffer.from(raster.split(',')[1], 'base64')
     });
-    await restore.waitForFunction(() => document.querySelector('[data-bank-task-field="figure"]')?.value === 'image');
+    await restore.locator('[data-bank-rich]:visible [data-edit-figure] img').waitFor();
     await action(restore, 'bank-edit-save').click();
     const image = restore.locator('.qw-bank-video-canvas img');
     await image.waitFor();

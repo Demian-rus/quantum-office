@@ -1,6 +1,6 @@
 const materialReader={index:0,zoom:125,notes:false,images:true};
 function materialBlockOperation(block,key){
- const s=materialSession,blocks=s.doc.blocks,index=blocks.indexOf(block);
+ const s=materialSession,blocks=s.doc.blocks.slice(),index=blocks.indexOf(block);
  let target=block;
  switch(key){
   case 'above':case 'add':target=materialBlock();blocks.splice(index+(key==='add'?1:0),0,target);break;
@@ -9,8 +9,10 @@ function materialBlockOperation(block,key){
   case 'up':case 'down':if(index+(key==='up'?-1:1)<0||index+(key==='up'?-1:1)>=blocks.length)return;blocks.splice(index,1);blocks.splice(index+(key==='up'?-1:1),0,block);break;
   case 'delete':if(!confirm('Удалить раздел со всем содержимым?'))return;
    blocks.splice(index,1);if(!blocks.length)blocks.push(materialBlock());target=blocks[Math.min(index,blocks.length-1)];break;
-  case 'collapse':block.collapsed=!block.collapsed;break;
+  case 'collapse':target=blocks[index]={...block,collapsed:!block.collapsed};break;
  }
+ try{materialValidate({...s.doc,blocks});}catch(error){status(error.message,true);return;}
+ s.doc.blocks=blocks;
  if(key==='add'||key==='above'||!materialObjectLocation(s.active)){s.active=target.items[0].id;s.bookmark=null;}materialChanged();materialDraw();
  const section=materialRoot()?.querySelector('[data-section="'+target.id+'"]');
  if(key==='add'||key==='above'){const field=section?.querySelector('[data-block=title]');field?.focus({preventScroll:true});field?.scrollIntoView({block:'nearest'});}
@@ -49,7 +51,8 @@ function materialScrollSection(){
  const focused=document.activeElement?.closest('[data-ms-text],[data-block=title],.ms-timing input');
  if(focused&&sc.contains(focused)){
   const r=focused.getBoundingClientRect(),box=sc.getBoundingClientRect();
-  if(r.top>=box.top&&r.top<box.bottom){materialMarkSection(focused.closest('[data-section]').dataset.section);return;}
+  const selecting=focused.matches('[data-ms-text]')&&qwLiveRange(focused)?.collapsed===false;
+  if(selecting||(r.top>=box.top&&r.top<box.bottom)){materialMarkSection(focused.closest('[data-section]').dataset.section);return;}
  }
  const section=sections.find(n=>n.getBoundingClientRect().bottom>top)||sections.at(-1);
  if(section)materialMarkSection(section.dataset.section);
@@ -86,11 +89,27 @@ function materialOutline(){
 }
 function materialStaticItem(item,images=true,notes=false){
  if(item.kind==='note'&&!notes)return '';
- if(['graph','diagram'].includes(item.kind))return images?'<figure class="ms-scientific"'+(Number.isFinite(item.width)?' style="width:'+item.width+'%"':'')+'>'+materialScienceSVG(item)+'</figure>':'';
- if(item.kind==='image')return images?'<figure data-align="'+item.align+'" style="width:'+item.width+'%"><img alt="'+esc(item.caption)+'" src="'+item.data+'"><figcaption>'+esc(item.caption)+'</figcaption></figure>':'';
+ const widthStyle=(width)=>'width:'+width+'%;'+(item.layoutGroup?.mode==='row'?'flex:'+materialLayoutWeight(item)+' 1 0;':'');
+ if(['graph','diagram'].includes(item.kind)){const width=materialFigureWidth(item);return images?'<figure class="ms-scientific" data-align="'+(item.align||'center')+'"'+(Number.isFinite(width)?' style="'+widthStyle(width)+'"':'')+'>'+materialScienceSVG(item)+(item.caption?'<figcaption>'+esc(item.caption)+'</figcaption>':'')+'</figure>':'';}
+ if(item.kind==='image')return images?'<figure data-align="'+item.align+'" style="'+widthStyle(materialFigureWidth(item))+'"><img alt="'+esc(item.caption)+'" src="'+item.data+'"><figcaption>'+esc(item.caption)+'</figcaption></figure>':'';
  const html=qwRichMarkdownHTML(item.source);
  const tag=item.kind==='quote'?'blockquote':item.kind==='note'?'aside':'div';
  return '<'+tag+' class="ms-static-text"'+(item.style?' style="'+qwTextStyleCSS(item.style,true)+'"':'')+'>'+html+'</'+tag+'>';
+}
+function materialStaticItems(items,images=true,notes=false){
+ let html='';
+ for(let index=0;index<items.length;){
+  const item=items[index];
+  if(item.layoutGroup){
+   let end=index;while(end+1<items.length&&items[end+1].layoutGroup?.id===item.layoutGroup.id)end++;
+   const members=items.slice(index,end+1);
+   if(images&&item.layoutGroup.mode==='row')html+='<div class="ms-static-illustration-row" style="--ms-group-count:'+members.length+'">'+members.map(member=>materialStaticItem(member,images,notes)).join('')+'</div>';
+   else html+=members.map(member=>materialStaticItem(member,images,notes)).join('');
+   index=end+1;continue;
+  }
+  html+=materialStaticItem(item,images,notes);index++;
+ }
+ return html;
 }
 function materialRead(){
  const doc=materialSession.doc,root=materialRoot(),r=materialReader;
@@ -103,7 +122,7 @@ function materialRead(){
  materialButton('next','→','aria-label="Следующий раздел"')+'<label>Масштаб <select data-ms="zoom">'+[100,125,150,175,200].map(v=>'<option value="'+v+'">'+v+'%</option>').join('')+'</select></label>'+
  '<label><input data-ms="notes" type="checkbox"> Заметки</label><label><input data-ms="pictures" type="checkbox"> Иллюстрации</label>'+
  (document.fullscreenEnabled?materialButton('full',document.fullscreenElement?'Выйти из полного экрана':'Полный экран'):'')+'</div><div class="ms-reading-scroll"><article class="ms-reading-page"><small>'+esc(doc.title)+'</small><h1>'+esc(block.title||doc.title)+'</h1>'+
- (block.time?'<p>'+esc(block.time)+'</p>':'')+block.items.map(i=>materialStaticItem(i,r.images,r.notes)).join('')+'</article></div>';
+ (block.time?'<p>'+esc(block.time)+'</p>':'')+materialStaticItems(block.items,r.images,r.notes)+'</article></div>';
  const control=materialControl;
  root.querySelector('article').style.zoom=r.zoom/100;
  control('chapter').value=String(r.index);control('zoom').value=String(r.zoom);

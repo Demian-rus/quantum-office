@@ -30,8 +30,20 @@ async function checkBankLifecycle(p,id,dialogDecision){
  dialogDecision.accept=false;count=dialogDecision.count;await route('diagnostics');assert.equal(dialogDecision.count,count+1);assert.ok(await prompt.isVisible());await unchanged();
  await prompt.fill('TASK167.3 explicitly saved bank condition');dialogDecision.accept=true;await action('bank-edit-save').click();await p.locator('[data-bank-view="'+id+'"]').waitFor();
  const saved=await p.evaluate(async id=>JSON.parse(JSON.stringify(await qwBankRepository.getTask(id))),id);
- assert.equal(saved.revision,original.revision+1);assert.equal(saved.task.prompt,'TASK167.3 explicitly saved bank condition');assert.equal(saved.task.figure,'graph');assert.match(saved.task.graph.ylabel,/v/);
- await edit();count=dialogDecision.count;await route('diagnostics');assert.equal(dialogDecision.count,count);assert.ok(await p.locator('#qo-diag-root').isVisible());
+ assert.equal(saved.revision,original.revision+1);assert.equal(saved.task.prompt,'TASK167.3 explicitly saved bank condition');
+ const graphs=saved.task.illustrations.filter(item=>item.kind==='graph'&&item.part==='prompt');
+ assert.equal(graphs.length,1);assert.equal(graphs[0].model.ylabel,'v, м/с');
+ const points=[[0,0],[2,6],[6,6],[9,0]];
+ assert.deepEqual(graphs[0].model.points.map(({x,y})=>[x,y]),points);
+ await edit();await p.locator('[data-bank-source]').click();
+ await p.locator('[data-picture-list]').selectOption(graphs[0].id);await p.locator('[data-ill-action=edit]').click();
+ assert.equal(await p.locator('[data-graph-field=ylabel]').inputValue(),graphs[0].model.ylabel);
+ const reopened=await p.locator('[data-point-field=x]').evaluateAll(inputs=>inputs.map(input=>[
+  Number(input.value),Number(document.querySelector('[data-point-index="'+input.dataset.pointIndex+'"][data-point-field=y]').value)
+ ]));
+ assert.deepEqual(reopened,points);
+ await action('visual-cancel').click();
+ count=dialogDecision.count;await route('diagnostics');assert.equal(dialogDecision.count,count);assert.ok(await p.locator('#qo-diag-root').isVisible());
  return {status:'PASS',originalRevision:original.revision,savedRevision:saved.revision,confirmedRoutes:dialogDecision.count};
 }
 module.exports={checkBankLifecycle};

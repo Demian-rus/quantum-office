@@ -266,10 +266,11 @@ let connection,dialogs;
   await page.locator('[data-bank-add="native-'+i+'"]').click();
   await page.waitForFunction(count=>qwDoc.tasks.length===count&&qwDoc.tasks.every(q=>q.image),i+1);
  }
+ // Leaving Work can wait for the pending native draft write before mounting Writer.
+ await page.evaluate(()=>route('writer'));
+ await page.locator('#qo-writer-title').fill('TASK1664 Writer');
  await page.evaluate(async()=>{
   // Real editor persistence functions and actual data structures.
-  route('writer');
-  const title=document.getElementById('qo-writer-title');title.value='TASK1664 Writer';
   document.getElementById('qo-writer-page').innerHTML='<h1>Newton</h1><p>Force equals mass times acceleration.</p>';qoPersistWriter();
   // The diagnostic workspace intentionally starts with zero sections (qdBlank on mount).
   // Create an actual section/question before attaching media; never assume a default card exists.
@@ -319,7 +320,7 @@ let connection,dialogs;
   assert.equal(await ps("if(Get-Process -Id "+pid+" -ErrorAction SilentlyContinue){'alive'}else{'exited'}"),'alive');
   return handled;
  };
- const drawingPrompt=/^Отменить несохранённые изменения рисунка\?$/,bankPrompt=/^Отменить несохранённые изменения задания и рисунка\?$/;
+ const drawingPrompt=/^Отменить несохранённые изменения рисунка\?$/,bankPrompt=/^Отменить несохранённые изменения задания\?$/;
  await page.evaluate(()=>{route('work');qwSelected=qwDoc.tasks[0].id;qwRender();qwVisualEditor('graph');});
  if(!await page.locator('#qw-graph-preset').isVisible())await page.locator('[data-visual-panel="tools"]').click();
  await page.locator('#qw-graph-preset').selectOption('v');

@@ -1,3 +1,4 @@
+const { selectDiagramObject } = require('./work_editor_controls.cjs');
 /* TASK149.1: real SVG bounds, local screenshots and editor history under focus changes. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -111,20 +112,20 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   }
   await page.setViewportSize({width:1440,height:900});await page.locator('[data-qw-action="visual-apply"]').click();
   await page.locator('[data-bank-visual="diagram"]').click();await page.locator('#qw-diagram-preset').selectOption('incline');await shot('diagram');
-  await page.locator('[data-object-select="1"]').click();
+  await selectDiagramObject(page, 1);
   const block=stage.locator('[data-qw-object="1"] rect'),blockStroke=await block.getAttribute('stroke');
   assert.equal(await page.locator('[data-style="stroke"]').inputValue(),blockStroke,'diagram inspector matches selected SVG');
   await page.locator('[data-style-key="stroke"][data-style-color="#dc2626"]').click();
   assert.equal(await block.getAttribute('stroke'),'#dc2626');assert.equal(await page.locator('[data-style="stroke"]').inputValue(),await block.getAttribute('stroke'));
   await page.keyboard.press('Control+z');
   assert.equal(await block.getAttribute('stroke'),blockStroke,'diagram style undo after redraw');
-  await page.locator('[data-object-select="1"]').click();
+  await selectDiagramObject(page, 1);
   assert.equal(await page.locator('[data-style="stroke"]').inputValue(),await block.getAttribute('stroke'),'diagram inspector matches SVG after undo');
-  await page.locator('[data-object-select="1"]').click();
+  await selectDiagramObject(page, 1);
   await page.locator('#qw-object-label').focus();await page.locator('#qw-object-label').pressSequentially('AB');await page.keyboard.press('Control+z');
   assert.equal(await page.locator('#qw-object-label').inputValue(),'m','diagram dirty text retains native undo');
   await change('#qw-object-label','Брусок');await page.locator('#qw-object-label').focus();await page.keyboard.press('Control+z');
-  await page.locator('[data-object-select="1"]').click();
+  await selectDiagramObject(page, 1);
   assert.equal(await page.locator('#qw-object-label').inputValue(),'m','diagram committed text uses editor history');
   await shot('diagram-selected');
   for(const [width,height] of [[1093,614],[768,720]]){

@@ -1,3 +1,4 @@
+const { editPromptFigure } = require('./work_editor_controls.cjs');
 /* TASK152: offline Chromium acceptance of real editable geometric tools. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -21,7 +22,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task152');
   await page.locator('[data-qw-action="quick-add"][data-type="diagram"]').click();
   await page.locator('[data-bank-source]').click();
   await page.locator('#qw-prompt').fill('Постройте схему: эллипс, правильный многоугольник и зависимые геометрические построения.');
-  await page.locator('[data-bank-visual="diagram"]').click();await page.locator('#qw-snap-geometry').uncheck();
+  await editPromptFigure(page, 'diagram');await page.locator('#qw-snap-geometry').uncheck();
   for(const k of ['ellipse','regularPolygon','midpoint','angleBisector','perpendicularBisector'])
    assert.equal(await page.locator('[data-tool="'+k+'"]').count(),1,'tool '+k);
   await tool('ellipse');await drag(65,40,185,100);
@@ -42,7 +43,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task152');
   assert.equal(await stage().locator('[data-qw-object="3"] circle').count(),1);
   const mid=async()=>stage().locator('[data-qw-object="3"] circle').evaluate(e=>({x:+e.getAttribute('cx'),y:+e.getAttribute('cy')}));
   const m0=await mid();closeEnough(m0.x,150);closeEnough(m0.y,240);
-  await tool('angle');await drag(300,220,420,290);
+  await tool('angle');await click(420,220);await click(300,220);await click(420,290);
   await tool('angleBisector');await click(355,220);
   assert.equal(await stage().locator('[data-qw-object="6"] [data-qw-extended="ray"]').count(),1);
   await tool('select');await drag(90,240,100,270);

@@ -25,12 +25,12 @@ async function main(){
   await command('add').click();
   assert.equal(await live('prompt').evaluate(node=>document.activeElement===node),true);
   assert.equal(await page.locator('#qw-task-editor [data-bank-rich]:visible').count(),1);
-  assert.equal(await page.locator('#qw-task-editor .qw-bank-equation-box:visible').count(),0);
+  assert.equal(await page.locator('.qw-equation-editor:visible').count(),0);
   await shot('empty-work-task');
   await live('prompt').fill('Проводник движется вдоль оси X. Найдите скорость.');
   await page.locator('[data-bank-format-select="formula"]').selectOption('fraction');
-  await page.locator('[data-bank-equation-source]').fill('v=\\frac{s}{t}');
-  await page.locator('[data-bank-equation-apply]').click();
+  await page.locator('[data-eq-code] summary').click();await page.locator('[data-eq-code] textarea').fill('v=\\frac{s}{t}');
+  await page.locator('[data-eq-apply]').click();
   assert.equal(await live('prompt').locator('mfrac').count(),1);
   await page.locator('[data-bank-visual="diagram"]').click();
   await page.locator('[data-tool="forceVector"]').click();
@@ -124,8 +124,8 @@ async function main(){
   await shot('bank-empty-task');
   await live('prompt').fill('Вычислите путь при равномерном движении.');
   await page.locator('[data-bank-format-select="formula"]').selectOption('fraction');
-  await page.locator('[data-bank-equation-source]').fill('s=\\frac{v_0+v}{2}t');
-  await page.locator('[data-bank-equation-apply]').click();
+  await page.locator('[data-eq-code] summary').click();await page.locator('[data-eq-code] textarea').fill('s=\\frac{v_0+v}{2}t');
+  await page.locator('[data-eq-apply]').click();
   await shot('bank-filled-task');
   await page.locator('[data-bank-preview-toggle]').click();
   await page.waitForFunction(()=>document.querySelector('[data-bank-publish-frame]')?.dataset.ready);

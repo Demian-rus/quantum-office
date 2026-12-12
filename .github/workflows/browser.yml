@@ -6,6 +6,56 @@ concurrency:
   group: chromium-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
+  ink-quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/ink_quality_selection.cjs
+      - run: node tests/ink_quality_host.cjs
+      - run: node tests/ink_bank_browser.cjs
+      - uses: actions/checkout@v4
+        if: ${{ !cancelled() }}
+        with:
+          ref: 968872dd043e60ade6ade030fad8ac760e6d3a3b
+          path: ink-quality-baseline
+      - run: npm run build
+        if: ${{ !cancelled() }}
+        working-directory: ink-quality-baseline
+      - run: python -m pip install playwright==1.56.0
+        if: ${{ !cancelled() }}
+      - run: python -m playwright install chromium
+        if: ${{ !cancelled() }}
+      - run: python tests/ink_quality_benchmark.py ink-quality-baseline/Quantum-Office.html Quantum-Office.html evidence/ink-quality/benchmark.json
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ink-quality-benchmark
+          path: evidence/ink-quality/benchmark.json
+          if-no-files-found: warn
+  studio-stability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:stability
+
   browser:
     runs-on: ubuntu-24.04
     steps:

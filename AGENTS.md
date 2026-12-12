@@ -4,6 +4,8 @@
 
 # Quantum Office engineering rules
 
+Apply [Product Standard 01](docs/PRODUCT_STANDARD_01.md) to every Quantum Office task. For each affected workflow, verify the teacher's full path through editing, saving, returning and reopening, including cancellation and repeated actions. Report technical checks, usability findings, Windows coverage and remaining issues separately.
+
 1. One app, common shell, separate *editor workspaces*; first priority Quantum Sheets. Preserve the launcher and top-level switching.
 2. Zero proprietary activation, mandatory cloud accounts or subscriptions. Offline editing is a core requirement.
 3. Preserve data and document schema across iterations. Every change touching saving/importing needs round-trip and corruption tests.

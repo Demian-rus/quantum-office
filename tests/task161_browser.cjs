@@ -1,3 +1,4 @@
+const { editPromptFigure } = require('./work_editor_controls.cjs');
 /* TASK161: real offline editor + QWORK roundtrip + vector PDF evidence. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
@@ -24,7 +25,7 @@ const obj=(kind,x,y,x2,y2,label='',extra={})=>({kind,x,y,x2,y2,label,...extra});
   await page.locator('[data-qw-action="quick-add"][data-type="diagram"]').click();
   await page.locator('[data-bank-source]').click();
   await page.locator('#qw-prompt').fill('Исследуйте электрическую цепь.');
-  await page.locator('[data-bank-visual="diagram"]').click();
+  await editPromptFigure(page, 'diagram');
   await page.locator('#qw-snap-geometry').uncheck();
   for(const kind of ['resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction',
     'forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet']){
