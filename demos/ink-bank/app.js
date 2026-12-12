@@ -56,6 +56,22 @@
     doc.body.style.zoom=choice==='fit'?width/(210*96/25.4+26):Number(choice);
     toolChanged();tools.scale(Number(doc.body.style.zoom));bindings.forEach(b=>b.refresh());tools.locate();
   }
+  function wheelZoom(event){
+    if(!event.ctrlKey||!event.cancelable||!session)return;
+    event.preventDefault();
+    const doc=session.doc,root=doc.scrollingElement,menu=$('zoom');
+    const page=event.target.closest?.('[data-ink-page]')||doc.querySelector('[data-ink-page="'+$('page').value+'"]');
+    if(!page)return;
+    const before=page.getBoundingClientRect(),x=(event.clientX-before.left)/before.width,y=(event.clientY-before.top)/before.height;
+    const units=event.deltaMode===1?16:event.deltaMode===2?root.clientHeight:1;
+    const next=Math.max(.5,Math.min(4,Number(doc.body.style.zoom)*Math.exp(-event.deltaY*units*.002)));
+    let custom=menu.querySelector('[data-custom]');
+    if(!custom){custom=new Option();custom.dataset.custom='';menu.add(custom);}
+    custom.value=String(next);custom.textContent=Math.round(next*100)+'%';menu.value=custom.value;
+    scalePage();
+    const after=page.getBoundingClientRect();
+    root.scrollBy({left:after.left+x*after.width-event.clientX,top:after.top+y*after.height-event.clientY,behavior:'instant'});
+  }
   function navigate(){
     bindings.forEach(b=>{b.cancel();b.clearSelection();});tools.close();
     const i=Number($('page').value);
@@ -166,6 +182,7 @@
     screenStyle.textContent='@media screen{html,body{overflow-anchor:none;background:#e8edf1}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}.ink-layer:focus{outline:none}}.selecting [data-shape]{cursor:move}';
     doc.head.append(screenStyle);
     doc.defaultView.addEventListener('keydown',keyboard);
+    doc.addEventListener('wheel',wheelZoom,{passive:false});
     doc.addEventListener('scroll',syncPage,{passive:true});
     await redraw();
     message(stale&&!reset?'Условие изменилось. Открыта закреплённая редакция. Для новой привязки выберите «Начать заново».':'Задание № '+task.number);
