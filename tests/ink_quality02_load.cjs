@@ -32,16 +32,19 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
     if(e.ref.width!==3840||e.ref.height!==2160)throw Error('4K size changed');entries.push(e);c.width=c.height=1;
    }
    timings.stageMs=now()-start;
-   const session=await qwBankRepository.readInk(row.id),source=InkContract.condition(session.task.task);
+   let session=await qwBankRepository.readInk(row.id);const source=InkContract.condition(session.task.task);
    const objects=entries.map((e,i)=>({id:'image-'+i,tool:'image',resource:e.ref,x:10,y:15+i*70,width:100,height:56.25,rotation:0,crop:{left:0,top:0,right:1,bottom:1}}));
    const model={version:3,pages:[{id:'p',grid:true,strokes:objects}]};
    // Use actual publisher layout from the host rather than a synthetic attachment.
    await qwOpenInk({id:row.id});const frame=document.querySelector('.qw-ink-dialog iframe');
    await new Promise((resolve,reject)=>{let n=0;const timer=setInterval(()=>{if(frame.contentDocument?.querySelector('#publication')?.contentDocument?.querySelector('.ink-layer')){clearInterval(timer);resolve();}else if(++n>300){clearInterval(timer);reject(Error('Ink open timeout'));}},50);});
-   const proof=await frame.contentWindow.InkPublisher.prepared(source);
-   const record=await InkContract.attachment({bankId:session.bank,taskId:row.id,born:session.task.born,generation:session.task.generation},1,source,proof.layout,model);
+   frame.contentDocument.querySelector('#save').click();
+   await new Promise((resolve,reject)=>{let n=0;const timer=setInterval(()=>{const msg=frame.contentDocument?.querySelector('#message')?.textContent;if(msg==='Сохранена редакция 1'){clearInterval(timer);resolve();}else if(++n>300){clearInterval(timer);reject(Error('Blank save timeout: '+msg));}},50);});
+   session=await qwBankRepository.readInk(row.id);
+   model.pages[0].id=session.ink.ink.pages[0].id;
+   const record=await InkContract.attachment({bankId:session.bank,taskId:row.id,born:session.task.born,generation:session.task.generation},2,source,session.ink.layout,model);
    QuantumOfficeInkHost.close();
-   start=now();await qwBankRepository.saveInk(record,session.task.revision,null,entries);timings.saveMs=now()-start;
+   start=now();await qwBankRepository.saveInk(record,session.task.revision,session.ink.sha256,entries);timings.saveMs=now()-start;
    start=now();const loaded=await qwBankRepository.readInk(row.id);timings.readMs=now()-start;
    if(loaded.resources.length!==3||loaded.ink.sha256!==record.sha256)throw Error('read mismatch');
    // Exercise the real SQLite adapter up to the Tauri invoke boundary. Transport
@@ -56,7 +59,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
     if(decoded.payload.resources.length!==3||decoded.payload.sha256!==record.sha256)throw Error('IPC payload mismatch');
     return 2;
    }}};
-   try{const native=new SQLiteBankRepository();start=now();await native.saveInk(record,session.task.revision,null,entries);timings.adapterMs=now()-start;}finally{globalThis.__TAURI__=old;}}
+   try{const native=new SQLiteBankRepository();start=now();await native.saveInk(record,session.task.revision,session.ink.sha256,entries);timings.adapterMs=now()-start;}finally{globalThis.__TAURI__=old;}}
    else{const begin=now(),serialized=JSON.stringify({operation:'ink_save',payload:{resources:entries,canonical:InkContract.canonical(record),sha256:record.sha256,revision:session.task.revision},requestId:'load4k'});wireBytes=new TextEncoder().encode(serialized).length;wireMs=now()-begin;}
    start=now();const archive=await qwBankRepository.createVerifiedBackup();timings.backupMs=now()-start;
    const target=nativeMode?qwBankRepository:new BankRepository({dbName:'load4k-restore',normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});
