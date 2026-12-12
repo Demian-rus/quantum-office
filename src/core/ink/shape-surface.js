@@ -5,7 +5,9 @@
     const doc=svg.ownerDocument, shapes=QuantumInkShapes;
     const overlay=doc.createElementNS(svg.namespaceURI,'g');
     overlay.setAttribute('class','ink-preview ink-selection');svg.append(overlay);
-    let selected=new Set(),drag=null;
+    let selected=new Set(),drag=null,frame=0;
+    const view=doc.defaultView,geometry=new WeakMap();
+    const cancelFrame=()=>{if(frame)view.cancelAnimationFrame(frame);frame=0;};
     const items=()=>page().strokes.filter(s=>selected.has(s.id));
     const nodes=new Map();
     function node(id){
@@ -13,7 +15,16 @@
       if(!n?.isConnected){n=ink.querySelector('[data-stroke="'+id+'"]');if(n)nodes.set(id,n);}
       return n;
     }
-    const scale=()=>Math.hypot(svg.getScreenCTM().a,svg.getScreenCTM().b);
+    const scale=()=>{const m=svg.getScreenCTM();return Math.hypot(m.a,m.b);};
+    function paintedBounds(s){
+      let b=geometry.get(s);if(b)return b;
+      const el=node(s.id).firstElementChild,box=el.getBBox();
+      // Circle geometry already includes its radius; paths need stroke padding.
+      // A conservative margin also covers the curve-flattening tolerance.
+      const pad=(el.localName==='circle'?0:s.widthMm/2)+.02;
+      b={x:box.x-pad,y:box.y-pad,u:box.x+box.width+pad,v:box.y+box.height+pad};
+      geometry.set(s,b);return b;
+    }
     const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
     function element(tag,attrs){
       const el=doc.createElementNS(svg.namespaceURI,tag);
@@ -24,8 +35,8 @@
       if(!selected.size)return null;
       let x=Infinity,y=Infinity,u=-Infinity,v=-Infinity;
       for(const s of items()){
-        const b=node(s.id).firstElementChild.getBBox(),pad=s.widthMm/2;
-        x=Math.min(x,b.x-pad);y=Math.min(y,b.y-pad);u=Math.max(u,b.x+b.width+pad);v=Math.max(v,b.y+b.height+pad);
+        const b=paintedBounds(s);
+        x=Math.min(x,b.x);y=Math.min(y,b.y);u=Math.max(u,b.u);v=Math.max(v,b.v);
       }
       return {x,y,u,v};
     }
@@ -36,20 +47,70 @@
       [[b.x,b.y],[b.u,b.v]].forEach(([cx,cy],i)=>element('circle',{cx,cy,r:4.5/k,fill:'white',stroke,'stroke-width':1.5/k,'data-handle':i,cursor:'nwse-resize'}));
     }
     function intersect(x,y,u,v){
-      const m=svg.getCTM(),r=svg.createSVGRect();
-      r.x=Math.min(x,u)*m.a+m.e;r.y=Math.min(y,v)*m.d+m.f;
-      r.width=Math.max(.001,Math.abs(u-x)*m.a);r.height=Math.max(.001,Math.abs(v-y)*m.d);
       const rect={x:Math.min(x,u),y:Math.min(y,v),u:Math.max(x,u),v:Math.max(y,v)};
-      const svgHits=new Set();
-      for(const el of svg.getIntersectionList(r,null)){
-        const owner=el.parentElement;
-        if(owner?.parentElement===ink&&el===owner.firstElementChild)svgHits.add(owner.dataset.stroke);
+      const hits=new Set(),boundaryShapes=[];
+      for(const s of page().strokes){
+        const b=paintedBounds(s);
+        if(b.u<rect.x||b.x>rect.u||b.v<rect.y||b.y>rect.v)continue;
+        if(b.x>=rect.x&&b.u<=rect.u&&b.y>=rect.y&&b.v<=rect.v){hits.add(s.id);continue;}
+        if(s.tool!=='shape'){if(QuantumInk.strokeInRect(s,rect))hits.add(s.id);}
+        else boundaryShapes.push(s);
       }
-      return new Set(page().strokes.filter(s=>{
-        if(s.tool!=='shape')return QuantumInk.strokeInRect(s,rect);
-        const b=node(s.id).firstElementChild.getBBox();
-        return (b.x>=rect.x&&b.y>=rect.y&&b.x+b.width<=rect.u&&b.y+b.height<=rect.v)||svgHits.has(s.id);
-      }).map(s=>s.id));
+      if(boundaryShapes.length){
+        // Keep the existing renderer's painted shape intersection semantics.
+        const m=svg.getCTM(),r=svg.createSVGRect();
+        r.x=rect.x*m.a+m.e;r.y=rect.y*m.d+m.f;
+        r.width=Math.max(.001,(rect.u-rect.x)*m.a);r.height=Math.max(.001,(rect.v-rect.y)*m.d);
+        const svgHits=new Set();
+        for(const el of svg.getIntersectionList(r,null)){
+          const owner=el.parentElement;
+          if(owner?.parentElement===ink&&el===owner.firstElementChild)svgHits.add(owner.dataset.stroke);
+        }
+        for(const s of boundaryShapes){
+          const b=node(s.id).firstElementChild.getBBox();
+          if((b.x>=rect.x&&b.y>=rect.y&&b.x+b.width<=rect.u&&b.y+b.height<=rect.v)||svgHits.has(s.id))hits.add(s.id);
+        }
+      }
+      // Preserve paint order for click hit resolution (last object wins).
+      return new Set(page().strokes.filter(s=>hits.has(s.id)).map(s=>s.id));
+    }
+    function paintMarquee(d){
+      const p=d.end||d.point,k=scale(),r=d.rect;
+      r.setAttribute('x',Math.min(d.point.x,p.x));r.setAttribute('y',Math.min(d.point.y,p.y));
+      r.setAttribute('width',Math.abs(d.point.x-p.x));r.setAttribute('height',Math.abs(d.point.y-p.y));
+      r.setAttribute('stroke-width',1/k);
+    }
+    function queuePaint(){
+      if(!frame)frame=view.requestAnimationFrame(()=>{
+        frame=0;if(!drag)return;
+        if(drag.mode==='marquee')paintMarquee(drag);
+        else if(drag.mode==='move'||drag.mode==='resize')paintTransform(drag);
+      });
+    }
+    function paintTransform(d){
+      const b=d.box,transform=`matrix(${d.sx} 0 0 ${d.sy} ${d.dx} ${d.dy})`;
+      for(const group of d.groups)group.setAttribute('transform',transform);
+      const x=b.x*d.sx+d.dx,y=b.y*d.sy+d.dy,u=b.u*d.sx+d.dx,v=b.v*d.sy+d.dy;
+      const r=overlay.querySelector('[data-selection-box]'),circles=overlay.querySelectorAll('[data-handle]');
+      if(r){r.setAttribute('x',x);r.setAttribute('y',y);r.setAttribute('width',u-x);r.setAttribute('height',v-y);}
+      [[x,y],[u,v]].forEach(([cx,cy],i)=>{circles[i]?.setAttribute('cx',cx);circles[i]?.setAttribute('cy',cy);});
+    }
+    function groupRuns(){
+      // Only group adjacent selected nodes: never change the paint order of
+      // interleaved unselected strokes, including translucent markers.
+      const groups=[];let group=null;
+      for(const n of [...ink.children]){
+        if(!selected.has(n.dataset.stroke)){group=null;continue;}
+        if(!group){group=doc.createElementNS(svg.namespaceURI,'g');ink.insertBefore(group,n);groups.push(group);}
+        group.append(n);
+      }
+      return groups;
+    }
+    function ungroup(groups){
+      for(const group of groups){
+        while(group.firstChild)ink.insertBefore(group.firstChild,group);
+        group.remove();
+      }
     }
     function clear(){selected.clear();handles();}
     function toggle(ids,base){const next=new Set(base);for(const id of ids){if(next.has(id))next.delete(id);else next.add(id);}return next;}
@@ -64,12 +125,13 @@
       if(!handle && (!inside||event.shiftKey)){
         const tol=5/scale(),hits=intersect(x-tol,y-tol,x+tol,y+tol);
         const id=[...hits].at(-1)||event.target.closest('[data-shape]')?.dataset.stroke;
-        if(!id){if(!event.shiftKey)clear();drag={mode:'marquee',old,point,add:event.shiftKey};return;}
+        if(!id){if(!event.shiftKey)clear();overlay.replaceChildren();
+          drag={mode:'marquee',old,point,end:point,add:event.shiftKey,rect:element('rect',{x,y,width:0,height:0,fill:'#168465','fill-opacity':.14,stroke:'#168465','stroke-width':1/scale(),'data-marquee':''})};return;}
         selected=event.shiftKey?toggle([id],selected):new Set([id]);handles();
         if(event.shiftKey)return;
       }
       const box=bounds();if(!box)return;
-      drag={mode:handle?'resize':'move',old,point,box,handle:Number(handle?.dataset.handle),sx:1,sy:1,dx:0,dy:0};
+      drag={mode:handle?'resize':'move',old,point,box,handle:Number(handle?.dataset.handle),sx:1,sy:1,dx:0,dy:0,groups:groupRuns()};
     }
     function move(p,event){
       if(!drag)return;
@@ -79,10 +141,7 @@
         overlay.innerHTML=shapes.svg(s);return;
       }
       if(d.mode==='marquee'){
-        selected=intersect(d.point.x,d.point.y,p.x,p.y);
-        if(d.add)selected=toggle(selected,d.old);
-        overlay.replaceChildren();element('rect',{x:Math.min(d.point.x,p.x),y:Math.min(d.point.y,p.y),width:Math.abs(d.point.x-p.x),
-          height:Math.abs(d.point.y-p.y),fill:'#168465','fill-opacity':.14,stroke:'#168465','stroke-width':1/scale(),'data-marquee':''});return;
+        d.end=p;queuePaint();return;
       }
       const b=d.box;
       if(d.mode==='move'){
@@ -93,27 +152,28 @@
         d.sy=Math.max(.01,1+(p.y-d.point.y)/((d.handle?1:-1)*Math.max(.1,b.v-b.y)));
         d.dx=ax*(1-d.sx);d.dy=ay*(1-d.sy);
       }
-      for(const id of selected)node(id).setAttribute('transform',`matrix(${d.sx} 0 0 ${d.sy} ${d.dx} ${d.dy})`);
-      handles({x:b.x*d.sx+d.dx,y:b.y*d.sy+d.dy,u:b.u*d.sx+d.dx,v:b.v*d.sy+d.dy});
+      queuePaint();
     }
     function replace(map){
       notebook.editPage(pageId,p=>({...p,strokes:p.strokes.map(s=>map.get(s.id)||s)}));
       for(const [id,s] of map){const old=node(id),fresh=appendStroke(s);old.replaceWith(fresh);nodes.set(id,fresh);}
-      handles();
     }
     function shifted(s,sx,sy,dx,dy){return {...s,points:s.points.map(([x,y])=>[clamp(x*sx+dx,0,210),clamp(y*sy+dy,0,297)])};}
     function finish(commit){
       if(!drag)return;
-      const d=drag;drag=null;
+      const d=drag;drag=null;cancelFrame();
       if(d.mode==='create'){
         const s=d.shape,[[x,y],[u,v]]=s.points;
         if(commit&&(shapes.closed(s.shape)?Math.min(Math.abs(u-x),Math.abs(v-y)):Math.hypot(u-x,v-y))>.05){
           notebook.editPage(pageId,p=>({...p,strokes:[...p.strokes,s]}),2);appendStroke(s);
         }
       }else{
-        for(const id of selected)node(id)?.removeAttribute('transform');
+        if(d.groups)ungroup(d.groups);
         if(!commit)selected=d.old;
-        else if(d.mode!=='marquee'&&(d.dx||d.dy||d.sx!==1||d.sy!==1))
+        else if(d.mode==='marquee'){
+          selected=intersect(d.point.x,d.point.y,d.end.x,d.end.y);
+          if(d.add)selected=toggle(selected,d.old);
+        }else if(d.dx||d.dy||d.sx!==1||d.sy!==1)
           replace(new Map(items().map(s=>[s.id,shifted(s,d.sx,d.sy,d.dx,d.dy)])));
       }
       handles();
