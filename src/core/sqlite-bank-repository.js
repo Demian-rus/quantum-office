@@ -31,7 +31,7 @@ class SQLiteBankRepository{
  }
  async getTask(id){return (await this._run('get',{id:String(id)}))??undefined;}
  async inkReadiness(ids){
-  const result={};for(let offset=0;offset<ids.length;offset+=8){
+  const result=Object.create(null);for(let offset=0;offset<ids.length;offset+=8){
    const rows=await this._run('ink_readiness',{ids:ids.slice(offset,offset+8)});
    for(const {id,entry,ink} of rows)result[id]=await bankInkReadiness(entry,ink);
   }return result;

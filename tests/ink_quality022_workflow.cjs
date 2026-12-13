@@ -54,7 +54,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   await p.locator('[data-qw-action=bank-edit-save]').click();await embedded.waitFor({state:'detached'});
   await p.waitForFunction(async()=>!!(await qwBankRepository.readInk('workflow-a')).ink);
   assert.equal(await p.evaluate(async()=> (await qwBankRepository.getTask('workflow-a')).revision),2,'one task revision for unified save');
-  await p.evaluate(()=>qwBankEdit('workflow-a',null,{},null,'comment'));await images.first().waitFor({state:'attached'});assert.equal(await sheet.locator('main>.qw-print-page').count(),2);
+  await p.locator('#qw-bank-list [data-bank-entry="workflow-a"]').waitFor();await p.locator('[data-bank-view="workflow-a"]').click();await p.locator('[data-bank-ink="workflow-a"]').click();await images.first().waitFor({state:'attached'});assert.equal(await sheet.locator('main>.qw-print-page').count(),2);
   const saved=await p.evaluate(async()=>{const r=await qwBankRepository.readInk('workflow-a');return {comment:r.task.task.comment,answer:r.task.task.answer,images:r.resources.length,revision:r.ink.revision};});
   assert.deepEqual(saved,{comment:oldText,answer:oldAnswer,images:1,revision:1});
   await p.locator('[data-bank-tab=prompt]').click();await embedded.waitFor({state:'hidden'});

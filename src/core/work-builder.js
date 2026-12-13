@@ -1186,8 +1186,8 @@ async function qwBankEdit(id,draft=null,returnFilters={},transaction=null,initia
  if(!qwEnsureEducationMode())return;
  if(page==='bank')qwRememberBankView();
  qwStudyFonts();
- const originPage=page,originRevision=qoRouteRevision;
- const active=()=>page===originPage&&qoRouteRevision===originRevision;
+ const originPage=page,originRevision=qoRouteRevision,editorTicket=++qwBankRequest;
+ const active=()=>page===originPage&&qoRouteRevision===originRevision&&qwBankRequest===editorTicket;
  const creating=id===null;
  let stored;
  if(!creating){
@@ -2292,7 +2292,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    stored=saved;transaction.initialDraft=JSON.stringify(draft);
    if(!active()||!d.isConnected)return;
    d.close();
-   try{await qwBankSnapshotSmall();if(nextInk){await qwBankEdit(nextInk,null,{...returnFilters,__inkIndex:queueIndex+1},null,'comment');if(!document.querySelector('.qw-bank-edit-dialog[open]'))await qwBank(returnView);}else await qwBank(queue.length?returnView:{...returnView,__view:saved.id,__editedNumber:saved.bankNumber});}
+   try{await qwBankSnapshotSmall();if(!active())return;if(nextInk){await qwBankEdit(nextInk,null,{...returnFilters,__inkIndex:queueIndex+1},null,'comment');if(!document.querySelector('.qw-bank-edit-dialog[open]'))await qwBank(returnView);}else await qwBank(queue.length?returnView:{...returnView,__view:saved.id,__editedNumber:saved.bankNumber});}
    catch(e){status('Задание сохранено. Не удалось обновить список: '+e.message,true);return;}
    status(creating?'Задание добавлено в банк':'Изменения сохранены в банке');
   }catch(e){showError('Не удалось сохранить: '+e.message);}
@@ -2565,7 +2565,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
    setSubject(filters.subject);closeStatistics();filterChanged();};
  }
  const summary=qwTaskSummary;
- let readiness={};
+ let readiness=Object.create(null);
  const inkBadge=value=>'<span class="qw-ink-state" data-ink-state="'+(value||'missing')+'">'+({missing:'Нет решения',ready:'Решение готово',review:'Сверить решение'}[value]||'Нет решения')+'</span>';
  async function matchingTargets(query){
   const targets=await qwBankRepository.listYearTargets(query);

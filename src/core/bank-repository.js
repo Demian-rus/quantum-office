@@ -535,7 +535,7 @@ class BankRepository{
   });
  }
  async inkReadiness(ids){
-  const result={};
+  const result=Object.create(null);
   for(let offset=0;offset<ids.length;offset+=8){
    const keys=ids.slice(offset,offset+8);
    const data=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE],'readonly',(tx,set,fail)=>{
