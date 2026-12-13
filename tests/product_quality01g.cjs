@@ -104,7 +104,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    const w=window,source=seed.record.source,proof=await InkPublisher.prepared(source,null,1);
    if(legacy){const witness=p=>[p.cssHash,p.boxes,p.lines];if(await w.InkContract.digest(proof.layout.map(witness))!==await w.InkContract.digest(legacy.layout.map(witness)))throw Error('Historical witness differs from accepted HTML');}
    const identity={bankId:seed.record.bankId,taskId:seed.record.taskId,born:seed.record.born,generation:seed.record.generation};
-   const model=seed.record.ink;model.pages[0].strokes=[{id:'legacy-pen',tool:'pen',color:'#000000',widthMm:.6,captureScale:1,points:[[25,70],[45,76]]}];
+   const model=seed.record.ink;model.pages[0].strokes=[{id:'legacy-pen',tool:'pen',profile:'adaptive-pen-v1',color:'#000000',widthMm:.6,captureScale:1,points:[[25,70],[45,76]]}];
    return w.InkContract.attachment(identity,1,source,proof.layout,model);
   },{seed,legacy});
   await close();await p.evaluate(async record=>{const r=await qwBankRepository.getTask(record.taskId);await qwBankRepository.saveInk(record,r.revision,null,[]);},legacyRecord);
