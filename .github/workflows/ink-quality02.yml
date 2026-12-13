@@ -28,6 +28,7 @@ jobs:
         env:
           QO_INK_BASELINE_HTML: old-ink/Quantum-Office.html
       - run: node tests/ink_quality022_workflow.cjs
+      - run: node tests/product_quality01a.cjs
       - run: node tests/ink_quality02_load.cjs
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1656,7 +1656,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   updateEditorExamHeading();renderExamYears();
   if(transaction){
    const state=d.querySelector('[data-bank-edit-state]');
-   const label=tags.pending||JSON.stringify(draft)!==transaction.initialDraft?'Есть несохранённые изменения':creating?'Новое задание':'Сохранено в банке';
+   const label=(queue.length?'Решение '+(queueIndex+1)+' из '+queue.length+' · ':'')+(inkHost?.dirty?.()||tags.pending||JSON.stringify(draft)!==transaction.initialDraft?'Есть несохранённые изменения':creating?'Новое задание':'Сохранено в банке');
    if(state.textContent!==label)state.textContent=label;
   }
  }
@@ -2292,7 +2292,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    stored=saved;transaction.initialDraft=JSON.stringify(draft);
    if(!active()||!d.isConnected)return;
    d.close();
-   try{await qwBankSnapshotSmall();if(nextInk){await qwBankEdit(nextInk,null,{...returnFilters,__inkIndex:queueIndex+1},null,'comment');if(!document.querySelector('.qw-bank-edit-dialog'))await qwBank(returnView);}else await qwBank(queue.length?returnView:{...returnView,__view:saved.id,__editedNumber:saved.bankNumber});}
+   try{await qwBankSnapshotSmall();if(nextInk){await qwBankEdit(nextInk,null,{...returnFilters,__inkIndex:queueIndex+1},null,'comment');if(!document.querySelector('.qw-bank-edit-dialog[open]'))await qwBank(returnView);}else await qwBank(queue.length?returnView:{...returnView,__view:saved.id,__editedNumber:saved.bankNumber});}
    catch(e){status('Задание сохранено. Не удалось обновить список: '+e.message,true);return;}
    status(creating?'Задание добавлено в банк':'Изменения сохранены в банке');
   }catch(e){showError('Не удалось сохранить: '+e.message);}
