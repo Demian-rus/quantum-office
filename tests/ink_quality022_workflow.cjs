@@ -59,6 +59,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   assert.deepEqual(saved,{comment:oldText,answer:oldAnswer,images:1,revision:1});
   await p.locator('[data-bank-tab=prompt]').click();await embedded.waitFor({state:'hidden'});
   await p.locator('[data-qw-action=bank-edit-back]').click();await embedded.waitFor({state:'detached'});
+  await p.locator('#qw-bank-list [data-bank-entry]').first().waitFor();
   // New task exists only in memory until the explicit outer save.
   await p.evaluate(()=>qwBankEdit(null));
   await p.locator('[data-bank-source]').click();await p.locator('[data-bank-task-field=prompt]').fill('Новая задача с черновиком');
@@ -76,16 +77,20 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   await p.waitForFunction(async()=> (await qwBankRepository.getStatistics()).count===3);
   const added=await p.evaluate(async()=>{const r=qwBankRead();const found=r.find(x=>x.task.prompt==='Новая задача с черновиком');return found?await qwBankRepository.readInk(found.id):null;});
   assert.equal(added.ink.revision,1);assert.equal(added.task.revision,1);
+  await p.locator('#qw-bank-list [data-bank-entry]').first().waitFor();
   // A new task with drawn Ink must not be persisted on cancellation.
   await p.evaluate(()=>qwBankEdit(null));await p.locator('[data-bank-source]').click();await p.locator('[data-bank-task-field=prompt]').fill('Отменённая задача');
   await p.locator('[data-bank-tab=comment]').click();await layer.waitFor();await f.locator('#zoom').selectOption('0.75');await drag(25,75,42,81);
   await p.locator('[data-qw-action=bank-edit-back]').click();await embedded.waitFor({state:'detached'});assert.equal(await p.evaluate(async()=> (await qwBankRepository.getStatistics()).count),3);
   // A revision conflict preserves the draft and does not commit any portion.
-  await p.evaluate(()=>qwBankEdit('workflow-b',null,{},null,'comment'));await layer.waitFor();await f.locator('#zoom').selectOption('0.75');await drag(25,75,42,81);
+  await p.locator('#qw-bank-list [data-bank-entry]').first().waitFor();
+  await p.locator('[data-bank-view="workflow-b"]').click();await p.locator('[data-bank-ink="workflow-b"]').click();
+  await layer.waitFor({timeout:15000}).catch(async e=>{console.error('Ink open:',await p.locator('#qw-bank-edit-error').allTextContents(),await f.locator('#message').allTextContents(),errors);throw e;});await f.locator('#zoom').selectOption('0.75');await drag(25,75,42,81);
   await p.evaluate(async()=>{const r=await qwBankRepository.getTask('workflow-b');await qwBankRepository.updateTask(r.id,{...r,topic:'Concurrent change'},r.revision);});
   await p.locator('[data-qw-action=bank-edit-save]').click();await p.locator('#qw-bank-edit-error').waitFor({state:'visible'});assert.match(await p.locator('#qw-bank-edit-error').innerText(),/изменено/);
   assert.equal(await objects.count(),1);assert.equal(await p.evaluate(async()=> (await qwBankRepository.readInk('workflow-b')).ink),null);
   await p.locator('[data-qw-action=bank-edit-back]').click();await embedded.waitFor({state:'detached'});
+  await p.locator('#qw-bank-list [data-bank-entry]').first().waitFor();
   // Prepare one immutable work and capture the actual two print invocations.
   await p.evaluate(async()=>{
    route('work');const rows=await Promise.all(['workflow-a','workflow-b'].map(id=>qwBankRepository.getTask(id)));
