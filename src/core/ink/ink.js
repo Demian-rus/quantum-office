@@ -63,6 +63,10 @@
       this.commit({...this.model, pages: [...this.model.pages, page]});
       return page.id;
     }
+    removePage(id) {
+      if (this.model.pages.length<=1||!this.model.pages.some(p=>p.id===id))return false;
+      this.commit({...this.model,pages:this.model.pages.filter(p=>p.id!==id)});return true;
+    }
     undo() {
       if (!this.past.length) return;
       this.future.push(this.model);

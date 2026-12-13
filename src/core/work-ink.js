@@ -1,5 +1,5 @@
 /* Full-page editor opened above the bank or the publication preview. */
-async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicationModes=null,draftSession=null,requestSave=null}){
+async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicationModes=null,draftSession=null,requestSave=null,onDirtyChanged=null}){
  if(globalThis.QuantumOfficeInkHost)throw Error('Другой редактор решения уже открыт');
  const dialog=document.createElement(mount?'div':'dialog'),frame=document.createElement('iframe');
  dialog.className=mount?'qw-ink-embedded':'qw-ink-dialog';frame.title=work?'Публикация PDF':'Решение задания';
@@ -29,7 +29,7 @@ async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicati
   const warnings=[missing.length?'Отсутствуют рукописные решения для заданий '+missing.join(', ')+'.':'',stale.length?'Требуют сверки решения заданий '+stale.join(', ')+'. Устаревшие рукописи исключены.':''].filter(Boolean);
   if(warnings.length&&!confirm(warnings.join('\n')+' Продолжить без этих решений? Отмена — вернуться к редактированию.'))return;
  }
- const host={id,work,rows,store,embedded:!!mount,draftMode:!!draftSession,requestSave,publicationModes,images:{stageRaster:inkStageRasterResource,stageVector:inkStageVector,renderVector:inkRenderVector,figures:inkConditionFigures},theme:document.documentElement.dataset.qoTheme||'',
+ const host={id,work,rows,store,embedded:!!mount,draftMode:!!draftSession,requestSave,onDirtyChanged,publicationModes,images:{stageRaster:inkStageRasterResource,stageVector:inkStageVector,renderVector:inkRenderVector,figures:inkConditionFigures},theme:document.documentElement.dataset.qoTheme||'',
   office:{qwPrintDocumentHTML,qwPrintStyles,qwProject,qwPrintPreparedFrame},close:()=>mount?dispose():dialog.close()};
  dialog.oncancel=e=>{if(host.busy?.()||host.dirty?.()&&!confirm('Закрыть без сохранения рукописи?'))e.preventDefault();};
  let disposed=false;function dispose(){if(disposed)return;disposed=true;host.release?.();theme.disconnect();detached.disconnect();dialog.remove();if(globalThis.QuantumOfficeInkHost===host)delete globalThis.QuantumOfficeInkHost;onClose?.();}

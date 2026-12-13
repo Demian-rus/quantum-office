@@ -33,7 +33,7 @@
     else $('message').before($('print-option'));
     $('detail').hidden=true;$('library').hidden=true;$('bar').hidden=false;$('publication').hidden=false;
     $('save').hidden=!edit||!!host?.draftMode;
-    $('reset-current').hidden=!edit||!host;$('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=false;
+    $('reset-current').hidden=!edit||!host;$('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=!!host?.draftMode;
   }
   function selectionAction(field,value){
     if(!session||busy)return;
@@ -43,7 +43,8 @@
     }}catch(error){message(error.message);}
     history();
   }
-  function history(){tools.selection(bindings.flatMap(b=>b.selection?.items()||[]));$('undo').disabled=!session.book.past.length;$('redo').disabled=!session.book.future.length;}
+  function pageControls(){if(!session)return;$('remove-page').disabled=Number($('page').value)<session.sheets.length||session.book.model.pages.length<=1;}
+  function history(){if(!session)return;tools.selection(bindings.flatMap(b=>b.selection?.items()||[]));$('undo').disabled=!session.book.past.length;$('redo').disabled=!session.book.future.length;pageControls();host?.onDirtyChanged?.(session.book.model!==session.saved);}
   function toolChanged(){
     if(!session)return;
     const style=tools.settings(), doc=session.doc;
@@ -89,13 +90,13 @@
     const i=Number($('page').value);
     mountPage?.(i);
     const target=session.doc.querySelector('[data-ink-page="'+i+'"]');
-    if(target)session.doc.scrollingElement.scrollTop+=target.getBoundingClientRect().top;
+    if(target)session.doc.scrollingElement.scrollTop+=target.getBoundingClientRect().top;pageControls();
   }
   function syncPage(){
     if(!session)return;
     const sheets=[...session.doc.querySelectorAll('main>[data-ink-page]')];
     const index=sheets.findIndex(s=>s.getBoundingClientRect().bottom>48);
-    if(index>=0)$('page').value=String(index);
+    if(index>=0)$('page').value=String(index);pageControls();
   }
   function command(name){
     if(!session||busy)return;
@@ -206,7 +207,7 @@
       if(bindings[i]||!sheets[i])return;
       const p=s.book.model.pages[i],svg=publisher.overlay(sheets[i],publisher.bottom(s.layout[i]));
       bindings[i]=QuantumInkSurface.bindSurface(svg,{notebook:s.book,pageId:p.id,settings:tools.settings,resources:s.resources,onFocus:id=>{
-        $('page').value=String(i);bindings.forEach(b=>{if(b.pageId!==id)b.clearSelection();});
+        $('page').value=String(i);pageControls();bindings.forEach(b=>{if(b.pageId!==id)b.clearSelection();});
       },onCommit:history});
     };
     if(s.book.model.pages.length>6)visibility=new doc.defaultView.IntersectionObserver((entries,observer)=>{
@@ -328,7 +329,7 @@
   }
   async function init(){
     if(host){
-      $('workspace').dataset.theme=host.theme;
+      $('workspace').dataset.theme=host.theme;document.body.classList.toggle('embedded-solution',host.embedded&&!host.work);
       $('library').hidden=true;$('bar').hidden=false;$('edit').hidden=true;$('back').textContent='Закрыть';if(host.embedded&&!host.work)$('back').hidden=true;
       message('Подготовка листов…');host.dirty=()=>!!session&&session.saved!==session.book.model;host.busy=()=>busy;
       host.collectDraft=async()=>{if(busy)throw Error('Дождитесь завершения операции Ink');if(!session)throw Error('Решение не открыто: '+$('message').textContent);return session.saved===session.book.model?null:collectDraft();};
@@ -368,6 +369,7 @@
   $('grid').onchange=()=>session.doc.body.classList.toggle('no-view-grid',!$('grid').checked);
   $('print-grid').onchange=()=>{if(host?.work){run(hostPublication);return;}if(!$('print').hidden)leave();};
   action('add',async()=>{if(session.book.model.pages.length>=100)throw Error('В одном решении доступны 100 листов.');session.book.addPage(false);await redraw();session.doc.querySelector('main').lastElementChild.scrollIntoView();});
+  action('remove-page',async()=>{if(!session)return;const i=Number($('page').value);if(i<session.sheets.length)return;const page=session.book.model.pages[i];if(!page)return;if(page.strokes.length&&!confirm('Удалить лист '+(i+1)+' вместе с рукописью? Действие можно отменить.'))return;bindings.forEach(b=>b.cancel());session.book.removePage(page.id);await redraw();$('page').value=String(Math.min(i,session.book.model.pages.length-1));navigate();});
   for(const op of ['undo','redo'])$(op).onclick=()=>command(op);
   action('open-ink',()=>open(detail));action('reset-ink',()=>open(detail,true));
   action('recover-current',()=>open(host.id,true));

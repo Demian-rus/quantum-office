@@ -1654,11 +1654,13 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   task.subtopic=draft.subtopic;task.origin=draft.origin;
   if(draft.part)task.part='Часть '+draft.part;
   updateEditorExamHeading();renderExamYears();
-  if(transaction){
-   const state=d.querySelector('[data-bank-edit-state]');
-   const label=(queue.length?'Решение '+(queueIndex+1)+' из '+queue.length+' · ':'')+(inkHost?.dirty?.()||tags.pending||JSON.stringify(draft)!==transaction.initialDraft?'Есть несохранённые изменения':creating?'Новое задание':'Сохранено в банке');
-   if(state.textContent!==label)state.textContent=label;
-  }
+  updateEditState();
+ }
+ function updateEditState(dirty=!!inkHost?.dirty?.()){
+  if(work||!transaction)return;
+  const state=d.querySelector('[data-bank-edit-state]');
+  const label=(queue.length?'Решение '+(queueIndex+1)+' из '+queue.length+' · ':'')+(dirty||tags.pending||JSON.stringify(draft)!==transaction.initialDraft?'Есть несохранённые изменения':creating?'Новое задание':'Сохранено в банке');
+  if(state&&state.textContent!==label)state.textContent=label;
  }
  function renderChoices(){
   const list=d.querySelector('[data-bank-choice-preview]');if(!list)return;
@@ -1745,6 +1747,8 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  }
  function renderEditor(){
   const {tab,mode}=transaction.view,show=mode==='preview',publish=mode==='publish';
+  layout.classList.toggle('qw-ink-focus',!work&&tab==='comment');
+  top.querySelector('.qw-dock-controls')?.toggleAttribute('hidden',!work&&tab==='comment');
   if(tab==='comment'){
    publishingPane.hidden=true;d.querySelector('.qw-bank-edit-commandbar').hidden=true;d.querySelector('.qw-edit-scroll').hidden=true;
    sourceButton.hidden=previewButton.hidden=true;top.querySelector('.qw-zoom').hidden=true;inkMount.hidden=false;return;
@@ -2263,7 +2267,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    }
    if(!d.isConnected||transaction.view.tab!=='comment')return;
    const readDraft=()=>({...inkSession,task:{...inkSession.task,task:qwBankNormalize({...draft,id:creating?draft.id:id,task}).task}});
-   inkHost=await qwOpenInk({id:creating?draft.id:id,mount:inkMount,draftSession:readDraft,requestSave:()=>save.click(),onClose:()=>{inkHost=null;}});
+   inkHost=await qwOpenInk({id:creating?draft.id:id,mount:inkMount,draftSession:readDraft,requestSave:()=>save.click(),onDirtyChanged:updateEditState,onClose:()=>{inkHost=null;}});
 
   }catch(e){showError(e.message);inkMount.textContent=e.message;}
   finally{saving=false;if(save)save.disabled=false;layout.inert=false;top.inert=false;}

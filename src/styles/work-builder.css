@@ -1129,3 +1129,6 @@ body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="
 #qw-caption-dialog [role=alert]{color:var(--qo-danger)}
 
 .qw-equation-editor .qw-eq-tools button[data-eq-tool=vec]{display:inline-flex;align-items:center;gap:4px;font:inherit}
+
+/* Give the manuscript the full width; the classification panel returns with other tabs. */
+.qw-bank-edit-layout.qw-ink-focus{--qw-dock-right-size:0px;grid-template-columns:minmax(0,1fr) 0px}.qw-bank-edit-layout.qw-ink-focus>.qw-bank-edit-side,.qw-bank-edit-layout.qw-ink-focus>.qw-dock-right{display:none}.qw-bank-edit-top .qw-dock-controls[hidden]{display:none}
