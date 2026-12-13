@@ -162,5 +162,6 @@ const InkPublisher=(()=>{
     const done=new Promise(resolve=>win.addEventListener('afterprint',resolve,{once:true}));
     await print();await done;
   }
-  return {prepared,shell,emptySheet,overlay,bottom,student,studentWork,teacher,print,printAndWait};
+  function setPrintTitle(title){frame().contentDocument.title=title;}
+  return {prepared,shell,emptySheet,overlay,bottom,student,studentWork,teacher,print,printAndWait,setPrintTitle};
 })();

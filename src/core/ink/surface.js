@@ -40,6 +40,7 @@
       frame = 0;
       if (active?.gesture) preview.innerHTML = strokeSVG(active.gesture.style, active.gesture.preview());
     }
+    const eraserPaths=new WeakMap();
     function shapeHit(stroke,from,to,radius){
       const path=ink.querySelector('[data-stroke="'+stroke.id+'"]')?.firstElementChild;
       if(!path)return false;
@@ -54,10 +55,20 @@
        if(stroke.fill&&path.isPointInFill(p)||path.isPointInStroke(p))return true;
       }
       // Distance to the actual curve with a bounded flattening error.
-      let prev=path.getPointAtLength(0);
-      const n=Math.max(1,Math.ceil(length/interval));
-      for(let i=1;i<=n;i++){const q=path.getPointAtLength(length*i/n);if(QuantumInkBoard.distanceBetweenSegmentsSquared(from,to,prev,q)<=pad*pad)return true;prev=q;}
-      return false;
+      let cached=eraserPaths.get(stroke);
+      if(!cached||cached.interval>interval){
+       const segments=[],n=Math.max(1,Math.ceil(length/interval));let prev=path.getPointAtLength(0),wasPainted=path.isPointInStroke(prev);
+       for(let i=1;i<=n;i++){
+        const q=path.getPointAtLength(length*i/n),painted=path.isPointInStroke(q);
+        // A path may jump between disconnected arrow/shape subpaths. Do not
+        // invent a connecting stroke or treat an unpainted dash as solid.
+        if(wasPainted&&painted&&Math.hypot(q.x-prev.x,q.y-prev.y)<=2*interval+1e-6)segments.push([prev,q]);
+        else if(painted)segments.push([q,q]);
+        prev=q;wasPainted=painted;
+       }
+       cached={interval,segments};eraserPaths.set(stroke,cached);
+      }
+      return cached.segments.some(([p,q])=>QuantumInkBoard.distanceBetweenSegmentsSquared(from,to,p,q)<=pad*pad);
     }
     function sample(point, modifiers) {
       if (active.editShape) editor.move(point,modifiers);

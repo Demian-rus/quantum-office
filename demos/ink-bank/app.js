@@ -308,6 +308,7 @@
       if(mode==='teacher')await publisher.teacher(host.rows,false,host.work.layout,undefined,host.work);
       else await publisher.studentWork(host.work);
       message(mode==='teacher'?'Сохраните PDF с решениями':'Сохраните PDF с заданиями');
+      publisher.setPrintTitle((host.work.title||'Работа')+(mode==='teacher'?' — решения':' — задания'));
       await publisher.printAndWait();
     }
     host.close();
@@ -320,7 +321,7 @@
   async function init(){
     if(host){
       $('workspace').dataset.theme=host.theme;
-      $('library').hidden=true;$('bar').hidden=false;$('edit').hidden=true;$('back').textContent='Закрыть';if(host.embedded)$('back').hidden=true;
+      $('library').hidden=true;$('bar').hidden=false;$('edit').hidden=true;$('back').textContent='Закрыть';if(host.embedded&&!host.work)$('back').hidden=true;
       message('Подготовка листов…');host.dirty=()=>!!session&&session.saved!==session.book.model;host.busy=()=>busy;
       if(host.work){if(host.publicationModes){await exportPair();return;}await hostPublication();return;}
       await open(host.id);return;

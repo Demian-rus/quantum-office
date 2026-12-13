@@ -63,8 +63,8 @@ function qwActiveEditorDirty(){
 }
 function qwCanNavigate(){
  if(globalThis.QuantumOfficeInkHost?.busy?.())return false;
- if(globalThis.QuantumOfficeInkHost?.dirty?.()&&!confirm('Отменить несохранённые изменения рукописи?'))return false;
  const d=document.getElementById('qw-dialog')||document.getElementById('qw-task-editor');
+ if(!globalThis.QuantumOfficeInkHost?.embedded&&globalThis.QuantumOfficeInkHost?.dirty?.()&&!confirm('Отменить несохранённые изменения рукописи?'))return false;
  if(d?.qwBusy?.())return false;
  const nested=document.querySelector('.qw-equation-editor:modal,.ms-illustration:modal');
  if(nested?.qwDirty?.())return confirm('Отменить незаписанные правки и закрыть редактор?');
@@ -903,7 +903,14 @@ async function qwPreview(output='tasks',restored=null){
   const modes=[...d.querySelectorAll('[data-ink-export]:checked')].map(e=>e.dataset.inkExport);
   if(!modes.length){status('Выберите хотя бы один вариант PDF',true);return;}
   printButton.disabled=true;
-  try{const work=structuredClone(qwDoc);await qwOpenInk({work,publicationModes:modes});}catch(e){status(e.message,true);}finally{printButton.disabled=false;}
+  const pages=d.querySelector('#qw-pages'),mount=document.createElement('section');
+  mount.className='qw-ink-export-mount';mount.style.cssText='height:100%;min-height:60vh;width:100%;';
+  const restore=()=>{mount.remove();preview.hidden=false;printButton.disabled=false;};
+  try{
+   const work=structuredClone(qwDoc);preview.hidden=true;pages.append(mount);
+   const host=await qwOpenInk({work,publicationModes:modes,mount,onClose:restore});
+   if(!host)restore();
+  }catch(e){restore();status(e.message,true);}
  };
  keyOptionsChanged();
 }

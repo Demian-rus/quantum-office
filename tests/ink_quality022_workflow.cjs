@@ -64,16 +64,19 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   await p.waitForFunction(()=>window.__printedPair?.length===2,{},{timeout:20000});
   const outputs=await p.evaluate(()=>({html:window.__printedPair,missing:window.__missing}));
   assert.ok(outputs.missing.some(s=>/заданий 2/.test(s)));
-  const [student,teacher]=outputs.html;
+  await p.locator('.qw-ink-export-mount').waitFor({state:'detached'});
+  assert.equal(await p.locator('dialog.qw-ink-dialog').count(),0);
+  const [student,teacher]=outputs.html;const numbering=[];
   for(const s of outputs.html){assert.doesNotMatch(s,/LEGACY_SOLUTION_DO_NOT_PRINT|AUTO_ANSWER_DO_NOT_PRINT|AUTO_SECOND_ANSWER/);assert.doesNotMatch(s,/class="qw-answer-caption"/);}
   assert.doesNotMatch(student,/data-ink-image=|class="ink-layer"/);assert.match(teacher,/data-ink-image=/);
   await fs.mkdir('evidence/ink-quality02',{recursive:true});
   for(const [name,markup] of [['workflow-student',student],['workflow-teacher',teacher]]){
    const tab=await ctx.newPage();await tab.setContent(markup);await tab.evaluate(()=>document.fonts.ready);
-   const nums=await tab.locator('.qw-task-number').allTextContents();assert.equal(nums.length,2);
+   const nums=await tab.locator('.qw-task-number').allTextContents();assert.equal(nums.length,2);numbering.push(nums);
    if(name==='workflow-teacher')assert.ok(await tab.locator('main>.qw-print-page').count()>=3);
    await tab.pdf({path:'evidence/ink-quality02/'+name+'.pdf',preferCSSPageSize:true,printBackground:true});await tab.close();
   }
+  assert.deepEqual(numbering[0],numbering[1],'the same selection and numbering in both PDF documents');
   assert.deepEqual(errors,[]);console.log('PASS inline bank Ink, optional erasure, history, legacy fields, paired export, missing solution, student isolation, no automatic answer');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
