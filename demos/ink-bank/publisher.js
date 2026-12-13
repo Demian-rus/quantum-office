@@ -94,54 +94,14 @@ const InkPublisher=(()=>{
     work.layout=layout;return work;
   }
   async function student(tasks,layout) {
-    return render(frame(),selectedWork(tasks,layout),false,{format:layout},false);
+    return studentWork(selectedWork(tasks,layout));
   }
-  function answerArea(sheet,layout) {
-    const ink=[...sheet.querySelectorAll('.ink-layer > :not(.lab-grid)')].map(el=>{
-      if(el.hasAttribute('data-image-bounds')){const b=JSON.parse(el.getAttribute('data-image-bounds'));return {left:b.x,right:b.u,top:b.y,bottom:b.v};}
-      const b=el.getBBox(), pad=Number(el.getAttribute('stroke-width')||0)/2;
-      return {left:b.x-pad,right:b.x+b.width+pad,top:b.y-pad,bottom:b.y+b.height+pad};
-    });
-    return {sheet,svg:sheet.querySelector('.ink-layer'),floor:Math.max(8,bottom(layout)+3),ink};
+  function publicWork(work){
+    return {...work,tasks:work.tasks.map(task=>({...task,...publicTask(InkContract.condition(task)),answerVisible:false,solutionVisible:false,illustrations:(task.illustrations||[]).filter(a=>['prompt','matching'].includes(a.part))}))};
   }
-  function placeAnswer(node,area) {
-    const {sheet,ink,floor}=area, gap=2;
-    node.style.cssText='position:absolute;left:8mm;top:8mm;width:max-content;max-width:194mm;margin:0';
-    sheet.append(node);
-    const rect=node.getBoundingClientRect(),width=rect.width/mm,height=rect.height/mm;
-    // Prefer following all handwriting. Then try free bands and side-by-side space.
-    const ys=[...new Set([floor,...ink.map(b=>Math.max(floor,b.bottom+gap))])].sort((a,b)=>b-a);
-    function place(x,y){
-      node.style.left=x+'mm';node.style.top=y+'mm';area.floor=y+height+gap;return true;
-    }
-    const byLeft=[...ink].sort((a,b)=>a.left-b.left);
-    for(const y of ys){
-      if(y+height>289.05)continue;
-      let x=8;
-      for(const b of byLeft){
-        if(y>=b.bottom+gap || y+height<=b.top-gap || x>=b.right+gap)continue;
-        if(x+width<=b.left-gap)break;
-        x=b.right+gap;
-      }
-      if(x+width<=202.05)return place(x,y);
-    }
-    // A long diagonal or hollow polygon may have a sheet-sized bounding box.
-    // Ask the SVG renderer about the painted area before allocating another sheet.
-    if(area.svg && !area.svg.querySelector('[data-ink-image]') && floor+height<=289 && width<=194.05){
-      const matrix=area.svg.getCTM(),probe=area.svg.createSVGRect();
-      probe.width=(width+2*gap)*matrix.a;probe.height=(height+2*gap)*matrix.d;
-      for(let y=floor;y+height<=289.05;y+=gap){
-        probe.y=(y-gap)*matrix.d+matrix.f;
-        for(let x=8;x+width<=202.05;x+=gap){
-          probe.x=(x-gap)*matrix.a+matrix.e;
-          if(!area.svg.getIntersectionList(probe,null).length)return place(x,y);
-        }
-      }
-    }
-    node.remove();return false;
-  }
+  async function studentWork(work){return render(frame(),publicWork(work),false,{format:work.layout},false);}
   async function teacher(rows,printGrid,format,emitSheet,sourceWork) {
-    const work=sourceWork||selectedWork(rows.map(row=>row.task),format);
+    const work=publicWork(sourceWork||selectedWork(rows.map(row=>row.task),format));
     const numbered=await render(document.querySelector('#measure'),work,false,{format},false);
     const labels=rows.map((_,i)=>numbered.querySelector('[data-task="'+(i+1)+'"] .qw-task-number, [data-task="'+(i+1)+'"] .qw-print-number')?.textContent);
     if(labels.some(label=>!label))throw Error('Издатель не вернул номер задания');
@@ -185,28 +145,6 @@ const InkPublisher=(()=>{
           await finish(last);sheets[i]=null;
         }else taskSheets.push(last);
       }
-      if(task.task.answer.trim()||task.task.illustrations?.some(a=>a.part==='answer')){
-        const answerDoc=await render(document.querySelector('#measure'),project([task.task]),true,
-          {format:'answers',keyMode:'detailed',includePrompt:false,includeComments:false,includeCriteria:false},true);
-        // Keep only the published answer. Existing text solutions remain a separate bank field.
-        const answers=[...answerDoc.querySelectorAll('.qw-answer-caption')];
-        if(!answers.length)throw Error('Издатель не сформировал ответ');
-        let index=0,area=answerArea(taskSheets[0],layout[lastWritten]);
-        for(const answer of answers){
-          const node=doc.importNode(answer,true);
-          await Promise.all([...node.querySelectorAll('img')].map(img=>img.decode()));
-          while(!placeAnswer(node,area)){
-            index++;
-            if(index>=taskSheets.length){
-              const blank=emptySheet(blankTemplate);main.append(blank);taskSheets.push(blank);
-              area=answerArea(blank);
-              if(!placeAnswer(node,area))throw Error('Ответ превышает доступную площадь страницы');
-              break;
-            }
-            area=answerArea(taskSheets[index],layout[lastWritten+index]);
-          }
-        }
-      }
       for(const sheet of taskSheets)await finish(sheet);
     }
     return doc;
@@ -219,6 +157,10 @@ const InkPublisher=(()=>{
     await doc.fonts.ready;await Promise.all([...doc.images].map(img=>img.decode()));
     office().qwPrintPreparedFrame(preview,true);
   }
-  return {prepared,shell,emptySheet,overlay,bottom,student,teacher,
-    print};
+  async function printAndWait(){
+    const win=frame().contentWindow;
+    const done=new Promise(resolve=>win.addEventListener('afterprint',resolve,{once:true}));
+    await print();await done;
+  }
+  return {prepared,shell,emptySheet,overlay,bottom,student,studentWork,teacher,print,printAndWait};
 })();

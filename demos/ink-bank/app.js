@@ -301,6 +301,17 @@
     }
     view(false);message(teacher?'Предпросмотр с ответами и решениями':'Предпросмотр ученической работы');
   }
+  async function exportPair(){
+    const modes=host.publicationModes;view(false);$('print').hidden=true;
+    for(const mode of modes){
+      message(mode==='teacher'?'Подготовка PDF с рукописными решениями…':'Подготовка PDF с заданиями…');
+      if(mode==='teacher')await publisher.teacher(host.rows,false,host.work.layout,undefined,host.work);
+      else await publisher.studentWork(host.work);
+      message(mode==='teacher'?'Сохраните PDF с решениями':'Сохраните PDF с заданиями');
+      await publisher.printAndWait();
+    }
+    host.close();
+  }
   async function hostPublication(){
     view(false);$('print').hidden=true;
     await publisher.teacher(host.rows,$('print-grid').checked,host.work.layout,undefined,host.work);
@@ -309,9 +320,9 @@
   async function init(){
     if(host){
       $('workspace').dataset.theme=host.theme;
-      $('library').hidden=true;$('bar').hidden=false;$('edit').hidden=true;$('back').textContent='Закрыть';
+      $('library').hidden=true;$('bar').hidden=false;$('edit').hidden=true;$('back').textContent='Закрыть';if(host.embedded)$('back').hidden=true;
       message('Подготовка листов…');host.dirty=()=>!!session&&session.saved!==session.book.model;host.busy=()=>busy;
-      if(host.work){await hostPublication();return;}
+      if(host.work){if(host.publicationModes){await exportPair();return;}await hostPublication();return;}
       await open(host.id);return;
     }
     const office=$('office');

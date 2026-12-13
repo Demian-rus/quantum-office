@@ -39,7 +39,8 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright');
     assert.equal(warnings,1);assert.deepEqual(await frame.locator('.qw-task-number').allTextContents(),numbers);
     assert.equal(await frame.locator('main>.qw-print-page').count(),3);
     assert.equal(await frame.locator('.lab-grid').count(),0);
-    assert.match(await frame.locator('body').innerText(),/2 м\/с/);
+    assert.doesNotMatch(await frame.locator('body').innerText(),/2 м\/с|Текстовое решение 1/);
+    assert.equal(await frame.locator('.qw-answer-caption,.qw-booklet-answer').count(),0);
     assert.ok(await frame.locator('table').count());assert.ok(await frame.locator('math').count());
     assert.ok(await frame.locator('figure svg').count());
     const teacher=await inspect('teacher');assert.equal(teacher.pages,3);
@@ -52,15 +53,14 @@ const {spawn}=require('node:child_process'),{chromium}=require('playwright');
       const lastDot={...row.ink.ink.pages[0].strokes[0],points:[[190,290]]};
       row.ink.ink.pages=row.ink.ink.pages.slice(0,1);row.ink.ink.pages[0].strokes=[lastDot];
       const doc=await InkPublisher.teacher([row],false,'booklet');
-      const caption=doc.querySelector('.qw-answer-caption').getBoundingClientRect(),dot=doc.querySelector('.ink-layer circle').getBoundingClientRect();
-      const results=[doc.querySelector('main').children.length,caption.bottom<dot.top||caption.right<dot.left];
+      const results=[doc.querySelector('main').children.length,!doc.querySelector('.qw-answer-caption')&&!!doc.querySelector('.ink-layer circle')];
       for(const fill of [null,'#000000']){
         row.ink.ink.pages[0].strokes=[{id:'box',tool:'shape',shape:'rectangle',points:[[0,0],[210,297]],widthMm:1,color:'#000000',fill}];
         const d=await InkPublisher.teacher([row],false,'booklet');results.push(d.querySelector('main').children.length);
       }
       return results;
     });
-    assert.deepEqual(fit,[1,true,1,2],'Low marginal dot and hollow shape leave space, a filled sheet needs a continuation');
+    assert.deepEqual(fit,[1,true,1,1],'Ink alone never allocates a page for automatic answers');
     await p.click('#back');
     const multipage=await p.evaluate(async()=>{
       const w=document.querySelector('#office').contentWindow,t=w.qwTask('diagram');
