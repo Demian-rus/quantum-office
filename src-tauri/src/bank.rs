@@ -394,6 +394,25 @@ fn snapshot(c:&Connection,f:&AtomicBool)->Result<Value>{let mut snap=json!({"rec
  else{ensure!(versions.is_empty(),"INK_FORMAT: archive without bank");}
  Ok(snap)}
 fn next(c:&Connection)->Result<i64>{Ok(meta(c,"sequence")?.as_i64().context("CORRUPT: sequence")?.max(c.query_row("SELECT coalesce(max(number),0) FROM tasks",[],|r|r.get(0))?))}
+// Called inside the same immediate transaction as task creation/update.
+fn attach_draft(c:&Connection,row:&mut Value,p:&Value)->Result<()>{
+ if p.is_null(){return Ok(());}
+ let canonical=s(p,"canonical")?;let hash=s(p,"sha256")?;
+ ensure!(sha(canonical.as_bytes())==hash,"INK_CHECKSUM: SHA-256");
+ let mut a:Value=serde_json::from_str(canonical)?;a["sha256"]=json!(hash);
+ let g=s(&a,"generation")?;let rev=n(&a,"revision")?;
+ ensure!(matches!(a["version"].as_i64(),Some(2|3))&&a["kind"]=="quantum-ink-attachment"&&!g.is_empty()&&g.len()<=100,"INK_FORMAT: attachment");
+ let bank=optional_meta(c,"inkBank")?;
+ let previous:Option<String>=c.query_row("SELECT json_extract(value,'$.sha256') FROM meta WHERE key=?1",[ink_key(g,rev.checked_sub(1).context("invalid revision")?)],|r|r.get(0)).optional()?;
+ ensure!(row["id"]==a["taskId"]&&row["createdAt"]==a["born"]&&(bank.is_null()||bank==a["bankId"])&&
+  (row["inkGeneration"].is_null()||row["inkGeneration"]==g)&&rev==row["inkRevision"].as_i64().unwrap_or(0)+1&&previous.as_deref()==p["previousHash"].as_str(),"REVISION_CONFLICT: Откройте рукопись заново");
+ let refs=ink_refs(&a)?;let entries=ink_verify_entries(&refs,&p["resources"])?;
+ ink_upgrade(c,n(&a,"version")?)?;ink_store_entries(c,&entries)?;
+ c.execute("INSERT INTO meta(key,value) VALUES(?1,?2)",params![ink_key(g,rev),a.to_string()])?;
+ if a["version"]==3{ink_index(c,&a)?;}
+ if bank.is_null(){set(c,"inkBank",&a["bankId"])?;}
+ row["inkGeneration"]=json!(g);row["inkRevision"]=json!(rev);Ok(())
+}
 fn alloc(r:&mut Value,n:i64,rev:i64,created:&str,now:&str){r["bankNumber"]=json!(n);r["revision"]=json!(rev);r["createdAt"]=json!(created);r["updatedAt"]=json!(now);}
 fn backup(c:&Connection,path:&Path,protect:bool)->Result<PathBuf>{
  let dir=path.parent().context("data path")?.join("snapshots");fs::create_dir_all(&dir)?;
@@ -486,6 +505,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    }
    json!({"changed":changed})
   },
+  "ink_identity"=>optional_meta(c,"inkBank")?,
   "ink_read"=>{
    let entry=get(c,s(p,"id")?,true)?.context("NOT_FOUND: Задание удалено")?;
    let ink=if let Some(g)=entry["inkGeneration"].as_str(){meta(c,&ink_key(g,n(&entry,"inkRevision")?))?}else{Value::Null};
@@ -516,10 +536,11 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   },
   "create"|"update"=>{
    let (mut r,a)=pack(c,p["record"].clone())?;let id=s(&r,"id")?.to_owned();let now=s(p,"now")?;
-   if op=="create"{ensure!(get(c,&id,false)?.is_none(),"DUPLICATE_ID: existing");let seq=next(c)?+1;alloc(&mut r,seq,1,now,now);set(c,"sequence",&json!(seq))?;}
+   if op=="create"{ensure!(get(c,&id,false)?.is_none(),"DUPLICATE_ID: existing");let seq=next(c)?+1;let born=if p["inkDraft"].is_null(){now.to_owned()}else{let a:Value=serde_json::from_str(s(&p["inkDraft"],"canonical")?)?;s(&a,"born")?.to_owned()};alloc(&mut r,seq,1,&born,now);set(c,"sequence",&json!(seq))?;}
    else{let old=get(c,&id,false)?.context("NOT_FOUND: Запись удалена")?;ensure!(n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Задание изменено");if old["exam"]==r["exam"]&&r.get("examYears").is_none(){if let Some(years)=old.get("examYears"){r["examYears"]=years.clone();}}
    if !old["inkGeneration"].is_null(){r["inkGeneration"]=old["inkGeneration"].clone();r["inkRevision"]=old["inkRevision"].clone();}
    ensure!(old["exam"]==r["exam"]||record_years(&old)?.is_empty()||p["confirmExamReset"]==true,"EXAM_RESET_REQUIRED: Подтвердите сброс годов");alloc(&mut r,n(&old,"bankNumber")?,n(&old,"revision")?.checked_add(1).context("revision overflow")?,s(&old,"createdAt")?,now);}
+   attach_draft(c,&mut r,&p["inkDraft"])?;
    write(c,&r,a.as_ref(),op=="update")?;hydrate(c,r)?
   },
   "delete"=>{let id=s(p,"id")?;let old=get(c,id,true)?.context("NOT_FOUND: Запись удалена")?;ensure!(p["revision"].is_null()||n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Запись изменена");c.execute("DELETE FROM tasks WHERE id=?1",[id])?;let mut org=organization(c)?;if !org.is_null(){for key in ["favorites","recent"]{if let Some(ids)=org[key].as_array_mut(){ids.retain(|v|v!=id);}}if let Some(groups)=org["collections"].as_array_mut(){for group in groups{if let Some(ids)=group["ids"].as_array_mut(){ids.retain(|v|v!=id);}}}set(c,"organization",&org)?;}old},

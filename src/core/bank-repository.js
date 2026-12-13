@@ -77,6 +77,30 @@ function bankInkWriteResources(tx,entries,fail){
   bankAssetWriteSet(tx,rasters,fail);
  }catch(error){fail(error);}
 }
+// Prepare all asynchronous checks before the transaction. The exact candidate
+// condition must agree with the pinned manuscript; never silently re-anchor ink.
+async function bankPrepareInkDraft(input,draft){
+ if(!draft)return null;
+ const value=structuredClone(draft),{record,resources,previousHash}=value;
+ await InkContract.verify(record);await inkVerifyResourceSet([record],resources);
+ if(record.taskId!==input.id||record.sourceHash!==await InkContract.digest(InkContract.condition(input.task)))throw Error('Условие изменилось после начала решения. Сверьте его во вкладке «Решение».');
+ if(previousHash!==null&&typeof previousHash!=='string')throw Error('Некорректная предыдущая редакция');
+ return value;
+}
+function bankAttachDraft(tx,row,draft,done,fail){
+ if(!draft){done();return;}
+ const {record,resources,previousHash}=draft,meta=tx.objectStore('meta');
+ const bank=meta.get('inkBank'),previous=meta.get(bankInkKey(record.generation,record.revision-1));
+ bank.onerror=previous.onerror=()=>fail(bank.error||previous.error);
+ previous.onsuccess=()=>{try{
+  if(row.id!==record.taskId||row.createdAt!==record.born||(bank.result&&bank.result.value!==record.bankId)||
+     (row.inkGeneration&&row.inkGeneration!==record.generation)||record.revision!==(row.inkRevision||0)+1||
+     (previous.result?.value.sha256||null)!==previousHash||![2,3].includes(record.version))throw Error('Задание или рукопись изменились. Несохранённые данные оставлены в редакторе.');
+  bankInkWriteResources(tx,resources,fail);meta.add({key:bankInkKey(record.generation,record.revision),value:record});
+  if(!bank.result)meta.add({key:'inkBank',value:record.bankId});
+  row.inkGeneration=record.generation;row.inkRevision=record.revision;done();
+ }catch(e){fail(e);}};
+}
 async function bankInkSession(entry,bank,ink){
  if(entry.inkGeneration){
   if(!ink||ink.bankId!==bank||ink.taskId!==entry.id||ink.born!==entry.createdAt||
@@ -544,9 +568,11 @@ class BankRepository{
    }catch(error){fail(error);}};
   });
  }
- async createTask(input){
-  const packed=await bankAssetPrepareMany([this._clean({...input,id:input.id||bankIdentity()})]),candidate=packed.records[0];
-  const saved=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE],'readwrite',(tx,set,fail)=>{
+ async draftInkIdentity(){return (await this._meta('inkBank'))?.value||bankIdentity();}
+ async createTask(input,{inkDraft=null}={}){
+  const clean=this._clean({...input,id:input.id||bankIdentity()});inkDraft=await bankPrepareInkDraft(clean,inkDraft);
+  const packed=await bankAssetPrepareMany([clean]),candidate=packed.records[0];
+  const saved=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE,INK_VECTOR_STORE],'readwrite',(tx,set,fail)=>{
    bankAssetWriteSet(tx,packed.assets,fail);
    const tasks=tx.objectStore('tasks'),meta=tx.objectStore('meta');
    let sequence,high,ready=0;
@@ -554,11 +580,11 @@ class BankRepository{
     if(++ready!==2)return;
     const number=Math.max(sequence,high)+1;
     if(number>BANK_NUMBER_LIMIT){fail(new BankStorageError('Номера банка закончились','BANK_NUMBERS_EXHAUSTED'));return;}
-    const now=new Date().toISOString(),record={...candidate,bankNumber:number,revision:1,createdAt:now,updatedAt:now};
+    const now=new Date().toISOString(),record={...candidate,bankNumber:number,revision:1,createdAt:inkDraft?.record.born||now,updatedAt:now};
     const exists=tasks.get(record.id);
     exists.onsuccess=()=>{
      if(exists.result){fail(new BankStorageError('Такой ID уже существует','DUPLICATE_ID'));return;}
-     tasks.add(record);meta.put({key:'sequence',value:number});set(record);
+     bankAttachDraft(tx,record,inkDraft,()=>{tasks.add(record);meta.put({key:'sequence',value:number});set(record);},fail);
     };
     exists.onerror=()=>fail(exists.error);
    };
@@ -568,9 +594,10 @@ class BankRepository{
   });
   return bankAssetUnpack(saved,packed.assets);
  }
- async updateTask(id,input,revision,{confirmExamReset=false}={}){
-  const packed=await bankAssetPrepareMany([this._clean({...input,id})]),candidate=packed.records[0];
-  const saved=await bankTransaction(this._db(),['tasks',BANK_ASSET_STORE],'readwrite',(tx,set,fail)=>{
+ async updateTask(id,input,revision,{confirmExamReset=false,inkDraft=null}={}){
+  const clean=this._clean({...input,id});inkDraft=await bankPrepareInkDraft(clean,inkDraft);
+  const packed=await bankAssetPrepareMany([clean]),candidate=packed.records[0];
+  const saved=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE,INK_VECTOR_STORE],'readwrite',(tx,set,fail)=>{
    bankAssetWriteSet(tx,packed.assets,fail);
    const store=tx.objectStore('tasks'),req=store.get(String(id));
    req.onsuccess=()=>{
@@ -585,7 +612,7 @@ class BankRepository{
     }
     const next={...candidate,...(old.inkGeneration?{inkGeneration:old.inkGeneration,inkRevision:old.inkRevision}:{}),id:old.id,bankNumber:old.bankNumber,revision:old.revision+1,
      createdAt:old.createdAt,updatedAt:new Date().toISOString()};
-    store.put(next);set(next);
+    bankAttachDraft(tx,next,inkDraft,()=>{store.put(next);set(next);},fail);
    };
    req.onerror=()=>fail(req.error);
   });

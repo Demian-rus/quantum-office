@@ -48,8 +48,10 @@ class SQLiteBankRepository{
  async snapshotMetadata(){return this._run('metadata');}
  async listTasks(filters={},pagination={}){return this._run('list',{filters:{...filters,examYear:bankYearFilter(filters.examYear)},offset:Math.max(0,Math.floor(Number(pagination.offset)||0)),limit:Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30))),includeImages:pagination.includeImages!==false,...(pagination.descending===true?{descending:true}:{})});}
  async listFacets(fields=['topic','subtopic','year']){return this._run('facets',{fields});}
- async createTask(input){return this._run('create',{record:await this._clean({...input,id:input.id||bankIdentity()}),now:new Date().toISOString()});}
- async updateTask(id,input,revision,{confirmExamReset=false}={}){if(!Number.isInteger(revision))throw new BankStorageError('Требуется revision','REVISION_CONFLICT');return this._run('update',{record:await this._clean({...input,id}),revision,confirmExamReset,now:new Date().toISOString()});}
+ async draftInkIdentity(){return await this._run('ink_identity')||bankIdentity();}
+ async _inkDraft(record,draft){const v=await bankPrepareInkDraft(record,draft);if(!v)return null;const {sha256,...body}=v.record;return {canonical:InkContract.canonical(body),sha256,previousHash:v.previousHash,resources:v.resources};}
+ async createTask(input,{inkDraft=null}={}){const record=await this._clean({...input,id:input.id||bankIdentity()});return this._run('create',{record,inkDraft:await this._inkDraft(record,inkDraft),now:new Date().toISOString()});}
+ async updateTask(id,input,revision,{confirmExamReset=false,inkDraft=null}={}){if(!Number.isInteger(revision))throw new BankStorageError('Требуется revision','REVISION_CONFLICT');const record=await this._clean({...input,id});return this._run('update',{record,inkDraft:await this._inkDraft(record,inkDraft),revision,confirmExamReset,now:new Date().toISOString()});}
  async listYearTargets(filters={}){return this._run('year_targets',{filters:{...filters,examYear:bankYearFilter(filters.examYear)}});}
  async updateExamYears(targets,mode,values){if(!Array.isArray(values))throw new BankStorageError('Требуется массив годов','INVALID_EXAM_YEARS');return this._run('year_update',{targets,mode,years:bankExamYears(values),now:new Date().toISOString()});}
  async updateClassification(targets,mode,values){return this._run('class_update',{targets,mode,values,now:new Date().toISOString()});}
