@@ -3245,7 +3245,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   if(event.key!=='Escape')return;
   const openMenu=menus.find(menu=>menu.open);
   if(openMenu){
-   event.preventDefault();openMenu.open=false;openMenu.querySelector('summary').focus();
+   event.preventDefault();event.stopPropagation();openMenu.open=false;openMenu.querySelector('summary').focus();
   }else if(d.classList.contains('qw-bank-expanded')){
    event.preventDefault();event.stopPropagation();setEnlarged(false);
   }else if(bankPage==='bank'){
