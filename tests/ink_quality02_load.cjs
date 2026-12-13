@@ -81,9 +81,20 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    if(restored.token!==token||restored.inkDraft.record.sha256!==record.sha256||restored.inkDraft.resources.length!==3)throw Error('4K checkpoint mismatch');
    const unchanged=await qwBankRepository.getTask(row.id);
    if(unchanged.revision!==row.revision)throw Error('checkpoint changed main record');
-   await qwBankRepository.discardInkRecovery(row.id,token);
+   let compact=null,finalToken=token;
+   if(qwBankRepository.compactRecovery){
+    const raw=await qwBankRepository._run('ink_recovery_read_parts',{id:row.id});
+    if(raw.envelope.format!=='refs-v1')throw Error('expected compact native checkpoint');
+    const next={...data,inkDraft:{...data.inkDraft,resources:main.resources.map(e=>({ref:e.ref}))}};
+    begin=performance.now();finalToken=await qwBankRepository.writeInkRecovery(row.id,next,token);const repeatMs=performance.now()-begin;
+    if(await qwBankRepository.writeInkRecovery(row.id,next,token).then(()=>true,()=>false))throw Error('stale compact CAS accepted');
+    const verified=await qwBankRepository.readInkRecovery(row.id);
+    if(verified.token!==finalToken||verified.inkDraft.record.sha256!==record.sha256)throw Error('compact reread mismatch');
+    compact={repeatMs,manifestBytes:new TextEncoder().encode(raw.envelope.body).length,repeatResourceBytes:0,cas:true};
+   }
+   await qwBankRepository.discardInkRecovery(row.id,finalToken);
    if(await qwBankRepository.readInkRecovery(row.id)!==null)throw Error('checkpoint discard');
-   return {writeMs,readMs,resources:3,bytes:JSON.stringify(data).length,mainRevision:row.revision};
+   return {writeMs,readMs,resources:3,bytes:JSON.stringify(data).length,mainRevision:row.revision,compact};
   });
   result.checkpoint=checkpoint;await snap('protected-checkpoint-complete');
   if(!nativeMode){

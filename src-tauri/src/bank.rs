@@ -834,6 +834,51 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
  fn record(id:&str)->Value{json!({"id":id,"bankNumber":0,"subject":"physics","grade":"8","exam":"general","year":"","part":"","slot":"","difficulty":"","type":"short","topic":"Механика","subtopic":"","origin":"original","task":{"id":id,"type":"short","figure":"none","image":"","prompt":"Скорость","answer":"2","comment":"решение","criteria":"1"}})}
 
  #[test]
+ fn compact_v4_migration_gc_restore()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  call("create",json!({"record":record("a"),"now":"2026-12-12"}))?;
+  let mut out=std::io::Cursor::new(Vec::new());
+  image::DynamicImage::new_rgba8(8,4).write_to(&mut out,image::ImageFormat::Png)?;
+  let bytes=out.into_inner();let hash=sha(&bytes);
+  let reference=json!({"kind":"raster","key":format!("image/png:{hash}"),"mime":"image/png","sha256":hash,"size":bytes.len(),"width":8,"height":4});
+  let resource=json!({"ref":reference,"data":STANDARD.encode(&bytes)});
+  let obj=json!({"id":"image","tool":"image","resource":reference,"x":10,"y":20,"width":40,"height":20,"rotation":0,"crop":{"left":0,"top":0,"right":1,"bottom":1}});
+  let mut data=json!({"version":1,"candidate":{"id":"a","task":{"prompt":"Draft"}},"baseRevision":1,"baseHash":null,"baseBank":null,"updatedAt":"2026-12-13","inkDraft":{"record":{"taskId":"a","version":3,"ink":{"version":3,"pages":[{"strokes":[obj]}]}},"resources":[resource],"previousHash":null}});
+  let envelope=|data:&Value,token:&str,compact:bool|{let body=data.to_string();let mut e=json!({"token":token,"body":body,"sha256":sha(body.as_bytes()),"info":{"id":"a","token":token,"baseRevision":1,"updatedAt":"2026-12-13","title":"Draft"}});if compact{e["format"]=json!("refs-v1");}e};
+  let old=envelope(&data,"first",false);
+  assert_eq!(call("ink_recovery_write",json!({"id":"a","expected":null,"envelope":old}))?,"first");
+  let before=call("snapshot",json!({}))?;
+  assert_eq!(call("migrate_v4",json!({}))?["schema"],4);
+  assert_eq!(call("open",json!({}))?["compactRecovery"],true);
+  assert_eq!(call("snapshot",json!({}))?,before);
+  assert_eq!(call("ink_recovery_read_parts",json!({"id":"a"}))?["envelope"],old);
+  data["inkDraft"].as_object_mut().unwrap().remove("resources");
+  let compact=envelope(&data,"second",true);
+  assert_eq!(call("ink_recovery_write_compact",json!({"id":"a","expected":"first","envelope":compact,"resources":[resource]}))?,"second");
+  let read=call("ink_recovery_read_parts",json!({"id":"a"}))?;
+  assert_eq!(read["envelope"],compact);assert_eq!(read["resources"],json!([resource]));
+  let third=envelope(&data,"third",true);
+  let request=json!({"id":"a","expected":"second","envelope":third,"resources":[{"ref":reference}]});
+  assert_eq!(call("ink_recovery_write_compact",request.clone())?,"third");
+  assert!(call("ink_recovery_write_compact",request).is_err());
+  assert_eq!(call("diagnostics",json!({"clean":true}))?["deleted"],0);
+  let archive=json!({"format":"quantum-work-bank-backup","version":3,"schema":1,"records":[],"count":0,"meta":{"sequence":0,"legacyMigration":null,"legacyBackup":null}}).to_string();
+  call("restore",json!({"canonical":archive,"sha256":sha(archive.as_bytes()),"mode":"replace","generation":call("state",json!({}))?["generation"]}))?;
+  assert_eq!(call("state",json!({}))?["count"],0);
+  assert_eq!(call("ink_recovery_read_parts",json!({"id":"a"}))?["resources"],json!([resource]));
+  assert_eq!(call("diagnostics",json!({"clean":true}))?["deleted"],0);
+  let c=open(&path,false)?;c.execute("DELETE FROM ink_recovery_raster_refs",[])?;drop(c);
+  assert!(call("diagnostics",json!({"clean":true})).is_err());
+  let c=open(&path,false)?;recovery_index(&c,"inkRecovery:a",&ink_refs(&data["inkDraft"]["record"])?)?;drop(c);
+  assert_eq!(call("ink_recovery_discard",json!({"id":"a","expected":"third"}))?,true);
+  assert_eq!(call("diagnostics",json!({"clean":true}))?["deleted"],1);
+  // The actual original schema gates reject versions beyond 3. No downgrade.
+  assert_eq!(call("open",json!({}))?["schema"],4);
+  Ok(())
+ }
+ #[test]
  fn protected_ink_checkpoint_cas_and_restart()->Result<()>{
   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
   let call=|op:&str,p:Value|run(&path,op,&p,&flag);

@@ -11,8 +11,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   const report=await p.evaluate(async()=>{
    const check=(v,m)=>{if(!v)throw Error(m);};
    const options={dbName:'qo-scale-compact-'+crypto.randomUUID(),experimentalCompactRecovery:true,normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}};
-   let repo=new BankRepository(options);await repo.open();
-   const peer=new BankRepository(options);await peer.open();
+   let repo=new BankRepository({...options,experimentalCompactRecovery:false});await repo.open();
    const task=qwTask('short');task.prompt='Synthetic compact checkpoint';const row=await repo.createTask({id:'compact',subject:'physics',task});
    const session=await repo.readInk(row.id),identity={bankId:session.bank,taskId:row.id,born:session.task.born,generation:session.task.generation};
    const source=InkContract.condition(session.task.task),layout=[{cssHash:'0'.repeat(64),markup:'synthetic only',boxes:[],lines:[]}],entries=[];
@@ -27,7 +26,14 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    const model={version:3,pages:[{id:'p',grid:true,strokes:objects}]};
    const data={version:1,candidate:row,baseRevision:row.revision,baseHash:await bankRecoveryBase(row),baseBank:null,updatedAt:new Date().toISOString(),inkDraft:{record:await InkContract.attachment(identity,1,source,layout,model),resources:entries,previousHash:null}};
    const legacyBytes=JSON.stringify(data).length;
-   let t=performance.now(),first=await repo.writeInkRecovery(row.id,data,null),firstMs=performance.now()-t;
+   const oldModel={version:3,pages:[{...model.pages[0],strokes:[]}]};
+   const legacy={...data,inkDraft:{...data.inkDraft,record:await InkContract.attachment(identity,1,source,layout,oldModel),resources:[]}};
+   const legacyToken=await repo.writeInkRecovery(row.id,legacy,null);
+   await repo.close();repo=new BankRepository(options);await repo.open();
+   check(repo._db().version===6,'v5 to v6 migration');
+   const migrated=await repo.readInkRecovery(row.id);check(migrated.token===legacyToken&&migrated.inkDraft.record.sha256===legacy.inkDraft.record.sha256,'inline checkpoint unchanged');
+   const peer=new BankRepository(options);await peer.open();
+   let t=performance.now(),first=await repo.writeInkRecovery(row.id,data,legacyToken),firstMs=performance.now()-t;
    const firstEnvelope=(await repo._meta('inkRecovery:'+row.id)).value;
    check(firstEnvelope.format==='refs-v1'&&firstEnvelope.body.length<legacyBytes/100,'compact manifest');
    const edited={...model,pages:[{...model.pages[0],strokes:[...objects,{id:'pen',tool:'pen',profile:'adaptive-pen-v1',color:'#000000',widthMm:.6,captureScale:1,points:[[15,20],[30,22]]}]}]};
@@ -46,6 +52,18 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    check(error?.name==='QuotaExceededError','actual quota rejection required: '+error?.name);
    check((await repo.readInkRecovery(row.id)).token===second,'quota preserves ACK');
    check((await repo.assetDiagnostics()).count===3,'quota rollback resources');
+   // Replace the bank with a different verified archive, while retaining
+   // protected resources and the exact compact checkpoint. Test abort first.
+   const replacement=new BankRepository({dbName:'qo-scale-replacement-'+crypto.randomUUID(),normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});
+   await replacement.open();const other=qwTask('short');other.prompt='Replacement bank';await replacement.createTask({id:'replacement',subject:'physics',task:other});
+   const archive=await replacement.createVerifiedBackup();await replacement.close();
+   let plan=await repo.inspectRestore(archive);
+   const rejected=await repo.restoreVerifiedBackup({token:plan.token,mode:'replace',_injectAfterWrites:1}).then(()=>false,()=>true);
+   check(rejected&&await repo.getTask(row.id)&&(await repo.readInkRecovery(row.id)).token===second,'rollback preserves bank and draft');
+   plan=await repo.inspectRestore(archive);await repo.restoreVerifiedBackup({token:plan.token,mode:'replace'});
+   check(!(await repo.getTask(row.id))&&await repo.getTask('replacement'),'actual replacement');
+   const afterRestore=await repo.readInkRecovery(row.id);
+   check(afterRestore.token===second&&afterRestore.inkDraft.record.sha256===next.inkDraft.record.sha256&&afterRestore.inkDraft.resources.length===3,'restore preserves detached draft');
    const finalEnvelope=(await repo._meta('inkRecovery:'+row.id)).value;
    // Old v5 readers must be blocked by IDB version, not accidentally GC
    // compact assets which they do not recognize.
@@ -53,7 +71,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    check(await old.open().then(()=>false,e=>e.name==='VersionError'),'legacy reader gate');
    await repo.discardInkRecovery(row.id,second);const cleaned=await repo.assetDiagnostics({clean:true});check(cleaned.deleted===3,'discard permits GC');
    await peer.close();await repo.close();await new Promise((resolve,reject)=>{const r=indexedDB.deleteDatabase(options.dbName);r.onsuccess=resolve;r.onerror=()=>reject(r.error);});
-   return {firstMs,secondMs,readMs,legacyBytes,firstManifestBytes:new TextEncoder().encode(firstEnvelope.body).length,secondManifestBytes:new TextEncoder().encode(finalEnvelope.body).length,resourceBytes:entries.reduce((n,e)=>n+e.ref.size,0),secondResourceBytes:0,cas:conflict,reopen:true,quota:error.name,gcRetained:before.count,gcDeleted:cleaned.deleted,legacyReaderBlocked:true,layoutSynthetic:true};
+   return {firstMs,secondMs,readMs,legacyBytes,firstManifestBytes:new TextEncoder().encode(firstEnvelope.body).length,secondManifestBytes:new TextEncoder().encode(finalEnvelope.body).length,resourceBytes:entries.reduce((n,e)=>n+e.ref.size,0),secondResourceBytes:0,cas:conflict,reopen:true,quota:error.name,gcRetained:before.count,gcDeleted:cleaned.deleted,legacyReaderBlocked:true,migrationV5:true,inlineConversion:true,restorePreserved:true,restoreRollback:true,layoutSynthetic:true};
   });
   await fs.mkdir('evidence/storage-scale01a',{recursive:true});await fs.writeFile('evidence/storage-scale01a/compact.json',JSON.stringify(report,null,2));console.log('PASS compact actual bank stores',JSON.stringify(report));
  }finally{await browser.close();server.close();}

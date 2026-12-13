@@ -28,6 +28,8 @@ jobs:
       - run: node scripts/native-icon.mjs
       - run: cargo test --locked --features storage-scale-experiment binary_existing_bank_transactions -- --nocapture
         working-directory: src-tauri
+      - run: cargo test --locked --features storage-scale-experiment compact_v4_migration_gc_restore -- --nocapture
+        working-directory: src-tauri
       - run: cargo build --locked --features tauri/custom-protocol,storage-scale-experiment
         working-directory: src-tauri
       - run: ./scripts/storage-scale01-native.ps1

@@ -958,7 +958,6 @@ class BankRepository{
   * clear/rebuild tasks, replace numbering and migration metadata, or abort all.
   * No deletion occurs before input SHA-256/structure/QWORK validation. */
  async restoreVerifiedBackup({token,mode,signal,_injectAfterWrites}={}){
-  if(this.experimentalCompactRecovery)throw Error('Восстановление компактной испытательной базы требует согласования миграции');
   await this.open();
   const plan=this._restorePlan;
   if(!plan||plan.token!==token)
@@ -971,6 +970,18 @@ class BankRepository{
   if(signal?.aborted)throw new BankStorageError('Восстановление отменено','RESTORE_CANCELLED');
   const expected=plan.before;
   const archived=validated.archive,packed=await bankAssetPrepareMany(archived.records);
+  // Preserve all current resources in v6 until separate verified GC. Read
+  // protected checkpoints before restore and compare exact envelopes inside
+  // the write transaction so a concurrent checkpoint cannot be overwritten.
+  let protectedDrafts=null;
+  const draftRange=()=>IDBKeyRange.bound('inkRecovery:','inkRecovery;');
+  if(this.experimentalCompactRecovery){
+   protectedDrafts=await bankRequest(this._db().transaction('meta').objectStore('meta').getAll(draftRange()));
+   for(const m of protectedDrafts){
+    const data=await this.readInkRecovery(m.key.slice('inkRecovery:'.length));
+    if(!data||data.token!==m.value.token)throw Error('Черновик изменился во время проверки восстановления');
+   }
+  }
   if(signal?.aborted)throw new BankStorageError('Восстановление отменено','RESTORE_CANCELLED');
   await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE,INK_VECTOR_STORE],'readwrite',(tx,set,fail)=>{
    const store=tx.objectStore('tasks'),meta=tx.objectStore('meta');
@@ -1017,8 +1028,11 @@ class BankRepository{
        if(bankStableJSON(current)!==bankStableJSON(expected.meta)){
         fail(new BankStorageError('Метаданные банка изменились в другом окне','RESTORE_CONFLICT'));return;
        }
-       try{
-        store.clear();tx.objectStore(BANK_ASSET_STORE).clear();tx.objectStore(INK_VECTOR_STORE).clear();
+       const apply=()=>{try{
+        store.clear();
+        // Never clear resource stores with reference-only checkpoints.
+        // Old unreferenced assets remain until explicit verified GC.
+        if(!protectedDrafts){tx.objectStore(BANK_ASSET_STORE).clear();tx.objectStore(INK_VECTOR_STORE).clear();}
         meta.delete(bankInkRange());meta.delete('inkBank');
         if(archived.meta.ink){
          meta.put({key:'inkBank',value:archived.meta.ink.bankId});
@@ -1030,7 +1044,8 @@ class BankRepository{
           const a=inkResourceStorage(e),prior=packed.assets.get(a.key);
           if(prior&&bankAssetB64(new Uint8Array(prior.bytes))!==e.data)throw Error('Коллизия ресурса при восстановлении');
           packed.assets.set(a.key,a);
-         }else tx.objectStore(INK_VECTOR_STORE).add(inkResourceStorage(e));
+         }else if(protectedDrafts)bankInkWriteResources(tx,[e],fail);
+         else tx.objectStore(INK_VECTOR_STORE).add(inkResourceStorage(e));
         }
         bankAssetWriteSet(tx,packed.assets,fail);
         let writes=0;
@@ -1052,7 +1067,14 @@ class BankRepository{
         else meta.delete('legacyBackup');
         meta.put({key:'lastRestore',at:new Date().toISOString(),count:archived.count,sha256:archived.manifest.sha256});
         set({count:archived.count,sequence:archived.meta.sequence});
-       }catch(error){fail(error);}
+       }catch(error){fail(error);}};
+       if(protectedDrafts){
+        const req=meta.getAll(draftRange());
+        req.onerror=()=>fail(req.error);req.onsuccess=()=>{try{
+         if(bankStableJSON(req.result)!==bankStableJSON(protectedDrafts))throw Error('Черновики изменились после проверки восстановления');
+         apply();
+        }catch(e){fail(e);}};
+       }else apply();
       }
      };
     }
