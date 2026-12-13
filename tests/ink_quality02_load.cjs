@@ -148,8 +148,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   if(nativeMode){
    await p.evaluate(()=>qwOpenInk({id:'load4k'}));const f=p.frameLocator('dialog.qw-ink-dialog iframe'),images=f.frameLocator('#publication').locator('[data-ink-image]');
    await images.first().waitFor({state:'attached',timeout:60000});assert.equal(await images.count(),3);
+   const urls=await images.locator('image').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href')));
+   if(result.binary)assert.ok(urls.length===3&&urls.every(v=>v.startsWith('blob:')),'actual editor must render immutable Blob URLs');
    await f.locator('#select').click();await f.locator('#image-file').waitFor({state:'visible'}).catch(async e=>{console.error('Native Ink properties',await f.locator('body').evaluate(b=>({width:innerWidth,tool:b.querySelector('#select')?.getAttribute('aria-pressed'),folded:b.querySelector('#properties')?.className,optionsHidden:b.querySelector('#options')?.hidden,insertHidden:b.querySelector('#image-insert')?.hidden,hostImages:!!parent.QuantumOfficeInkHost?.images})));throw e;});await f.locator('#zoom').selectOption('4');
    await f.locator('#back').click();await p.locator('.qw-ink-dialog').waitFor({state:'detached'});
+   if(result.binary){
+    const released=await p.evaluate(async urls=>(await Promise.all(urls.map(url=>fetch(url).then(()=>false,()=>true)))).every(Boolean),urls);
+    assert.ok(released,'editor object URLs must be released on close');
+    result.blobEditor={images:3,objectUrlsReleased:true};
+   }
    // Real native editor and atomic task+ink create through WebView2, not mocked IPC.
    await p.evaluate(()=>{route('work');return qwBankEdit(null);});
    await p.locator('[data-bank-source]').click();await p.locator('[data-bank-task-field=prompt]').fill('Native unified Ink draft');
