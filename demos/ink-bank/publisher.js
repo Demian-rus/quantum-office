@@ -16,13 +16,23 @@ const InkPublisher=(()=>{
     .lab-grid{pointer-events:none}.no-view-grid .lab-grid{visibility:hidden}
     @media print{body .lab-grid{visibility:hidden}body.print-grid .lab-grid{visibility:visible}.ink-preview{display:none}}
   `;
+  // Versioned sheet profile. The historical cleanCSS above is deliberately
+  // byte-for-byte unchanged; legacy witnesses must keep their original hash.
+  // Scope the new rules to each sheet so a mixed old/new publication is safe.
+  const professionalCSS=`
+    body[data-ink-sheet-profile="2"] .qw-print-page,.qw-print-page[data-ink-sheet-profile="2"]{padding:14mm 8mm 12mm!important}
+    body[data-ink-sheet-profile="2"] .qw-page-content,.qw-print-page[data-ink-sheet-profile="2"] .qw-page-content{width:194mm!important;height:271mm!important}
+    body[data-ink-sheet-profile="2"] .qw-task-marker,.qw-print-page[data-ink-sheet-profile="2"] .qw-task-marker{font-weight:700!important;font-size:12pt!important}
+    body[data-ink-sheet-profile="2"] .qw-task-text :is(b,strong),.qw-print-page[data-ink-sheet-profile="2"] .qw-task-text :is(b,strong){font-weight:700}
+  `;
   function project(tasks) {
     return {...office().qwProject(),layout:'booklet',tasks,title:'Работа',
       printSettings:{orientation:'portrait',showTitle:false,showMeta:false,showVariant:false,showPageNumbers:false,partHeadings:false}};
   }
-  async function render(target,work,teacher,options,minimal) {
+  async function render(target,work,teacher,options,minimal,profile=1) {
     let html=office().qwPrintDocumentHTML(work,teacher,minimal?{...options,inkPinnedLayout:true}:options);
-    if(minimal)html=html.replace('</head>','<style>'+cleanCSS+'</style></head>');
+    if(minimal)html=html.replace('</head>','<style>'+cleanCSS+'</style>'+(profile===2?'<style>'+professionalCSS+'</style>':'')+'</head>');
+    if(minimal&&profile===2)html=html.replace('<body ','<body data-ink-sheet-profile="2" ');
     await new Promise(resolve=>{target.onload=resolve;target.srcdoc=html;});
     target.onload=null;
     const win=target.contentWindow;await win.qwPrintReady;
@@ -49,11 +59,21 @@ const InkPublisher=(()=>{
     }
     return {boxes,lines,markup:page.outerHTML};
   }
-  async function prepared(source,savedLayout) {
+  async function prepared(source,savedLayout,preferred=2) {
+    if(savedLayout){
+      // Try the previous renderer first. Never substitute new geometry for
+      // an existing witness without explicit review by the editor.
+      try{return await prepareProfile(source,savedLayout,1);}
+      catch(e){if(e.code!=='INK_LAYOUT_CHANGED')throw e;}
+      return prepareProfile(source,savedLayout,2);
+    }
+    return prepareProfile(source,null,preferred===1?1:2);
+  }
+  async function prepareProfile(source,savedLayout,profile) {
     // All HTML inserted into an active document is generated anew by Office.
     // Saved markup is evidence of the original layout, never executable import data.
     const host=document.querySelector('#measure');
-    const doc=await render(host,project([publicTask(source)]),false,{format:'booklet',singleTaskPreview:true},true);
+    const doc=await render(host,project([publicTask(source)]),false,{format:'booklet',singleTaskPreview:true},true,profile);
     const sheets=pages(doc),layout=sheets.map(measured);
     const cssHash=await InkContract.digest([...doc.querySelectorAll('head style,head link[rel="stylesheet"]')].map(e=>e.tagName==='LINK'?office().qwPrintStyles('portrait','spread',undefined,true):e.textContent));
     layout.forEach(p=>{p.cssHash=cssHash;});
@@ -62,29 +82,29 @@ const InkPublisher=(()=>{
       throw Object.assign(Error('Раскладка издателя изменилась. Исходная рукопись сохранена. Требуется сверка расположения.'),{code:'INK_LAYOUT_CHANGED'});
     // The witness keeps historical bytes/geometry. Only the displayed ordinal changes;
     // the pinned flow and all millimetre coordinates stay unchanged.
-    return {layout,sheets:sheets.map(p=>{const clone=p.cloneNode(true);for(const n of clone.querySelectorAll('.qw-task-marker')){if(/^\d+$/.test(n.textContent))n.textContent+='.';}return clone;})};
+    return {profile,layout,sheets:sheets.map(p=>{const clone=p.cloneNode(true);if(profile===2)clone.dataset.inkSheetProfile='2';for(const n of clone.querySelectorAll('.qw-task-marker')){if(/^\d+$/.test(n.textContent))n.textContent+='.';}return clone;})};
   }
   function emptySheet(example) {
     const clone=example.cloneNode(false);
     clone.append(example.querySelector('.qw-page-content').cloneNode(false));
     return clone;
   }
-  function grid(svg,top) {
-    if(top>=289)return;
+  function grid(svg,top,end=289) {
+    if(top>=end)return;
     const path=document.createElementNS(ns,'path'),lines=[];
-    for(let x=8;x<=202;x+=5)lines.push('M'+x+' '+top+' V289');
-    for(let y=top;y<=289;y+=5)lines.push('M8 '+y+' H202');
+    for(let x=8;x<=202;x+=5)lines.push('M'+x+' '+top+' V'+end);
+    for(let y=top;y<=end;y+=5)lines.push('M8 '+y+' H202');
     path.setAttribute('d',lines.join(' '));path.setAttribute('class','lab-grid');
     path.setAttribute('fill','none');path.setAttribute('stroke','#cfddd7');path.setAttribute('stroke-width','.15');svg.append(path);
   }
   function overlay(page,top) {
     const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 210 297');
-    svg.setAttribute('class','ink-layer');grid(svg,Math.max(8,Math.ceil(top+2)));page.append(svg);return svg;
+    svg.setAttribute('class','ink-layer');const modern=page.dataset.inkSheetProfile==='2';grid(svg,Math.max(modern?14:8,Math.ceil(top+2)),modern?285:289);page.append(svg);return svg;
   }
   function bottom(layout) {return Math.max(6,...(layout?.boxes||[]).map(b=>b[2]+b[4]));}
   async function shell(source) {
     const doc=await render(frame(),project([publicTask(source)]),false,{format:'booklet',singleTaskPreview:true},true);
-    doc.querySelector('main').replaceChildren();return doc;
+    doc.querySelector('main').replaceChildren();const styles=doc.createElement('style');styles.textContent=professionalCSS;doc.head.append(styles);return doc;
   }
   function selectedWork(rows,layout){
     const work=project(rows.map(row=>{
@@ -131,19 +151,23 @@ const InkPublisher=(()=>{
     });
   }
   function decoratePage(sheet,n,meta){
-    if(!meta)return false;let skipped=false;const doc=sheet.ownerDocument;
-    const band=(name,top)=>{
-      const el=doc.createElement('div');el.className=name;el.style.cssText='position:absolute;left:8mm;right:8mm;top:'+top+'mm;height:5mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;overflow:hidden;font:8.5pt "QO Print Sans",Arial,sans-serif;color:#333;pointer-events:none;z-index:1;white-space:nowrap;';return el;
+    if(!meta)return false;let skipped=false;const doc=sheet.ownerDocument,modern=sheet.dataset.inkSheetProfile==='2';
+    const band=(name,top,height=5)=>{
+      const el=doc.createElement('div');el.className=name;el.style.cssText='position:absolute;left:8mm;right:8mm;top:'+top+'mm;height:'+height+'mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;overflow:hidden;font:9pt "QO Print Sans",Arial,sans-serif;color:#333;pointer-events:none;z-index:1;white-space:nowrap;box-sizing:border-box';return el;
     };
     if(meta.title||meta.brand){
-      if(marginClear(sheet,1,7)){
-        const header=band('ink-published-header',1),title=doc.createElement('span'),brand=doc.createElement('span');
-        title.textContent=meta.title;title.style.cssText='min-width:0;overflow:hidden;text-overflow:ellipsis';brand.textContent=meta.brand?'QX | Квант Икс':'';brand.style.flexShrink='0';header.append(title,brand);sheet.append(header);
+      if(marginClear(sheet,1,modern?13:7)){
+        const header=band('ink-published-header',modern?2:1,modern?10:5),title=doc.createElement('span'),brand=doc.createElement('span');
+        title.textContent=meta.title;
+        title.style.cssText='min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700;color:#202020;font-size:'+(modern?(n===1?'14pt':'11pt'):'9.5pt');
+        if(modern){title.style.whiteSpace='normal';title.style.lineHeight='1.1';header.style.borderBottom='.2mm solid #b8b8b8';}
+        brand.textContent=meta.brand?'QX | Квант Икс':'';brand.style.cssText='flex-shrink:0;font-size:8pt';header.append(title,brand);sheet.append(header);
+        if(title.scrollWidth>title.clientWidth+1||title.scrollHeight>header.clientHeight+1)skipped=true;
       }else skipped=true;
     }
     if(meta.pages){
-      if(marginClear(sheet,290,296)){
-        const footer=band('ink-published-footer',290);footer.style.justifyContent='center';footer.textContent=String(n);sheet.append(footer);
+      if(marginClear(sheet,modern?286:290,296)){
+        const footer=band('ink-published-footer',modern?287:290,modern?7:5);footer.style.justifyContent='center';footer.style.fontWeight='600';if(modern)footer.style.borderTop='.2mm solid #b8b8b8';footer.textContent=String(n);sheet.append(footer);
       }else skipped=true;
     }
     return skipped;
@@ -179,7 +203,7 @@ const InkPublisher=(()=>{
       for(let i=0;i<Math.max(sheets.length,inkPages.length);i++){
         const last=sheets[i]||emptySheet(blankTemplate);
         const label=last.querySelector('.qw-task-number');let identity=null;
-        if(label){if(showNumbers){
+        if(label){label.style.fontWeight='700';if(showNumbers){
           // Keep the pinned ordinal in its original gutter. The permanent
           // identity is an out-of-flow, small text line, never a decoration.
           const text=labels[index],match=/^(\d+\.)(\s+\(\d+\))$/.exec(text);

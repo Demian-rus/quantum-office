@@ -130,7 +130,9 @@
     if(name==='all'){const index=Number($('page').value)||0;mountPage?.(index);const active=bindings[index];tools.activate('select');bindings.forEach(b=>b.clearSelection());active?.selection?.all();history();return;}
     if(name==='delete'){bindings.forEach(b=>b.removeSelected());history();return;}
     if(name==='escape'){bindings.forEach(b=>b.clearSelection());tools.close();history();return;}
-    session.book[name]();redraw();
+    session.book[name]();
+    if(session.sourceChanged&&hasObjects(session.book.model)){session.reviewRequired=true;sourceNotice(false);}
+    redraw();
   }
   function keyboard(e){
     if(!session||busy||e.defaultPrevented||e.isComposing)return;
@@ -285,7 +287,12 @@
     if(reset&&!requiredBinding&&!confirm('Начать новое решение для текущего условия? Предыдущая редакция останется в истории вложения.'))return;
     const auto=!!stale&&!reset&&!hasObjects(manuscript.ink);
     const source=reset||!manuscript||auto?current:manuscript.source;
-    const proof=await publisher.prepared(source,reset||auto?null:manuscript?.layout);
+    let proof,layoutReview=false;
+    try{proof=await publisher.prepared(source,reset||auto?null:manuscript?.layout);}
+    catch(e){
+      if(e.code!=='INK_LAYOUT_CHANGED'||!manuscript||reset)throw e;
+      proof=await publisher.prepared(source,null,1);layoutReview=hasObjects(manuscript.ink);
+    }
     const book=new QuantumInk.Notebook();
     if(manuscript&&!reset)book.model=QuantumInk.validateModel(manuscript.ink);
     if(proof.sheets.length>100)throw Error('Условие превышает 100 листов.');
@@ -295,7 +302,7 @@
     if(session?.resources)QuantumInkImageView.release(session.resources);
     const resources=new Map(),figures=host?.images?host.images.figures(source):[];
     for(const entry of reset?[]:recovered?.resources||stored.resources||[])resources.set(entry.ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector));
-    session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:reset||recovered||auto?null:book.model,resources,figures,sourceChanged:auto,reviewRequired:!!recovered?.reviewRequired&&!auto};
+    session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:reset||recovered||auto||layoutReview?null:book.model,resources,figures,sourceChanged:auto||layoutReview,reviewRequired:layoutReview||!!recovered?.reviewRequired&&!auto};
     $('image-insert').hidden=!host?.images;
     conditionChoices(figures);
     const screenStyle=doc.createElement('style');
@@ -316,10 +323,27 @@
     else message(auto?'Условие и раскладка обновлены.':'Задание № '+task.number);
   }
   function sourceNotice(stale){
+    const wasStale=!$('update-condition').hidden;
     $('update-condition').hidden=!stale;
     $('confirm-condition').hidden=stale||!session?.reviewRequired;
     if(stale)message('Условие изменилось. Нажмите «Обновить условие»: все рукописные объекты останутся на прежних местах.');
-    else if(session.reviewRequired)message('Сверьте условие и рукопись на всех затронутых листах. При необходимости переместите объекты вручную, затем нажмите «Подтвердить сверку».');
+    else if(session.reviewRequired){
+      const pages=reviewPages(session);
+      message((pages.length?'Возможное пересечение условия и объектов: листы '+pages.join(', ')+'. ':'')+'Сверьте условие и рукопись на всех затронутых листах. При необходимости переместите объекты вручную, затем нажмите «Подтвердить сверку».');
+    }else if(wasStale)message('Условие совпадает с закреплённой редакцией.');
+  }
+  function reviewPages(s){
+    // Conservative screen warning only; author annotations over a figure
+    // can be intentional. Never infer that they should be moved or deleted.
+    return s.layout.flatMap((p,i)=>{
+      const rects=[...p.lines,...p.boxes.filter(b=>['figure','table','img','svg','math'].includes(b[0])).map(b=>b.slice(1))].map(([x,y,w,h])=>({x,y,u:x+w,v:y+h}));
+      const hit=s.book.model.pages[i]?.strokes.some(o=>{
+        if(o.tool==='image')return rects.some(r=>QuantumInkImageGeometry.imageInRect(o,r));
+        if(o.tool!=='shape')return rects.some(r=>QuantumInk.strokeInRect(o,r));
+        const pad=o.widthMm/2+(o.shape.includes('Arrow')||o.shape==='arrow'?Math.max(3,o.widthMm*4.5):0),[[x,y],[u,v]]=o.points;
+        return rects.some(r=>Math.max(x,u)+pad>=r.x&&Math.min(x,u)-pad<=r.u&&Math.max(y,v)+pad>=r.y&&Math.min(y,v)-pad<=r.v);
+      });return hit?[i+1]:[];
+    });
   }
   async function currentCondition(){
     const latest=await store.read(db,session.task.id);
@@ -340,7 +364,7 @@
       const pages=model.pages.slice();
       for(let i=pages.length;i<proof.sheets.length;i++){
         const existing=s.book.model.pages[i]||extra[i-s.book.model.pages.length];
-        pages.push({id:existing.id,grid:existing.grid,strokes:[]});
+        pages.push({id:pages.some(p=>p.id===existing.id)?crypto.randomUUID():existing.id,grid:existing.grid,strokes:[]});
       }
       return QuantumInk.validateModel({...model,pages});
     };
