@@ -90,7 +90,7 @@ pub fn open(path:&Path,create:bool)->Result<Connection>{
  })?;
  c.create_scalar_function("qo_tag_key",1,rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC|rusqlite::functions::FunctionFlags::SQLITE_UTF8,|ctx|Ok(tag_key(&ctx.get::<String>(0)?)))?;
  let version:i64=c.pragma_query_value(None,"user_version",|r|r.get(0))?;
- ensure!(matches!(version,1|2|3),"SCHEMA: Неподдерживаемая версия {}",version);
+ ensure!(matches!(version,1|2|3|4),"SCHEMA: Неподдерживаемая версия {}",version);
  if create{
   c.execute_batch("CREATE INDEX IF NOT EXISTS idx_tasks_content_id ON tasks(json_extract(body,'$.task.id'))")?;
   let quick:String=c.query_row("PRAGMA quick_check",[],|r|r.get(0))?;
@@ -239,12 +239,18 @@ fn organization_ids(value:&Value)->Result<std::collections::HashSet<&str>>{
 fn ink_schema(c:&Connection)->Result<i64>{Ok(c.pragma_query_value(None,"user_version",|r|r.get(0))?)}
 fn ink_upgrade(c:&Connection,version:i64)->Result<()>{
  let old=ink_schema(c)?;
- if version==3&&old<3{
+ if version>=3&&old<3{
   c.execute_batch("CREATE TABLE ink_vectors(key TEXT PRIMARY KEY, ref TEXT NOT NULL CHECK(json_valid(ref)), data TEXT NOT NULL CHECK(json_valid(data)));
   CREATE TABLE ink_raster_refs(attachment_key TEXT NOT NULL REFERENCES meta(key) ON DELETE CASCADE, asset_key TEXT NOT NULL REFERENCES assets(key) ON DELETE RESTRICT, ref TEXT NOT NULL CHECK(json_valid(ref)), PRIMARY KEY(attachment_key,asset_key));
   CREATE TABLE ink_vector_refs(attachment_key TEXT NOT NULL REFERENCES meta(key) ON DELETE CASCADE, asset_key TEXT NOT NULL REFERENCES ink_vectors(key) ON DELETE RESTRICT, ref TEXT NOT NULL CHECK(json_valid(ref)), PRIMARY KEY(attachment_key,asset_key));
   CREATE INDEX ink_raster_by_asset ON ink_raster_refs(asset_key);
   CREATE INDEX ink_vector_by_asset ON ink_vector_refs(asset_key);")?;
+ }
+ if version>=4&&old<4{
+  c.execute_batch("CREATE TABLE ink_recovery_raster_refs(draft_key TEXT NOT NULL REFERENCES meta(key) ON DELETE CASCADE, asset_key TEXT NOT NULL REFERENCES assets(key) ON DELETE RESTRICT, ref TEXT NOT NULL CHECK(json_valid(ref)), PRIMARY KEY(draft_key,asset_key));
+  CREATE TABLE ink_recovery_vector_refs(draft_key TEXT NOT NULL REFERENCES meta(key) ON DELETE CASCADE, asset_key TEXT NOT NULL REFERENCES ink_vectors(key) ON DELETE RESTRICT, ref TEXT NOT NULL CHECK(json_valid(ref)), PRIMARY KEY(draft_key,asset_key));
+  CREATE INDEX ink_recovery_raster_by_asset ON ink_recovery_raster_refs(asset_key);
+  CREATE INDEX ink_recovery_vector_by_asset ON ink_recovery_vector_refs(asset_key);")?;
  }
  if version>old{c.pragma_update(None,"user_version",version)?;}
  Ok(())
@@ -406,8 +412,8 @@ pub(crate) type BinaryInputs=std::collections::BTreeMap<String,(Value,tempfile::
 pub(crate) fn binary_known(c:&Connection,r:&Value)->Result<bool>{
  ink_ref(r)?;ensure!(r["kind"]=="raster","INK_RESOURCE: binary raster only");
  if ink_schema(c)?<3{return Ok(false);}
- let known:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM ink_raster_refs i JOIN assets a ON a.key=i.asset_key WHERE a.key=?1 AND a.mime=?2 AND a.sha256=?3 AND a.size=?4 AND i.ref=?5)",params![s(r,"key")?,s(r,"mime")?,s(r,"sha256")?,n(r,"size")?,r.to_string()],|row|row.get(0))?;
- Ok(known)
+ let sql=if ink_schema(c)?>=4{"SELECT EXISTS(SELECT 1 FROM (SELECT asset_key,ref FROM ink_raster_refs UNION ALL SELECT asset_key,ref FROM ink_recovery_raster_refs) i JOIN assets a ON a.key=i.asset_key WHERE a.key=?1 AND a.mime=?2 AND a.sha256=?3 AND a.size=?4 AND i.ref=?5)"}else{"SELECT EXISTS(SELECT 1 FROM ink_raster_refs i JOIN assets a ON a.key=i.asset_key WHERE a.key=?1 AND a.mime=?2 AND a.sha256=?3 AND a.size=?4 AND i.ref=?5)"};
+ Ok(c.query_row(sql,params![s(r,"key")?,s(r,"mime")?,s(r,"sha256")?,n(r,"size")?,r.to_string()],|row|row.get(0))?)
 }
 fn ink_store_binary(c:&Connection,refs:&InkRefs,entries:&Value,inputs:&mut BinaryInputs,f:&AtomicBool)->Result<()>{
  use std::io::{Read,Seek,SeekFrom,Write};
@@ -438,6 +444,76 @@ fn ink_store_binary(c:&Connection,refs:&InkRefs,entries:&Value,inputs:&mut Binar
   }else{ensure!(binary_known(c,r)?,"INK_RESOURCE: unverified or missing binary resource");}
  }
  ensure!(inputs.is_empty(),"INK_RESOURCE: unused staged payload");
+ Ok(())
+}
+// A manifest's reference inventory is derived from the exact checksummed
+// body. It is not accepted from an independently supplied GC index.
+fn recovery_body(id:&str,e:&Value)->Result<Value>{
+ let raw=s(e,"body")?;let token=s(e,"token")?;
+ ensure!(!token.is_empty()&&token.len()<=100&&raw.len()<=160*1024*1024&&sha(raw.as_bytes())==s(e,"sha256")?,"DRAFT_CHECKSUM: recovery");
+ let d:Value=serde_json::from_str(raw)?;let a=&d["inkDraft"]["record"];
+ ensure!(d["version"]==1&&d["candidate"]["id"]==id&&a["taskId"]==id&&n(&d,"baseRevision")?>=0&&e["info"]["id"]==id&&e["info"]["token"]==token&&e["info"]["baseRevision"]==d["baseRevision"]&&e["info"]["updatedAt"]==d["updatedAt"],"INVALID_REQUEST: recovery identity");
+ if e["format"]=="refs-v1"{ensure!(d["inkDraft"].get("resources").is_none(),"DRAFT_FORMAT: inline resources in compact manifest");}
+ else{ensure!(e.get("format").is_none(),"DRAFT_FORMAT: unsupported");}
+ Ok(d)
+}
+fn recovery_index(c:&Connection,key:&str,refs:&InkRefs)->Result<()>{
+ for (asset,r) in refs{
+  let table=if r["kind"]=="raster"{"ink_recovery_raster_refs"}else{"ink_recovery_vector_refs"};
+  c.execute(&format!("INSERT INTO {table}(draft_key,asset_key,ref) VALUES(?1,?2,?3)"),params![key,asset,r.to_string()])?;
+ }
+ Ok(())
+}
+fn recovery_index_for(c:&Connection,key:&str)->Result<InkRefs>{
+ let mut actual=InkRefs::new();
+ for (table,kind) in [("ink_recovery_raster_refs","raster"),("ink_recovery_vector_refs","vector")]{
+  let mut st=c.prepare(&format!("SELECT asset_key,ref FROM {table} WHERE draft_key=?"))?;
+  let mut q=st.query([key])?;while let Some(row)=q.next()?{
+   let asset:String=row.get(0)?;let r:Value=serde_json::from_str(&row.get::<_,String>(1)?)?;
+   ink_ref(&r)?;ensure!(r["kind"]==kind&&r["key"]==asset&&actual.insert(asset,r).is_none(),"DRAFT_INDEX: conflicting reference");
+  }
+ }
+ Ok(actual)
+}
+fn recovery_validate_index(c:&Connection,f:&AtomicBool,verify_bytes:bool)->Result<()>{
+ if ink_schema(c)?<4{return Ok(());}
+ let mut st=c.prepare("SELECT key,value FROM meta WHERE key LIKE 'inkRecovery:%'")?;
+ let mut q=st.query([])?;let mut total=0usize;
+ while let Some(row)=q.next()?{
+  cancel(f)?;let key:String=row.get(0)?;let e:Value=serde_json::from_str(&row.get::<_,String>(1)?)?;
+  let id=key.strip_prefix("inkRecovery:").context("DRAFT_INDEX")?;
+  let d=recovery_body(id,&e)?;
+  ensure!(optional_meta(c,&format!("inkRecoveryInfo:{id}"))?==e["info"],"DRAFT_INDEX: info mismatch");
+  let refs=if e["format"]=="refs-v1"{ink_refs(&d["inkDraft"]["record"])?}else{InkRefs::new()};
+  ensure!(recovery_index_for(c,&key)?==refs,"DRAFT_INDEX: manifest mismatch");
+  total+=refs.len();
+  if verify_bytes{for r in refs.values(){cancel(f)?;ink_payload(c,r)?;}}
+ }
+ let indexed:i64=c.query_row("SELECT (SELECT count(*) FROM ink_recovery_raster_refs)+(SELECT count(*) FROM ink_recovery_vector_refs)",[],|r|r.get(0))?;
+ ensure!(indexed==total as i64,"DRAFT_INDEX: orphan reference");
+ Ok(())
+}
+fn recovery_store(c:&Connection,refs:&InkRefs,entries:&Value,known:&InkRefs,binary:Option<&mut BinaryInputs>,f:&AtomicBool)->Result<()>{
+ let rows=entries.as_array().context("DRAFT_RESOURCE: entries")?;
+ ensure!(rows.len()==refs.len(),"DRAFT_RESOURCE: missing or extra payload");
+ let mut seen=std::collections::BTreeSet::new();
+ let mut supplied=Vec::new();
+ for e in rows{
+  cancel(f)?;let r=&e["ref"];let key=s(r,"key")?;
+  ensure!(refs.get(key)==Some(r)&&seen.insert(key),"DRAFT_RESOURCE: conflicting payload");
+  // A ref-only vector is allowed only from the last ACK of this draft.
+  // Raster binary refs may also have a freshly verified staging token or
+  // a verified reference in the existing immutable history.
+  if e.get("data").is_none()&&(binary.is_none()||r["kind"]=="vector"){
+   ensure!(known.get(key)==Some(r),"DRAFT_RESOURCE: unacknowledged reference");
+   // FK insertion subsequently checks the resource still exists.
+   continue;
+  }
+  supplied.push(e.clone());
+ }
+ let supplied_refs:InkRefs=supplied.iter().map(|e|(e["ref"]["key"].as_str().unwrap().to_owned(),e["ref"].clone())).collect();
+ if let Some(inputs)=binary{ink_store_binary(c,&supplied_refs,&json!(supplied),inputs,f)?;}
+ else{let verified=ink_verify_entries(&supplied_refs,&json!(supplied))?;ink_store_entries(c,&verified)?;}
  Ok(())
 }
 fn ink_store_request(c:&Connection,a:&Value,p:&Value,binary:Option<&mut BinaryInputs>,f:&AtomicBool)->Result<()>{
@@ -483,10 +559,21 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{run_with_bi
 pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut binary:Option<&mut BinaryInputs>)->Result<Value>{
  cancel(f)?;ensure!(p.is_object(),"INVALID_REQUEST: payload");
  let mut conn=open(path,op=="open")?;
- if op=="open"{return Ok(json!({"storage":"SQLite"}));}
+ if op=="open"{return Ok(json!({"storage":"SQLite","schema":ink_schema(&conn)?,"compactRecovery":ink_schema(&conn)?==4}));}
+ // Only the guarded test command in main.rs may invoke this on a desktop.
+ if op=="migrate_v4"{
+  if ink_schema(&conn)?==4{return Ok(json!({"schema":4,"changed":false}));}
+  let protective=backup(&conn,path,true)?;
+  let tx=conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+  ink_upgrade(&tx,4)?;
+  recovery_validate_index(&tx,f,false)?;
+  ensure!(tx.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?=="ok","MIGRATION_CHECK");
+  ensure!(tx.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?==0,"MIGRATION_FK");
+  cancel(f)?;tx.commit()?;return Ok(json!({"schema":4,"changed":true,"protectiveSnapshot":protective}));
+ }
  if op=="native_backup"{return Ok(json!({"path":backup(&conn,path,false)?}));}
  let protective=if op=="restore"&&p["mode"]=="replace"{ensure!(gen(&conn)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");Some(backup(&conn,path,true)?)}else{None};
- let writable=matches!(op,"create"|"update"|"delete"|"import"|"ink_save"|"restore"|"year_update"|"class_update"|"save_organization"|"ink_recovery_write"|"ink_recovery_discard")||(op=="diagnostics"&&p["clean"]==true);
+ let writable=matches!(op,"create"|"update"|"delete"|"import"|"ink_save"|"restore"|"year_update"|"class_update"|"save_organization"|"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard")||(op=="diagnostics"&&p["clean"]==true);
  let tx=conn.transaction_with_behavior(if writable{TransactionBehavior::Immediate}else{TransactionBehavior::Deferred})?;let c=&*tx;
  let result=match op{
   "state"=>json!({"generation":gen(c)?,"count":count(c)?,"hasInk":!optional_meta(c,"inkBank")?.is_null()}),
@@ -580,20 +667,45 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
    let rows=st.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
    json!(rows.iter().map(|raw|serde_json::from_str::<Value>(raw)).collect::<serde_json::Result<Vec<_>>>()?)
   },
-  "ink_recovery_read"|"ink_recovery_write"|"ink_recovery_discard"=>{
+  "ink_recovery_read"|"ink_recovery_read_parts"|"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard"=>{
    let id=s(p,"id")?;ensure!(!id.trim().is_empty()&&id.encode_utf16().count()<=80,"INVALID_REQUEST: draft id");
    let key=format!("inkRecovery:{id}");let info_key=format!("inkRecoveryInfo:{id}");let old=optional_meta(c,&key)?;
-   if op=="ink_recovery_read"{old}
-   else{
+   let compact=ink_schema(c)?>=4;
+   if op=="ink_recovery_read"||op=="ink_recovery_read_parts"{
+    if old.is_null(){Value::Null}
+    else if old["format"]=="refs-v1"{
+     ensure!(compact&&op=="ink_recovery_read_parts","DRAFT_FORMAT: compact reader required");
+     let d=recovery_body(id,&old)?;let refs=ink_refs(&d["inkDraft"]["record"])?;
+     ensure!(recovery_index_for(c,&key)?==refs&&optional_meta(c,&info_key)?==old["info"],"DRAFT_INDEX: manifest mismatch");
+     let resources=refs.values().map(|r|if binary.is_some()&&r["kind"]=="raster"{Ok(json!({"ref":r}))}else{ink_payload(c,r)}).collect::<Result<Vec<_>>>()?;
+     json!({"envelope":old,"resources":resources})
+    }else if op=="ink_recovery_read_parts"{json!({"envelope":old})}else{old}
+   }else{
     ensure!(old["token"]==p["expected"],"DRAFT_CONFLICT: Черновик изменён в другом окне");
+    let known=if compact{
+     let refs=if old["format"]=="refs-v1"{let d=recovery_body(id,&old)?;ink_refs(&d["inkDraft"]["record"])?}else{InkRefs::new()};
+     ensure!(recovery_index_for(c,&key)?==refs,"DRAFT_INDEX: manifest mismatch");refs
+    }else{InkRefs::new()};
     if op=="ink_recovery_discard"{c.execute("DELETE FROM meta WHERE key IN (?1,?2)",params![key,info_key])?;json!(true)}
     else{
-     let e=&p["envelope"];let raw=s(e,"body")?;let token=s(e,"token")?;
-     ensure!(!token.is_empty()&&token.len()<=100&&raw.len()<=160*1024*1024&&sha(raw.as_bytes())==s(e,"sha256")?,"DRAFT_CHECKSUM: recovery");
-     let d:Value=serde_json::from_str(raw)?;let a=&d["inkDraft"]["record"];
-     ensure!(d["version"]==1&&d["candidate"]["id"]==id&&a["taskId"]==id&&n(&d,"baseRevision")?>=0&&e["info"]["id"]==id&&e["info"]["token"]==token&&e["info"]["baseRevision"]==d["baseRevision"]&&e["info"]["updatedAt"]==d["updatedAt"],"INVALID_REQUEST: recovery identity");
-     ink_verify_entries(&ink_refs(a)?,&d["inkDraft"]["resources"])?;
-     set(c,&key,e)?;set(c,&info_key,&e["info"])?;json!(token)
+     let e=&p["envelope"];let d=recovery_body(id,e)?;let refs=ink_refs(&d["inkDraft"]["record"])?;
+     if op=="ink_recovery_write_compact"{
+      ensure!(compact&&e["format"]=="refs-v1","DRAFT_FORMAT: migration required");
+      recovery_store(c,&refs,&p["resources"],&known,binary.as_deref_mut(),f)?;
+      set(c,&key,e)?;
+      c.execute("DELETE FROM ink_recovery_raster_refs WHERE draft_key=?",[&key])?;
+      c.execute("DELETE FROM ink_recovery_vector_refs WHERE draft_key=?",[&key])?;
+      recovery_index(c,&key,&refs)?;
+     }else{
+      ensure!(e.get("format").is_none(),"DRAFT_FORMAT: inline required");
+      ink_verify_entries(&refs,&d["inkDraft"]["resources"])?;
+      if compact{
+       c.execute("DELETE FROM ink_recovery_raster_refs WHERE draft_key=?",[&key])?;
+       c.execute("DELETE FROM ink_recovery_vector_refs WHERE draft_key=?",[&key])?;
+      }
+      set(c,&key,e)?;
+     }
+     set(c,&info_key,&e["info"])?;json!(s(e,"token")?)
     }
    }
   },
@@ -659,8 +771,15 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
    if body["schema"]==4{for a in ink["versions"].as_array().context("INK_FORMAT: versions")?{for r in ink_refs(a)?.values(){ink_add_ref(&mut refs,r)?;}}}
    let entries=ink_verify_entries(&refs,&ink["resources"])?;
    if body["schema"]==4{ink_upgrade(c,3)?;}
-   if ink_schema(c)?==3{c.execute("DELETE FROM ink_raster_refs",[])?;c.execute("DELETE FROM ink_vector_refs",[])?;c.execute("DELETE FROM ink_vectors",[])?;}
-   c.execute("DELETE FROM tasks",[])?;c.execute("DELETE FROM assets",[])?;ink_store_entries(c,&entries)?;
+   recovery_validate_index(c,f,true)?;
+   let v4=ink_schema(c)?>=4;
+   if ink_schema(c)?>=3{
+    c.execute("DELETE FROM ink_raster_refs",[])?;c.execute("DELETE FROM ink_vector_refs",[])?;
+    c.execute(if v4{"DELETE FROM ink_vectors WHERE NOT EXISTS(SELECT 1 FROM ink_recovery_vector_refs WHERE asset_key=ink_vectors.key)"}else{"DELETE FROM ink_vectors"},[])?;
+   }
+   c.execute("DELETE FROM tasks",[])?;
+   c.execute(if v4{"DELETE FROM assets WHERE NOT EXISTS(SELECT 1 FROM ink_recovery_raster_refs WHERE asset_key=assets.key)"}else{"DELETE FROM assets"},[])?;
+   ink_store_entries(c,&entries)?;
    for v in input{cancel(f)?;let(r,a)=pack(c,v.clone())?;ensure!(n(&r,"bankNumber")?<=seq,"BACKUP_SEQUENCE: number");write(c,&r,a.as_ref(),false)?;ensure!(get(c,s(&r,"id")?,true)?.as_ref()==Some(v),"RESTORE_VERIFY: row mismatch");}
    c.execute("DELETE FROM meta WHERE key='inkBank' OR key LIKE 'ink:%'",[])?;
    if body["schema"]==3||body["schema"]==4{
@@ -673,6 +792,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
     ink_upgrade(c,2)?;
    }
    for k in ["sequence","legacyMigration","legacyBackup","organization"]{set(c,k,&body["meta"][k])?;}
+   recovery_validate_index(c,f,true)?;
    ensure!(count(c)?==input.len() as i64,"RESTORE_VERIFY: count");json!({"restored":input.len(),"sequence":seq,"verified":true,"protectiveSnapshot":protective})
   },
   "diagnostics"=>{
@@ -680,7 +800,8 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
    let versions=rows(c,"SELECT value FROM meta WHERE key LIKE 'ink:%' ORDER BY key",&[],false,f)?;
    let _resources=ink_archive_resources(c,&versions)?;
    if let Some(g)=p["generation"].as_i64(){ensure!(gen(c)?==g,"ASSET_CONFLICT: bank changed");}
-   let v3=ink_schema(c)?==3;
+   let v3=ink_schema(c)?>=3;let v4=ink_schema(c)?==4;
+   recovery_validate_index(c,f,p["clean"]==true)?;
    let(mut num,mut bytes):(i64,i64)=c.query_row("SELECT count(*),coalesce(sum(size),0) FROM assets",[],|r|Ok((r.get(0)?,r.get(1)?)))?;
    let mut refs:i64=c.query_row("SELECT count(*) FROM task_assets",[],|r|r.get(0))?;
    if v3{
@@ -688,15 +809,17 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
     refs+=c.query_row("SELECT (SELECT count(*) FROM ink_raster_refs)+(SELECT count(*) FROM ink_vector_refs)",[],|r|r.get::<_,i64>(0))?;
    }
    if p["clean"]==true{let mut stmt=c.prepare("SELECT key,mime,sha256,size,bytes FROM assets")?;let mut q=stmt.query([])?;while let Some(row)=q.next()?{cancel(f)?;let key:String=row.get(0)?;let mime:String=row.get(1)?;let hash:String=row.get(2)?;let size:i64=row.get(3)?;let bytes:Vec<u8>=row.get(4)?;ensure!(key==format!("{}:{}",mime,hash)&&size==bytes.len() as i64&&sha(&bytes)==hash,"ASSET_CHECKSUM: cleanup blocked");}}
-   let extra=if v3{" AND NOT EXISTS(SELECT 1 FROM ink_raster_refs i WHERE i.asset_key=assets.key)"}else{""};
+   if v4{refs+=c.query_row("SELECT (SELECT count(*) FROM ink_recovery_raster_refs)+(SELECT count(*) FROM ink_recovery_vector_refs)",[],|r|r.get::<_,i64>(0))?;}
+   let extra=if v4{" AND NOT EXISTS(SELECT 1 FROM ink_raster_refs i WHERE i.asset_key=assets.key) AND NOT EXISTS(SELECT 1 FROM ink_recovery_raster_refs i WHERE i.asset_key=assets.key)"}else if v3{" AND NOT EXISTS(SELECT 1 FROM ink_raster_refs i WHERE i.asset_key=assets.key)"}else{""};
    let condition=format!("NOT EXISTS(SELECT 1 FROM task_assets WHERE asset_key=assets.key){extra}");
    let (mut orphans,mut orphan_bytes):(i64,i64)=c.query_row(&format!("SELECT count(*),coalesce(sum(size),0) FROM assets WHERE {condition}"),[],|r|Ok((r.get(0)?,r.get(1)?)))?;
    let mut deleted=0;
    if v3{
     let mut stmt=c.prepare("SELECT ref,data FROM ink_vectors")?;let mut q=stmt.query([])?;
     while let Some(row)=q.next()?{cancel(f)?;ink_vector_payload(&serde_json::from_str(&row.get::<_,String>(0)?)?,&row.get::<_,String>(1)?)?;}
-    let (n,b):(i64,i64)=c.query_row("SELECT count(*),coalesce(sum(length(CAST(data AS BLOB))),0) FROM ink_vectors WHERE NOT EXISTS(SELECT 1 FROM ink_vector_refs WHERE asset_key=ink_vectors.key)",[],|r|Ok((r.get(0)?,r.get(1)?)))?;orphans+=n;orphan_bytes+=b;
-    if p["clean"]==true{deleted+=c.execute("DELETE FROM ink_vectors WHERE NOT EXISTS(SELECT 1 FROM ink_vector_refs WHERE asset_key=ink_vectors.key)",[])?;}
+    let condition=if v4{"NOT EXISTS(SELECT 1 FROM ink_vector_refs WHERE asset_key=ink_vectors.key) AND NOT EXISTS(SELECT 1 FROM ink_recovery_vector_refs WHERE asset_key=ink_vectors.key)"}else{"NOT EXISTS(SELECT 1 FROM ink_vector_refs WHERE asset_key=ink_vectors.key)"};
+    let (n,b):(i64,i64)=c.query_row(&format!("SELECT count(*),coalesce(sum(length(CAST(data AS BLOB))),0) FROM ink_vectors WHERE {condition}"),[],|r|Ok((r.get(0)?,r.get(1)?)))?;orphans+=n;orphan_bytes+=b;
+    if p["clean"]==true{deleted+=c.execute(&format!("DELETE FROM ink_vectors WHERE {condition}"),[])?;}
    }
    if p["clean"]==true{deleted+=c.execute(&format!("DELETE FROM assets WHERE {condition}"),[])?;}
    json!({"count":num,"bytes":bytes,"references":refs,"orphans":orphans,"orphanBytes":orphan_bytes,"deleted":deleted,"inline":0})
@@ -704,7 +827,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   _=>bail!("INVALID_REQUEST: unknown operation")
  };
  if let Some(inputs)=binary{ensure!(inputs.is_empty(),"INK_RESOURCE: unused staged payload");}
- cancel(f)?;if writable&&!matches!(op,"ink_recovery_write"|"ink_recovery_discard")&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}tx.commit()?;Ok(result)
+ cancel(f)?;if writable&&!matches!(op,"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard")&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}tx.commit()?;Ok(result)
 }
 #[cfg(test)]mod tests{
  use super::*;

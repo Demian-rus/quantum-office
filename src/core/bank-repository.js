@@ -79,6 +79,14 @@ async function bankCompactRecovery(id,envelope){
  if(Object.hasOwn(data.inkDraft,'resources'))throw Error('Манифест содержит встроенные ресурсы');
  return data;
 }
+async function bankCompactEnvelope(id,data){
+ bankRecoveryKey(id);await bankRecoveryValidateMetadata(id,data);
+ const {resources,...draft}=data.inkDraft;
+ const body=JSON.stringify({...data,inkDraft:draft}),bytes=new TextEncoder().encode(body);
+ if(bytes.length>BANK_RECOVERY_LIMIT)throw Error('Черновик превышает 160 МиБ');
+ const token=bankIdentity(),sha256=await bankAssetSHA(bytes);
+ return {format:'refs-v1',token,sha256,body,info:{id,token,baseRevision:data.baseRevision,updatedAt:data.updatedAt,title:String(data.candidate.task?.title||data.candidate.task?.prompt||'Новое задание').slice(0,100)}};
+}
 function bankInkKey(generation,revision){return 'ink:'+generation+':'+String(revision).padStart(12,'0');}
 function bankInkRange(){return IDBKeyRange.bound('ink:','ink;');}
 function bankReadInkArchive(meta,done,fail){
@@ -1152,4 +1160,4 @@ class BankRepository{
 }
 function createBankRepository(options){return new BankRepository(options);}
 export {BANK_DB_NAME,BANK_DB_VERSION,BANK_LEGACY_KEY,BANK_PAGE_LIMIT,
- BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch,bankRecoveryEnvelope,bankRecoveryDecode};
+ BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch,bankRecoveryEnvelope,bankRecoveryDecode,bankCompactEnvelope,bankCompactRecovery,bankRecoveryValidate};

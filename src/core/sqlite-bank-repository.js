@@ -1,6 +1,6 @@
-import {bankRecoveryEnvelope,bankRecoveryDecode} from './bank-repository.js';
+import {bankRecoveryEnvelope,bankRecoveryDecode,bankCompactEnvelope,bankCompactRecovery,bankRecoveryValidate} from './bank-repository.js';
 import {bankAssetB64,bankAssetSHA} from './bank-assets.js';
-import {inkVerifyResourceSet} from './ink/image-resources.js';
+import {inkVerifyResourceSet,inkVerifyResource,inkArchiveRefs,inkResourceEqual} from './ink/image-resources.js';
 import {qwComparableTask} from './work-classification.js';
 /* TASK166.4 — native IPC adapter, sharing QWORK/backup validators. */
 const qoNativeDesktop=typeof document!=='undefined'&&!!document.querySelector('meta[name="quantum-office-native"]');
@@ -10,7 +10,7 @@ async function qoNativeInvoke(command,args={}){
  try{return await invoke(command,args);}catch(e){const message=typeof e==='string'?e:e?.message||String(e);throw new BankStorageError(message,message.split(':')[0]||'SQLITE_ERROR');}
 }
 class SQLiteBankRepository{
- constructor({normalize=e=>e}={}){this.normalize=normalize;this.db=null;this._opening=null;this._restorePlan=null;this.legacyStorage=null;this.assetMigrationError=null;this.storage='SQLite';this.binaryInk=false;}
+ constructor({normalize=e=>e}={}){this.normalize=normalize;this.db=null;this._opening=null;this._restorePlan=null;this.legacyStorage=null;this.assetMigrationError=null;this.storage='SQLite';this.binaryInk=false;this.compactRecovery=false;}
  async _call(operation,payload={},signal){
   if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');
   const requestId=bankIdentity(),abort=()=>void qoNativeInvoke('bank_cancel',{requestId}).catch(()=>{});
@@ -18,7 +18,7 @@ class SQLiteBankRepository{
   try{return await qoNativeInvoke('bank_command',{operation,payload,requestId});}finally{signal?.removeEventListener('abort',abort);}
  }
  async open(){if(this.db)return this;if(this._opening)return this._opening;
-  this._opening=(async()=>{const info=await this._call('open');this.binaryInk=info.binaryInk===true;this.db=true;return this;})();
+  this._opening=(async()=>{const info=await this._call('open');this.binaryInk=info.binaryInk===true;this.compactRecovery=info.compactRecovery===true;this.db=true;return this;})();
   try{return await this._opening;}finally{this._opening=null;}}
  async close(){if(this._opening)await this._opening;this.db=null;this._restorePlan=null;}
  async _run(operation,payload={},signal){await this.open();return this._call(operation,payload,signal);}
@@ -72,7 +72,13 @@ class SQLiteBankRepository{
  async readInk(id){
   await this.open();
   const {entry,bank,ink,resources=[]}=this.binaryInk?await this._binaryCall('ink_read_refs',{id}):await this._run('ink_read',{id});
-  if(this.binaryInk)for(const resource of resources){
+  if(this.binaryInk)await this._readBinaryResources(resources);
+  const result=await bankInkSession(entry,bank,ink);
+  if(ink?.version===3)await inkVerifyResourceSet([ink],resources);
+  return {...result,resources};
+ }
+ async _readBinaryResources(resources){
+  for(const resource of resources){
    const ref=resource.ref;if(ref.kind!=='raster')continue;
    const data=new Uint8Array(ref.size);
    for(let offset=0;offset<data.length;offset+=256*1024){
@@ -84,9 +90,7 @@ class SQLiteBankRepository{
    if(await bankAssetSHA(data)!==ref.sha256)throw Error('Контрольная сумма ресурса Ink не совпадает');
    resource.data=bankAssetB64(data);
   }
-  const result=await bankInkSession(entry,bank,ink);
-  if(ink?.version===3)await inkVerifyResourceSet([ink],resources);
-  return {...result,resources};
+  return resources;
  }
  async saveInk(record,expected,previousHash=null,resources=[],{signal}={}){
   await InkContract.verify(record);await inkVerifyResourceSet([record],resources);
@@ -104,8 +108,28 @@ class SQLiteBankRepository{
  async currentInkIdentity(){return await this._run('ink_identity')||null;}
  async draftInkIdentity(){return await this.currentInkIdentity()||bankIdentity();}
  async listInkRecoveries(){return this._run('ink_recovery_list');}
- async readInkRecovery(id){return bankRecoveryDecode(id,await this._run('ink_recovery_read',{id}));}
- async writeInkRecovery(id,data,expected=null){const envelope=await bankRecoveryEnvelope(id,data);return this._run('ink_recovery_write',{id,expected,envelope});}
+ async readInkRecovery(id){
+  await this.open();
+  if(!this.compactRecovery)return bankRecoveryDecode(id,await this._run('ink_recovery_read',{id}));
+  const snapshot=this.binaryInk?await this._binaryCall('ink_recovery_read_parts',{id}):await this._run('ink_recovery_read_parts',{id});
+  if(!snapshot)return null;
+  if(snapshot.envelope.format!=='refs-v1')return bankRecoveryDecode(id,snapshot.envelope);
+  const data=await bankCompactRecovery(id,snapshot.envelope);
+  data.inkDraft.resources=this.binaryInk?await this._readBinaryResources(snapshot.resources):snapshot.resources;
+  await bankRecoveryValidate(id,data);return {...data,token:snapshot.envelope.token};
+ }
+ async writeInkRecovery(id,data,expected=null){
+  await this.open();
+  if(!this.compactRecovery){const envelope=await bankRecoveryEnvelope(id,data);return this._run('ink_recovery_write',{id,expected,envelope});}
+  const envelope=await bankCompactEnvelope(id,data),refs=inkArchiveRefs([data.inkDraft.record]),resources=data.inkDraft.resources,seen=new Set();
+  if(!Array.isArray(resources)||resources.length!==refs.size)throw Error('Неполный набор ресурсов черновика');
+  for(const e of resources){
+   if(!e.ref||seen.has(e.ref.key)||!inkResourceEqual(refs.get(e.ref.key),e.ref))throw Error('Несогласованный ресурс черновика');
+   seen.add(e.ref.key);if(Object.hasOwn(e,'data'))await inkVerifyResource(e);
+  }
+  const payload={id,expected,envelope,resources};
+  return this.binaryInk?this._binaryWrite('ink_recovery_write_compact',payload,payload):this._run('ink_recovery_write_compact',payload);
+ }
  async discardInkRecovery(id,expected){return this._run('ink_recovery_discard',{id,expected});}
  async _inkDraft(record,draft){const v=await bankPrepareInkDraft(record,draft);if(!v)return null;const {sha256,...body}=v.record;return {canonical:InkContract.canonical(body),sha256,previousHash:v.previousHash,resources:v.resources};}
  async createTask(input,{inkDraft=null,signal}={}){const record=await this._clean({...input,id:input.id||bankIdentity()});await this.open();const payload={record,inkDraft:await this._inkDraft(record,inkDraft),now:new Date().toISOString()};return this.binaryInk&&payload.inkDraft?this._binaryWrite('create',payload,payload.inkDraft,signal):this._run('create',payload,signal);}

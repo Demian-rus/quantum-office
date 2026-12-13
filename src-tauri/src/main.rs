@@ -23,7 +23,17 @@ async fn bank_command(app:AppHandle,requests:State<'_,Requests>,operation:String
  if request_id.len()>100{return Err("INVALID_REQUEST: id".into());}
  let file=path(&app)?;let flag=Arc::new(AtomicBool::new(false));
  {let mut map=requests.0.lock().map_err(|_|"SQLITE: lock")?;if map.len()>=128||map.contains_key(&request_id){return Err("BUSY: too many requests".into());}map.insert(request_id.clone(),flag.clone());}
- let result=tauri::async_runtime::spawn_blocking(move||bank::run(&file,&operation,&payload,&flag).map_err(|e|format!("{e:#}"))).await;
+ let result=tauri::async_runtime::spawn_blocking(move||{
+  // No renderer can request a migration directly. Only the debug disposable
+  // CI process opts in before opening its synthetic bank.
+  if operation=="migrate_v4"{return Err("MIGRATION: direct request forbidden".into());}
+  #[cfg(feature="storage-scale-experiment")]
+  if operation=="open"&&std::env::var("QO_BANK_SCHEMA_V4").as_deref()==Ok("1")&&storage_scale::isolated().is_ok(){
+   bank::run(&file,"open",&payload,&flag).map_err(|e|format!("{e:#}"))?;
+   bank::run(&file,"migrate_v4",&serde_json::json!({}),&flag).map_err(|e|format!("{e:#}"))?;
+  }
+  bank::run(&file,&operation,&payload,&flag).map_err(|e|format!("{e:#}"))
+ }).await;
  if let Ok(mut map)=requests.0.lock(){map.remove(&request_id);}
  let mut value=result.map_err(|e|e.to_string())??;
  #[cfg(feature="storage-scale-experiment")]
@@ -34,7 +44,7 @@ async fn bank_command(app:AppHandle,requests:State<'_,Requests>,operation:String
 #[tauri::command]
 async fn bank_binary_command(app:AppHandle,requests:State<'_,Requests>,state:State<'_,bank_binary::BinaryState>,operation:String,payload:Value,request_id:String,tokens:Vec<Value>)->Result<Value,String>{
  storage_scale::isolated().map_err(|e|e.to_string())?;
- if !matches!(operation.as_str(),"ink_save"|"create"|"update"|"ink_read_refs")||request_id.len()>100||tokens.len()>128{return Err("BINARY_OPERATION".into());}
+ if !matches!(operation.as_str(),"ink_save"|"create"|"update"|"ink_read_refs"|"ink_recovery_read_parts"|"ink_recovery_write_compact")||request_id.len()>100||tokens.len()>128{return Err("BINARY_OPERATION".into());}
  let file=path(&app)?;let flag=Arc::new(AtomicBool::new(false));
  let mut inputs=bank_binary::take_inputs(&app,&state,&tokens)?;
  {let mut map=requests.0.lock().map_err(|_|"SQLITE: lock")?;if map.len()>=128||map.contains_key(&request_id){return Err("BUSY: too many requests".into());}map.insert(request_id.clone(),flag.clone());}

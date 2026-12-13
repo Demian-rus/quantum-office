@@ -17,6 +17,7 @@ try {
  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1'
  # The child process inherits environment at launch, not afterwards.
  if ($env:QO_BANK_BINARY_EXPECT -eq '0') { Remove-Item Env:QO_STORAGE_SCALE_TEST -ErrorAction SilentlyContinue } else { $env:QO_STORAGE_SCALE_TEST = '1' }
+ if ($env:QO_BANK_BINARY_EXPECT -eq '1') { $env:QO_BANK_SCHEMA_V4 = '1' } else { Remove-Item Env:QO_BANK_SCHEMA_V4 -ErrorAction SilentlyContinue }
  $p = Start-Process -FilePath $exe -PassThru
  $env:QO_NATIVE_PID = [string]$p.Id
  $deadline = (Get-Date).AddSeconds(60)
