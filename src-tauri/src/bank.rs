@@ -51,6 +51,14 @@ fn filter_sql(filters:&serde_json::Map<String,Value>)->Result<(String,Vec<rusqli
  if let Some(term)=filters.get("search").and_then(Value::as_str){if !term.trim().is_empty(){clauses.push("instr(search_text,?)>0".into());args.push(term.trim().to_lowercase().into());}}
  Ok((clauses.join(" AND "),args))
 }
+#[cfg(test)]
+fn bank_crash_barrier(path:&Path,op:&str,phase:&str){
+ if std::env::var("QO_BANK_CRASH_PHASE").ok().as_deref()!=Some(phase)||std::env::var("QO_BANK_CRASH_OP").ok().as_deref()!=Some(op){return;}
+ use std::io::Write;
+ let mut ready=fs::File::create(path.parent().unwrap().join("bank-crash-ready")).unwrap();
+ ready.write_all(phase.as_bytes()).unwrap();ready.sync_all().unwrap();
+ loop{std::thread::park();}
+}
 fn cancel(f:&AtomicBool)->Result<()>{ensure!(!f.load(Ordering::SeqCst),"CANCELLED: Операция отменена");Ok(())}
 fn meta(c:&Connection,k:&str)->Result<Value>{let x:String=c.query_row("SELECT value FROM meta WHERE key=?1",[k],|r|r.get(0))?;Ok(serde_json::from_str(&x)?)}
 fn optional_meta(c:&Connection,k:&str)->Result<Value>{
@@ -569,7 +577,11 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   recovery_validate_index(&tx,f,false)?;
   ensure!(tx.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?=="ok","MIGRATION_CHECK");
   ensure!(tx.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?==0,"MIGRATION_FK");
-  cancel(f)?;tx.commit()?;return Ok(json!({"schema":4,"changed":true,"protectiveSnapshot":protective}));
+  cancel(f)?;
+  #[cfg(test)]bank_crash_barrier(path,op,"before-commit");
+  tx.commit()?;
+  #[cfg(test)]bank_crash_barrier(path,op,"after-commit");
+  return Ok(json!({"schema":4,"changed":true,"protectiveSnapshot":protective}));
  }
  if op=="native_backup"{return Ok(json!({"path":backup(&conn,path,false)?}));}
  let protective=if op=="restore"&&p["mode"]=="replace"{ensure!(gen(&conn)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");Some(backup(&conn,path,true)?)}else{None};
@@ -827,12 +839,109 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   _=>bail!("INVALID_REQUEST: unknown operation")
  };
  if let Some(inputs)=binary{ensure!(inputs.is_empty(),"INK_RESOURCE: unused staged payload");}
- cancel(f)?;if writable&&!matches!(op,"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard")&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}tx.commit()?;Ok(result)
+ cancel(f)?;if writable&&!matches!(op,"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard")&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}
+ #[cfg(test)]bank_crash_barrier(path,op,"before-commit");
+ tx.commit()?;
+ #[cfg(test)]bank_crash_barrier(path,op,"after-commit");
+ Ok(result)
 }
 #[cfg(test)]mod tests{
  use super::*;
  fn record(id:&str)->Value{json!({"id":id,"bankNumber":0,"subject":"physics","grade":"8","exam":"general","year":"","part":"","slot":"","difficulty":"","type":"short","topic":"Механика","subtopic":"","origin":"original","task":{"id":id,"type":"short","figure":"none","image":"","prompt":"Скорость","answer":"2","comment":"решение","criteria":"1"}})}
 
+ // Migration tests are real bank databases in tempdir, not the isolated
+ // experimental storage schema. Pin historical hashes across v1/v2/v3.
+ #[test]
+ fn compact_v4_prior_schemas()->Result<()>{
+  for version in [1,2,3]{
+   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+   let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+   call("open",json!({}))?;
+   call("create",json!({"record":record("prior"),"now":"2026-12-12"}))?;
+   if version>=2{
+    let canonical=json!({"kind":"quantum-ink-attachment","version":2,"taskId":"prior","bankId":"bank","born":"2026-12-12","generation":"g","revision":1,"ink":{"version":1,"pages":[{"strokes":[]}]}}).to_string();
+    call("ink_save",json!({"canonical":canonical,"sha256":sha(canonical.as_bytes()),"revision":1,"now":"2026-12-12"}))?;
+   }
+   if version==3{
+    let previous=call("ink_read",json!({"id":"prior"}))?["ink"]["sha256"].clone();
+    let mut out=std::io::Cursor::new(Vec::new());
+    image::DynamicImage::new_rgba8(8,4).write_to(&mut out,image::ImageFormat::Png)?;
+    let bytes=out.into_inner();let hash=sha(&bytes);
+    let r=json!({"kind":"raster","key":format!("image/png:{hash}"),"mime":"image/png","sha256":hash,"size":bytes.len(),"width":8,"height":4});
+    let canonical=json!({"kind":"quantum-ink-attachment","version":3,"taskId":"prior","bankId":"bank","born":"2026-12-12","generation":"g","revision":2,"ink":{"version":3,"pages":[{"strokes":[{"tool":"image","resource":r}]}]}}).to_string();
+    call("ink_save",json!({"canonical":canonical,"sha256":sha(canonical.as_bytes()),"previousHash":previous,"revision":2,"now":"2026-12-12","resources":[{"ref":r,"data":STANDARD.encode(bytes)}]}))?;
+   }
+   assert_eq!(call("open",json!({}))?["schema"],version);
+   let before=call("snapshot",json!({}))?;
+   let migrated=call("migrate_v4",json!({}))?;assert_eq!(migrated["schema"],4);
+   let protect=PathBuf::from(migrated["protectiveSnapshot"].as_str().unwrap());
+   assert!(protect.exists());assert_eq!(call("snapshot",json!({}))?,before);
+   assert_eq!(run(&protect,"snapshot",&json!({}),&flag)?,before);
+   assert_eq!(call("migrate_v4",json!({}))?["changed"],false);
+   assert_eq!(call("diagnostics",json!({"clean":true}))?["deleted"],0);
+  }
+  Ok(())
+ }
+ fn compact_crash_request(token:&str,expected:Value)->Result<Value>{
+  let mut out=std::io::Cursor::new(Vec::new());
+  let mut image=image::RgbaImage::new(8,4);image.put_pixel(0,0,image::Rgba([if token=="first"{1}else{2},0,0,255]));
+  image::DynamicImage::ImageRgba8(image).write_to(&mut out,image::ImageFormat::Png)?;
+  let bytes=out.into_inner();let hash=sha(&bytes);
+  let r=json!({"kind":"raster","key":format!("image/png:{hash}"),"mime":"image/png","sha256":hash,"size":bytes.len(),"width":8,"height":4});
+  let d=json!({"version":1,"candidate":{"id":"crash","task":{"prompt":"Draft"}},"baseRevision":0,"baseHash":null,"baseBank":null,"updatedAt":"2026-12-13","inkDraft":{"record":{"taskId":"crash","version":3,"ink":{"version":3,"pages":[{"strokes":[{"tool":"image","resource":r}]}]}},"previousHash":null}});
+  let body=d.to_string();
+  let envelope=json!({"format":"refs-v1","token":token,"body":body,"sha256":sha(body.as_bytes()),"info":{"id":"crash","token":token,"baseRevision":0,"updatedAt":"2026-12-13","title":"Draft"}});
+  Ok(json!({"id":"crash","expected":expected,"envelope":envelope,"resources":[{"ref":r,"data":STANDARD.encode(bytes)}]}))
+ }
+ #[test]
+ fn bank_crash_child()->Result<()>{
+  let Some(path)=std::env::var_os("QO_BANK_CRASH_PATH") else{return Ok(())};
+  let op=std::env::var("QO_BANK_CRASH_OP")?;
+  let request=if op=="migrate_v4"{json!({})}else{compact_crash_request("second",json!("first"))?};
+  run(Path::new(&path),&op,&request,&AtomicBool::new(false))?;
+  bail!("crash barrier not reached")
+ }
+ #[test]
+ fn compact_v4_forced_exit()->Result<()>{
+  use std::{process::{Command,Stdio},time::Instant};
+  for op in ["migrate_v4","ink_recovery_write_compact"]{
+   for phase in ["before-commit","after-commit"]{
+    let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+    let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+    call("open",json!({}))?;
+    call("create",json!({"record":record("retained"),"now":"2026-12-12"}))?;
+    if op!="migrate_v4"{
+     call("migrate_v4",json!({}))?;
+     call("ink_recovery_write_compact",compact_crash_request("first",Value::Null)?)?;
+    }
+    let before=call("snapshot",json!({}))?;
+    let mut child=Command::new(std::env::current_exe()?).args(["--exact","bank::tests::bank_crash_child","--nocapture"])
+      .env("QO_BANK_CRASH_PATH",&path).env("QO_BANK_CRASH_OP",op).env("QO_BANK_CRASH_PHASE",phase).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    let deadline=Instant::now()+Duration::from_secs(30);let marker=dir.path().join("bank-crash-ready");
+    let reached=loop{
+     if fs::read_to_string(&marker).ok().as_deref()==Some(phase){break true;}
+     if child.try_wait()?.is_some()||Instant::now()>=deadline{break false;}
+     std::thread::sleep(Duration::from_millis(20));
+    };
+    let _=child.kill();let _=child.wait();ensure!(reached,"bank crash barrier {op}/{phase}");
+    assert_eq!(call("snapshot",json!({}))?,before);
+    if op=="migrate_v4"{
+     assert_eq!(call("open",json!({}))?["schema"],if phase=="before-commit"{1}else{4});
+    }else{
+     let expected=if phase=="before-commit"{"first"}else{"second"};
+     let restored=call("ink_recovery_read_parts",json!({"id":"crash"}))?;
+     assert_eq!(restored["envelope"]["token"],expected);
+     assert_eq!(restored["resources"],compact_crash_request(expected,Value::Null)?["resources"]);
+     // First resource can be freed only after the second ACK.
+     assert_eq!(call("diagnostics",json!({"clean":true}))?["deleted"],if expected=="first"{0}else{1});
+     assert_eq!(call("diagnostics",json!({}))?["count"],1);
+    }
+    let c=open(&path,false)?;assert_eq!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?,"ok");
+    assert_eq!(c.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?,0);
+   }
+  }
+  Ok(())
+ }
  #[test]
  fn compact_v4_migration_gc_restore()->Result<()>{
   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);

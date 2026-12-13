@@ -76,6 +76,7 @@ async function bankCompactRecovery(id,envelope){
  const bytes=new TextEncoder().encode(envelope.body);
  if(bytes.length>BANK_RECOVERY_LIMIT||await bankAssetSHA(bytes)!==envelope.sha256)throw Error('Контрольная сумма манифеста черновика не совпала');
  const data=await bankRecoveryValidateMetadata(id,JSON.parse(envelope.body));
+ if(envelope.info.baseRevision!==data.baseRevision||envelope.info.updatedAt!==data.updatedAt)throw Error('Повреждён индекс манифеста черновика');
  if(Object.hasOwn(data.inkDraft,'resources'))throw Error('Манифест содержит встроенные ресурсы');
  return data;
 }
@@ -667,8 +668,12 @@ class BankRepository{
    const req=tx.objectStore('meta').get(bankRecoveryKey(id));
    req.onerror=()=>fail(req.error);req.onsuccess=()=>{try{
     const envelope=req.result?.value;if(envelope?.format!=='refs-v1'){set({envelope});return;}
-    const record=JSON.parse(envelope.body).inkDraft.record;
-    bankInkResources(tx,[record],resources=>set({envelope,resources}),fail);
+    const index=tx.objectStore('meta').get(bankRecoveryInfoKey(id));index.onerror=()=>fail(index.error);
+    index.onsuccess=()=>{try{
+     if(bankStableJSON(index.result?.value)!==bankStableJSON(envelope.info))throw Error('Индекс черновика не соответствует манифесту');
+     const record=JSON.parse(envelope.body).inkDraft.record;
+     bankInkResources(tx,[record],resources=>set({envelope,resources}),fail);
+    }catch(e){fail(e);}};
    }catch(e){fail(e);}};
   });
   if(snapshot.envelope?.format!=='refs-v1')return bankRecoveryDecode(id,snapshot.envelope);
@@ -1127,7 +1132,8 @@ class BankRepository{
   for(const m of history){if(!bank||m.value.bankId!==bank||m.key!==bankInkKey(m.value.generation,m.value.revision))throw Error('Повреждён индекс истории Ink');await InkContract.verify(m.value);}
   if(this.experimentalCompactRecovery)for(const m of before.meta){
    if(m.key.startsWith('inkRecovery:')&&m.value?.format==='refs-v1'){
-    const draft=await bankCompactRecovery(m.key.slice('inkRecovery:'.length),m.value);
+    const id=m.key.slice('inkRecovery:'.length),draft=await bankCompactRecovery(id,m.value);
+    if(bankStableJSON(before.meta.find(x=>x.key===bankRecoveryInfoKey(id))?.value)!==bankStableJSON(m.value.info))throw Error('Индекс черновика не соответствует манифесту');
     versions.push(draft.inkDraft.record);
    }
   }
