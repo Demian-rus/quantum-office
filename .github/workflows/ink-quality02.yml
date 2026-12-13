@@ -24,12 +24,14 @@ jobs:
       - run: npm run build
         working-directory: old-ink
       - run: npx playwright install --with-deps chromium
+        id: browser_install
       - run: node tests/ink_quality02_browser.cjs
         env:
           QO_INK_BASELINE_HTML: old-ink/Quantum-Office.html
       - run: node tests/ink_quality022_workflow.cjs
       - run: node tests/product_quality01a.cjs
       - run: node tests/ink_quality02_load.cjs
+        if: ${{ !cancelled() && steps.browser_install.outcome == 'success' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
