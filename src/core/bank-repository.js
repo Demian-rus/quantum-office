@@ -41,15 +41,18 @@ const BANK_RECOVERY_LIMIT=160*1024*1024;
 function bankRecoveryKey(id){if(typeof id!=='string'||!id.trim()||id.length>80)throw Error('Некорректный ID черновика');return 'inkRecovery:'+id;}
 function bankRecoveryInfoKey(id){return bankRecoveryKey(id).replace('inkRecovery:','inkRecoveryInfo:');}
 async function bankRecoveryBase(row){return row?InkContract.digest(JSON.parse(JSON.stringify(row))):null;}
-async function bankRecoveryValidate(id,data){
+async function bankRecoveryValidateMetadata(id,data){
  if(!data||data.version!==1||data.candidate?.id!==id||!Number.isSafeInteger(data.baseRevision)||data.baseRevision<0||
   (data.baseRevision===0?data.baseHash!==null:!(/^[a-f0-9]{64}$/.test(data.baseHash)))||
   (data.baseBank!==null&&typeof data.baseBank!=='string')||typeof data.updatedAt!=='string'||
   data.inkDraft?.record?.taskId!==id)throw Error('Повреждён защищённый черновик');
  const {record,resources,previousHash}=data.inkDraft;
  if(previousHash!==null&&!/^[a-f0-9]{64}$/.test(previousHash))throw Error('Повреждена базовая редакция черновика');
- await InkContract.verify(record);await inkVerifyResourceSet([record],resources);
- return data;
+ await InkContract.verify(record);return data;
+}
+async function bankRecoveryValidate(id,data){
+ await bankRecoveryValidateMetadata(id,data);
+ await inkVerifyResourceSet([data.inkDraft.record],data.inkDraft.resources);return data;
 }
 async function bankRecoveryEnvelope(id,data){
  bankRecoveryKey(id);await bankRecoveryValidate(id,data);
@@ -65,6 +68,16 @@ async function bankRecoveryDecode(id,envelope){
  const bytes=new TextEncoder().encode(body);
  if(bytes.length>BANK_RECOVERY_LIMIT||await bankAssetSHA(bytes)!==sha256)throw Error('Контрольная сумма черновика не совпадает');
  const data=await bankRecoveryValidate(id,JSON.parse(body));return {...data,token};
+}
+// Test-only v6 manifest: the explicit higher IndexedDB version prevents an
+// old v5 reader from opening or garbage-collecting the experimental DB.
+async function bankCompactRecovery(id,envelope){
+ if(!envelope||envelope.format!=='refs-v1'||typeof envelope.body!=='string'||envelope.info?.id!==id||envelope.info?.token!==envelope.token)throw Error('Повреждён манифест черновика');
+ const bytes=new TextEncoder().encode(envelope.body);
+ if(bytes.length>BANK_RECOVERY_LIMIT||await bankAssetSHA(bytes)!==envelope.sha256)throw Error('Контрольная сумма манифеста черновика не совпала');
+ const data=await bankRecoveryValidateMetadata(id,JSON.parse(envelope.body));
+ if(Object.hasOwn(data.inkDraft,'resources'))throw Error('Манифест содержит встроенные ресурсы');
+ return data;
 }
 function bankInkKey(generation,revision){return 'ink:'+generation+':'+String(revision).padStart(12,'0');}
 function bankInkRange(){return IDBKeyRange.bound('ink:','ink;');}
@@ -225,7 +238,9 @@ function bankSafeGlobal(name){
  try{return globalThis[name]??null;}catch{return null;}
 }
 class BankRepository{
- constructor({indexedDB,legacyStorage,normalize=e=>e,dbName=BANK_DB_NAME}={}){
+ constructor({indexedDB,legacyStorage,normalize=e=>e,dbName=BANK_DB_NAME,experimentalCompactRecovery=false}={}){
+  if(experimentalCompactRecovery&&!/^qo-scale-compact-[a-z0-9-]+$/.test(dbName))throw Error('Компактный черновик доступен только в отдельной испытательной базе');
+  this.experimentalCompactRecovery=experimentalCompactRecovery;
   this.factory=indexedDB===undefined?bankSafeGlobal('indexedDB'):indexedDB;
   this.legacyStorage=legacyStorage===undefined?bankSafeGlobal('localStorage'):legacyStorage;
   this.normalize=normalize;
@@ -241,7 +256,7 @@ class BankRepository{
   if(!this.factory)throw new BankStorageError('IndexedDB недоступна. Банк не будет записан; сохраните QWBANK.', 'IDB_UNAVAILABLE');
   const db=await new Promise((resolve,reject)=>{
    let request;
-   try{request=this.factory.open(this.dbName,BANK_DB_VERSION);}
+   try{request=this.factory.open(this.dbName,this.experimentalCompactRecovery?6:BANK_DB_VERSION);}
    catch(error){
     reject(new BankStorageError('IndexedDB запрещена или недоступна в этом окне. Остальные редакторы работают; для банка откройте файл в обычном профиле браузера.', 'IDB_UNAVAILABLE'));
     return;
@@ -637,8 +652,64 @@ class BankRepository{
  async currentInkIdentity(){return (await this._meta('inkBank'))?.value||null;}
  async draftInkIdentity(){return await this.currentInkIdentity()||bankIdentity();}
  async listInkRecoveries(){const tx=this._db().transaction('meta');return (await bankRequest(tx.objectStore('meta').getAll(IDBKeyRange.bound('inkRecoveryInfo:','inkRecoveryInfo;')))).map(row=>row.value);}
- async readInkRecovery(id){return bankRecoveryDecode(id,(await this._meta(bankRecoveryKey(id)))?.value);}
+ async readInkRecovery(id){
+  if(!this.experimentalCompactRecovery)return bankRecoveryDecode(id,(await this._meta(bankRecoveryKey(id)))?.value);
+  // One consistent read transaction pins both the manifest and resources.
+  const snapshot=await bankTransaction(this._db(),['meta',BANK_ASSET_STORE,INK_VECTOR_STORE],'readonly',(tx,set,fail)=>{
+   const req=tx.objectStore('meta').get(bankRecoveryKey(id));
+   req.onerror=()=>fail(req.error);req.onsuccess=()=>{try{
+    const envelope=req.result?.value;if(envelope?.format!=='refs-v1'){set({envelope});return;}
+    const record=JSON.parse(envelope.body).inkDraft.record;
+    bankInkResources(tx,[record],resources=>set({envelope,resources}),fail);
+   }catch(e){fail(e);}};
+  });
+  if(snapshot.envelope?.format!=='refs-v1')return bankRecoveryDecode(id,snapshot.envelope);
+  const data=await bankCompactRecovery(id,snapshot.envelope);
+  data.inkDraft.resources=snapshot.resources;
+  await bankRecoveryValidate(id,data);return {...data,token:snapshot.envelope.token};
+ }
+ async writeCompactInkRecovery(id,data,expected=null){
+  const key=bankRecoveryKey(id);
+  await bankRecoveryValidateMetadata(id,data);
+  const refs=inkArchiveRefs([data.inkDraft.record]),entries=data.inkDraft.resources;
+  if(!Array.isArray(entries)||entries.length!==refs.size)throw Error('Неполный набор ресурсов черновика');
+  const previous=(await this._meta(key))?.value;
+  if((previous?.token||null)!==expected)throw Error('Черновик изменён в другом окне. Не перезаписываем его.');
+  const known=previous?.format==='refs-v1'?inkArchiveRefs([(await bankCompactRecovery(id,previous)).inkDraft.record]):new Map();
+  const staged=[],seen=new Set(),reuse=[];
+  for(const entry of entries){
+   const ref=entry?.ref;
+   if(!ref||seen.has(ref.key)||!refs.has(ref.key)||!inkResourceEqual(refs.get(ref.key),ref))throw Error('Несогласованный ресурс черновика');
+   seen.add(ref.key);
+   if(Object.hasOwn(entry,'data')){
+    // Full bytes must be validated, even on a duplicate key. Callers with
+    // an acknowledged immutable reference can omit data on stroke-only edits.
+    await inkVerifyResource(entry);staged.push(entry);
+   }else{
+    if(!known.has(ref.key)||!inkResourceEqual(known.get(ref.key),ref))throw Error('Неподтверждённый ресурс черновика');
+    reuse.push(ref);
+   }
+  }
+  const {resources,...draft}=data.inkDraft;
+  const body=JSON.stringify({...data,inkDraft:draft}),bytes=new TextEncoder().encode(body);
+  if(bytes.length>BANK_RECOVERY_LIMIT)throw Error('Черновик превышает 160 МиБ');
+  const token=bankIdentity(),sha256=await bankAssetSHA(bytes);
+  const envelope={format:'refs-v1',token,sha256,body,info:{id,token,baseRevision:data.baseRevision,updatedAt:data.updatedAt,title:String(data.candidate.task?.title||data.candidate.task?.prompt||'Новое задание').slice(0,100)}};
+  return bankTransaction(this._db(),['meta',BANK_ASSET_STORE,INK_VECTOR_STORE],'readwrite',(tx,set,fail)=>{
+   const meta=tx.objectStore('meta'),req=meta.get(key);
+   req.onerror=()=>fail(req.error);req.onsuccess=()=>{try{
+    if((req.result?.value.token||null)!==expected)throw Error('Черновик изменён в другом окне. Не перезаписываем его.');
+    bankInkWriteResources(tx,staged,fail);
+    for(const ref of reuse){
+     const get=tx.objectStore(ref.kind==='raster'?BANK_ASSET_STORE:INK_VECTOR_STORE).getKey(ref.key);
+     get.onerror=()=>fail(get.error);get.onsuccess=()=>{if(get.result===undefined)fail(Error('Ресурс защищённого черновика отсутствует'));};
+    }
+    meta.put({key,value:envelope});meta.put({key:bankRecoveryInfoKey(id),value:envelope.info});set(token);
+   }catch(e){fail(e);}};
+  });
+ }
  async writeInkRecovery(id,data,expected=null){
+  if(this.experimentalCompactRecovery)return this.writeCompactInkRecovery(id,data,expected);
   const key=bankRecoveryKey(id),envelope=await bankRecoveryEnvelope(id,data);
   return bankTransaction(this._db(),'meta','readwrite',(tx,set,fail)=>{
    const meta=tx.objectStore('meta'),req=meta.get(key);
@@ -879,6 +950,7 @@ class BankRepository{
   * clear/rebuild tasks, replace numbering and migration metadata, or abort all.
   * No deletion occurs before input SHA-256/structure/QWORK validation. */
  async restoreVerifiedBackup({token,mode,signal,_injectAfterWrites}={}){
+  if(this.experimentalCompactRecovery)throw Error('Восстановление компактной испытательной базы требует согласования миграции');
   await this.open();
   const plan=this._restorePlan;
   if(!plan||plan.token!==token)
@@ -1023,6 +1095,12 @@ class BankRepository{
   const history=before.meta.filter(m=>m.key.startsWith('ink:')),bank=before.meta.find(m=>m.key==='inkBank')?.value;
   const versions=history.map(m=>m.value);
   for(const m of history){if(!bank||m.value.bankId!==bank||m.key!==bankInkKey(m.value.generation,m.value.revision))throw Error('Повреждён индекс истории Ink');await InkContract.verify(m.value);}
+  if(this.experimentalCompactRecovery)for(const m of before.meta){
+   if(m.key.startsWith('inkRecovery:')&&m.value?.format==='refs-v1'){
+    const draft=await bankCompactRecovery(m.key.slice('inkRecovery:'.length),m.value);
+    versions.push(draft.inkDraft.record);
+   }
+  }
   const refs=inkArchiveRefs(versions),entries=[];
   for(const ref of refs.values())entries.push(inkPortableResource(ref,(ref.kind==='raster'?rasters:vectors).get(ref.key)));
   await inkVerifyResourceSet(versions,entries);
