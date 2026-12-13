@@ -4,9 +4,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
  const html=await fs.readFile('Quantum-Office.html'),server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const browser=await chromium.launch();
  try{
-  const context=await browser.newContext(),p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(e.message));
+  let context=await browser.newContext(),p=await context.newPage();const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.text().startsWith('SCALE CHECKPOINT'))console.log(m.text());});
   const origin='http://127.0.0.1:'+server.address().port;await p.goto(origin);
-  const cdp=await context.newCDPSession(p);await cdp.send('Performance.enable');
+  let cdp=await context.newCDPSession(p);await cdp.send('Performance.enable');
   const catalogue=await p.evaluate(async()=>{
    const dbName='qo-scale-catalogue-'+crypto.randomUUID(),repo=new BankRepository({dbName,normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});
    const check=(test,msg)=>{if(!test)throw Error(msg);};
@@ -52,13 +52,17 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
      });
      check(readiness.value.ready===n*3/10&&readiness.value.review===n/10&&readiness.value.items.length===30,'readiness counts');
      const info=await repo.getStatistics();check(info.count===n,'count');
-     runs.push({count:n,seedMs,listMs:list.ms,reverseMs:reverse.ms,deepMs:deep.ms,searchMs:search.ms,filterMs:filter.ms,collectionMs:collection.ms,readinessMs:readiness.ms,candidates:readiness.value.candidates,checkedInk:readiness.value.checked,originUsageBytes:info.estimatedBytes,jsHeapBytes:performance.memory?.usedJSHeapSize??null});prior=n;
+     runs.push({count:n,seedMs,listMs:list.ms,reverseMs:reverse.ms,deepMs:deep.ms,searchMs:search.ms,filterMs:filter.ms,collectionMs:collection.ms,readinessMs:readiness.ms,candidates:readiness.value.candidates,checkedInk:readiness.value.checked,originUsageBytes:info.estimatedBytes,jsHeapBytes:performance.memory?.usedJSHeapSize??null});prior=n;console.log('SCALE CHECKPOINT '+JSON.stringify(runs.at(-1)));
     }
     await repo.close();await repo.open();check((await repo.getStatistics()).count===100000,'reopen');
     let rejected=false;try{await repo.createTask({id:'overflow',subject:'physics',task:t});}catch(e){rejected=e.code==='BANK_NUMBERS_EXHAUSTED';}check(rejected,'allocator remains capped');
     return {runs,reopen:true,productionAllocatorUnchanged:true,directFixtureSeeding:true};
    }finally{await repo.close();await req(indexedDB.deleteDatabase(dbName));}
   });
+  await fs.mkdir('evidence/storage-scale01',{recursive:true});await fs.writeFile('evidence/storage-scale01/indexeddb-catalogue.json',JSON.stringify(catalogue,null,2));console.log('PASS catalogue assertions',JSON.stringify(catalogue));
+  // Clean isolated storage partition for the quota test. Prior catalogue
+  // deletion may not immediately reduce the origin usage estimate.
+  await context.close();context=await browser.newContext();p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto(origin);cdp=await context.newCDPSession(p);await cdp.send('Performance.enable');
   // Independent experimental store: demonstrates the intended transaction,
   // not a new persistent database shipped with Quantum Office.
   await p.evaluate(async()=>{
@@ -94,10 +98,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    try{await commit(second.token,{strokes:3},refs,[],true);throw Error('interrupt accepted');}catch(e){check(e.message==='INTERRUPTED','interrupt');}
    check(await head()===second.token&&(await stats()).revisions===2,'last checkpoint preserved');
    for(const f of images){const blob=await req(db.transaction('assets').objectStore('assets').get(f.hash));check(await hash(blob)===f.hash,'byte verification');}
-   const additional=new Blob([new Uint8Array(8*1024*1024).fill(44)]),extra={blob:additional,hash:await hash(additional)};
+   const random=new Uint8Array(16*1024*1024);for(let offset=0;offset<random.length;offset+=65536)crypto.getRandomValues(random.subarray(offset,offset+65536));const additional=new Blob([random]),extra={blob:additional,hash:await hash(additional)};
    window.__scaleExperiment={name,db,commit,head,stats,refs,extra,second,report:{firstMs,secondMs,firstBytes:first.written,strokeResourceBytes:second.written,manifestBytes:new TextEncoder().encode(JSON.stringify({manifest:{strokes:2},refs})).length,cas:true,interruption:true}};
   });
-  const usage=await cdp.send('Storage.getUsageAndQuota',{origin});await cdp.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:Math.ceil(usage.usage+1024*1024)});
+  const manifestBefore=await p.evaluate(()=>window.__scaleExperiment.report);await fs.writeFile('evidence/storage-scale01/indexeddb-manifest-before-quota.json',JSON.stringify(manifestBefore,null,2));console.log('PASS immutable Blob checkpoints',JSON.stringify(manifestBefore));
+  const usage=await cdp.send('Storage.getUsageAndQuota',{origin});await cdp.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:Math.ceil(usage.usage+1024*1024)});console.log('Quota preflight',JSON.stringify({usage,override:Math.ceil(usage.usage+1024*1024)}));
   let manifest;
   try{manifest=await p.evaluate(async()=>{
    const e=window.__scaleExperiment;let failure;
