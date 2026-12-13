@@ -96,12 +96,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    await op.evaluate(async task=>{await qwBankRepository.open();await qwBankRepository.createTask({id:'legacy-fixture',subject:'physics',task});await qwOpenInk({id:'legacy-fixture'});},task);
    await op.frameLocator('dialog.qw-ink-dialog iframe').frameLocator('#publication').locator('.ink-layer').first().waitFor();
    const oldSource=await op.evaluate(async()=>InkContract.condition((await qwBankRepository.readInk('legacy-fixture')).task.task));
-   const layout=await op.locator('dialog.qw-ink-dialog iframe').evaluate(async(el,source)=>{const w=el.contentWindow;return {source,layout:(await w.InkPublisher.prepared(source)).layout};},oldSource);
+   const layout=await op.frameLocator('dialog.qw-ink-dialog iframe').locator('html').evaluate(async(el,source)=>({source,layout:(await InkPublisher.prepared(source)).layout}),oldSource);
    legacy=layout;await oldCtx.close();
   }
   await open('refresh-legacy','comment');const seed=await capture();
-  const legacyRecord=await p.locator('.qw-ink-embedded iframe').evaluate(async(el,{seed,legacy})=>{
-   const w=el.contentWindow,source=seed.record.source,proof=await w.InkPublisher.prepared(source,null,1);
+  const legacyRecord=await ink().locator('html').evaluate(async(el,{seed,legacy})=>{
+   const w=window,source=seed.record.source,proof=await InkPublisher.prepared(source,null,1);
    if(legacy){const witness=p=>[p.cssHash,p.boxes,p.lines];if(await w.InkContract.digest(proof.layout.map(witness))!==await w.InkContract.digest(legacy.layout.map(witness)))throw Error('Historical witness differs from accepted HTML');}
    const identity={bankId:seed.record.bankId,taskId:seed.record.taskId,born:seed.record.born,generation:seed.record.generation};
    const model=seed.record.ink;model.pages[0].strokes=[{id:'legacy-pen',tool:'pen',color:'#000000',widthMm:.6,captureScale:1,points:[[25,70],[45,76]]}];
