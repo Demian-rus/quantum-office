@@ -83,7 +83,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
   await p.locator('[data-qw-action="meta-apply"]').click();
   const worksheet=await p.evaluate(()=>qwPrintDocumentHTML(qwDoc,false));
   assert.match(worksheet,/qw-print-worksheet/);
-  assert.match(worksheet,/Задание 1/);
+  assert.match(worksheet,/<b class="qw-print-number">1\.<\/b>/);
   assert.match(worksheet,/qw-answer-preview/);
   await action('preview').click();
   await p.frameLocator('#qw-print-preview-frame').locator('.qw-worksheet-task').first().waitFor();

@@ -20,7 +20,7 @@ async function runPreview(page,out,project){
  const report={status:'RUNNING',version:await page.evaluate(()=>QO_RELEASE_VERSION),viewport:await page.evaluate(()=>({width:innerWidth,height:innerHeight,dpr:devicePixelRatio})),geometry:[]};
  const save=()=>fs.writeFileSync(path.join(out,'geometry.json'),JSON.stringify(report,null,2));
  const screenshot=name=>page.screenshot({path:path.join(out,name+'.png')});
- const first=project.tasks[0],expected='№ 1 ('+String(first.source.number).padStart(5,'0')+').';
+ const first=project.tasks[0],expected='1. ('+String(first.source.number).padStart(5,'0')+')';
  const editor=page.locator('#qw-task-editor'),single='[data-bank-publish-frame]',full='#qw-print-preview-frame';
  const ready=selector=>page.waitForFunction(selector=>{
   const f=document.querySelector(selector);return !!f?.dataset.ready&&f.dataset.ready===f.contentDocument?.documentElement?.dataset.qwRender&&!f.contentWindow?.__qwPrintError&&f.contentDocument?.body?.dataset.qwLayoutReady==='true';
@@ -44,7 +44,7 @@ async function runPreview(page,out,project){
  }
  async function allNumbers(selector){
   const found=await page.locator(selector).evaluate(f=>Array.from(f.contentDocument.querySelectorAll('.qw-print-section:not([data-continuation=true]) .qw-exam-number-line'),n=>n.textContent));
-  assert.deepEqual(found,project.tasks.map((t,i)=>'№ '+(i+1)+' ('+String(t.source.number).padStart(5,'0')+').'));
+  assert.deepEqual(found,project.tasks.map((t,i)=>(i+1)+'. ('+String(t.source.number).padStart(5,'0')+')'));
  }
  async function measure(selector){
   return page.locator(selector).evaluate(f=>{
@@ -134,7 +134,7 @@ async function runPreview(page,out,project){
   report.navigation.open=await navState();save();assert.ok(report.navigation.open.panelVisible&&report.navigation.open.targetVisible,JSON.stringify(report.navigation));
   await screenshot('task-navigation-open');await target.click();
   assert.equal(await page.evaluate(()=>qwSelected),longest.id);report.navigation.selected=await navState();save();
-  await number(editor,'№ '+(project.tasks.indexOf(longest)+1)+' ('+String(longest.source.number).padStart(5,'0')+').');
+  await number(editor,(project.tasks.indexOf(longest)+1)+'. ('+String(longest.source.number).padStart(5,'0')+')');
   await editor.locator('[data-bank-publish-toggle]').click();await ready(single);
   await editor.locator('[data-publish-zoom]').selectOption('150');await screenshot('long-condition');
   assert.ok((await measure(single)).inner.every(n=>n<=1));await editor.locator('[data-bank-publish-toggle]').click();
@@ -157,7 +157,7 @@ async function runPreview(page,out,project){
    const p={...qwProject(),layout:'booklet',printSettings:{profile:'exam'},tasks:[q]};
    const t=document.createElement('template');t.innerHTML=qwPrintDocumentHTML(p,false,{singleTaskPreview:true,examPublication:true,singleTaskIndex:2});
    return {number:t.content.querySelector('.qw-exam-number-line').textContent,markers:t.content.querySelectorAll('.qw-task-marker').length};
-  });assert.deepEqual(fallback,{number:'№ 3.',markers:0});
+  });assert.deepEqual(fallback,{number:'3.',markers:0});
   report.status='PASS';save();
  }catch(error){report.status='FAIL';report.error=String(error.stack||error);save();try{await screenshot('failure');}catch{}throw error;}
  return report;

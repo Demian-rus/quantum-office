@@ -776,11 +776,11 @@ async function qwPreview(output='tasks',restored=null){
  const designPanel=d.querySelector('.qw-pdf-design');
  const buckets=[...designPanel.children],groupSpecs=[
   ['document','Документ',true,['showTitle','titleText','showMeta','showVariant','examVariant']],
-  ['typography','Типографика',true,['titleFont','titlePt','titleAlign','titleColor','bodyFont','fontPt','bodyColor']],
+  ['typography','Типографика',false,['titleFont','titlePt','titleAlign','titleColor','bodyFont','fontPt','bodyColor']],
   ['page','Страница',true,['orientation','showPageNumbers','practice']],
   ['numbering','Нумерация',true,['numbering']],
-  ['illustrations','Иллюстрации',true,['figurePosition','figure','objects']],
-  ['extra','Дополнительное оформление',true,['topicHeadings','partHeadings','examTopicHeadings','examPartHeadings','theme','monochrome']]
+  ['illustrations','Иллюстрации',false,['figurePosition','figure','objects']],
+  ['extra','Дополнительное оформление',false,['topicHeadings','partHeadings','examTopicHeadings','examPartHeadings','theme','monochrome']]
  ];
  const fields=new Map();
  for(const node of buckets){
@@ -2586,8 +2586,8 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  toolbar.className='qw-bank-toolbar';
  toolbar.innerHTML='<input id="qw-bank-search" type="search" aria-label="Поиск по банку" placeholder="Номер, условие, ответ или тема">'+
   qwButton('bank-new',qoWorkIcon('plus')+'<span>Задание</span>','class="qw-primary" aria-label="Новое задание" title="Новое задание"')+
-  '<div class="qw-bank-primary-actions">'+qwButton('bank-solve-selection','Решить выбранные','disabled')+qwButton('bank-assemble','Собрать → PDF','disabled')+'</div>'+
-  '<details class="qw-bank-operations qw-bank-selection-menu"><summary>С выбранными</summary><div>'+qwButton('bank-add-selection','Добавить в работу','disabled')+
+  '<div class="qw-bank-primary-actions">'+qwButton('bank-solve-selection','Решить выбранные','disabled')+qwButton('bank-assemble','Собрать → PDF','disabled')+qwButton('bank-add-selection','В работу','disabled')+'</div>'+
+  '<details class="qw-bank-operations qw-bank-selection-menu"><summary>С выбранными</summary><div>'+
   qwButton('bank-years','Актуальность','disabled')+qwButton('bank-classify','Классификация','disabled')+'</div></details>'+operations;
  if(recoveries.length){
   const recoveryMenu=document.createElement('details');recoveryMenu.className='qw-bank-operations qw-recovery-menu';
@@ -3240,8 +3240,9 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  });
  d.addEventListener('keydown',event=>{
   if(event.key!=='Escape')return;
-  if(menu.open){
-   event.preventDefault();menu.open=false;menu.querySelector('summary').focus();
+  const openMenu=menus.find(menu=>menu.open);
+  if(openMenu){
+   event.preventDefault();openMenu.open=false;openMenu.querySelector('summary').focus();
   }else if(d.classList.contains('qw-bank-expanded')){
    event.preventDefault();event.stopPropagation();setEnlarged(false);
   }else if(bankPage==='bank'){
@@ -3318,7 +3319,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   if(e.target.closest('[data-bank-select-all]')){void selectAllResults();return;}
   if(e.target.closest('[data-bank-clear-selection]')){selected.clear();syncSelection();return;}
   if(action==='bank-years'||action==='bank-classify'){void openYears(action==='bank-classify');return;}
-  if(menu.open&&!e.target.closest('summary'))menu.open=false;
+  if(!e.target.closest('summary'))for(const menu of menus)if(menu.open)menu.open=false;
   if(workspace.classList.contains('qw-bank-query-pending')&&e.target.closest('.qw-bank-catalogue-results,.qw-bank-catalogue-preview'))return;
   const fav=e.target.closest('[data-star]');if(fav){const id=fav.dataset.star;changeOrg(next=>{next.favorites=next.favorites.includes(id)?next.favorites.filter(x=>x!==id):[...next.favorites,id];});return;}
   if(action==='bank-new'){qwBankEdit(null,null,viewState());return;}

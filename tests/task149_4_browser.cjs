@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.QW_TASK1494_EVIDENCE||pa
  fs.mkdirSync(out,{recursive:true});const {task149PrintSamples}=await import('./fixtures/task149_4_samples.js'),samples=task149PrintSamples();
  const browser=await chromium.launch({headless:true}),app=await browser.newPage({viewport:{width:1440,height:1080},acceptDownloads:true}),errors=[],reports=[];
  app.on('pageerror',e=>errors.push(e.message));app.on('dialog',d=>d.accept());
- await app.addInitScript(()=>{window.print=()=>{window.top.__qwPrinted=true;};});
+ await app.addInitScript(()=>{window.print=()=>{window.top.__qwPrinted=true;window.dispatchEvent(new Event('afterprint'));};});
  const ready=async frame=>{await frame.waitForFunction(()=>!!window.qwPrintReady);await frame.evaluate(()=>window.qwPrintReady);assert.equal(await frame.evaluate(()=>window.__qwPrintError),undefined);};
  const frame=async()=>{await app.locator('[data-qw-action="preview-pdf"]:enabled').waitFor();const f=await(await app.locator('#qw-print-preview-frame').elementHandle()).contentFrame();await ready(f);return f;};
  async function inspect(f){return f.evaluate(()=>{
