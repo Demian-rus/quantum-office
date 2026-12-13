@@ -2474,6 +2474,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    if(!d.isConnected||transaction.view.tab!=='comment')return;
    const readDraft=()=>({...inkSession,task:{...inkSession.task,task:qwBankNormalize({...draft,id:creating?draft.id:id,task}).task}});
    inkHost=await qwOpenInk({id:creating?draft.id:id,mount:inkMount,draftSession:readDraft,requestSave:()=>save.click(),onDirtyChanged:updateEditState,onClose:()=>{inkHost=null;}});
+   if(inkHost)inkHost.onConditionUpdated=()=>{if(error.textContent.includes('Условие изменилось. Обновите условие во вкладке'))showError('');};
 
   }catch(e){showError(e.message);inkMount.textContent=e.message;}
   finally{saving=false;if(save)save.disabled=false;layout.inert=false;top.inert=false;}

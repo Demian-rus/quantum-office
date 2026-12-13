@@ -95,7 +95,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    const task=await p.evaluate(async()=> (await qwBankRepository.getTask('refresh-legacy')).task);
    await op.evaluate(async task=>{await qwBankRepository.open();await qwBankRepository.createTask({id:'legacy-fixture',subject:'physics',task});await qwOpenInk({id:'legacy-fixture'});},task);
    await op.frameLocator('dialog.qw-ink-dialog iframe').frameLocator('#publication').locator('.ink-layer').first().waitFor();
-   const layout=await op.locator('dialog.qw-ink-dialog iframe').evaluate(async el=>{const w=el.contentWindow;const source=w.InkContract.condition((await w.parent.qwBankRepository.readInk('legacy-fixture')).task.task);return {source,layout:(await w.InkPublisher.prepared(source)).layout};});
+   const oldSource=await op.evaluate(async()=>InkContract.condition((await qwBankRepository.readInk('legacy-fixture')).task.task));
+   const layout=await op.locator('dialog.qw-ink-dialog iframe').evaluate(async(el,source)=>{const w=el.contentWindow;return {source,layout:(await w.InkPublisher.prepared(source)).layout};},oldSource);
    legacy=layout;await oldCtx.close();
   }
   await open('refresh-legacy','comment');const seed=await capture();

@@ -326,6 +326,7 @@
     const wasStale=!$('update-condition').hidden;
     $('update-condition').hidden=!stale;
     $('confirm-condition').hidden=stale||!session?.reviewRequired;
+    if(!stale)host?.onConditionUpdated?.();
     if(stale)message('Условие изменилось. Нажмите «Обновить условие»: все рукописные объекты останутся на прежних местах.');
     else if(session.reviewRequired){
       const pages=reviewPages(session);
