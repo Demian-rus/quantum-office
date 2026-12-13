@@ -31,8 +31,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   assert.equal(await f.locator('#page').inputValue(),String(initial),'new page is active');
   assert.equal(await f.locator('#remove-page').isDisabled(),false);
   await f.locator('#zoom').selectOption('0.5');
-  await f.locator('#page').selectOption('0');assert.equal(await f.locator('#remove-page').isDisabled(),true);
-  await f.locator('#page').selectOption(String(initial));
+  await f.locator('#page').selectOption({value:'0'});assert.equal(await f.locator('#remove-page').isDisabled(),true);
+  await f.locator('#page').selectOption({value:String(initial)});
+  // A string selector also matches a visible label: '1' is the FIRST sheet's
+  // label but the SECOND sheet's value. Always use an exact value object.
   // Wait for queued layout/scroll events, not just the select's synchronous change.
   await sheet.locator('body').evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await f.locator('#page').inputValue(),String(initial),'explicit page survives zoom and queued scroll');
@@ -40,9 +42,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   console.log('Additional page navigation',await f.locator('body').evaluate(b=>({selected:b.querySelector('#page').value,protected:b.querySelector('#remove-page').dataset.conditionPages,disabled:b.querySelector('#remove-page').disabled,sheets:[...b.querySelector('#publication').contentDocument.querySelectorAll('main>.qw-print-page')].map(e=>({top:e.getBoundingClientRect().top,bottom:e.getBoundingClientRect().bottom}))})));
   await f.locator('#remove-page').click();await sheet.locator('main>.qw-print-page').nth(initial).waitFor({state:'detached'});
   await f.locator('#undo').click();await sheet.locator('main>.qw-print-page').nth(initial).waitFor();
-  await f.locator('#page').selectOption(String(initial));assert.equal(await f.locator('#remove-page').isDisabled(),false);
+  await f.locator('#page').selectOption({value:String(initial)});assert.equal(await f.locator('#remove-page').isDisabled(),false);
   await f.locator('#redo').click();await sheet.locator('main>.qw-print-page').nth(initial).waitFor({state:'detached'});
-  assert.equal(await f.locator('#remove-page').isDisabled(),true);await f.locator('#page').selectOption('0');
+  assert.equal(await f.locator('#remove-page').isDisabled(),true);await f.locator('#page').selectOption({value:'0'});
   assert.match(await p.locator('[data-bank-edit-state]').innerText(),/Решение 1 из 2/);assert.match(await p.locator('[data-qw-action="bank-edit-save"]').innerText(),/далее/);
   await p.screenshot({path:out+'/queue.png'});
   await p.locator('[data-qw-action="bank-edit-save"]').click();await p.waitForFunction(()=>document.querySelector('[data-bank-edit-state]')?.textContent.includes('2 из 2'));
