@@ -1029,6 +1029,47 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   Ok(())
  }
  #[test]
+ fn binary_existing_bank_transactions()->Result<()>{
+  use std::io::Write;
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  let mut out=std::io::Cursor::new(Vec::new());
+  image::DynamicImage::new_rgba8(8,4).write_to(&mut out,image::ImageFormat::Png)?;
+  let bytes=out.into_inner();let hash=sha(&bytes);
+  let reference=json!({"kind":"raster","key":format!("image/png:{hash}"),"mime":"image/png","sha256":hash,"size":bytes.len(),"width":8,"height":4});
+  ink_validate_raster_bytes(&reference,&bytes)?;
+  let obj=json!({"id":"image","tool":"image","resource":reference,"x":10,"y":20,"width":40,"height":20,"rotation":0,"crop":{"left":0,"top":0,"right":1,"bottom":1}});
+  let make=|revision:i64|json!({"kind":"quantum-ink-attachment","version":3,"taskId":"a","bankId":"bank","born":"2026-12-12","generation":"g","revision":revision,"ink":{"version":3,"pages":[{"id":"p","grid":true,"strokes":[obj]}]}}).to_string();
+  let first=make(1);let first_hash=sha(first.as_bytes());
+  let draft=json!({"canonical":first,"sha256":first_hash,"previousHash":null,"resources":[{"ref":reference}]});
+  let mut stage=BinaryInputs::new();
+  let mut file=tempfile::NamedTempFile::new_in(dir.path())?;file.write_all(&bytes)?;
+  stage.insert(s(&reference,"key")?.into(),(reference.clone(),file));
+  // Failed create with mismatched identity rolls back the task, sequence,
+  // schema upgrade and asset rows together.
+  assert!(run_with_binary(&path,"create",&json!({"record":record("wrong"),"inkDraft":draft,"now":"2026-12-12"}),&flag,Some(&mut stage)).is_err());
+  assert_eq!(call("state",json!({}))?["count"],0);
+  assert_eq!(run_with_binary(&path,"create",&json!({"record":record("a"),"inkDraft":draft,"now":"2026-12-12"}),&flag,Some(&mut stage))?["revision"],1);
+  assert!(stage.is_empty());
+  assert!(binary_known(&open(&path,false)?,&reference)?);
+  let old=call("ink_read",json!({"id":"a"}))?;
+  assert_eq!(old["resources"][0]["data"],STANDARD.encode(&bytes));
+  let second=make(2);let second_hash=sha(second.as_bytes());
+  let request=json!({"canonical":second,"sha256":second_hash,"previousHash":first_hash,"revision":1,"resources":[{"ref":reference}],"now":"2026-12-13"});
+  assert_eq!(run_with_binary(&path,"ink_save",&request,&flag,Some(&mut stage))?,2);
+  assert!(run_with_binary(&path,"ink_save",&request,&flag,Some(&mut stage)).is_err());
+  let new=call("ink_read",json!({"id":"a"}))?;
+  assert_eq!(new["resources"],old["resources"]);assert_eq!(new["ink"]["revision"],2);
+  let metadata=run_with_binary(&path,"ink_read_refs",&json!({"id":"a"}),&flag,Some(&mut stage))?;
+  assert_eq!(metadata["resources"],json!([{"ref":reference}]));
+  let archive=call("snapshot",json!({}))?;
+  assert_eq!(archive["meta"]["ink"]["versions"].as_array().unwrap().len(),2);
+  assert_eq!(archive["meta"]["ink"]["resources"].as_array().unwrap().len(),1);
+  assert_eq!(call("diagnostics",json!({"clean":true}))?["deleted"],0);
+  Ok(())
+ }
+ #[test]
  fn ink_4k_serialized_command_load()->Result<()>{
   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
   let call=|op:&str,p:Value|run(&path,op,&p,&flag);

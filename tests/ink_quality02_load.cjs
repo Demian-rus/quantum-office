@@ -18,7 +18,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   const snap=async label=>{const m=await cdp.send('Performance.getMetrics');samples.push({phase:label,rss:rss(),jsHeap:m.metrics.find(m=>m.name==='JSHeapUsedSize')?.value});};
   await snap('baseline');
   const result=await p.evaluate(async nativeMode=>{
-   await qwBankRepository.open();const t=qwTask('short');t.prompt='4K synthetic benchmark';const row=await qwBankRepository.createTask({id:'load4k',subject:'physics',task:t});
+   await qwBankRepository.open();const binary=qwBankRepository.binaryInk===true;
+   if(nativeMode&&globalThis.__TAURI__&&binary)await globalThis.__TAURI__.core.invoke('bank_binary_stage',{operation:'stats',payload:{}});
+   const t=qwTask('short');t.prompt='4K synthetic benchmark';const row=await qwBankRepository.createTask({id:'load4k',subject:'physics',task:t});
    const timings={},now=()=>performance.now();let start=now();
    const entries=[];
    for(let j=0;j<3;j++){
@@ -63,8 +65,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    const target=nativeMode?qwBankRepository:new BankRepository({dbName:'load4k-restore',normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});
    start=now();const plan=await target.inspectRestore(archive);await target.restoreVerifiedBackup({token:plan.token,mode:nativeMode?'replace':'empty'});timings.restoreMs=now()-start;
    const restored=await target.readInk(row.id);if(restored.ink.sha256!==record.sha256||restored.resources.length!==3)throw Error('restore mismatch');if(!nativeMode)await target.close();
-   return {nativeMode,resources:entries.map(e=>({width:e.ref.width,height:e.ref.height,bytes:e.ref.size,sha256:e.ref.sha256})),timings,wireBytes,wireMs,archiveBytes:archive.manifest.bytes};
+   return {nativeMode,binary,resources:entries.map(e=>({width:e.ref.width,height:e.ref.height,bytes:e.ref.size,sha256:e.ref.sha256})),timings,wireBytes,wireMs,archiveBytes:archive.manifest.bytes};
   },nativeMode);
+  if(nativeMode&&process.env.QO_BANK_BINARY_EXPECT!==undefined)assert.equal(result.binary,process.env.QO_BANK_BINARY_EXPECT==='1','selected real transport');
   // Separate checkpoint measurement after releasing the prior backup/restore
   // working set. Uses the actual repository, including WebView2 IPC in native CI.
   phase='protected-checkpoint';await snap('protected-checkpoint-start');
@@ -84,32 +87,47 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   });
   result.checkpoint=checkpoint;await snap('protected-checkpoint-complete');
   if(!nativeMode){
-   // Actual Chromium origin quota (not a synthetic exception). A small
-   // acknowledged checkpoint must survive a failed much larger replacement.
-   phase='quota';const origin=new URL(p.url()).origin;
-   const small=await p.evaluate(async()=>{
-    const row=await qwBankRepository.getTask('load4k'),main=await qwBankRepository.readInk(row.id);
-    const model={version:1,pages:main.ink.ink.pages.map(page=>({...page,strokes:[]}))};
-    const identity={bankId:main.bank,taskId:row.id,born:main.task.born,generation:main.task.generation};
-    const record=await InkContract.attachment(identity,main.ink.revision+1,main.ink.source,main.ink.layout,model);
-    const data={version:1,candidate:row,baseRevision:row.revision,baseHash:await bankRecoveryBase(row),baseBank:main.bank,updatedAt:new Date().toISOString(),inkDraft:{record,resources:[],previousHash:main.ink.sha256}};
-    return qwBankRepository.writeInkRecovery(row.id,data,null);
-   });
-   const usage=await cdp.send('Storage.getUsageAndQuota',{origin});
-   await cdp.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:Math.ceil(usage.usage+1024*1024)});
-   let quota;
-   try{quota=await p.evaluate(async token=>{
-    const old=await qwBankRepository.readInkRecovery('load4k'),main=await qwBankRepository.readInk('load4k');
-    const identity={bankId:main.bank,taskId:main.task.id,born:main.task.born,generation:main.task.generation};
-    const record=await InkContract.attachment(identity,main.ink.revision+1,main.ink.source,main.ink.layout,main.ink.ink);
-    try{await qwBankRepository.writeInkRecovery('load4k',{...old,inkDraft:{record,resources:main.resources,previousHash:main.ink.sha256}},token);return {accepted:true};}
-    catch(e){return {accepted:false,name:e.name,message:e.message};}
-   },small);}finally{await cdp.send('Storage.overrideQuotaForOrigin',{origin});}
-   assert.equal(quota.accepted,false,'origin quota must reject large replacement');assert.match(quota.name+' '+quota.message,/quota/i);
-   const preserved=await p.evaluate(async()=>{const r=await qwBankRepository.readInkRecovery('load4k'),info=(await qwBankRepository.listInkRecoveries()).find(x=>x.id==='load4k');return {token:r.token,index:info.token,resources:r.inkDraft.resources.length,revision:(await qwBankRepository.getTask('load4k')).revision};});
-   assert.equal(preserved.token,small);assert.equal(preserved.index,small);assert.equal(preserved.resources,0);assert.equal(preserved.revision,checkpoint.mainRevision);
-   await p.evaluate(token=>qwBankRepository.discardInkRecovery('load4k',token),small);
-   result.quota={...quota,usageBefore:usage.usage,limit:Math.ceil(usage.usage+1024*1024),preserved:true};
+   phase='quota';const quotaContext=await browser.newContext(),q=await quotaContext.newPage();
+   try{
+    await q.goto('http://127.0.0.1:'+server.address().port);
+    const qc=await quotaContext.newCDPSession(q),origin=new URL(q.url()).origin,limit=16*1024*1024;
+    await qc.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:limit});
+    const usage=await qc.send('Storage.getUsageAndQuota',{origin});
+    assert.equal(usage.overrideActive,true);assert.equal(usage.quota,limit);
+    const small=await q.evaluate(async()=>{
+     await qwBankRepository.open();const t=qwTask('short');t.prompt='quota fixture';const row=await qwBankRepository.createTask({id:'quota-fixture',subject:'physics',task:t});
+     const main=await qwBankRepository.readInk(row.id),identity={bankId:main.bank,taskId:row.id,born:main.task.born,generation:main.task.generation};
+     await qwOpenInk({id:row.id});const frame=document.querySelector('.qw-ink-dialog iframe');
+     for(let i=0;i<300&&!frame.contentDocument?.querySelector('#publication')?.contentDocument?.querySelector('.ink-layer');i++)await new Promise(r=>setTimeout(r,50));
+     frame.contentDocument.querySelector('#save').click();
+     for(let i=0;i<300&&frame.contentDocument?.querySelector('#message')?.textContent!=='Сохранена редакция 1';i++)await new Promise(r=>setTimeout(r,50));
+     const saved=await qwBankRepository.readInk(row.id);QuantumOfficeInkHost.close();
+     const record=await InkContract.attachment({bankId:saved.bank,taskId:row.id,born:saved.task.born,generation:saved.task.generation},2,saved.ink.source,saved.ink.layout,saved.ink.ink);
+     const current=await qwBankRepository.getTask(row.id),data={version:1,candidate:current,baseRevision:current.revision,baseHash:await bankRecoveryBase(current),baseBank:saved.bank,updatedAt:new Date().toISOString(),inkDraft:{record,resources:[],previousHash:saved.ink.sha256}};
+     return {token:await qwBankRepository.writeInkRecovery(row.id,data,null),revision:current.revision};
+    });
+    const quota=await q.evaluate(async({token})=>{
+     const old=await qwBankRepository.readInkRecovery('quota-fixture'),main=await qwBankRepository.readInk('quota-fixture'),entries=[];
+     // Original 4K PNG fixture: three distinct incompressible resources,
+     // new assets exist only in the proposed checkpoint, not the bank.
+     for(let j=0;j<3;j++){
+      const c=document.createElement('canvas');c.width=3840;c.height=2160;
+      const x=c.getContext('2d'),noise=x.createImageData(3840,720);let seed=1234567+j*1723;
+      for(let i=0;i<noise.data.length;i+=4){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;noise.data[i]=seed>>>24;noise.data[i+1]=(seed>>>16)&255;noise.data[i+2]=(seed>>>8)&255;noise.data[i+3]=255;}
+      x.fillStyle=['#ffffff','#dbeafe','#fef3c7'][j];x.fillRect(0,0,c.width,c.height);x.putImageData(noise,0,j*720);x.fillStyle='#111111';x.font='80px sans-serif';x.fillText('4K '+j,100,1800);
+      entries.push(await inkStageRasterResource(await new Promise(resolve=>c.toBlob(resolve,'image/png'))));c.width=c.height=1;
+     }
+     const model={version:3,pages:[{...main.ink.ink.pages[0],strokes:entries.map((e,i)=>({id:'quota-img-'+i,tool:'image',resource:e.ref,x:10,y:15+i*70,width:100,height:56.25,rotation:0,crop:{left:0,top:0,right:1,bottom:1}}))}]};
+     const identity={bankId:main.bank,taskId:main.task.id,born:main.task.born,generation:main.task.generation};
+     const record=await InkContract.attachment(identity,main.ink.revision+1,main.ink.source,main.ink.layout,model);
+     try{await qwBankRepository.writeInkRecovery('quota-fixture',{...old,inkDraft:{record,resources:entries,previousHash:main.ink.sha256}},token);return {accepted:true};}
+     catch(e){return {accepted:false,name:e.name,message:e.message};}
+    },small);
+    assert.equal(quota.accepted,false,'origin quota must reject large replacement');assert.match(quota.name+' '+quota.message,/quota/i);
+    const preserved=await q.evaluate(async()=>{const r=await qwBankRepository.readInkRecovery('quota-fixture'),info=(await qwBankRepository.listInkRecoveries()).find(x=>x.id==='quota-fixture');return {token:r.token,index:info.token,resources:r.inkDraft.resources.length,revision:(await qwBankRepository.getTask('quota-fixture')).revision};});
+    assert.equal(preserved.token,small.token);assert.equal(preserved.index,small.token);assert.equal(preserved.resources,0);assert.equal(preserved.revision,small.revision);
+    result.quota={...quota,limit,usageBefore:usage.usage,preserved:true};
+   }finally{await quotaContext.close();}
   }
   if(nativeMode){
    await p.evaluate(()=>qwOpenInk({id:'load4k'}));const f=p.frameLocator('dialog.qw-ink-dialog iframe'),images=f.frameLocator('#publication').locator('[data-ink-image]');

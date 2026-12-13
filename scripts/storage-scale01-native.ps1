@@ -16,7 +16,7 @@ $p = $null
 try {
  $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1'
  # The child process inherits environment at launch, not afterwards.
- $env:QO_STORAGE_SCALE_TEST = '1'
+ if ($env:QO_BANK_BINARY_EXPECT -eq '0') { Remove-Item Env:QO_STORAGE_SCALE_TEST -ErrorAction SilentlyContinue } else { $env:QO_STORAGE_SCALE_TEST = '1' }
  $p = Start-Process -FilePath $exe -PassThru
  $env:QO_NATIVE_PID = [string]$p.Id
  $deadline = (Get-Date).AddSeconds(60)
@@ -24,7 +24,10 @@ try {
  if ($p.HasExited -or $p.MainWindowHandle -eq 0) { throw "Native window unavailable; exited=$($p.HasExited)" }
  $ports = @(Get-NetTCPConnection -LocalPort 9222 -State Listen -ErrorAction SilentlyContinue)
  if (@($ports | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count -gt 0) { throw 'Non-loopback debug listener' }
- node tests/storage_scale01_native.cjs
+ if ($null -ne $env:QO_BANK_BINARY_EXPECT) {
+  $env:QO_NATIVE_TEST = '1'
+  node tests/ink_quality02_load.cjs
+ } else { node tests/storage_scale01_native.cjs }
  if ($LASTEXITCODE -ne 0) { throw 'Real WebView2 test failed' }
 } finally {
  $procs = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe' OR Name='quantum-office.exe'" | Select-Object Name,ProcessId,ParentProcessId,ExecutablePath,CommandLine

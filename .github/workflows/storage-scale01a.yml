@@ -1,0 +1,43 @@
+name: Storage scale 01A bank comparison
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration']
+    paths: ['src-tauri/src/bank*.rs','src-tauri/src/main.rs','src/core/sqlite-bank-repository.js','tests/ink_quality02_load.cjs','scripts/storage-scale01-native.ps1','.github/workflows/storage-scale01a.yml']
+  workflow_dispatch:
+concurrency:
+  group: storage-scale01a-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bank-webview2:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        binary: ['0','1']
+    env:
+      QO_BANK_BINARY_EXPECT: ${{ matrix.binary }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/native-icon.mjs
+      - run: cargo test --locked --features storage-scale-experiment binary_existing_bank_transactions -- --nocapture
+        working-directory: src-tauri
+      - run: cargo build --locked --features tauri/custom-protocol,storage-scale-experiment
+        working-directory: src-tauri
+      - run: ./scripts/storage-scale01-native.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bank-webview2-binary-${{ matrix.binary }}
+          path: |
+            evidence/ink-quality02/native-load.json
+            evidence/native/*storage-scale01*.json
+            evidence/native/cdp-ink-quality023.json
+          if-no-files-found: warn
