@@ -68,8 +68,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   assert.deepEqual(changed.record.ink.pages.slice(0,initial.ink.ink.pages.length),initial.ink.ink.pages);
   assert.deepEqual(changed.resources,initial.resources);
   await p.screenshot({path:out+'/condition-review.png'});
-  await p.waitForFunction(async hash=>{const r=await qwBankRepository.readInkRecovery('refresh-objects');return r?.inkDraft.reviewRequired===true&&r.inkDraft.record.sourceHash===hash&&document.querySelector('[data-ink-recovery-state]')?.textContent==='Черновик защищён';},changed.record.sourceHash,{timeout:30000});
-  const checkpoint=await p.evaluate(()=>qwBankRepository.readInkRecovery('refresh-objects'));assert.equal(checkpoint.inkDraft.reviewRequired,true);
+  // waitForFunction treats an async predicate as a truthy Promise in some
+  // Playwright releases. Poll the actual awaited database read instead.
+  let checkpoint;for(let attempt=0;attempt<120;attempt++){
+   checkpoint=await p.evaluate(()=>qwBankRepository.readInkRecovery('refresh-objects'));
+   if(checkpoint?.inkDraft.reviewRequired===true&&checkpoint.inkDraft.record.sourceHash===changed.record.sourceHash)break;
+   await new Promise(resolve=>setTimeout(resolve,250));
+  }
+  assert.equal(checkpoint.inkDraft.reviewRequired,true);assert.equal(checkpoint.inkDraft.record.sourceHash,changed.record.sourceHash);
+  await p.waitForFunction(()=>document.querySelector('[data-ink-recovery-state]')?.textContent==='Черновик защищён',null,{timeout:30000});
   assert.equal(await p.evaluate(async()=> (await qwBankRepository.readInk('refresh-objects')).ink.sha256),initial.ink.sha256);
   // Reopen durable checkpoint with unresolved review.
   await p.close({runBeforeUnload:false});p=await fresh();await p.evaluate(()=>route('work'));await open('refresh-objects','comment');await ink().locator('#confirm-condition').waitFor();
