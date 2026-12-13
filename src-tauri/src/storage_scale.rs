@@ -1,7 +1,7 @@
 //! STORAGE-SCALE-01 P0: isolated experiment, not the live bank or a migration.
 //! Only compiled into the explicitly selected experimental native binary.
 use anyhow::{bail,ensure,Context,Result};
-use rusqlite::{params,Connection,DatabaseName,OptionalExtension,TransactionBehavior};
+use rusqlite::{params,Connection,OptionalExtension,TransactionBehavior};
 use serde_json::{json,Value};
 use sha2::{Digest,Sha256};
 use std::{collections::{HashMap,HashSet},io::{Read,Seek,SeekFrom,Write},sync::Mutex};
@@ -34,7 +34,7 @@ impl Experiment{
    CREATE TABLE heads(id TEXT PRIMARY KEY,token TEXT NOT NULL,FOREIGN KEY(id,token) REFERENCES revisions(id,token));")?;
   Ok(Self{conn,pending:HashMap::new(),dir,received:0,max_chunk:0,inserted:0})
  }
- fn exists(&self,h:&str)->Result<Option<u64>>{Ok(self.conn.query_row("SELECT size FROM assets WHERE hash=?",[h],|r|r.get(0)).optional()?)}
+ fn exists(&self,h:&str)->Result<Option<u64>>{let size:Option<i64>=self.conn.query_row("SELECT size FROM assets WHERE hash=?",[h],|r|r.get(0)).optional()?;size.map(|n|u64::try_from(n).context("SCALE_INVALID: stored size")).transpose()}
  fn begin(&mut self,h:&str,size:u64)->Result<Value>{
   ensure!(valid_hash(h)&&size>0&&size<=MAX_RESOURCE,"SCALE_LIMIT: resource");
   if let Some(old)=self.exists(h)?{ensure!(old==size,"SCALE_HASH_SIZE");return Ok(json!({"existing":true}));}
@@ -74,9 +74,9 @@ impl Experiment{
    if existing.is_some(){continue;}
    let (key,t)=self.pending.iter_mut().find(|(_,t)|t.ready&&t.hash==*h).context("SCALE_MISSING: unverified resource")?;
    // Incremental SQLite BLOB I/O: never allocate a resource-sized Rust Vec.
-   tx.execute("INSERT INTO assets(hash,size,bytes) VALUES(?1,?2,zeroblob(?2))",params![h,t.size])?;
+   tx.execute("INSERT INTO assets(hash,size,bytes) VALUES(?1,?2,zeroblob(?2))",params![h,i64::try_from(t.size)?])?;
    let rowid=tx.last_insert_rowid();
-   let mut blob=tx.blob_open(DatabaseName::Main,"assets","bytes",rowid,false)?;
+   let mut blob=tx.blob_open("main","assets","bytes",rowid,false)?;
    let source=t.file.as_file_mut();source.seek(SeekFrom::Start(0))?;
    let mut digest=Sha256::new();let mut remaining=t.size;
    while remaining>0{let n=remaining.min(CHUNK as u64) as usize;source.read_exact(&mut buf[..n])?;digest.update(&buf[..n]);blob.write_all(&buf[..n])?;remaining-=n as u64;}
@@ -95,9 +95,9 @@ impl Experiment{
  }
  fn read(&self,h:&str,offset:u64,size:u64)->Result<Vec<u8>>{
   ensure!(valid_hash(h)&&size>0&&size<=CHUNK as u64,"SCALE_LIMIT: read");
-  let (rowid,total):(i64,u64)=self.conn.query_row("SELECT rowid,size FROM assets WHERE hash=?",[h],|r|Ok((r.get(0)?,r.get(1)?)))?;
-  ensure!(offset<=total&&size<=total-offset,"SCALE_ORDER: read");
-  let mut blob=self.conn.blob_open(DatabaseName::Main,"assets","bytes",rowid,true)?;
+  let (rowid,total):(i64,i64)=self.conn.query_row("SELECT rowid,size FROM assets WHERE hash=?",[h],|r|Ok((r.get(0)?,r.get(1)?)))?;
+  let total=u64::try_from(total)?;ensure!(offset<=total&&size<=total-offset,"SCALE_ORDER: read");
+  let mut blob=self.conn.blob_open("main","assets","bytes",rowid,true)?;
   blob.seek(SeekFrom::Start(offset))?;let mut data=vec![0;size as usize];blob.read_exact(&mut data)?;Ok(data)
  }
  fn stats(&self)->Result<Value>{
