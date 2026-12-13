@@ -255,7 +255,7 @@ mod tests{
    };
    let _=child.kill();let _=child.wait();
    ensure!(reached,"crash subprocess did not reach {phase}");
-   let reopened=Experiment::open_at(path.clone(),None)?;
+   let mut reopened=Experiment::open_at(path.clone(),None)?;
    let head=reopened.command("head",&json!({"id":"draft"}))?;
    let stats=reopened.stats()?;
    if phase=="after-commit"{
