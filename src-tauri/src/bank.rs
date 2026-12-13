@@ -949,6 +949,34 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   println!("INK4K native JSON boundary bytes={wire_bytes} sizes={sizes:?} serialize_ms={serialize_ms} save_ms={save_ms} read_ms={read_ms} snapshot_ms={snapshot_ms} restore_ms={restore_ms}");
   Ok(())
  }
+ #[test]
+ fn unified_task_ink_commit_is_atomic()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  let draft=|revision:i64,previous:Value|{
+   let body=json!({"kind":"quantum-ink-attachment","version":2,"taskId":"a","bankId":"bank","born":"2026-12-13","generation":"g","revision":revision,"ink":{"version":1,"pages":[{"id":"p","grid":true,"strokes":[]}]}}).to_string();
+   let hash=sha(body.as_bytes());json!({"canonical":body,"sha256":hash,"previousHash":previous,"resources":[]})
+  };
+  let first=draft(1,Value::Null);let mut invalid=first.clone();invalid["sha256"]=json!("bad");
+  assert!(call("create",json!({"record":record("a"),"now":"2026-12-13","inkDraft":invalid})).is_err());
+  assert_eq!(call("state",json!({}))?["count"],0);
+  assert!(call("ink_identity",json!({}))?.is_null());
+  let saved=call("create",json!({"record":record("a"),"now":"2026-12-13","inkDraft":first}))?;
+  assert_eq!(saved["revision"],1);assert_eq!(saved["inkRevision"],1);
+  let before=call("snapshot",json!({}))?;
+  let mut changed=record("a");changed["task"]["prompt"]=json!("Changed prompt");
+  assert!(call("update",json!({"record":changed,"revision":1,"now":"2026-12-13","inkDraft":draft(2,json!("wrong previous hash"))})).is_err());
+  assert_eq!(call("snapshot",json!({}))?,before);
+  let second=draft(2,first["sha256"].clone());
+  assert!(call("update",json!({"record":changed,"revision":0,"now":"2026-12-13","inkDraft":second})).is_err());
+  assert_eq!(call("snapshot",json!({}))?,before);
+  let updated=call("update",json!({"record":changed,"revision":1,"now":"2026-12-13","inkDraft":second}))?;
+  assert_eq!(updated["revision"],2);assert_eq!(updated["inkRevision"],2);
+  assert_eq!(call("ink_read",json!({"id":"a"}))?["ink"]["sha256"],second["sha256"]);
+  assert_eq!(call("snapshot",json!({}))?["meta"]["ink"]["versions"].as_array().unwrap().len(),2);
+  Ok(())
+ }
  #[test]fn corrupt_file_is_not_replaced()->Result<()>{let d=tempfile::tempdir()?;let p=d.path().join("bank.sqlite3");fs::write(&p,b"not SQLite")?;assert!(open(&p,true).is_err());assert_eq!(fs::read(&p)?,b"not SQLite");Ok(())}
  #[test]fn shared_binary_restore()->Result<()>{
   let d=tempfile::tempdir()?;let p=d.path().join("bank.sqlite3");let q=d.path().join("other.sqlite3");let f=AtomicBool::new(false);run(&p,"open",&json!({}),&f)?;run(&q,"open",&json!({}),&f)?;

@@ -1715,7 +1715,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   }
   renderEditor();scroller.scrollTop=view.offsets[key]??0;
   if(key==='comment'&&!inkHost)void openInlineInk();
-  else if(key==='comment'&&!work&&inkHost)void checkInlineSource();
+  else if(key==='comment'&&!work&&inkHost)void checkInlineSource().catch(e=>showError(e.message));
  }
  function updateFigurePlacement(surface){
   const picture=task.publishing?.figure,position=qwFigurePosition(task,work?qwDoc.printSettings:null);

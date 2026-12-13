@@ -26,10 +26,16 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task163-ban
   assert.equal(await dialog.locator('.qw-bank-catalogue-preview').count(),1);
   await dialog.locator('.qw-bank-video-canvas svg').waitFor({state:'visible'});
   assert.equal(await dialog.locator('.qw-bank-video-canvas svg').count()>0,true,'vector graph must be visible');
-  assert.equal(await dialog.locator('.qw-bank-solution').evaluate(e=>e.open),false,'solution collapsed by default');
-  await dialog.locator('.qw-bank-solution summary').click();
-  assert.match(await dialog.locator('.qw-bank-solution-body').innerText(),/18 м/);
-  assert.match(await dialog.locator('.qw-bank-solution-body').innerText(),/площади под графиком/);
+  assert.equal(await dialog.locator('.qw-bank-solution').count(),0,'legacy solution is not a competing UI');
+  const legacy=await p.evaluate(()=>qwBankRepository.getTask('bank-kinematics'));
+  assert.equal(legacy.task.answer,'18 м');assert.match(legacy.task.comment,/площади под графиком/);
+  await dialog.locator('[data-bank-ink]').click();
+  const inline=p.frameLocator('.qw-ink-embedded iframe');await inline.frameLocator('#publication').locator('.ink-layer').first().waitFor();
+  assert.equal(await p.locator('[data-bank-tab=comment]').getAttribute('aria-selected'),'true');
+  assert.equal(await p.locator('dialog.qw-ink-dialog').count(),0);
+  assert.equal(await inline.locator('#save').isVisible(),false);
+  await p.locator('[data-qw-action=bank-edit-back]').click();
+  await dialog.locator('.qw-bank-catalogue-preview').waitFor();
   assert.equal(await dialog.locator('.qw-bank-extra-filters').evaluate(e=>e.open),false,'advanced filters initially collapsed');
   await dialog.locator('.qw-bank-extra-filters summary').click();
   await dialog.locator('#qw-bank-year').selectOption('2019');
@@ -51,7 +57,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task163-ban
   await dialog.locator('[data-bank-enlarge]').click();
   assert.equal(await dialog.evaluate(el=>el.classList.contains('qw-bank-expanded')),true);
   assert.equal(await dialog.locator('.qw-bank-video-canvas').isVisible(),true);
-  assert.equal(await dialog.locator('.qw-bank-solution').isVisible(),true,'solution remains available in enlarged view');
+  assert.equal(await dialog.locator('[data-bank-ink]').isVisible(),true,'solution remains available in enlarged view');
   await p.screenshot({path:path.join(out,'large-preview.png'),fullPage:true});
   await dialog.locator('[data-bank-enlarge]').click();
   assert.equal(await dialog.evaluate(el=>el.classList.contains('qw-bank-expanded')),false);
@@ -67,12 +73,18 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task163-ban
   await editor.locator('[data-bank-tab="answer"]').click();
   await p.locator('#qw-dialog [data-bank-task-field="answer"]').fill('24 °C');
   await editor.locator('[data-bank-tab="comment"]').click();
-  await p.locator('#qw-dialog [data-bank-task-field="comment"]').fill('Составить уравнение теплового баланса.');
+  const ink=p.frameLocator('.qw-ink-embedded iframe'),layer=ink.frameLocator('#publication').locator('.ink-layer').first();
+  await layer.waitFor();assert.equal(await p.evaluate(()=>qwBankRead().length),2,'new task is not created by opening solution');
+  await ink.locator('#zoom').selectOption('0.75');
+  const rect=await layer.boundingBox();await p.mouse.move(rect.x+rect.width*.12,rect.y+rect.height*.25);await p.mouse.down();await p.mouse.move(rect.x+rect.width*.2,rect.y+rect.height*.27,{steps:5});await p.mouse.up();
+  assert.equal(await ink.frameLocator('#publication').locator('[data-stroke]').count(),1);
   await p.locator('#qw-dialog [data-bank-edit-field="topic"]').fill('Тепловые явления');
   await p.locator('#qw-dialog [data-qw-action="bank-edit-save"]').click();
   await p.waitForFunction(()=>qwBankRead().length===3);
   const saved=await p.evaluate(()=>qwBankRead().find(x=>x.task.prompt.includes('тепловом')));
   assert.ok(saved&&saved.bankNumber>1802&&saved.topic==='Тепловые явления');
+  assert.equal((await p.evaluate(id=>qwBankRepository.readInk(id),saved.id)).ink.ink.pages[0].strokes.length,1);
+  assert.equal((await p.evaluate(()=>qwBankRepository.getTask('bank-kinematics'))).task.comment,legacy.task.comment);
   await p.locator('#qw-dialog [data-qw-action="bank-new"]').click();
   await p.locator('#qw-dialog [data-qw-action="bank-edit-back"]').click();
   assert.equal(await p.evaluate(()=>qwBankRead().length),3,'cancel does not create empty entry');
@@ -86,7 +98,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task163-ban
   assert.deepEqual(await p.evaluate(()=>qwBankRead().find(x=>x.task.prompt==='Какой величиной измеряется напряжение?')?.task.choices),['Вольт','Ампер','Ом'],'choice options survive bank validation');
   await p.screenshot({path:path.join(out,'catalogue.png'),fullPage:true});
   assert.deepEqual(errors,[]);
-  console.log('PASS TASK163: filter, select, enlarged SVG, collapsed solution, large view, edit/save, new entry and safe cancel');
+  console.log('PASS TASK163: filter, select, enlarged SVG, inline solution, legacy text retained, large view, edit/save, new entry and safe cancel');
   await p.close();
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
