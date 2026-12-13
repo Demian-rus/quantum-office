@@ -4,7 +4,7 @@
   const host=window.parent!==window&&window.parent.QuantumOfficeInkHost;
   const publisher=InkPublisher,store=host?host.store:InkLabStore;
   const tools=createInkTools(toolChanged,selectionAction);
-  let db,session=null,detail=null,bindings=[],busy=false,visibility=null,mountPage=null,explicitPage=null;
+  let db,session=null,detail=null,bindings=[],busy=false,visibility=null,mountPage=null;
   const message=text=>{$('message').textContent=text;};
   const action=(id,fn)=>$(id).onclick=()=>run(fn);
   async function run(fn) {
@@ -16,7 +16,7 @@
       message(e.message);
     }finally{busy=false;document.body.inert=false;}
   }
-  function cancelBindings(){explicitPage=null;visibility?.disconnect();visibility=null;mountPage=null;bindings.forEach(b=>b.destroy());bindings=[];}
+  function cancelBindings(){visibility?.disconnect();visibility=null;mountPage=null;bindings.forEach(b=>b.destroy());bindings=[];}
   function leave(){
     if(session && session.book.model!==session.saved && !confirm('Закрыть без сохранения изменений рукописи?'))return;
     cancelBindings();if(session?.resources)QuantumInkImageView.release(session.resources);session=null;tools.close();if(host){host.close();return;}
@@ -43,7 +43,24 @@
     }}catch(error){message(error.message);}
     history();
   }
-  function pageControls(){if(!session)return;const i=Number($('page').value),button=$('remove-page');button.disabled=i<session.layout.length||i>=session.book.model.pages.length||session.book.model.pages.length<=1;button.title=i<session.layout.length?'Лист условия защищён от удаления':'Удалить дополнительный лист '+(i+1);button.dataset.conditionPages=String(session.layout.length);}
+  // The page menu is a view of the active page, not the authority for destructive commands.
+  function activeIndex(){
+    if(!session)return -1;
+    const pages=session.book.model.pages,index=pages.findIndex(p=>p.id===session.activePageId);
+    return index>=0?index:Math.max(0,Math.min(session.activePageIndex||0,pages.length-1));
+  }
+  function selectPage(i,explicit=true){
+    if(!session||!Number.isInteger(i)||!session.book.model.pages[i])return false;
+    session.activePageIndex=i;session.activePageId=session.book.model.pages[i].id;session.pageLocked=explicit;
+    pageControls();return true;
+  }
+  function pageControls(){
+    if(!session)return;const i=activeIndex(),button=$('remove-page'),menu=$('page');
+    if(menu.value!==String(i)&&menu.options[i])menu.value=String(i);
+    button.disabled=i<session.layout.length||i>=session.book.model.pages.length||session.book.model.pages.length<=1;
+    button.title=i<session.layout.length?'Лист условия защищён от удаления':'Удалить дополнительный лист '+(i+1);
+    button.dataset.conditionPages=String(session.layout.length);
+  }
   function history(){if(!session)return;tools.selection(bindings.flatMap(b=>b.selection?.items()||[]));$('undo').disabled=!session.book.past.length;$('redo').disabled=!session.book.future.length;pageControls();host?.onDirtyChanged?.(session.book.model!==session.saved,session.book.model);}
   function toolChanged(){
     if(!session)return;
@@ -68,7 +85,7 @@
     tools.locate();
   }
   function wheelZoom(event){
-    if(!event.ctrlKey)explicitPage=null;
+    if(session&&!event.ctrlKey&&event.deltaY)session.pageLocked=false;
     if(!event.ctrlKey||!event.cancelable||!session)return;
     event.preventDefault();
     if(bindings.some(b=>b.active))return;
@@ -86,10 +103,10 @@
     const after=page.getBoundingClientRect();
     root.scrollBy({left:after.left+x*after.width-event.clientX,top:after.top+y*after.height-event.clientY,behavior:'instant'});
   }
-  function navigate(){
-    if(!session)return;const i=Number($('page').value);explicitPage=i;
+  function navigate(i=Number($('page').value)){
+    if(!selectPage(i))return;
     bindings.forEach(b=>{b.cancel();b.clearSelection();});tools.close();
-    mountPage?.(i);$('page').value=String(i);
+    mountPage?.(i);
     const target=session.doc.querySelector('[data-ink-page="'+i+'"]');
     target?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});pageControls();
   }
@@ -100,10 +117,10 @@
     const visible=s=>{const r=s?.getBoundingClientRect();return r?Math.max(0,Math.min(height,r.bottom)-Math.max(0,r.top)):0;};
     // At the bottom of the scroll range two sheets may remain visible. Explicit
     // page navigation must not be overwritten by the first partially visible sheet.
-    if(explicitPage!==null&&sheets[explicitPage]){$('page').value=String(explicitPage);pageControls();return;}
-    explicitPage=null;let index=-1,best=0;
+    if(session.pageLocked){pageControls();return;}
+    let index=activeIndex(),best=visible(sheets[index]);
     sheets.forEach((s,i)=>{const pixels=visible(s);if(pixels>best){best=pixels;index=i;}});
-    if(index>=0)$('page').value=String(index);pageControls();
+    if(index>=0&&best>0)selectPage(index,false);else pageControls();
   }
   function command(name){
     if(!session||busy)return;
@@ -153,7 +170,7 @@
     }
     if(!objects.length)return;
     s.book.editPage(page.id,p=>({...p,strokes:[...p.strokes,...objects]}),3);
-    await redraw();$('page').value=String(index);mountPage?.(index);tools.activate('select');bindings[index]?.selection.selectIds(objects.map(o=>o.id));history();
+    selectPage(index);await redraw();mountPage?.(index);tools.activate('select');bindings[index]?.selection.selectIds(objects.map(o=>o.id));history();
     message('Вставлено изображений: '+objects.length);
   }
   async function insertFiles(files,index,point){
@@ -209,12 +226,13 @@
     const scroll={left:doc.scrollingElement.scrollLeft,top:doc.scrollingElement.scrollTop};
     main.replaceChildren();
     $('page').replaceChildren(...s.book.model.pages.map((_,i)=>new Option(String(i+1),String(i))));
+    selectPage(activeIndex());
     const sheets=[];
     mountPage=i=>{
       if(bindings[i]||!sheets[i])return;
       const p=s.book.model.pages[i],svg=publisher.overlay(sheets[i],publisher.bottom(s.layout[i]));
       bindings[i]=QuantumInkSurface.bindSurface(svg,{notebook:s.book,pageId:p.id,settings:tools.settings,resources:s.resources,onFocus:id=>{
-        explicitPage=i;$('page').value=String(i);pageControls();bindings.forEach(b=>{if(b.pageId!==id)b.clearSelection();});
+        selectPage(i);bindings.forEach(b=>{if(b.pageId!==id)b.clearSelection();});
       },onCommit:history});
     };
     if(s.book.model.pages.length>6)visibility=new doc.defaultView.IntersectionObserver((entries,observer)=>{
@@ -284,8 +302,11 @@
     doc.addEventListener('paste',paste);doc.addEventListener('dragover',dragOver);doc.addEventListener('drop',drop);doc.addEventListener('contextmenu',copyFromCondition);
     doc.addEventListener('wheel',wheelZoom,{passive:false});
     doc.addEventListener('scroll',syncPage,{passive:true});
-    doc.addEventListener('pointerdown',()=>{explicitPage=null;},true);
-    doc.addEventListener('keydown',e=>{if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(e.key))explicitPage=null;},true);
+    // Only genuine scroll intent unlocks explicit navigation; a zoom or redraw
+    // can produce delayed scroll events even after the page menu has changed.
+    doc.addEventListener('pointerdown',e=>{if(!e.target.closest?.('[data-ink-page]'))session.pageLocked=false;},true);
+    doc.addEventListener('touchmove',()=>{session.pageLocked=false;},{passive:true});
+    doc.addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!isTextTarget(e.target)&&['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(e.key))session.pageLocked=false;},true);
     await redraw();
     message(stale&&!reset?'Условие изменилось. Открыта закреплённая редакция. Для новой привязки выберите «Начать заново».':'Задание № '+task.number);
   }
@@ -367,7 +388,9 @@
     message('');
   }
   $('zoom').onchange=scalePage;
-  $('page').onchange=navigate;
+  // Capture the user's choice on input, before any delayed layout/scroll work.
+  $('page').oninput=()=>navigate();
+  $('page').onchange=()=>navigate();
   new ResizeObserver(()=>{if(session){if($('zoom').value==='fit')scalePage();else tools.locate();}}).observe($('publication'));
   $('full').onclick=async()=>{
     try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
@@ -379,8 +402,8 @@
   });
   $('grid').onchange=()=>session.doc.body.classList.toggle('no-view-grid',!$('grid').checked);
   $('print-grid').onchange=()=>{if(host?.work){run(hostPublication);return;}if(!$('print').hidden)leave();};
-  action('add',async()=>{if(session.book.model.pages.length>=100)throw Error('В одном решении доступны 100 листов.');session.book.addPage(false);await redraw();$('page').value=String(session.book.model.pages.length-1);navigate();});
-  action('remove-page',async()=>{if(!session)return;const i=Number($('page').value);if(i<session.layout.length)return;const page=session.book.model.pages[i];if(!page)return;if(page.strokes.length&&!confirm('Удалить лист '+(i+1)+' вместе с рукописью? Действие можно отменить.'))return;bindings.forEach(b=>b.cancel());session.book.removePage(page.id);await redraw();$('page').value=String(Math.min(i,session.book.model.pages.length-1));navigate();});
+  action('add',async()=>{if(session.book.model.pages.length>=100)throw Error('В одном решении доступны 100 листов.');session.book.addPage(false);const i=session.book.model.pages.length-1;selectPage(i);await redraw();navigate(i);});
+  action('remove-page',async()=>{if(!session)return;const i=activeIndex();if(i<session.layout.length)return;const page=session.book.model.pages[i];if(!page)return;if(page.strokes.length&&!confirm('Удалить лист '+(i+1)+' вместе с рукописью? Действие можно отменить.'))return;bindings.forEach(b=>b.cancel());if(!session.book.removePage(page.id))return;const next=Math.min(i,session.book.model.pages.length-1);selectPage(next);await redraw();navigate(next);});
   for(const op of ['undo','redo'])$(op).onclick=()=>command(op);
   action('open-ink',()=>open(detail));action('reset-ink',()=>open(detail,true));
   action('recover-current',()=>open(host.id,true));
