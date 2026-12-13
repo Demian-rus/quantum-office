@@ -287,11 +287,11 @@
     if(reset&&!requiredBinding&&!confirm('Начать новое решение для текущего условия? Предыдущая редакция останется в истории вложения.'))return;
     const auto=!!stale&&!reset&&!hasObjects(manuscript.ink);
     const source=reset||!manuscript||auto?current:manuscript.source;
-    let proof,layoutReview=false;
+    let proof,layoutReview=false,layoutChanged=false;
     try{proof=await publisher.prepared(source,reset||auto?null:manuscript?.layout);}
     catch(e){
       if(e.code!=='INK_LAYOUT_CHANGED'||!manuscript||reset)throw e;
-      proof=await publisher.prepared(source,null,1);layoutReview=hasObjects(manuscript.ink);
+      proof=await publisher.prepared(source,null,1);layoutChanged=true;layoutReview=hasObjects(manuscript.ink);
     }
     const book=new QuantumInk.Notebook();
     if(manuscript&&!reset)book.model=QuantumInk.validateModel(manuscript.ink);
@@ -302,7 +302,7 @@
     if(session?.resources)QuantumInkImageView.release(session.resources);
     const resources=new Map(),figures=host?.images?host.images.figures(source):[];
     for(const entry of reset?[]:recovered?.resources||stored.resources||[])resources.set(entry.ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector));
-    session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:reset||recovered||auto||layoutReview?null:book.model,resources,figures,sourceChanged:auto||layoutReview,reviewRequired:layoutReview||!!recovered?.reviewRequired&&!auto};
+    session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:reset||recovered||auto||layoutChanged?null:book.model,resources,figures,sourceChanged:auto||layoutChanged,reviewRequired:layoutReview||!!recovered?.reviewRequired&&!auto};
     $('image-insert').hidden=!host?.images;
     conditionChoices(figures);
     const screenStyle=doc.createElement('style');

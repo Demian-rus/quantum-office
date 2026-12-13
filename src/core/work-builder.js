@@ -1895,8 +1895,8 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   d.querySelector('[data-bank-format="undo"]').disabled=!history.undo.length&&!transaction.pictures.undo.length;
   d.querySelector('[data-bank-format="redo"]').disabled=!history.redo.length&&!transaction.pictures.redo.length;
  }
- function selectSection(key,focus=false){
-  if(saving||imagePending)return;
+ function selectSection(key,focus=false,internal=false){
+  if(saving&&!internal||imagePending)return;
   if(inkHost?.busy?.())return;
   // Keep the live notebook mounted while editing other fields. No implicit writes or discard on tab changes.
   if(key!=='comment'&&inkHost&&work){if(inkHost.dirty?.()&&!confirm('Отменить несохранённые изменения решения?'))return;inkHost.close();inkHost=null;}
@@ -1910,7 +1910,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   }
   renderEditor();scroller.scrollTop=view.offsets[key]??0;
   if(isInkTab(key)&&!inkHost)void openInlineInk();
-  else if(key==='comment'&&!work&&inkHost)void checkInlineSource().catch(e=>showError(e.message));
+  else if(key==='comment'&&!work&&inkHost&&!internal)void checkInlineSource().catch(e=>showError(e.message));
  }
  function updateFigurePlacement(surface){
   const picture=task.publishing?.figure,position=qwFigurePosition(task,work?qwDoc.printSettings:null);
@@ -2488,8 +2488,14 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    const candidate=qwBankNormalize({...draft,id:creating?draft.id:id,task});
    await qwBankOpen();
    if(!active()||!d.isConnected)return;
-   if(inkHost?.refreshSource&&!(await inkHost.refreshSource())){
-    saving=false;selectSection('comment');throw Error('Обновите условие во вкладке «Решение» и подтвердите сверку. Изменения сохранены в редакторе.');
+   if(inkHost?.refreshSource){
+    // Paginator must measure a visible iframe. Save from the condition tab
+    // switches to the solution only when the condition differs.
+    if(await inkHost.sourceHash()!==await InkContract.digest(InkContract.condition(candidate.task)))selectSection('comment',false,true);
+    if(!(await inkHost.refreshSource())){
+     selectSection('comment',false,true);
+     throw Error('Условие изменилось. Обновите условие во вкладке «Решение» и подтвердите сверку. Изменения сохранены в редакторе.');
+    }
    }
    await pauseRecovery();
    const inkDraft=inkHost?.collectDraft?await inkHost.collectDraft():null;

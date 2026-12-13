@@ -71,11 +71,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   await p.locator('[data-qw-action=bank-edit-save]').click();
   await p.locator('#qw-bank-edit-error').waitFor({state:'visible'});assert.match(await p.locator('#qw-bank-edit-error').innerText(),/Условие изменилось/);
   assert.equal(await p.evaluate(async()=> (await qwBankRepository.getStatistics()).count),2);
-  await p.locator('[data-bank-task-field=prompt]').fill('Новая задача с черновиком');
-  await p.locator('[data-bank-tab=comment]').click();await objects.first().waitFor();assert.equal(await objects.count(),1);
+  await f.locator('#update-condition').waitFor();await f.locator('#update-condition').click();await f.locator('#confirm-condition').waitFor();
+  await objects.first().waitFor();assert.equal(await objects.count(),1);
+  await f.locator('#confirm-condition').click();
   await p.locator('[data-qw-action=bank-edit-save]').click();await embedded.waitFor({state:'detached'});
   await p.waitForFunction(async()=> (await qwBankRepository.getStatistics()).count===3);
-  const added=await p.evaluate(async()=>{const r=qwBankRead();const found=r.find(x=>x.task.prompt==='Новая задача с черновиком');return found?await qwBankRepository.readInk(found.id):null;});
+  const added=await p.evaluate(async()=>{const r=qwBankRead();const found=r.find(x=>x.task.prompt==='Изменение после рукописи');return found?await qwBankRepository.readInk(found.id):null;});
   assert.equal(added.ink.revision,1);assert.equal(added.task.revision,1);
   await p.locator('#qw-bank-list [data-bank-entry]').first().waitFor();
   // A new task with drawn Ink must not be persisted on cancellation.

@@ -112,6 +112,7 @@ function bankInkWriteResources(tx,entries,fail){
 // condition must agree with the pinned manuscript; never silently re-anchor ink.
 async function bankPrepareInkDraft(input,draft){
  if(!draft)return null;
+ if(draft.reviewRequired)throw Error('Подтвердите сверку обновлённого условия.');
  const value=structuredClone(draft),{record,resources,previousHash}=value;
  await InkContract.verify(record);await inkVerifyResourceSet([record],resources);
  if(record.taskId!==input.id||record.sourceHash!==await InkContract.digest(InkContract.condition(input.task)))throw Error('Условие изменилось после начала решения. Сверьте его во вкладке «Решение».');
