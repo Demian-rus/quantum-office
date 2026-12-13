@@ -4,7 +4,7 @@
   const host=window.parent!==window&&window.parent.QuantumOfficeInkHost;
   const publisher=InkPublisher,store=host?host.store:InkLabStore;
   const tools=createInkTools(toolChanged,selectionAction);
-  let db,session=null,detail=null,bindings=[],busy=false,visibility=null,mountPage=null;
+  let db,session=null,detail=null,bindings=[],busy=false,visibility=null,mountPage=null,explicitPage=null;
   const message=text=>{$('message').textContent=text;};
   const action=(id,fn)=>$(id).onclick=()=>run(fn);
   async function run(fn) {
@@ -16,7 +16,7 @@
       message(e.message);
     }finally{busy=false;document.body.inert=false;}
   }
-  function cancelBindings(){visibility?.disconnect();visibility=null;mountPage=null;bindings.forEach(b=>b.destroy());bindings=[];}
+  function cancelBindings(){explicitPage=null;visibility?.disconnect();visibility=null;mountPage=null;bindings.forEach(b=>b.destroy());bindings=[];}
   function leave(){
     if(session && session.book.model!==session.saved && !confirm('Закрыть без сохранения изменений рукописи?'))return;
     cancelBindings();if(session?.resources)QuantumInkImageView.release(session.resources);session=null;tools.close();if(host){host.close();return;}
@@ -68,6 +68,7 @@
     tools.locate();
   }
   function wheelZoom(event){
+    if(!event.ctrlKey)explicitPage=null;
     if(!event.ctrlKey||!event.cancelable||!session)return;
     event.preventDefault();
     if(bindings.some(b=>b.active))return;
@@ -89,13 +90,20 @@
     bindings.forEach(b=>{b.cancel();b.clearSelection();});tools.close();
     const i=Number($('page').value);
     mountPage?.(i);
+    explicitPage=i;
     const target=session.doc.querySelector('[data-ink-page="'+i+'"]');
-    if(target)session.doc.scrollingElement.scrollTop+=target.getBoundingClientRect().top;pageControls();
+    target?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});pageControls();
   }
   function syncPage(){
     if(!session)return;
     const sheets=[...session.doc.querySelectorAll('main>[data-ink-page]')];
-    const index=sheets.findIndex(s=>s.getBoundingClientRect().bottom>48);
+    const height=session.doc.documentElement.clientHeight;
+    const visible=s=>{const r=s?.getBoundingClientRect();return r?Math.max(0,Math.min(height,r.bottom)-Math.max(0,r.top)):0;};
+    // At the bottom of the scroll range two sheets may remain visible. Explicit
+    // page navigation must not be overwritten by the first partially visible sheet.
+    if(explicitPage!==null&&visible(sheets[explicitPage])>0){$('page').value=String(explicitPage);pageControls();return;}
+    explicitPage=null;let index=-1,best=0;
+    sheets.forEach((s,i)=>{const pixels=visible(s);if(pixels>best){best=pixels;index=i;}});
     if(index>=0)$('page').value=String(index);pageControls();
   }
   function command(name){
@@ -207,7 +215,7 @@
       if(bindings[i]||!sheets[i])return;
       const p=s.book.model.pages[i],svg=publisher.overlay(sheets[i],publisher.bottom(s.layout[i]));
       bindings[i]=QuantumInkSurface.bindSurface(svg,{notebook:s.book,pageId:p.id,settings:tools.settings,resources:s.resources,onFocus:id=>{
-        $('page').value=String(i);pageControls();bindings.forEach(b=>{if(b.pageId!==id)b.clearSelection();});
+        explicitPage=i;$('page').value=String(i);pageControls();bindings.forEach(b=>{if(b.pageId!==id)b.clearSelection();});
       },onCommit:history});
     };
     if(s.book.model.pages.length>6)visibility=new doc.defaultView.IntersectionObserver((entries,observer)=>{
@@ -277,6 +285,8 @@
     doc.addEventListener('paste',paste);doc.addEventListener('dragover',dragOver);doc.addEventListener('drop',drop);doc.addEventListener('contextmenu',copyFromCondition);
     doc.addEventListener('wheel',wheelZoom,{passive:false});
     doc.addEventListener('scroll',syncPage,{passive:true});
+    doc.addEventListener('pointerdown',()=>{explicitPage=null;},true);
+    doc.addEventListener('keydown',e=>{if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(e.key))explicitPage=null;},true);
     await redraw();
     message(stale&&!reset?'Условие изменилось. Открыта закреплённая редакция. Для новой привязки выберите «Начать заново».':'Задание № '+task.number);
   }
@@ -368,7 +378,7 @@
   });
   $('grid').onchange=()=>session.doc.body.classList.toggle('no-view-grid',!$('grid').checked);
   $('print-grid').onchange=()=>{if(host?.work){run(hostPublication);return;}if(!$('print').hidden)leave();};
-  action('add',async()=>{if(session.book.model.pages.length>=100)throw Error('В одном решении доступны 100 листов.');session.book.addPage(false);await redraw();session.doc.querySelector('main').lastElementChild.scrollIntoView();});
+  action('add',async()=>{if(session.book.model.pages.length>=100)throw Error('В одном решении доступны 100 листов.');session.book.addPage(false);await redraw();$('page').value=String(session.book.model.pages.length-1);navigate();});
   action('remove-page',async()=>{if(!session)return;const i=Number($('page').value);if(i<session.sheets.length)return;const page=session.book.model.pages[i];if(!page)return;if(page.strokes.length&&!confirm('Удалить лист '+(i+1)+' вместе с рукописью? Действие можно отменить.'))return;bindings.forEach(b=>b.cancel());session.book.removePage(page.id);await redraw();$('page').value=String(Math.min(i,session.book.model.pages.length-1));navigate();});
   for(const op of ['undo','redo'])$(op).onclick=()=>command(op);
   action('open-ink',()=>open(detail));action('reset-ink',()=>open(detail,true));

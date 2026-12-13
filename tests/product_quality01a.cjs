@@ -25,7 +25,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   const draw=async()=>{await layer.waitFor();await f.locator('#zoom').selectOption('0.75');const r=await layer.boundingBox();await p.mouse.move(r.x+r.width*.15,r.y+r.height*.27);await p.mouse.down();await p.mouse.move(r.x+r.width*.4,r.y+r.height*.31,{steps:8});await p.mouse.up();assert.ok(await sheet.locator('[data-stroke]').count()>0);};
   await draw();assert.match(await p.locator('[data-bank-edit-state]').innerText(),/Решение 1 из 2.*несохранённые/);assert.equal(await p.locator('.qw-ink-focus .qw-bank-edit-side:visible').count(),0);
   assert.equal(await f.locator('#remove-page').isDisabled(),true);
-  await f.locator('#add').click();await sheet.locator('main>.qw-print-page').nth(1).waitFor();await f.locator('#page').selectOption('1');await f.locator('#remove-page').click();await sheet.locator('main>.qw-print-page').nth(1).waitFor({state:'detached'});
+  await f.locator('#add').click();await sheet.locator('main>.qw-print-page').nth(1).waitFor();await f.locator('#zoom').selectOption('0.5');await f.locator('#page').selectOption('1');await f.locator('#remove-page').click();await sheet.locator('main>.qw-print-page').nth(1).waitFor({state:'detached'});
   await f.locator('#undo').click();await sheet.locator('main>.qw-print-page').nth(1).waitFor();await f.locator('#redo').click();await sheet.locator('main>.qw-print-page').nth(1).waitFor({state:'detached'});await f.locator('#page').selectOption('0');
   assert.match(await p.locator('[data-bank-edit-state]').innerText(),/Решение 1 из 2/);assert.match(await p.locator('[data-qw-action="bank-edit-save"]').innerText(),/далее/);
   await p.screenshot({path:out+'/queue.png'});

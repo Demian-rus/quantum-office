@@ -37,6 +37,7 @@ function createInkTools(onChange,selectionAction=()=>{}) {
       el.style.top=Math.max(2,Math.min(state.y,space.clientHeight-el.offsetHeight-2))+'px';
     }
   }
+  let revealProperties=()=>{};
   function panel(id,grip,toggle,body,right){
     const state=panelState(id),el=$(id),handle=$(grip),button=$(toggle);
     handle.innerHTML=icon('grip');handle.title=handle.getAttribute('aria-label');
@@ -48,6 +49,7 @@ function createInkTools(onChange,selectionAction=()=>{}) {
       button.title=(folded?'Развернуть ':'Свернуть ')+(right?'свойства':'инструменты');button.setAttribute('aria-label',button.title);
       locate();
     }
+    if(right)revealProperties=()=>{if($(body).hidden){state[innerWidth<1040?'compactFold':'folded']=false;show();}};
     button.onclick=()=>{state[right&&innerWidth<1040?'compactFold':'folded']=!$(body).hidden;write(pref+'.panels',panels);show();};
     let start;
     handle.onpointerdown=e=>{if(e.button)return;start={x:e.clientX,y:e.clientY,dx:right?$('workspace').clientWidth-el.offsetLeft-el.offsetWidth:el.offsetLeft,dy:el.offsetTop};handle.setPointerCapture(e.pointerId);};
@@ -55,7 +57,7 @@ function createInkTools(onChange,selectionAction=()=>{}) {
     handle.onlostpointercapture=()=>{start=null;write(pref+'.panels',panels);};
     window.addEventListener('resize',show);show();
   }
-  function activate(k){tool=k;onChange();refresh();}
+  function activate(k){tool=k;if(k==='select')revealProperties();onChange();refresh();}
   for(const k of Object.keys(names)){
     const b=document.createElement('button');b.id=k;b.innerHTML=icon(k);b.title=names[k]+' ('+keys[k]+')';b.setAttribute('aria-label',names[k]);$('tool-list').append(b);
     if(k!=='undo'&&k!=='redo')b.onclick=()=>activate(k);
