@@ -52,7 +52,9 @@ async function inkStageRasterResource(blob,options={}){
  const {asset,ref}=await stageInkRaster(blob,{maxPixels:QuantumInkImages.limits.pixels,maxBytes:QuantumInkImages.limits.bytes,...options});
  QuantumInkImages.validateRef(ref);
  if(options.binary){
-  const data=new Blob([asset.bytes],{type:ref.mime});
+  // Blob parts share immutable backing storage where supported; avoid
+  // constructing another copy from the validated ArrayBuffer.
+  const data=new Blob([blob],{type:ref.mime});
   verifiedBlobs.set(data,inkResourceCanonical(ref));
   return {ref,data};
  }
@@ -92,7 +94,12 @@ async function inkVerifyResource(entry,{decode=bankAssetValidateRaster}={}){
   const header=inkRasterHeader(bytes);
   if(header.mime!==ref.mime||header.width>QuantumInkImages.limits.pixels/header.height||
      await bankAssetSHA(bytes)!==ref.sha256)throw Error('Контрольная сумма или формат изображения Ink не совпадает');
-  const actual=await decode(asset);
+  let actual;
+  if(binary&&decode===bankAssetValidateRaster&&typeof createImageBitmap==='function'){
+   let bitmap;
+   try{bitmap=await createImageBitmap(data);actual={width:bitmap.width,height:bitmap.height};}
+   finally{bitmap?.close();}
+  }else actual=await decode(asset);
   // Node has no decoder; only a conservative header check is possible there.
   const dimensions=actual||header;
   if(dimensions.width!==ref.width||dimensions.height!==ref.height)throw Error('Размер изображения Ink не совпадает');

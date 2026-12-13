@@ -82,15 +82,23 @@ class SQLiteBankRepository{
  async _readBinaryResources(resources,binaryResources=false){
   for(const resource of resources){
    const ref=resource.ref;if(ref.kind!=='raster')continue;
-   const data=new Uint8Array(ref.size);
-   for(let offset=0;offset<data.length;offset+=256*1024){
-    const bytes=Math.min(256*1024,data.length-offset),raw=await qoNativeInvoke('bank_binary_read',{reference:ref,offset,bytes});
+   const data=binaryResources?null:new Uint8Array(ref.size),parts=binaryResources?[]:null;
+   for(let offset=0;offset<ref.size;offset+=256*1024){
+    const bytes=Math.min(256*1024,ref.size-offset),raw=await qoNativeInvoke('bank_binary_read',{reference:ref,offset,bytes});
     if(!(raw instanceof ArrayBuffer)&&!ArrayBuffer.isView(raw))throw Error('Ожидался бинарный ресурс Ink');
     const chunk=raw instanceof ArrayBuffer?new Uint8Array(raw):new Uint8Array(raw.buffer,raw.byteOffset,raw.byteLength);
-    if(chunk.length!==bytes)throw Error('Неполное чтение ресурса Ink');data.set(chunk,offset);this.transportMetrics.read+=chunk.length;
+    if(chunk.length!==bytes)throw Error('Неполное чтение ресурса Ink');
+    if(parts)parts.push(chunk);else data.set(chunk,offset);
+    this.transportMetrics.read+=chunk.length;
    }
-   if(await bankAssetSHA(data)!==ref.sha256)throw Error('Контрольная сумма ресурса Ink не совпадает');
-   resource.data=binaryResources?new Blob([data],{type:ref.mime}):bankAssetB64(data);
+   if(parts){
+    // The caller verifies the complete immutable Blob before it is returned.
+    // Avoid hashing an extra full contiguous copy here.
+    resource.data=new Blob(parts,{type:ref.mime});
+   }else{
+    if(await bankAssetSHA(data)!==ref.sha256)throw Error('Контрольная сумма ресурса Ink не совпадает');
+    resource.data=bankAssetB64(data);
+   }
   }
   return resources;
  }
