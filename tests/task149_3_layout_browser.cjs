@@ -35,7 +35,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.QW_TASK1493_EVIDENCE||pa
 
   // Long second condition should use available space on the first compact
   // page, unless the author explicitly requested a page break.
-  const compactLong=structuredClone(long);compactLong.tasks.reverse();
+  const compactLong=structuredClone(long);compactLong.layout='compact';compactLong.tasks.reverse();
   compactLong.tasks[1].figure='none';compactLong.tasks[1].diagram=[];compactLong.tasks[1].image='';delete compactLong.tasks[1].illustrations;
   compactLong.tasks[1].solutionVisible=false;compactLong.tasks[1].answerVisible=false;compactLong.tasks[1].pageBreak=false;
   const placed=await render(compactLong),placement=await placed.evaluate(()=>window.__qwPrintLayout);
