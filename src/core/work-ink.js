@@ -1,5 +1,9 @@
+/* One public projection for student preview and PDF. Never expose answer/solution fields. */
+function qwInkStudentWork(work){
+ return {...work,tasks:work.tasks.map(task=>({...task,...InkContract.condition(task),answer:'',comment:'',criteria:'',answerVisible:false,solutionVisible:false,illustrations:(task.illustrations||[]).filter(a=>['prompt','matching'].includes(a.part))}))};
+}
 /* Full-page editor opened above the bank or the publication preview. */
-async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicationModes=null,draftSession=null,requestSave=null,onDirtyChanged=null}){
+async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicationModes=null,draftSession=null,requestSave=null,onDirtyChanged=null,publicationPreview=false,printGrid=false,onPublicationReady=null,onPublicationError=null}){
  if(globalThis.QuantumOfficeInkHost)throw Error('Другой редактор решения уже открыт');
  const dialog=document.createElement(mount?'div':'dialog'),frame=document.createElement('iframe');
  dialog.className=mount?'qw-ink-embedded':'qw-ink-dialog';frame.title=work?'Публикация PDF':'Решение задания';
@@ -10,7 +14,7 @@ async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicati
   identity:(bank,t)=>({bankId:bank,taskId:t.id,born:t.born,generation:t.generation}),
   save:async(_,record,revision,previousHash,resources)=>{const next=await qwBankRepository.saveInk(record,revision,previousHash,resources);onSaved?.(next);return next;}
  };
- const rows=[],stale=[];
+ const rows=[],stale=[],warnings=[];
  if(work&&(!publicationModes||publicationModes.includes('teacher'))){
   await qwBankRepository.open();
   for(const [index,q] of work.tasks.entries()){
@@ -26,11 +30,14 @@ async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicati
    }else rows.push({task:{task:q,number:index+1},ink:null});
   }
   const missing=rows.flatMap((r,i)=>r.ink?.ink.pages.some(p=>p.strokes.length)||stale.includes(i+1)?[]:[i+1]);
-  const warnings=[missing.length?'Отсутствуют рукописные решения для заданий '+missing.join(', ')+'.':'',stale.length?'Требуют сверки решения заданий '+stale.join(', ')+'. Устаревшие рукописи исключены.':''].filter(Boolean);
-  if(warnings.length&&!confirm(warnings.join('\n')+' Продолжить без этих решений? Отмена — вернуться к редактированию.'))return;
+  warnings.push(...[missing.length?'Отсутствуют рукописные решения для заданий '+missing.join(', ')+'.':'',stale.length?'Требуют сверки решения заданий '+stale.join(', ')+'. Устаревшие рукописи исключены.':''].filter(Boolean));
+  if(warnings.length&&!publicationPreview&&!confirm(warnings.join('\n')+' Продолжить без этих решений? Отмена — вернуться к редактированию.'))return;
  }
- const host={id,work,rows,store,embedded:!!mount,draftMode:!!draftSession,requestSave,onDirtyChanged,publicationModes,images:{stageRaster:inkStageRasterResource,stageVector:inkStageVector,renderVector:inkRenderVector,figures:inkConditionFigures},theme:document.documentElement.dataset.qoTheme||'',
-  office:{qwPrintDocumentHTML,qwPrintStyles,qwProject,qwPrintPreparedFrame},close:()=>mount?dispose():dialog.close()};
+ if(mount&&!mount.isConnected)return;
+ // A preview request may have been cancelled while awaiting the bank.
+ if(globalThis.QuantumOfficeInkHost)throw Error('Другой редактор решения уже открыт');
+ const host={id,work,rows,store,embedded:!!mount,draftMode:!!draftSession,requestSave,onDirtyChanged,publicationModes,publicationPreview,printGrid,warnings,onPublicationReady,onPublicationError,images:{stageRaster:inkStageRasterResource,stageVector:inkStageVector,renderVector:inkRenderVector,figures:inkConditionFigures},theme:document.documentElement.dataset.qoTheme||'',
+  office:{qwPrintDocumentHTML,qwPrintStyles,qwProject,qwPrintPreparedFrame,qwInkStudentWork},close:()=>mount?dispose():dialog.close()};
  dialog.oncancel=e=>{if(host.busy?.()||host.dirty?.()&&!confirm('Закрыть без сохранения рукописи?'))e.preventDefault();};
  let disposed=false;function dispose(){if(disposed)return;disposed=true;host.release?.();theme.disconnect();detached.disconnect();dialog.remove();if(globalThis.QuantumOfficeInkHost===host)delete globalThis.QuantumOfficeInkHost;onClose?.();}
  dialog.onclose=dispose;

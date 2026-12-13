@@ -13,7 +13,7 @@
       if(!session && !$('library').hidden && !$('publication').hidden) $('publication').hidden=true;
       if(!host && !session && $('library').hidden) leave();
       if(host?.id&&e.code==='INK_LAYOUT_CHANGED')$('recover-current').hidden=false;
-      message(e.message);
+      message(e.message);if(host?.publicationPreview)host.onPublicationError?.(e);
     }finally{busy=false;document.body.inert=false;}
   }
   function cancelBindings(){visibility?.disconnect();visibility=null;mountPage=null;bindings.forEach(b=>b.destroy());bindings=[];}
@@ -345,7 +345,7 @@
     const modes=host.publicationModes;view(false);$('print').hidden=true;
     for(const mode of modes){
       message(mode==='teacher'?'Подготовка PDF с рукописными решениями…':'Подготовка PDF с заданиями…');
-      if(mode==='teacher')await publisher.teacher(host.rows,false,host.work.layout,undefined,host.work);
+      if(mode==='teacher')await publisher.teacher(host.rows,host.printGrid,host.work.layout,undefined,host.work);
       else await publisher.studentWork(host.work);
       message(mode==='teacher'?'Сохраните PDF с решениями':'Сохраните PDF с заданиями');
       publisher.setPrintTitle((host.work.title||'Работа')+(mode==='teacher'?' — решения':' — задания'));
@@ -355,8 +355,10 @@
   }
   async function hostPublication(){
     view(false);$('print').hidden=true;
-    await publisher.teacher(host.rows,$('print-grid').checked,host.work.layout,undefined,host.work);
-    view(false);message('Предпросмотр с ответами и решениями');
+    if(host.publicationPreview){document.body.classList.add('publication-preview');$('print-grid').checked=host.printGrid;}
+    const doc=await publisher.teacher(host.rows,$('print-grid').checked,host.work.layout,undefined,host.work);
+    view(false);message('Предпросмотр с рукописными решениями');
+    if(host.publicationPreview)host.onPublicationReady?.(doc,host.warnings);
   }
   async function init(){
     if(host){

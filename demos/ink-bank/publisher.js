@@ -98,9 +98,7 @@ const InkPublisher=(()=>{
   async function student(tasks,layout) {
     return studentWork(selectedWork(tasks,layout));
   }
-  function publicWork(work){
-    return {...work,tasks:work.tasks.map(task=>({...task,...publicTask(InkContract.condition(task)),answerVisible:false,solutionVisible:false,illustrations:(task.illustrations||[]).filter(a=>['prompt','matching'].includes(a.part))}))};
-  }
+  function publicWork(work){return office().qwInkStudentWork(work);}
   async function studentWork(work){return render(frame(),publicWork(work),false,{format:work.layout},false);}
   async function teacher(rows,printGrid,format,emitSheet,sourceWork) {
     const work=publicWork(sourceWork||selectedWork(rows.map(row=>row.task),format));

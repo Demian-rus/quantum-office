@@ -35,3 +35,7 @@ h2{font-size:20px;margin:0}.row,.commands,#edit,#bar,#colors{display:flex;align-
 
 /* Embedded editor already has the Office title and task tabs. */
 body.embedded-solution>header{display:none}#workspace.editing:has(#properties.folded){padding-right:60px}#bar #remove-page:disabled{opacity:.5}
+
+/* A read-only publication uses the Office publisher's own toolbar. */
+body.publication-preview>header,body.publication-preview>#bar,body.publication-preview>#print-option,body.publication-preview>#message{display:none!important}
+body.publication-preview>#workspace{flex:1;min-height:0}

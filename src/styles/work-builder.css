@@ -1134,3 +1134,16 @@ body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="
 .qw-bank-edit-layout.qw-ink-focus{--qw-dock-right-size:0px;grid-template-columns:minmax(0,1fr) 0px}.qw-bank-edit-layout.qw-ink-focus>.qw-bank-edit-side,.qw-bank-edit-layout.qw-ink-focus>.qw-dock-right{display:none}.qw-bank-edit-top .qw-dock-controls[hidden]{display:none}
 
 .qw-recovery-row{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--qo-border)}.qw-recovery-row strong{font-size:12px;max-width:290px;white-space:normal;overflow-wrap:anywhere}.qw-recovery-row small,[data-ink-recovery-state]{font-size:11px;color:var(--qo-muted)}.qw-recovery-row>div{display:flex;gap:4px;flex-wrap:wrap}.qw-recovery-menu>div{max-height:55vh;overflow:auto;min-width:300px}[data-ink-recovery-state].qw-error{color:#c84545}
+
+/* PRODUCT-QUALITY-01B: the original publisher owns both document variants. */
+.qw-publication-center{display:grid;grid-template-columns:128px minmax(0,1fr);grid-column:2;min-height:0;min-width:0;overflow:hidden}
+.qw-publication-center #qw-pages{grid-column:2;min-height:0;min-width:0;height:100%}
+.qw-preview-rail{min-width:0;min-height:0;border-right:1px solid var(--qo-border);background:var(--qo-surface-alt)}
+#qw-preview-thumbs{display:block;width:100%;height:100%;border:0}
+.qw-publication-switch,.qw-preview-navigation{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.qw-publication-switch button[aria-pressed=true]{background:var(--qo-accent-soft,#dceef8);border-color:var(--qo-accent,#2778a6);color:var(--qo-text)}
+.qw-preview-navigation select{min-width:70px}
+.qw-ink-preview-mount{width:100%;height:100%;min-height:0;overflow:hidden}
+#qw-publication-notice{margin:0;padding:6px 10px;font-size:12px;line-height:1.35;max-height:70px;overflow:auto;background:var(--qo-surface-alt);border-top:1px solid var(--qo-border)}
+@media(max-width:850px){.qw-publication-center{grid-template-columns:minmax(0,1fr)}.qw-preview-rail{display:none}.qw-publication-center #qw-pages{grid-column:1}}
+@media(max-width:700px){.qw-publication-center{flex:1;min-height:420px}}
