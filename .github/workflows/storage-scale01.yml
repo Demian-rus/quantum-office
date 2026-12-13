@@ -1,0 +1,36 @@
+name: Storage scale 01
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration']
+    paths: ['src-tauri/src/storage_scale.rs','src-tauri/src/main.rs','src-tauri/Cargo.toml','tests/storage_scale01*','scripts/storage-scale01-native.ps1','.github/workflows/storage-scale01.yml']
+  workflow_dispatch:
+concurrency:
+  group: storage-scale01-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  native-transport:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/native-icon.mjs
+      - run: cargo test --locked --features storage-scale-experiment storage_scale::tests -- --nocapture
+        working-directory: src-tauri
+      - run: cargo build --locked --features tauri/custom-protocol,storage-scale-experiment
+        working-directory: src-tauri
+      - run: ./scripts/storage-scale01-native.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storage-scale01-native
+          path: |
+            evidence/storage-scale01/
+            evidence/native/*storage-scale01*.json
+          if-no-files-found: warn
