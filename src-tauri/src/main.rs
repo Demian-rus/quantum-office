@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod bank;
+#[cfg(feature="storage-scale-experiment")]
+mod storage_scale;
 mod materials;
 #[tauri::command]
 async fn material_command(app:AppHandle,operation:String,payload:Value)->Result<Value,String>{
@@ -46,7 +48,14 @@ fn draft_path(app:&AppHandle)->Result<PathBuf,String>{Ok(app.path().app_data_dir
 #[tauri::command]async fn draft_close(window:tauri::WebviewWindow)->Result<(),String>{
  if window.label()!="main"{return Err("DRAFT_CLOSE: invalid window".into());}window.destroy().map_err(|e|e.to_string())
 }
-fn main(){tauri::Builder::default().manage(Requests::default())
+fn main(){let builder=tauri::Builder::default().manage(Requests::default());
+ #[cfg(feature="storage-scale-experiment")]
+ let builder=builder.manage(storage_scale::ExperimentState::default());
+ let builder=builder
  .on_window_event(|window,event|{if window.label()=="main"{if let tauri::WindowEvent::CloseRequested{api,..}=event{api.prevent_close();let _=window.emit("qo-draft-close",());}}})
- .invoke_handler(tauri::generate_handler![material_command,bank_command,bank_cancel,open_data_folder,save_export,draft_load,draft_write,draft_close])
- .run(tauri::generate_context!()).expect("Quantum Office desktop startup failed");}
+ ;
+ #[cfg(not(feature="storage-scale-experiment"))]
+ let builder=builder.invoke_handler(tauri::generate_handler![material_command,bank_command,bank_cancel,open_data_folder,save_export,draft_load,draft_write,draft_close]);
+ #[cfg(feature="storage-scale-experiment")]
+ let builder=builder.invoke_handler(tauri::generate_handler![material_command,bank_command,bank_cancel,open_data_folder,save_export,draft_load,draft_write,draft_close,storage_scale::scale_transport,storage_scale::scale_chunk,storage_scale::scale_read_chunk]);
+ builder.run(tauri::generate_context!()).expect("Quantum Office desktop startup failed");}

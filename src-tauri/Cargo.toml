@@ -6,7 +6,7 @@ edition = "2021"
 tauri-build = { version = "=2.7.6", features = [] }
 [dependencies]
 tauri = { version = "=2.12.7", features = [] }
-rusqlite = {version = "=0.43.0", features = ["bundled", "functions"] }
+rusqlite = {version = "=0.43.0", features = ["bundled", "functions", "blob"] }
 # Ink integrity hashes cover the exact IEEE-754 coordinates received from the editor.
 serde_json = { version = "1.0", features = ["float_roundtrip"] }
 anyhow = "1.0"
@@ -16,3 +16,6 @@ uuid = {version = "1", features = ["v4"] }
 image = {version = "=0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 tempfile = "3"
 rfd = "=0.15.4"
+
+[features]
+storage-scale-experiment = []
