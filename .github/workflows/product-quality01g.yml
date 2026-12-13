@@ -2,7 +2,7 @@ name: Product quality 01G
 on:
   push:
     branches: ['codex/ink-quality-02-integration']
-    paths: ['src/core/**','demos/ink-bank/**','tests/product_quality01g.cjs','.github/workflows/product-quality01g.yml']
+    paths: ['src/core/**','demos/ink-bank/**','tests/product_quality01g.cjs','tests/task149_3*','.github/workflows/product-quality01g.yml']
   workflow_dispatch:
 concurrency:
   group: product-quality01g-${{ github.ref }}
@@ -33,4 +33,28 @@ jobs:
         with:
           name: product-quality01g-evidence
           path: evidence/product-quality01g/
+          if-no-files-found: warn
+  compact-pdf-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: python -m pip install pymupdf==1.26.6 pillow
+      - run: node tests/task149_3_browser.cjs
+      - run: node tests/task149_3_layout_browser.cjs
+      - run: python tests/task149_3_pdf.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-pdf-regression
+          path: evidence/task149.3/
           if-no-files-found: warn

@@ -10,6 +10,20 @@ from pdf_signature_bounds import verify_signature
 out = Path(os.environ.get('QW_TASK1493_EVIDENCE', Path(__file__).resolve().parents[1] / 'evidence/task149.3'))
 measurements = {x['file']: x for x in json.loads((out / 'measurements.json').read_text(encoding='utf-8'))}
 report = {'status': 'PASS', 'documents': []}
+
+def task_ordinals(page):
+    # PDF text extraction may place a fraction denominator or an exponent
+    # followed by punctuation at the beginning of a new line. Task labels
+    # are standalone bold spans, including those in the answer-key columns.
+    return [
+        int(match.group(1))
+        for block in page.get_text('dict')['blocks']
+        for line in block.get('lines', [])
+        for span in line['spans']
+        if span['flags'] & 16
+        if (match := re.fullmatch(r'(\d+)\.', unicodedata.normalize('NFKC', span['text']).strip()))
+    ]
+
 for name, count in [('Compact-Physics-Math', 4), ('Five-Illustrated-Tasks', 5), ('Math-Examples', 14)]:
     for teacher in (False, True):
         key = name + ('-Answers' if teacher else '')
@@ -19,13 +33,9 @@ for name, count in [('Compact-Physics-Math', 4), ('Five-Illustrated-Tasks', 5), 
         page = doc[0]
         assert abs(page.rect.width - 595.28) < 1 and abs(page.rect.height - 841.89) < 1
         text = unicodedata.normalize('NFKC', page.get_text())
+        assert task_ordinals(page) == list(range(1, count + 1)), (key, task_ordinals(page), text)
         if teacher:
-            assert [int(n) for n in re.findall(r'(?m)^(\d+)\.', text)] == list(range(1,count+1)), (key,text)
             assert 'Ответы' in text and 'Задание' not in text
-        else:
-            # Extract the approved plain ordinal labels, not arbitrary numbers
-            # in the conditions. Keep the exact ordered sequence assertion.
-            assert [int(n) for n in re.findall(r'(?m)^\s*(\d+)\.(?=\s|$)', text)] == list(range(1, count + 1)), (key, text)
         assert not re.search(r'Рисунок\s*/\s*схема|Задание с графиком|\d+ б\.', text)
         assert not page.get_images(), 'formulas and illustrations must remain vector/selectable'
         if name == 'Compact-Physics-Math':
@@ -50,6 +60,7 @@ for name, count in [('Compact-Physics-Math', 4), ('Five-Illustrated-Tasks', 5), 
 
 stress = pymupdf.open(out / 'stress/long-layout.pdf')
 assert len(stress) >= 2
+assert [n for page in stress for n in task_ordinals(page)] == [1, 2], 'continuations must not duplicate task numbers'
 stress_text = re.sub(r'\s+', ' ', ' '.join(page.get_text() for page in stress))
 assert stress_text.count('Измерения повторяют через равные интервалы времени.') == 60
 assert stress_text.count('приведена формула и объяснён смысл каждой величины.') == 0
