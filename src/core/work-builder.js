@@ -2289,7 +2289,9 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    inkHost?.close();inkHost=null;
    stored=saved;transaction.initialDraft=JSON.stringify(draft);
    if(!active()||!d.isConnected)return;
-   d.close();await qwBankSnapshotSmall();qwBank({...returnFilters,__view:saved.id,__editedNumber:saved.bankNumber});
+   d.close();
+   try{await qwBankSnapshotSmall();await qwBank({...returnFilters,__view:saved.id,__editedNumber:saved.bankNumber});}
+   catch(e){status('Задание сохранено. Не удалось обновить список: '+e.message,true);return;}
    status(creating?'Задание добавлено в банк':'Изменения сохранены в банке');
   }catch(e){showError('Не удалось сохранить: '+e.message);}
   finally{saving=false;save.disabled=false;layout.inert=false;top.inert=false;}

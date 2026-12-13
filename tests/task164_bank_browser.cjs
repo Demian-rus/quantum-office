@@ -12,7 +12,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task164-ban
   await p.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);
   await p.evaluate(()=>{
    const q=qwTask('extended');q.prompt='Тело массой 2 кг движется с ускорением 3 м/с². Найдите силу.';
-   q.answer='6 Н';q.comment='Используем второй закон Ньютона.';q.criteria='Записан закон Ньютона.';
+   q.answer='6 Н';q.comment='### Обоснование\nПрименим **второй закон Ньютона**.\n\n1. \\(F=ma\\).\n2. \\(F=2\\cdot3=6\\).';q.criteria='Записан закон Ньютона.';
    localStorage.setItem(QW_BANK_KEY,JSON.stringify([qwBankNormalize({id:'task164',bankNumber:1901,subject:'physics',grade:'11',exam:'ege',slot:'27',topic:'Динамика',task:q})]));
   });
   await p.locator('[data-action="launcher-bank"]').click();
@@ -32,17 +32,13 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task164-ban
   assert.equal(await print.locator('.qw-print-page .qw-task-text math').count(),1);
   await editor.locator('[data-bank-preview-toggle="prompt"]').click();
   await editor.locator('[data-bank-tab="comment"]').click();
-  const solution=editor.locator('[data-bank-task-field="comment"]');
-  await solution.fill('');
-  await (await toolbarControl(editor, '[data-bank-format="ege"]')).click();
-  assert.match(await solution.inputValue(),/### Физическая модель/);
-  await solution.fill('### Обоснование\nПрименим **второй закон Ньютона**.\n\n1. \\(F=ma\\).\n2. \\(F=2\\cdot3=6\\).');
-  await editor.locator('[data-bank-preview-toggle="comment"]').click();
-  await print.locator('.qw-print-page .qw-teacher-notes').waitFor();
-  assert.equal(await print.locator('.qw-print-page .qw-teacher-notes strong').count(),1);
-  assert.equal(await print.locator('.qw-print-page .qw-teacher-notes ol li').count(),2);
-  assert.equal(await print.locator('.qw-print-page .qw-teacher-notes math').count(),2);
-  await editor.locator('[data-bank-preview-toggle="comment"]').click();
+  const ink=editor.frameLocator('.qw-ink-embedded iframe'),layer=ink.frameLocator('#publication').locator('.ink-layer').first();
+  await layer.waitFor();assert.equal(await editor.locator('[data-bank-task-field="comment"]').isVisible(),false);
+  assert.equal(await ink.locator('#save').isVisible(),false);
+  await ink.locator('#zoom').selectOption('0.75');const r=await layer.boundingBox();
+  await p.mouse.move(r.x+r.width*.12,r.y+r.height*.25);await p.mouse.down();await p.mouse.move(r.x+r.width*.22,r.y+r.height*.28,{steps:6});await p.mouse.up();
+  assert.equal(await ink.frameLocator('#publication').locator('[data-stroke]').count(),1);
+  assert.equal(await p.evaluate(async()=> (await qwBankRepository.getTask('task164')).revision),1,'no implicit save');
   await editor.locator('[data-bank-tab="criteria"]').click();
   const criteria=editor.locator('[data-bank-task-field="criteria"]');
   await criteria.fill('');
@@ -52,23 +48,29 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task164-ban
   await editor.locator('[data-bank-preview-toggle="criteria"]').click();
   await editor.locator('[data-qw-action="bank-edit-save"]').click();
   assert.equal(await p.evaluate(()=>qwBankRead().length),1,'existing bank record is updated, not duplicated');
-  await p.waitForFunction(()=>qwBankRead()[0]?.task.comment?.includes('### Обоснование'));
+  await p.waitForFunction(async()=>!!(await qwBankRepository.readInk('task164')).ink);
   const saved=await p.evaluate(()=>qwBankRead()[0]);
   assert.equal(saved.bankNumber,1901);assert.match(saved.task.comment,/### Обоснование/);assert.match(saved.task.criteria,/Элемент решения/);
+  assert.equal((await p.evaluate(()=>qwBankRepository.readInk('task164'))).ink.ink.pages[0].strokes.length,1);
   const catalog=p.locator('#qw-dialog');
   await catalog.locator('[data-bank-view="task164"]').click();
   assert.equal(await catalog.locator('.qw-bank-video-canvas strong').count()>0,true,'formatted prompt');
-  await catalog.locator('.qw-bank-solution summary').click();
-  assert.equal(await catalog.locator('.qw-bank-solution-body ol li').count(),2);
-  assert.equal(await catalog.locator('.qw-bank-solution-body table').count(),1);
+  // Legacy rich text remains publishable via the explicit legacy answer publisher,
+  // not in the primary Ink solution. Preserve the old math/list/table assertions.
+  const legacyHTML=await p.evaluate(async()=>{const r=await qwBankRepository.getTask('task164');return qwPrintDocumentHTML({...qwProject(),layout:'booklet',tasks:[r.task]},true,{format:'answers',keyMode:'detailed',includePrompt:true,includeComments:true,includeCriteria:true});});
+  const old=await p.context().newPage();await old.setContent(legacyHTML);await old.evaluate(()=>window.qwPrintReady);
+  assert.equal(await old.locator('.qw-teacher-notes strong').count(),1);
+  assert.equal(await old.locator('.qw-teacher-notes ol li').count(),2);
+  assert.equal(await old.locator('.qw-teacher-notes math').count(),2);
+  assert.equal(await old.locator('.qw-teacher-notes table').count(),1);await old.close();
   await catalog.locator('[data-bank-enlarge]').click();
   assert.equal(await catalog.evaluate(e=>e.classList.contains('qw-bank-expanded')),true);
-  assert.equal(await catalog.locator('.qw-bank-solution').isVisible(),true,'solution remains available when enlarged');
+  assert.equal(await catalog.locator('[data-bank-ink]').isVisible(),true,'solution remains available when enlarged');
   await p.screenshot({path:path.join(out,'expanded-with-solution.png'),fullPage:true});
   await catalog.locator('[data-bank-enlarge]').click();
   assert.equal(await catalog.evaluate(e=>e.classList.contains('qw-bank-expanded')),false);
   assert.deepEqual(errors,[]);
-  console.log('PASS TASK164 Markdown editors, EGE templates, MathML, criteria table and enlarge with solution');
+  console.log('PASS TASK164 Markdown editors, legacy rich text, MathML, criteria table and inline Ink');
   await p.close();
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
