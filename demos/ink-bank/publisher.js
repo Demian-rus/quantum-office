@@ -20,10 +20,10 @@ const InkPublisher=(()=>{
   // byte-for-byte unchanged; legacy witnesses must keep their original hash.
   // Scope the new rules to each sheet so a mixed old/new publication is safe.
   const professionalCSS=`
-    body[data-ink-sheet-profile="2"] .qw-print-page,.qw-print-page[data-ink-sheet-profile="2"]{padding:14mm 8mm 12mm!important}
-    body[data-ink-sheet-profile="2"] .qw-page-content,.qw-print-page[data-ink-sheet-profile="2"] .qw-page-content{width:194mm!important;height:271mm!important}
-    body[data-ink-sheet-profile="2"] .qw-task-marker,.qw-print-page[data-ink-sheet-profile="2"] .qw-task-marker{font-weight:700!important;font-size:12pt!important}
-    body[data-ink-sheet-profile="2"] .qw-task-text :is(b,strong),.qw-print-page[data-ink-sheet-profile="2"] .qw-task-text :is(b,strong){font-weight:700}
+    body[data-ink-sheet-profile="2"] .qw-print-page,body[data-qw-format="booklet"] .qw-print-page[data-ink-sheet-profile="2"]{padding:14mm 8mm 12mm!important}
+    body[data-ink-sheet-profile="2"] .qw-page-content,body[data-qw-format="booklet"] .qw-print-page[data-ink-sheet-profile="2"] .qw-page-content{width:194mm!important;height:271mm!important}
+    body[data-ink-sheet-profile="2"] .qw-task-marker,body[data-qw-format="booklet"] .qw-print-page[data-ink-sheet-profile="2"] .qw-task-marker{font-weight:700!important;font-size:12pt!important}
+    body[data-ink-sheet-profile="2"] .qw-task-text :is(b,strong),body[data-qw-format="booklet"] .qw-print-page[data-ink-sheet-profile="2"] .qw-task-text :is(b,strong){font-weight:700}
   `;
   function project(tasks) {
     return {...office().qwProject(),layout:'booklet',tasks,title:'Работа',

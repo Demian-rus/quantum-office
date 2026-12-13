@@ -1,0 +1,36 @@
+name: Product quality 01G
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration']
+    paths: ['src/core/**','demos/ink-bank/**','tests/product_quality01g.cjs','.github/workflows/product-quality01g.yml']
+  workflow_dispatch:
+concurrency:
+  group: product-quality01g-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  condition-lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/checkout@v4
+        with:
+          ref: 794042dc18b5920ed4d1db4d3126835e24b9804a
+          path: accepted
+      - run: npm run build
+        working-directory: accepted
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/product_quality01g.cjs
+        env:
+          QO_ACCEPTED_HTML: accepted/Quantum-Office.html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: product-quality01g-evidence
+          path: evidence/product-quality01g/
+          if-no-files-found: warn
