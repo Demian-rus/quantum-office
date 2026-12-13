@@ -1132,3 +1132,5 @@ body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="
 
 /* Give the manuscript the full width; the classification panel returns with other tabs. */
 .qw-bank-edit-layout.qw-ink-focus{--qw-dock-right-size:0px;grid-template-columns:minmax(0,1fr) 0px}.qw-bank-edit-layout.qw-ink-focus>.qw-bank-edit-side,.qw-bank-edit-layout.qw-ink-focus>.qw-dock-right{display:none}.qw-bank-edit-top .qw-dock-controls[hidden]{display:none}
+
+.qw-recovery-row{display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--qo-border)}.qw-recovery-row strong{font-size:12px;max-width:290px;white-space:normal;overflow-wrap:anywhere}.qw-recovery-row small,[data-ink-recovery-state]{font-size:11px;color:var(--qo-muted)}.qw-recovery-row>div{display:flex;gap:4px;flex-wrap:wrap}.qw-recovery-menu>div{max-height:55vh;overflow:auto;min-width:300px}[data-ink-recovery-state].qw-error{color:#c84545}

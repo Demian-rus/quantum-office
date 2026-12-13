@@ -429,7 +429,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  if op=="open"{return Ok(json!({"storage":"SQLite"}));}
  if op=="native_backup"{return Ok(json!({"path":backup(&conn,path,false)?}));}
  let protective=if op=="restore"&&p["mode"]=="replace"{ensure!(gen(&conn)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");Some(backup(&conn,path,true)?)}else{None};
- let writable=matches!(op,"create"|"update"|"delete"|"import"|"ink_save"|"restore"|"year_update"|"class_update"|"save_organization")||(op=="diagnostics"&&p["clean"]==true);
+ let writable=matches!(op,"create"|"update"|"delete"|"import"|"ink_save"|"restore"|"year_update"|"class_update"|"save_organization"|"ink_recovery_write"|"ink_recovery_discard")||(op=="diagnostics"&&p["clean"]==true);
  let tx=conn.transaction_with_behavior(if writable{TransactionBehavior::Immediate}else{TransactionBehavior::Deferred})?;let c=&*tx;
  let result=match op{
   "state"=>json!({"generation":gen(c)?,"count":count(c)?,"hasInk":!optional_meta(c,"inkBank")?.is_null()}),
@@ -517,6 +517,28 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
     }
     out.push(json!({"id":id,"entry":entry,"ink":ink}));
    }json!(out)
+  },
+  "ink_recovery_list"=>{
+   let mut st=c.prepare("SELECT value FROM meta WHERE key LIKE 'inkRecoveryInfo:%' ORDER BY key")?;
+   let rows=st.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+   json!(rows.iter().map(|raw|serde_json::from_str::<Value>(raw)).collect::<serde_json::Result<Vec<_>>>()?)
+  },
+  "ink_recovery_read"|"ink_recovery_write"|"ink_recovery_discard"=>{
+   let id=s(p,"id")?;ensure!(!id.trim().is_empty()&&id.encode_utf16().count()<=80,"INVALID_REQUEST: draft id");
+   let key=format!("inkRecovery:{id}");let info_key=format!("inkRecoveryInfo:{id}");let old=optional_meta(c,&key)?;
+   if op=="ink_recovery_read"{old}
+   else{
+    ensure!(old["token"]==p["expected"],"DRAFT_CONFLICT: Черновик изменён в другом окне");
+    if op=="ink_recovery_discard"{c.execute("DELETE FROM meta WHERE key IN (?1,?2)",params![key,info_key])?;json!(true)}
+    else{
+     let e=&p["envelope"];let raw=s(e,"body")?;let token=s(e,"token")?;
+     ensure!(!token.is_empty()&&token.len()<=100&&raw.len()<=160*1024*1024&&sha(raw.as_bytes())==s(e,"sha256")?,"DRAFT_CHECKSUM: recovery");
+     let d:Value=serde_json::from_str(raw)?;let a=&d["inkDraft"]["record"];
+     ensure!(d["version"]==1&&d["candidate"]["id"]==id&&a["taskId"]==id&&n(&d,"baseRevision")?>=0&&e["info"]["id"]==id&&e["info"]["token"]==token&&e["info"]["baseRevision"]==d["baseRevision"]&&e["info"]["updatedAt"]==d["updatedAt"],"INVALID_REQUEST: recovery identity");
+     ink_verify_entries(&ink_refs(a)?,&d["inkDraft"]["resources"])?;
+     set(c,&key,e)?;set(c,&info_key,&e["info"])?;json!(token)
+    }
+   }
   },
   "ink_identity"=>optional_meta(c,"inkBank")?,
   "ink_read"=>{
@@ -624,7 +646,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   },
   _=>bail!("INVALID_REQUEST: unknown operation")
  };
- cancel(f)?;if writable&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}tx.commit()?;Ok(result)
+ cancel(f)?;if writable&&!matches!(op,"ink_recovery_write"|"ink_recovery_discard")&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}tx.commit()?;Ok(result)
 }
 #[cfg(test)]mod tests{
  use super::*;

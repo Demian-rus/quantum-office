@@ -1,7 +1,7 @@
 import {qwClassified,qwClassChange,qwTagKey,qwComparableTask} from './work-classification.js';
 import {createBankBackupV3,verifyBankBackupV3,bankStableJSON,bankExamYears,bankValidateExamYears,bankChangeExamYears} from './bank-backup.js';
 import {bankOrganization,bankEmptyOrganization,bankOrganizationIds} from './bank-backup.js';
-import {bankExtraRefs,BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetValidate,bankAssetB64} from './bank-assets.js';
+import {bankExtraRefs,BANK_ASSET_STORE,BankAssetError,bankAssetPrepareMany,bankAssetUnpack,bankAssetVerifyMap,bankAssetCollect,bankAssetWriteSet,bankAssetWithoutImage,bankAssetValidate,bankAssetB64,bankAssetSHA} from './bank-assets.js';
 import {INK_VECTOR_STORE,inkResourceEqual,inkResourceStorage,inkPortableResource,inkVerifyResourceSet,inkVerifyResource,inkArchiveRefs} from './ink/image-resources.js';
 /* TASK166.1 — one durable bank repository for browser HTML.
    Future native SQLite implements the same asynchronous contract; no mock
@@ -34,6 +34,37 @@ function bankTransaction(db,names,mode,work){
   const fail=error=>{if(!manualError)manualError=error;try{tx.abort();}catch{}};
   try{work(tx,set,fail);}catch(error){fail(error);}
  });
+}
+// A recovery checkpoint is deliberately outside the published Ink history.
+ // It contains its own complete resource set; GC and task deletion cannot remove it.
+const BANK_RECOVERY_LIMIT=160*1024*1024;
+function bankRecoveryKey(id){if(typeof id!=='string'||!id.trim()||id.length>80)throw Error('Некорректный ID черновика');return 'inkRecovery:'+id;}
+function bankRecoveryInfoKey(id){return bankRecoveryKey(id).replace('inkRecovery:','inkRecoveryInfo:');}
+async function bankRecoveryBase(row){return row?InkContract.digest(JSON.parse(JSON.stringify(row))):null;}
+async function bankRecoveryValidate(id,data){
+ if(!data||data.version!==1||data.candidate?.id!==id||!Number.isSafeInteger(data.baseRevision)||data.baseRevision<0||
+  (data.baseRevision===0?data.baseHash!==null:!(/^[a-f0-9]{64}$/.test(data.baseHash)))||
+  (data.baseBank!==null&&typeof data.baseBank!=='string')||typeof data.updatedAt!=='string'||
+  data.inkDraft?.record?.taskId!==id)throw Error('Повреждён защищённый черновик');
+ const {record,resources,previousHash}=data.inkDraft;
+ if(previousHash!==null&&!/^[a-f0-9]{64}$/.test(previousHash))throw Error('Повреждена базовая редакция черновика');
+ await InkContract.verify(record);await inkVerifyResourceSet([record],resources);
+ return data;
+}
+async function bankRecoveryEnvelope(id,data){
+ bankRecoveryKey(id);await bankRecoveryValidate(id,data);
+ const body=JSON.stringify(data),bytes=new TextEncoder().encode(body);
+ if(bytes.length>BANK_RECOVERY_LIMIT)throw Error('Черновик превышает 160 МиБ. Сохраните решение основной кнопкой или скачайте аварийную копию.');
+ const token=bankIdentity(),sha256=await bankAssetSHA(bytes);
+ return {token,sha256,body,info:{id,token,baseRevision:data.baseRevision,updatedAt:data.updatedAt,title:String(data.candidate.task?.title||data.candidate.task?.prompt||'Новое задание').slice(0,100)}};
+}
+async function bankRecoveryDecode(id,envelope){
+ if(!envelope)return null;
+ const {token,sha256,body,info}=envelope;
+ if(typeof token!=='string'||typeof body!=='string'||info?.id!==id||info?.token!==token)throw Error('Повреждён индекс черновика');
+ const bytes=new TextEncoder().encode(body);
+ if(bytes.length>BANK_RECOVERY_LIMIT||await bankAssetSHA(bytes)!==sha256)throw Error('Контрольная сумма черновика не совпадает');
+ const data=await bankRecoveryValidate(id,JSON.parse(body));return {...data,token};
 }
 function bankInkKey(generation,revision){return 'ink:'+generation+':'+String(revision).padStart(12,'0');}
 function bankInkRange(){return IDBKeyRange.bound('ink:','ink;');}
@@ -602,7 +633,29 @@ class BankRepository{
    }catch(error){fail(error);}};
   });
  }
- async draftInkIdentity(){return (await this._meta('inkBank'))?.value||bankIdentity();}
+ async currentInkIdentity(){return (await this._meta('inkBank'))?.value||null;}
+ async draftInkIdentity(){return await this.currentInkIdentity()||bankIdentity();}
+ async listInkRecoveries(){const tx=this._db().transaction('meta');return (await bankRequest(tx.objectStore('meta').getAll(IDBKeyRange.bound('inkRecoveryInfo:','inkRecoveryInfo;')))).map(row=>row.value);}
+ async readInkRecovery(id){return bankRecoveryDecode(id,(await this._meta(bankRecoveryKey(id)))?.value);}
+ async writeInkRecovery(id,data,expected=null){
+  const key=bankRecoveryKey(id),envelope=await bankRecoveryEnvelope(id,data);
+  return bankTransaction(this._db(),'meta','readwrite',(tx,set,fail)=>{
+   const meta=tx.objectStore('meta'),req=meta.get(key);
+   req.onerror=()=>fail(req.error);req.onsuccess=()=>{try{
+    if((req.result?.value.token||null)!==expected)throw Error('Черновик изменён в другом окне. Не перезаписываем его.');
+    meta.put({key,value:envelope});meta.put({key:bankRecoveryInfoKey(id),value:envelope.info});set(envelope.token);
+   }catch(e){fail(e);}};
+  });
+ }
+ async discardInkRecovery(id,expected){
+  return bankTransaction(this._db(),'meta','readwrite',(tx,set,fail)=>{
+   const meta=tx.objectStore('meta'),key=bankRecoveryKey(id),req=meta.get(key);
+   req.onerror=()=>fail(req.error);req.onsuccess=()=>{try{
+    if((req.result?.value.token||null)!==expected)throw Error('Черновик изменён в другом окне. Не удаляем его.');
+    meta.delete(key);meta.delete(bankRecoveryInfoKey(id));set(true);
+   }catch(e){fail(e);}};
+  });
+ }
  async createTask(input,{inkDraft=null}={}){
   const clean=this._clean({...input,id:input.id||bankIdentity()});inkDraft=await bankPrepareInkDraft(clean,inkDraft);
   const packed=await bankAssetPrepareMany([clean]),candidate=packed.records[0];
@@ -1020,4 +1073,4 @@ class BankRepository{
 }
 function createBankRepository(options){return new BankRepository(options);}
 export {BANK_DB_NAME,BANK_DB_VERSION,BANK_LEGACY_KEY,BANK_PAGE_LIMIT,
- BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch};
+ BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch,bankRecoveryEnvelope,bankRecoveryDecode};
