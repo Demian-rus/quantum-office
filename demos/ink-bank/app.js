@@ -131,7 +131,7 @@
     if(name==='delete'){bindings.forEach(b=>b.removeSelected());history();return;}
     if(name==='escape'){bindings.forEach(b=>b.clearSelection());tools.close();history();return;}
     session.book[name]();
-    if(session.sourceChanged&&hasObjects(session.book.model)){session.reviewRequired=true;sourceNotice(false);}
+    if(session.reviewOnHistory&&hasObjects(session.book.model)){session.reviewOnHistory=false;session.reviewRequired=true;sourceNotice(false);}
     redraw();
   }
   function keyboard(e){
@@ -371,7 +371,7 @@
     const next=pad(s.book.model),past=s.book.past.map(pad),future=s.book.future.map(pad);
     // Do not change the live source until layout preparation and validation pass.
     s.book.model=next;s.book.past=past;s.book.future=future;
-    Object.assign(s,proof,{source,sourceChanged:true,reviewRequired:review});
+    Object.assign(s,proof,{source,sourceChanged:true,reviewRequired:review,reviewOnHistory:!review&&[...past,...future].some(hasObjects)});
     s.figures=host?.images?host.images.figures(source):[];
     conditionChoices(s.figures);
     await redraw();

@@ -68,7 +68,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   assert.deepEqual(changed.record.ink.pages.slice(0,initial.ink.ink.pages.length),initial.ink.ink.pages);
   assert.deepEqual(changed.resources,initial.resources);
   await p.screenshot({path:out+'/condition-review.png'});
-  await p.waitForFunction(()=>document.querySelector('[data-ink-recovery-state]')?.textContent==='Черновик защищён',null,{timeout:30000});
+  await p.waitForFunction(async hash=>{const r=await qwBankRepository.readInkRecovery('refresh-objects');return r?.inkDraft.reviewRequired===true&&r.inkDraft.record.sourceHash===hash&&document.querySelector('[data-ink-recovery-state]')?.textContent==='Черновик защищён';},changed.record.sourceHash,{timeout:30000});
   const checkpoint=await p.evaluate(()=>qwBankRepository.readInkRecovery('refresh-objects'));assert.equal(checkpoint.inkDraft.reviewRequired,true);
   assert.equal(await p.evaluate(async()=> (await qwBankRepository.readInk('refresh-objects')).ink.sha256),initial.ink.sha256);
   // Reopen durable checkpoint with unresolved review.

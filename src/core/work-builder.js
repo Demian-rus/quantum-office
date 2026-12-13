@@ -1473,7 +1473,10 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   if(work||recoveryPaused||!d.isConnected||(!dirty&&!recoveryToken))return;
   if(model!==undefined){if(model!==recoveryModel){recoveryModel=model;recoverySeq++;}}
   else{const fingerprint=JSON.stringify(draft);if(fingerprint!==recoveryFingerprint){recoveryFingerprint=fingerprint;recoverySeq++;}}
-  if(recoverySeq!==recoveryAck&&!recoveryTimer&&!recoveryPending)recoveryTimer=setTimeout(()=>{recoveryTimer=0;void checkpointRecovery();},600);
+  if(recoverySeq!==recoveryAck){
+   if(!recoveryPending&&!recoveryError)recoveryNotice('Есть новые изменения…');
+   if(!recoveryTimer&&!recoveryPending)recoveryTimer=setTimeout(()=>{recoveryTimer=0;void checkpointRecovery();},600);
+  }
  }
  async function recoverySnapshot(){
   const candidate=JSON.parse(JSON.stringify(draft)),inkDraft=await inkHost?.captureRecovery?.();
