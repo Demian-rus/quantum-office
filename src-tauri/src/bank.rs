@@ -653,6 +653,28 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  fn record(id:&str)->Value{json!({"id":id,"bankNumber":0,"subject":"physics","grade":"8","exam":"general","year":"","part":"","slot":"","difficulty":"","type":"short","topic":"Механика","subtopic":"","origin":"original","task":{"id":id,"type":"short","figure":"none","image":"","prompt":"Скорость","answer":"2","comment":"решение","criteria":"1"}})}
 
  #[test]
+ fn protected_ink_checkpoint_cas_and_restart()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  let before=call("state",json!({}))?;
+  let body=json!({"version":1,"candidate":{"id":"new","task":{"prompt":"Draft"}},"baseRevision":0,"baseHash":null,"baseBank":null,"updatedAt":"2026-12-13","inkDraft":{"record":{"taskId":"new","version":2,"ink":{"pages":[{"strokes":[]}]}},"resources":[],"previousHash":null}}).to_string();
+  let envelope=json!({"token":"first","body":body,"sha256":sha(body.as_bytes()),"info":{"id":"new","token":"first","baseRevision":0,"updatedAt":"2026-12-13","title":"Draft"}});
+  assert_eq!(call("ink_recovery_write",json!({"id":"new","expected":null,"envelope":envelope}))?,"first");
+  assert_eq!(call("state",json!({}))?,before);
+  assert_eq!(call("ink_recovery_read",json!({"id":"new"}))?,envelope);
+  assert_eq!(call("ink_recovery_list",json!({}))?,json!([envelope["info"]]));
+  assert!(call("ink_recovery_write",json!({"id":"new","expected":null,"envelope":envelope})).is_err());
+  assert!(call("ink_recovery_discard",json!({"id":"new","expected":"wrong"})).is_err());
+  let mut corrupt=envelope.clone();corrupt["body"]=json!("changed");
+  assert!(call("ink_recovery_write",json!({"id":"new","expected":"first","envelope":corrupt})).is_err());
+  assert_eq!(call("ink_recovery_read",json!({"id":"new"}))?,envelope);
+  assert_eq!(call("ink_recovery_discard",json!({"id":"new","expected":"first"}))?,true);
+  assert!(call("ink_recovery_read",json!({"id":"new"}))?.is_null());
+  assert_eq!(call("state",json!({}))?,before);Ok(())
+ }
+
+ #[test]
  fn bank06_additional_raster_roundtrip()->Result<()>{
   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
   let call=|op:&str,p:Value|run(&path,op,&p,&flag);

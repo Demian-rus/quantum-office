@@ -1202,14 +1202,14 @@ async function qwBankEdit(id,draft=null,returnFilters={},transaction=null,initia
    if(!active())return;
    if(checkpoint){
     const bank=await qwBankRepository.currentInkIdentity();
-    if(checkpoint.baseRevision!==(stored?.revision||0)||checkpoint.baseHash!==baseHash||(checkpoint.baseBank&&checkpoint.baseBank!==bank)){
-     status('Черновик относится к изменённому заданию. Он сохранён отдельно; откройте «Черновики решений» для скачивания или явного удаления.',true);return;
+    if(checkpoint.baseRevision!==(stored?.revision||0)||checkpoint.baseHash!==baseHash||(checkpoint.baseBank&&checkpoint.baseBank!==bank)||(creating&&await qwBankRepository.getTask(recoveryId))){
+     if(active())await qwBank(returnFilters);status('Черновик относится к изменённому заданию. Он сохранён отдельно; откройте «Черновики решений» для скачивания или явного удаления.',true);return;
     }
     if(confirm('Найден защищённый черновик от '+new Date(checkpoint.updatedAt).toLocaleString('ru-RU')+'. Восстановить несохранённое решение?')){recovery=checkpoint;draft=structuredClone(checkpoint.candidate);initialTab='comment';}
     else if(confirm('Удалить этот защищённый черновик без восстановления?'))await qwBankRepository.discardInkRecovery(id||recoveryId,checkpoint.token);
-    else return;
+    else{if(active())await qwBank(returnFilters);return;}
    }
-  }catch(e){status('Не удалось открыть черновик: '+e.message,true);return;}
+  }catch(e){if(active())await qwBank(returnFilters);status('Не удалось открыть черновик: '+e.message,true);return;}
  }
  if(!active())return;
  draft??=creating
@@ -1328,14 +1328,14 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const editors=[...d.querySelectorAll('[data-bank-rich]')];
  const tabsList=[...d.querySelectorAll('[data-bank-tab]')];
  let saving=false,imagePending=false,inkHost=null,inkSession=null,inkMount=d.querySelector('[data-bank-ink-mount]');
- let recoveryToken=recovery?.token||null,recoveryBaseBank=recovery?.baseBank??null,recoveryTimer=0,recoveryPending=null,recoveryPaused=false,recoverySeq=0,recoveryAck=0,recoveryModel=null,recoveryError='';
+ let recoveryToken=recovery?.token||null,recoveryBaseBank=recovery?.baseBank??null,recoveryTimer=0,recoveryPending=null,recoveryPaused=false,recoverySeq=0,recoveryAck=0,recoveryModel=null,recoveryFingerprint=JSON.stringify(draft),recoveryError='';
  const recoveryState=d.querySelector('[data-ink-recovery-state]'),recoveryExport=d.querySelector('[data-ink-recovery-export]');
  function recoveryNotice(message,bad=false){if(!recoveryState)return;recoveryState.textContent=message;recoveryState.classList.toggle('qw-error',bad);recoveryExport.hidden=!bad;}
  function scheduleRecovery(dirty,model){
   if(work||recoveryPaused||!d.isConnected||(!dirty&&!recoveryToken))return;
-  if(model!==undefined){if(model===recoveryModel)return;recoveryModel=model;}
-  recoverySeq++;
-  if(!recoveryTimer&&!recoveryPending)recoveryTimer=setTimeout(()=>{recoveryTimer=0;void checkpointRecovery();},600);
+  if(model!==undefined){if(model!==recoveryModel){recoveryModel=model;recoverySeq++;}}
+  else{const fingerprint=JSON.stringify(draft);if(fingerprint!==recoveryFingerprint){recoveryFingerprint=fingerprint;recoverySeq++;}}
+  if(recoverySeq!==recoveryAck&&!recoveryTimer&&!recoveryPending)recoveryTimer=setTimeout(()=>{recoveryTimer=0;void checkpointRecovery();},600);
  }
  async function recoverySnapshot(){
   const candidate=JSON.parse(JSON.stringify(draft)),inkDraft=await inkHost?.captureRecovery?.();
@@ -1349,7 +1349,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
     const snapshot=await recoverySnapshot();if(!snapshot)return;
     recoveryNotice('Запись черновика…');
     recoveryToken=await qwBankRepository.writeInkRecovery(draft.id,snapshot,recoveryToken);
-    recoveryAck=sequence;recoveryError='';recoveryNotice('Черновик защищён');
+    recoveryAck=sequence;recoveryError='';recoveryNotice(recoverySeq===sequence?'Черновик защищён':'Есть новые изменения…');
    }catch(e){recoveryError=e.message;recoveryNotice('Черновик не записан: '+e.message,true);}
   })();
   await recoveryPending;recoveryPending=null;
@@ -1359,7 +1359,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  async function removeRecovery(){if(recoveryToken){await qwBankRepository.discardInkRecovery(draft.id,recoveryToken);recoveryToken=null;}}
  if(recoveryExport)recoveryExport.onclick=async()=>{try{const snapshot=await recoverySnapshot();if(!snapshot)throw Error('Завершите текущий жест');await download('Ink-recovery-'+draft.id+'.json',JSON.stringify(snapshot),'application/json');}catch(e){showError(e.message);}};
  const onRecoveryHidden=()=>{if(document.hidden&&recoverySeq!==recoveryAck){clearTimeout(recoveryTimer);recoveryTimer=0;void checkpointRecovery();}};
- if(!work){document.addEventListener('visibilitychange',onRecoveryHidden);d.addEventListener('close',()=>{clearTimeout(recoveryTimer);document.removeEventListener('visibilitychange',onRecoveryHidden);});}
+ if(!work){document.addEventListener('visibilitychange',onRecoveryHidden);const detach=new MutationObserver(()=>{if(!d.isConnected){clearTimeout(recoveryTimer);document.removeEventListener('visibilitychange',onRecoveryHidden);detach.disconnect();}});detach.observe(document.getElementById('app'),{childList:true,subtree:true});d.addEventListener('close',()=>{clearTimeout(recoveryTimer);document.removeEventListener('visibilitychange',onRecoveryHidden);detach.disconnect();});}
  const live=key=>d.querySelector('[data-bank-live="'+key+'"]');
  let equationDialog;
  const focusFormula=()=>equationDialog?.querySelector('input:enabled,textarea')?.focus();
@@ -2316,7 +2316,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    if(draft.slot&&!/^([1-9]|[1-3]\d|40)$/.test(draft.slot))throw Error('Номер задания: от 1 до 40');
    const candidate=qwBankNormalize({...draft,id:creating?draft.id:id,task});await qwBankOpen();
    if(!inkSession){
-    const currentBank=await qwBankRepository.currentInkIdentity();if(!recovery)recoveryBaseBank=currentBank;
+    const currentBank=await qwBankRepository.currentInkIdentity();if(!recoveryBaseBank)recoveryBaseBank=currentBank;
     if(creating)inkSession={bank:currentBank||recovery?.inkDraft.record.bankId||bankIdentity(),task:{id:draft.id,number:0,born:recovery?.inkDraft.record.born||new Date().toISOString(),revision:0,generation:recovery?.inkDraft.record.generation||bankIdentity(),task:candidate.task},ink:null,resources:[]};
     else{
      inkSession=await qwBankRepository.readInk(id);
