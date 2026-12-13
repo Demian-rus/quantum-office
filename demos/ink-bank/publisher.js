@@ -161,7 +161,7 @@ const InkPublisher=(()=>{
         title.textContent=meta.title;
         title.style.cssText='min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:700;color:#202020;font-size:'+(modern?(n===1?'14pt':'11pt'):'9.5pt');
         if(modern){title.style.whiteSpace='normal';title.style.lineHeight='1.1';header.style.borderBottom='.2mm solid #b8b8b8';}
-        brand.textContent=meta.brand?'QX | Квант Икс':'';brand.style.cssText='flex-shrink:0;font-size:8pt';header.append(title,brand);sheet.append(header);
+        brand.textContent=meta.brand||'';brand.style.cssText='flex-shrink:0;color:#000;font:700 '+(modern?'15pt':'11pt')+'/1 "QX Handwritten",cursive';header.append(title,brand);sheet.append(header);
         if(title.scrollWidth>title.clientWidth+1||title.scrollHeight>header.clientHeight+1)skipped=true;
       }else skipped=true;
     }
@@ -178,7 +178,7 @@ const InkPublisher=(()=>{
     const showNumbers=numbered.querySelector('main')?.dataset.qwNumbering!=='none';
     const labels=rows.map((_,i)=>numbered.querySelector('[data-task="'+(i+1)+'"] .qw-task-number, [data-task="'+(i+1)+'"] .qw-print-number')?.textContent);
     if(showNumbers&&labels.some(label=>!label))throw Error('Издатель не вернул номер задания');
-    const meta=sourceWork?{title:numbered.querySelector('.qw-print-title')?.textContent||'',brand:numbered.body.dataset.qwTheme==='academic',pages:numbered.body.dataset.qwShowPages==='true'}:null;
+    const meta=sourceWork?{title:numbered.querySelector('.qw-print-title')?.textContent||'',brand:numbered.querySelector('.qw-print-brand .qw-qx-lettering')?.textContent||'',pages:numbered.body.dataset.qwShowPages==='true'}:null;
     const doc=await shell(InkContract.condition(rows[0].task.task)),main=doc.querySelector('main');
     doc.body.classList.toggle('print-grid',printGrid);
     // Screen treatment only, outside the historical layout hash.
@@ -203,7 +203,7 @@ const InkPublisher=(()=>{
       for(let i=0;i<Math.max(sheets.length,inkPages.length);i++){
         const last=sheets[i]||emptySheet(blankTemplate);
         const label=last.querySelector('.qw-task-number');let identity=null;
-        if(label){label.style.fontWeight='700';if(showNumbers){
+        if(label){label.style.fontWeight='700';if(i===0&&showNumbers){
           // Keep the pinned ordinal in its original gutter. The permanent
           // identity is an out-of-flow, small text line, never a decoration.
           const text=labels[index],match=/^(\d+\.)(\s+\(\d+\))$/.exec(text);
@@ -215,7 +215,7 @@ const InkPublisher=(()=>{
             identity.textContent=match[2];identity.style.cssText='position:absolute;top:100%;left:0;white-space:pre;font:400 6pt/1 "QO Print Sans",Arial,sans-serif;color:#333;pointer-events:none;';
             label.append(identity);
           }
-        }else label.style.visibility='hidden';}
+        }else{const heading=label.closest('.qw-task-heading')||label;heading.style.visibility='hidden';heading.setAttribute('aria-hidden','true');}}
         main.append(last);
         const svg=overlay(last,bottom(layout[i]));
         if(!printGrid)svg.querySelector('.lab-grid')?.remove();

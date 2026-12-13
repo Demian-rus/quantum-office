@@ -819,6 +819,13 @@ async function qwPreparePrintDocument(){
    return {task:Number(section.dataset.task),continuation:section.dataset.continuation==='true',heightMm:box.height/MM,figure:f?{widthMm:f.width/MM,heightMm:f.height/MM,viewBox:figure.querySelector('svg')?.getAttribute('viewBox')}:null,...(space?{solutionHeightMm:space.getBoundingClientRect().height/MM}:{} )};
   })};
  })};
+ // Keep continuation geometry identical to the measured layout. The pinned
+ // renderer remains untouched for historical Ink witnesses; its publication
+ // clone is decorated independently. A continued fragment is not a new task.
+ if(printBody.dataset.qwInkPinned!=='true')for(const section of host.querySelectorAll('[data-continuation="true"]')){
+  const heading=section.querySelector('.qw-task-heading')||section.querySelector('.qw-paper-task > header')||section.querySelector('.qw-exam-number');
+  if(heading){heading.style.visibility='hidden';heading.setAttribute('aria-hidden','true');}
+ }
  const data=document.createElement('script');data.id='qw-print-layout-report';data.type='application/json';data.textContent=JSON.stringify(report);document.body.append(data);
  document.body.dataset.qwLayoutReady='true';window.__qwPrintLayout=report;return report;
 }

@@ -127,11 +127,27 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    assert.equal(await embedded.frameLocator('#publication').locator('[data-stroke]').count(),1);
    assert.equal(await p.evaluate(async()=> (await qwBankRepository.getStatistics()).count),1);
    await p.locator('[data-bank-tab=answer]').click();await p.locator('[data-bank-task-field=answer]').fill('Native answer retained');
+   // Capture the exact pending ID and model before save, not the asynchronous
+   // metadata cache (which can still contain the old catalogue after close).
+   const pending=await p.evaluate(()=>QuantumOfficeInkHost.captureRecovery());
+   assert.ok(pending?.record?.taskId);
    await p.locator('[data-qw-action=bank-edit-save]').click();
    await p.locator('.qw-ink-embedded iframe').waitFor({state:'detached'});
-   await p.waitForFunction(async()=> (await qwBankRepository.getStatistics()).count===2);
-   const unified=await p.evaluate(async()=>{const r=qwBankRead().find(x=>x.task.prompt==='Native unified Ink draft');return r?await qwBankRepository.readInk(r.id):null;});
-   assert.equal(unified.task.task.answer,'Native answer retained');assert.equal(unified.task.revision,1);assert.equal(unified.ink.revision,1);assert.equal(unified.ink.ink.pages[0].strokes.length,1);
+   const persisted=await p.evaluate(async id=>{
+    const row=await qwBankRepository.getTask(id),stats=await qwBankRepository.getStatistics();
+    if(!row)return {row:null,count:stats.count};
+    return {row,count:stats.count,unified:await qwBankRepository.readInk(id)};
+   },pending.record.taskId);
+   assert.ok(persisted.row,'SQLite must contain the exact newly created task');
+   assert.equal(persisted.count,2);const unified=persisted.unified;
+   assert.equal(unified.task.task.prompt,'Native unified Ink draft');assert.equal(unified.task.task.answer,'Native answer retained');assert.equal(unified.task.revision,1);assert.equal(unified.ink.revision,1);assert.equal(unified.ink.ink.pages[0].strokes.length,1);
+   assert.equal(unified.ink.sha256,pending.record.sha256);assert.deepEqual(unified.ink.ink,pending.record.ink);
+   // Reopen via the real native editor and ensure the manuscript is present.
+   await p.waitForSelector('#qw-bank-list');
+   await p.evaluate(id=>qwBankEdit(id,null,{},null,'comment'),pending.record.taskId);
+   await layer.waitFor({timeout:60000});
+   assert.equal(await embedded.frameLocator('#publication').locator('[data-stroke]').count(),1);
+   await p.locator('[data-qw-action=bank-edit-back]').click();await p.locator('.qw-ink-embedded iframe').waitFor({state:'detached'});
    result.unifiedNativeSave=true;
   }
   phase='complete';await snap('complete');

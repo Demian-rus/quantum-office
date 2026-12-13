@@ -135,8 +135,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   for(const [i,name] of ['student','teacher'].entries()){
    const tab=await ctx.newPage();await tab.setContent(pair[i]);await tab.evaluate(()=>document.fonts.ready);
    assert.doesNotMatch(await tab.locator('body').innerText(),/AUTO_ANSWER_NEVER_PRINT|OLD_TEXT_NEVER_PRINT/);
-   const nums=await tab.locator('.qw-task-number').evaluateAll(nodes=>nodes.map(n=>({text:n.textContent,weight:getComputedStyle(n).fontWeight,border:getComputedStyle(n).borderTopWidth,bg:getComputedStyle(n).backgroundColor})));
+   const nums=await tab.locator('.qw-task-number').evaluateAll(nodes=>nodes.filter(n=>getComputedStyle(n).visibility!=='hidden'&&n.getBoundingClientRect().width>0).map(n=>({text:n.textContent,weight:getComputedStyle(n).fontWeight,border:getComputedStyle(n).borderTopWidth,bg:getComputedStyle(n).backgroundColor})));
    assert.deepEqual(nums.map(n=>n.text),['1.','2.','3.']);assert.ok(nums.every(n=>Number(n.weight)>=600&&n.border==='0px'&&n.bg==='rgba(0, 0, 0, 0)'));
+   const continuations=await tab.locator('[data-continuation="true"] .qw-task-number').evaluateAll(nodes=>nodes.map(n=>({hidden:getComputedStyle(n).visibility==='hidden',text:n.textContent})));
+   assert.ok(continuations.length>0&&continuations.every(n=>n.hidden),'continuation must not show a new ordinal');
    const bold=await tab.locator('.qw-task-text :is(b,strong)').evaluateAll(nodes=>nodes.map(n=>({text:n.textContent,weight:getComputedStyle(n).fontWeight})));
    assert.ok(bold.some(n=>n.text.includes('Определите скорость')&&Number(n.weight)>=600),'author bold lost');
    if(i){assert.equal(await tab.locator('[data-ink-image]').count(),1);assert.ok(await tab.locator('.ink-published-header').count()>0);assert.ok(await tab.locator('.ink-published-footer').count()>0);}

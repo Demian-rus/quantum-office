@@ -23,8 +23,9 @@ for name, count in [('Compact-Physics-Math', 4), ('Five-Illustrated-Tasks', 5), 
             assert [int(n) for n in re.findall(r'(?m)^(\d+)\.', text)] == list(range(1,count+1)), (key,text)
             assert 'Ответы' in text and 'Задание' not in text
         else:
-            assert len(re.findall(r'Задание\s+\d+', text)) == count, (key, text)
-            assert all(re.search(r'Задание\s+' + str(i) + r'\b', text) for i in range(1, count + 1))
+            # Extract the approved plain ordinal labels, not arbitrary numbers
+            # in the conditions. Keep the exact ordered sequence assertion.
+            assert [int(n) for n in re.findall(r'(?m)^\s*(\d+)\.(?=\s|$)', text)] == list(range(1, count + 1)), (key, text)
         assert not re.search(r'Рисунок\s*/\s*схема|Задание с графиком|\d+ б\.', text)
         assert not page.get_images(), 'formulas and illustrations must remain vector/selectable'
         if name == 'Compact-Physics-Math':
