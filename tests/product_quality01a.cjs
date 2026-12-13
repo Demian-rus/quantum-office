@@ -49,7 +49,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   for(const [i,name] of ['student','teacher'].entries()){
    const tab=await ctx.newPage();await tab.setContent(outputs.html[i]);await tab.evaluate(()=>document.fonts.ready);
    assert.doesNotMatch(await tab.locator('body').innerText(),/Скрытое поле ответа|Старое решение/);
-   assert.equal(await tab.locator('[data-stroke]').count(),i===1?1:0);
+   assert.equal(await tab.locator('.ink-layer > path:not(.lab-grid), .ink-layer > circle').count(),i===1?1:0,'only current vector pen stroke is published');
    await tab.pdf({path:out+'/'+name+'.pdf',preferCSSPageSize:true,printBackground:true});await tab.close();
   }
   assert.deepEqual(errors,[]);await fs.writeFile(out+'/result.json',JSON.stringify({readiness,warning:outputs.missing,status:'PASS'},null,2));
