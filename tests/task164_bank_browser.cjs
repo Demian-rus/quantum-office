@@ -58,7 +58,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task164-ban
   // Legacy rich text remains publishable via the explicit legacy answer publisher,
   // not in the primary Ink solution. Preserve the old math/list/table assertions.
   const legacyHTML=await p.evaluate(async()=>{const r=await qwBankRepository.getTask('task164');return qwPrintDocumentHTML({...qwProject(),layout:'booklet',tasks:[r.task]},true,{format:'answers',keyMode:'detailed',includePrompt:true,includeComments:true,includeCriteria:true});});
-  const old=await p.context().newPage();await old.setContent(legacyHTML);await old.evaluate(()=>window.qwPrintReady);
+  const old=await browser.newPage();await old.setContent(legacyHTML);await old.evaluate(()=>window.qwPrintReady);
   assert.equal(await old.locator('.qw-teacher-notes strong').count(),1);
   assert.equal(await old.locator('.qw-teacher-notes ol li').count(),2);
   assert.equal(await old.locator('.qw-teacher-notes math').count(),2);
