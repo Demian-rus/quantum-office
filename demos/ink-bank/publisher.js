@@ -102,6 +102,18 @@ const InkPublisher=(()=>{
   async function studentWork(work){return render(frame(),publicWork(work),false,{format:work.layout},false);}
   // Decoration is applied only to the published clone, never to the layout witness.
   // Reserve the existing 8 mm margin, but never cover author ink in that margin.
+  function inkClear(sheet,target){
+    const rect=target.getBoundingClientRect(),base=sheet.getBoundingClientRect(),px=base.height/297;
+    if(!Number.isFinite(px)||px<=0)return false;
+    return [...sheet.querySelectorAll('.ink-layer > :not(.lab-grid)')].every(el=>{
+      const r=el.getBoundingClientRect();let pad=.5*px;
+      for(const node of [el,...el.querySelectorAll('[stroke]')]){
+        const style=el.ownerDocument.defaultView.getComputedStyle(node);
+        if(style.stroke!=='none')pad=Math.max(pad,((parseFloat(style.strokeWidth)||0)/2+.5)*px);
+      }
+      return r.right+pad<=rect.left||r.left-pad>=rect.right||r.bottom+pad<=rect.top||r.top-pad>=rect.bottom;
+    });
+  }
   function marginClear(sheet,from,to){
     const base=sheet.getBoundingClientRect(),scale=297/base.height;
     if(!Number.isFinite(scale))return false;
@@ -148,7 +160,7 @@ const InkPublisher=(()=>{
     // Screen treatment only, outside the historical layout hash.
     const screen=doc.createElement('style');screen.textContent='@media screen{html,body{background:#e8edf2}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}}';
     doc.head.append(screen);
-    let outputCount=0,skipped=0;
+    let outputCount=0,skipped=0,skippedIdentity=0;
     async function finish(sheet){
       if(++outputCount>100)throw Error('Максимальный размер одного PDF — 100 страниц');
       if(decoratePage(sheet,outputCount,meta))skipped++;
@@ -166,12 +178,19 @@ const InkPublisher=(()=>{
       const blankTemplate=emptySheet(sheets[0]);
       for(let i=0;i<Math.max(sheets.length,inkPages.length);i++){
         const last=sheets[i]||emptySheet(blankTemplate);
-        const label=last.querySelector('.qw-task-number');if(label){if(showNumbers){
-          // Keep the ordinal in its original gutter; permanent bank identity
-          // remains a separate data attribute, not a long string over author ink.
-          label.textContent=String(index+1)+'.';
+        const label=last.querySelector('.qw-task-number');let identity=null;
+        if(label){if(showNumbers){
+          // Keep the pinned ordinal in its original gutter. The permanent
+          // identity is an out-of-flow, small text line, never a decoration.
+          const text=labels[index],match=/^(\d+\.)(\s+\(\d+\))$/.exec(text);
+          label.textContent=match?match[1]:text;
           const permanent=work.tasks[index]?.source?.number;
           if(Number.isInteger(permanent)&&permanent>0)label.dataset.qwBankNumber=String(permanent);
+          if(match){
+            label.style.position='relative';identity=doc.createElement('span');identity.className='ink-bank-identity';
+            identity.textContent=match[2];identity.style.cssText='position:absolute;top:100%;left:0;white-space:pre;font:400 6pt/1 "QO Print Sans",Arial,sans-serif;color:#333;pointer-events:none;';
+            label.append(identity);
+          }
         }else label.style.visibility='hidden';}
         main.append(last);
         const svg=overlay(last,bottom(layout[i]));
@@ -180,6 +199,13 @@ const InkPublisher=(()=>{
           if(stroke.tool==='image')svg.append(QuantumInkImageView.create(stroke,imageResources.get(stroke.resource.key),doc));
           else svg.insertAdjacentHTML('beforeend',QuantumInk.publishStroke(stroke));
         }
+        if(identity){
+          const flow=last.querySelector('.qw-task-flow'),rect=identity.getBoundingClientRect();
+          if((flow&&rect.right>flow.getBoundingClientRect().left)||!inkClear(last,identity)){
+            identity.style.visibility='hidden';skippedIdentity++;
+          }
+        }
+        doc.body.dataset.inkSkippedIdentity=String(skippedIdentity);
         if(i<lastWritten){
           await finish(last);sheets[i]=null;
         }else taskSheets.push(last);
