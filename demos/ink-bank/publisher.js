@@ -121,7 +121,7 @@ const InkPublisher=(()=>{
   function decoratePage(sheet,n,meta){
     if(!meta)return false;let skipped=false;const doc=sheet.ownerDocument;
     const band=(name,top)=>{
-      const el=doc.createElement('div');el.className=name;el.style.cssText='position:absolute;left:8mm;right:8mm;top:'+top+'mm;height:5mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;overflow:hidden;font:8.5pt sans-serif;color:#333;pointer-events:none;z-index:1;white-space:nowrap;';return el;
+      const el=doc.createElement('div');el.className=name;el.style.cssText='position:absolute;left:8mm;right:8mm;top:'+top+'mm;height:5mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;overflow:hidden;font:8.5pt "QO Print Sans",Arial,sans-serif;color:#333;pointer-events:none;z-index:1;white-space:nowrap;';return el;
     };
     if(meta.title||meta.brand){
       if(marginClear(sheet,1,7)){
@@ -145,6 +145,9 @@ const InkPublisher=(()=>{
     const meta=sourceWork?{title:numbered.querySelector('.qw-print-title')?.textContent||'',brand:numbered.body.dataset.qwTheme==='academic',pages:numbered.body.dataset.qwShowPages==='true'}:null;
     const doc=await shell(InkContract.condition(rows[0].task.task)),main=doc.querySelector('main');
     doc.body.classList.toggle('print-grid',printGrid);
+    // Screen treatment only, outside the historical layout hash.
+    const screen=doc.createElement('style');screen.textContent='@media screen{html,body{background:#e8edf2}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}}';
+    doc.head.append(screen);
     let outputCount=0,skipped=0;
     async function finish(sheet){
       if(++outputCount>100)throw Error('Максимальный размер одного PDF — 100 страниц');
@@ -163,18 +166,14 @@ const InkPublisher=(()=>{
       const blankTemplate=emptySheet(sheets[0]);
       for(let i=0;i<Math.max(sheets.length,inkPages.length);i++){
         const last=sheets[i]||emptySheet(blankTemplate);
-        const label=last.querySelector('.qw-task-number');if(label){if(showNumbers)label.textContent=labels[index];else label.style.visibility='hidden';}
+        const label=last.querySelector('.qw-task-number');if(label){if(showNumbers){
+          // Keep the ordinal in its original gutter; permanent bank identity
+          // remains a separate data attribute, not a long string over author ink.
+          label.textContent=String(index+1)+'.';
+          const permanent=work.tasks[index]?.source?.number;
+          if(Number.isInteger(permanent)&&permanent>0)label.dataset.qwBankNumber=String(permanent);
+        }else label.style.visibility='hidden';}
         main.append(last);
-        if(label&&showNumbers){
-          // Work numbers can include a permanent bank number, wider than the
-          // reserved gutter. Keep the pinned condition and all Ink coordinates.
-          const flow=last.querySelector('.qw-task-flow'),range=doc.createRange();
-          range.selectNodeContents(label);
-          if(flow&&range.getBoundingClientRect().right>flow.getBoundingClientRect().left-2){
-            label.style.display='block';label.style.width='max-content';
-            label.style.transform='translateY(calc(-100% - 1mm))';
-          }
-        }
         const svg=overlay(last,bottom(layout[i]));
         if(!printGrid)svg.querySelector('.lab-grid')?.remove();
         for(const stroke of inkPages[i]?.strokes||[]){

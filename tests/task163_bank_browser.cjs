@@ -78,6 +78,9 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task163-ban
   await ink.locator('#zoom').selectOption('0.75');
   const rect=await layer.boundingBox();await p.mouse.move(rect.x+rect.width*.12,rect.y+rect.height*.25);await p.mouse.down();await p.mouse.move(rect.x+rect.width*.2,rect.y+rect.height*.27,{steps:5});await p.mouse.up();
   assert.equal(await ink.frameLocator('#publication').locator('[data-stroke]').count(),1);
+  // Ink intentionally hides metadata to maximize the writing area. Return
+  // to the condition, then edit metadata and save the same manuscript.
+  await p.locator('[data-bank-tab=prompt]').click();
   await p.locator('#qw-dialog [data-bank-edit-field="topic"]').fill('Тепловые явления');
   await p.locator('#qw-dialog [data-qw-action="bank-edit-save"]').click();
   await p.waitForFunction(()=>qwBankRead().length===3);

@@ -39,3 +39,5 @@ body.embedded-solution>header{display:none}#workspace.editing:has(#properties.fo
 /* A read-only publication uses the Office publisher's own toolbar. */
 body.publication-preview>header,body.publication-preview>#bar,body.publication-preview>#print-option,body.publication-preview>#message{display:none!important}
 body.publication-preview>#workspace{flex:1;min-height:0}
+
+body.publication-preview #publication{background:#e8edf2}

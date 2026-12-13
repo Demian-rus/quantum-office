@@ -1,6 +1,6 @@
 /* One public projection for student preview and PDF. Never expose answer/solution fields. */
 function qwInkStudentWork(work){
- return {...work,tasks:work.tasks.map(task=>({...task,...InkContract.condition(task),answer:'',comment:'',criteria:'',answerVisible:false,solutionVisible:false,illustrations:(task.illustrations||[]).filter(a=>['prompt','matching'].includes(a.part))}))};
+ return {...work,tasks:work.tasks.map(task=>({...task,...InkContract.condition(task),answer:'',comment:'',criteria:'',illustrations:(task.illustrations||[]).filter(a=>['prompt','matching'].includes(a.part))}))};
 }
 /* Full-page editor opened above the bank or the publication preview. */
 async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicationModes=null,draftSession=null,requestSave=null,onDirtyChanged=null,publicationPreview=false,printGrid=false,onPublicationReady=null,onPublicationError=null}){

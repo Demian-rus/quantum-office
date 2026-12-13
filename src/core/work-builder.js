@@ -771,7 +771,39 @@ async function qwPreview(output='tasks',restored=null){
   (key?qwButton('preview-tasks','К макету'):qwButton('preview-answers','Скачать ответы PDF',hasAnswers?'':'disabled'))+
   (!key?'<label class="qw-check"><input type="checkbox" data-ink-export="student" checked>Только задания</label><label class="qw-check"><input type="checkbox" data-ink-export="teacher">С рукописными решениями</label>':'')+
   qwButton('preview-pdf',key?'Скачать ответы PDF':'Скачать PDF','class="qw-primary"'),'pdf');
- d.classList.add('qw-print-preview-dialog','qw-print-design-dialog');qwInstallPanels(d.querySelector('.qw-pdf-workspace'),'pdf',d.querySelector('.qw-pdf-controls'),{left:['.qw-pdf-design','Оформление']});
+ d.classList.add('qw-print-preview-dialog','qw-print-design-dialog');
+ // Preserve existing controls, IDs, handlers and settings; group the original inspector.
+ const designPanel=d.querySelector('.qw-pdf-design');
+ const buckets=[...designPanel.children],groupSpecs=[
+  ['document','Документ',true,['showTitle','titleText','showMeta','showVariant','examVariant']],
+  ['typography','Типографика',true,['titleFont','titlePt','titleAlign','titleColor','bodyFont','fontPt','bodyColor']],
+  ['page','Страница',true,['orientation','showPageNumbers','practice']],
+  ['numbering','Нумерация',true,['numbering']],
+  ['illustrations','Иллюстрации',true,['figurePosition','figure','objects']],
+  ['extra','Дополнительное оформление',true,['topicHeadings','partHeadings','examTopicHeadings','examPartHeadings','theme','monochrome']]
+ ];
+ const fields=new Map();
+ for(const node of buckets){
+  if(node.tagName==='H3'){node.remove();continue;}
+  if(node.id==='qw-title-controls'){
+   for(const label of [...node.children])fields.set(label.querySelector('[data-print-setting]').dataset.printSetting,label);
+   // Keep the existing title visibility hook; move the title field into this wrapper.
+   node.replaceChildren(fields.get('titleText'));fields.set('titleText',node);continue;
+  }
+  const setting=node.querySelector('[data-print-setting]')?.dataset.printSetting;
+  const name=setting||(node.querySelector('[data-exam-variant]')?'examVariant':node.hasAttribute('data-practice-controls')?'practice':node.matches('.qw-figure-layout')?'figure':node.matches('[data-qw-publish]')?'objects':null);
+  if(name)fields.set(name,node);
+ }
+ for(const [id,title,opened,names] of groupSpecs){
+  const group=document.createElement('details');group.className='qw-design-group';group.dataset.designGroup=id;group.open=opened;
+  const summary=document.createElement('summary');summary.textContent=title;group.append(summary);
+  const body=document.createElement('div');body.className='qw-design-group-fields';
+  for(const name of names){const node=fields.get(name);if(node)body.append(node);}
+  if(body.children.length){group.append(body);designPanel.append(group);}
+ }
+ // Compact advanced controls remain available via the same collapsible groups.
+ const teacherHint=document.createElement('p');teacherHint.className='qw-pinned-hint';teacherHint.textContent='Решения: A4 и исходная геометрия закреплены. Заголовок, номера и QX применяются только в свободных полях.';teacherHint.hidden=true;designPanel.prepend(teacherHint);
+ qwInstallPanels(d.querySelector('.qw-pdf-workspace'),'pdf',d.querySelector('.qw-pdf-controls'),{left:['.qw-pdf-design','Оформление']});
  d.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();void qwSaveFile();}});
  const preview=d.querySelector('#qw-print-preview-frame'),printButton=d.querySelector('[data-qw-action="preview-pdf"]'),pages=d.querySelector('#qw-pages'),notice=d.querySelector('#qw-publication-notice');
  const pager=d.querySelector('#qw-preview-page'),thumbFrame=d.querySelector('#qw-preview-thumbs'),pageSteps=[...d.querySelectorAll('[data-preview-step]')],gridControl=d.querySelector('[data-publication-grid]');
@@ -886,6 +918,9 @@ async function qwPreview(output='tasks',restored=null){
 
   const title=d.querySelector('#qw-title-controls'),standard=qwExamPublication(qwDoc,key?'answers':qwDoc.layout);
   if(title)title.hidden=!standard&&!d.querySelector('[data-print-setting="showTitle"]').checked;
+  for(const field of ['titleFont','titlePt','titleAlign','titleColor']){
+   const node=d.querySelector('[data-print-setting="'+field+'"]');if(node)node.closest('label').hidden=!!title?.hidden;
+  }
   for(const name of ['showTitle','titleText','titleAlign','titleColor','bodyColor','showMeta','showVariant','topicHeadings','partHeadings','numbering']){
    const control=d.querySelector('[data-print-setting="'+name+'"]');if(control)control.closest('label').hidden=standard;
   }
@@ -894,7 +929,14 @@ async function qwPreview(output='tasks',restored=null){
   }
   d.querySelector('[data-exam-variant]').closest('label').hidden=!standard;
   const includeNumbers=d.querySelector('[data-key-option="includeNumbers"]');if(includeNumbers){includeNumbers.disabled=standard;if(standard)includeNumbers.checked=true;}
-  if(publicationMode==='teacher'){preview.hidden=true;showTeacher(revision);return;}
+  const pinned=publicationMode==='teacher';designPanel.dataset.publicationMode=publicationMode;teacherHint.hidden=!pinned;
+  // Geometry-dependent controls are hidden as groups, not applied to historical Ink.
+  for(const name of ['typography','illustrations']){const group=designPanel.querySelector('[data-design-group="'+name+'"]');if(group)group.hidden=pinned;}
+  for(const name of ['orientation','showMeta','showVariant','topicHeadings','partHeadings','examTopicHeadings','examPartHeadings','monochrome']){
+   const control=d.querySelector('[data-print-setting="'+name+'"]');if(control){const label=control.closest('label');if(pinned)label.dataset.pinnedHidden='true';else delete label.dataset.pinnedHidden;}
+  }
+  const practiceGroup=d.querySelector('[data-practice-controls]');if(practiceGroup&&pinned)practiceGroup.hidden=true;
+  if(pinned){preview.hidden=true;showTeacher(revision);return;}
   preview.hidden=false;
   preview.onload=async()=>{
    const win=preview.contentWindow,atLoad=win.document;
@@ -2544,8 +2586,9 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  toolbar.className='qw-bank-toolbar';
  toolbar.innerHTML='<input id="qw-bank-search" type="search" aria-label="Поиск по банку" placeholder="Номер, условие, ответ или тема">'+
   qwButton('bank-new',qoWorkIcon('plus')+'<span>Задание</span>','class="qw-primary" aria-label="Новое задание" title="Новое задание"')+
-  qwButton('bank-add-selection','Добавить выбранные','disabled')+
-  qwButton('bank-assemble','Собрать вариант → PDF','disabled')+qwButton('bank-solve-selection','Решить выбранные','disabled')+qwButton('bank-years','Актуальность','disabled')+qwButton('bank-classify','Классификация','disabled')+operations;
+  '<div class="qw-bank-primary-actions">'+qwButton('bank-solve-selection','Решить выбранные','disabled')+qwButton('bank-assemble','Собрать → PDF','disabled')+'</div>'+
+  '<details class="qw-bank-operations qw-bank-selection-menu"><summary>С выбранными</summary><div>'+qwButton('bank-add-selection','Добавить в работу','disabled')+
+  qwButton('bank-years','Актуальность','disabled')+qwButton('bank-classify','Классификация','disabled')+'</div></details>'+operations;
  if(recoveries.length){
   const recoveryMenu=document.createElement('details');recoveryMenu.className='qw-bank-operations qw-recovery-menu';
   recoveryMenu.innerHTML='<summary>Черновики решений ('+recoveries.length+')</summary><div>'+recoveries.map(r=>'<section class="qw-recovery-row"><strong>'+qwEsc(r.title)+'</strong><small>'+qwEsc(new Date(r.updatedAt).toLocaleString('ru-RU'))+(r.baseRevision?'':' · Новое задание')+'</small><div><button data-recovery-open="'+qwEsc(r.id)+'">Восстановить</button><button data-recovery-export="'+qwEsc(r.id)+'">Скачать</button><button data-recovery-discard="'+qwEsc(r.id)+'">Удалить</button></div></section>').join('')+'</div>';
@@ -2569,10 +2612,12 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  qwInstallPanels(workspace,'bank',toolbar,{
   left:['.qw-bank-navigation','Категории'],right:['.qw-bank-catalogue-results','Каталог',1]
  });
- const menu=toolbar.querySelector('.qw-bank-operations');
- toolbar.addEventListener('focusout',event=>{
-  if(menu.open&&!menu.contains(event.relatedTarget))menu.open=false;
- });
+ const menus=[...toolbar.querySelectorAll('.qw-bank-operations')];
+ for(const menu of menus){
+  menu.addEventListener('toggle',()=>{if(menu.open)for(const other of menus)if(other!==menu)other.open=false;});
+  menu.addEventListener('focusout',event=>{if(menu.open&&event.relatedTarget&&!menu.contains(event.relatedTarget))menu.open=false;});
+  menu.addEventListener('click',event=>{if(event.target.closest('button'))menu.open=false;});
+ }
  d.querySelector('.qw-dialog-body').insertAdjacentHTML('afterbegin',
   '<section id="qw-bank-restore-review" class="qw-bank-restore-review" hidden aria-label="Проверенная резервная копия">'+
    '<h3>Проверка резервной копии</h3><p id="qw-bank-restore-detail"></p>'+
@@ -2764,6 +2809,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   const outside=selected.size-xs.filter(row=>selected.has(row.id)).length;
   get('selected-count').textContent='Выбрано: '+selected.size+(outside?' · вне страницы: '+outside:'');
   for(const key of ['bank-add-selection','bank-assemble','bank-solve-selection','bank-years','bank-classify'])d.querySelector('[data-qw-action="'+key+'"]').disabled=addPending||!selected.size;
+  const selectionMenu=d.querySelector('.qw-bank-selection-menu');if(selectionMenu)selectionMenu.querySelector('summary').textContent=selected.size?'С выбранными ('+selected.size+')':'С выбранными';
   for(const button of d.querySelectorAll('[data-bank-add],[data-diag-bank]'))button.disabled=addPending;
  };
  function setEnlarged(on){
