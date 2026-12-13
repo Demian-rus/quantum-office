@@ -1182,7 +1182,7 @@ function qwEditorContextTools(){
   tools.map(([id,icon,title])=>'<button type="button" data-editor-context="'+id+'" title="'+title+'" aria-label="'+title+'">'+icon+'</button>').join('')+'</div>';
 }
 /* TASK156: transactional editing of a bank item, independent of the open QWORK. */
-async function qwBankEdit(id,draft=null,returnFilters={},transaction=null){
+async function qwBankEdit(id,draft=null,returnFilters={},transaction=null,initialTab='prompt'){
  if(!qwEnsureEducationMode())return;
  if(page==='bank')qwRememberBankView();
  qwStudyFonts();
@@ -1199,9 +1199,9 @@ async function qwBankEdit(id,draft=null,returnFilters={},transaction=null){
   ?{id:qwId(),bankNumber:0,subject:'physics',grade:'',exam:'general',year:'',part:'',slot:'',
     difficulty:'',topic:'',subtopic:'',origin:'adapted',task:{...qwTask('short'),part:''}}
   :structuredClone(stored);
- return qwTaskEditor(draft,{id,stored,creating,active,originPage,returnFilters,transaction});
+ return qwTaskEditor(draft,{id,stored,creating,active,originPage,returnFilters,transaction,initialTab});
 }
-function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,originPage,returnFilters={},transaction=null,work=null}={}){
+function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,originPage,returnFilters={},transaction=null,work=null,initialTab='prompt'}={}){
  qwStudyFonts();
  const titles={subject:'Предмет',exam:'Экзамен',part:'Часть',difficulty:'Сложность',origin:'Происхождение'};
  const opts=(k,items)=>'<label>'+(titles[k]||k)+'<select data-bank-edit-field="'+k+'">'+qwOptions(items,draft[k])+'</select></label>';
@@ -1308,7 +1308,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const previewButton=top.querySelector('[data-bank-preview-toggle]');
  const editors=[...d.querySelectorAll('[data-bank-rich]')];
  const tabsList=[...d.querySelectorAll('[data-bank-tab]')];
- let saving=false,imagePending=false,inkHost=null,inkMount=d.querySelector('[data-bank-ink-mount]');
+ let saving=false,imagePending=false,inkHost=null,inkSession=null,inkMount=d.querySelector('[data-bank-ink-mount]');
  const live=key=>d.querySelector('[data-bank-live="'+key+'"]');
  let equationDialog;
  const focusFormula=()=>equationDialog?.querySelector('input:enabled,textarea')?.focus();
@@ -1702,7 +1702,9 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  }
  function selectSection(key,focus=false){
   if(saving||imagePending)return;
-  if(key!=='comment'&&inkHost){if(inkHost.busy?.()||inkHost.dirty?.()&&!confirm('Отменить несохранённые изменения решения?'))return;inkHost.close();inkHost=null;}
+  if(inkHost?.busy?.())return;
+  // Keep the live notebook mounted while editing other fields. No implicit writes or discard on tab changes.
+  if(key!=='comment'&&inkHost&&work){if(inkHost.dirty?.()&&!confirm('Отменить несохранённые изменения решения?'))return;inkHost.close();inkHost=null;}
   const view=transaction.view,scroller=d.querySelector('.qw-edit-scroll');
   view.offsets??={};if(view.tab!==key)view.offsets[view.tab]=scroller.scrollTop;
   transaction.view.tab=key;
@@ -1713,6 +1715,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   }
   renderEditor();scroller.scrollTop=view.offsets[key]??0;
   if(key==='comment'&&!inkHost)void openInlineInk();
+  else if(key==='comment'&&!work&&inkHost)void checkInlineSource();
  }
  function updateFigurePlacement(surface){
   const picture=task.publishing?.figure,position=qwFigurePosition(task,work?qwDoc.printSettings:null);
@@ -2125,7 +2128,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   collect();illustrations.run(button.dataset.bankVisual);
  });
  collect();
- transaction??={initialDraft:JSON.stringify(draft),stored,view:{tab:'prompt',mode:'visual',previousMode:'visual'},
+ transaction??={initialDraft:JSON.stringify(draft),stored,view:{tab:initialTab,mode:'visual',previousMode:'visual'},
   history:Object.fromEntries(QW_BANK_SECTIONS.map(([key])=>[key,{undo:[],redo:[],before:null,current:qwBankTextState(fieldInput(key))}]))};
  transaction.pictures??={undo:[],redo:[]};
  if(work)transaction.workSource=JSON.stringify(task);
@@ -2227,6 +2230,12 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  d.addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();if(formula)finishEquation(false);else back();}});
  d.querySelector('[data-qw-close]').onclick=back;
  d.querySelector('[data-qw-action="bank-edit-back"]').onclick=back;
+ async function checkInlineSource(){
+  if(!inkHost?.sourceHash)return;
+  const hash=await inkHost.sourceHash();if(!hash||!inkHost)return;
+  const current=await InkContract.digest(InkContract.condition(qwBankNormalize({...draft,id:creating?draft.id:id,task}).task));
+  if(hash!==current)showError('Условие изменилось. Рукопись остаётся привязана к прежнему листу. Для нового условия используйте «Начать заново»; несохранённую рукопись не переносим автоматически.');
+ }
  async function openInlineInk(){
   if(saving||imagePending||!d.isConnected||inkHost)return;
   saving=true;if(save)save.disabled=true;layout.inert=true;top.inert=true;
@@ -2243,17 +2252,22 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    if(draft.year&&!/^(19|20)\d{2}$/.test(draft.year))throw Error('Введите год из четырёх цифр');
    if(draft.slot&&!/^([1-9]|[1-3]\d|40)$/.test(draft.slot))throw Error('Номер задания: от 1 до 40');
    const candidate=qwBankNormalize({...draft,id:creating?draft.id:id,task});await qwBankOpen();
-   if(creating||JSON.stringify(draft)!==transaction.initialDraft){
-    const saved=creating?await qwBankRepository.createTask(candidate):await qwBankRepository.updateTask(id,candidate,stored.revision,{confirmExamReset:transaction.confirmExamReset===true});
-    stored=saved;creating=false;id=saved.id;draft.bankNumber=saved.bankNumber;draft.id=id;transaction.stored=stored;transaction.initialDraft=JSON.stringify(draft);
+   if(!inkSession){
+    if(creating)inkSession={bank:await qwBankRepository.draftInkIdentity(),task:{id:draft.id,number:0,born:new Date().toISOString(),revision:0,generation:bankIdentity(),task:candidate.task},ink:null,resources:[]};
+    else{
+     inkSession=await qwBankRepository.readInk(id);
+     if(inkSession.task.revision!==stored.revision)throw Error('Задание изменено в другом окне. Сохранение отменено.');
+    }
    }
    if(!d.isConnected||transaction.view.tab!=='comment')return;
-   inkHost=await qwOpenInk({id,mount:inkMount,onSaved:revision=>{stored={...stored,revision};transaction.stored=stored;},onClose:()=>{inkHost=null;}});
-  }catch(e){showError(e.message);transaction.view.tab='prompt';selectSection('prompt');}
+   const readDraft=()=>({...inkSession,task:{...inkSession.task,task:qwBankNormalize({...draft,id:creating?draft.id:id,task}).task}});
+   inkHost=await qwOpenInk({id:creating?draft.id:id,mount:inkMount,draftSession:readDraft,requestSave:()=>save.click(),onClose:()=>{inkHost=null;}});
+
+  }catch(e){showError(e.message);inkMount.textContent=e.message;}
   finally{saving=false;if(save)save.disabled=false;layout.inert=false;top.inert=false;}
  }
  save.onclick=async()=>{
-  if(inkHost){if(inkHost.busy?.())return;if(inkHost.dirty?.()){showError('Сначала сохраните решение на панели Quantum Ink');return;}inkHost.close();inkHost=null;}
+  if(inkHost?.busy?.())return;
   if(formula){focusFormula();return;}
   if(!active()||!d.isConnected||saving||imagePending)return;
   saving=true;save.disabled=true;layout.inert=true;top.inert=true;
@@ -2265,13 +2279,17 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    const candidate=qwBankNormalize({...draft,id:creating?draft.id:id,task});
    await qwBankOpen();
    if(!active()||!d.isConnected)return;
+   const inkDraft=inkHost?.collectDraft?await inkHost.collectDraft():null;
+   if(inkHost&&!inkHost.collectDraft)throw Error('Редактор решения ещё загружается');
    const saved=creating?
-    await qwBankRepository.createTask(candidate):
-    await qwBankRepository.updateTask(id,candidate,stored.revision,{confirmExamReset:transaction.confirmExamReset===true||
+    await qwBankRepository.createTask(candidate,{inkDraft}):
+    await qwBankRepository.updateTask(id,candidate,stored.revision,{inkDraft,confirmExamReset:transaction.confirmExamReset===true||
      (stored.exam!==candidate.exam&&bankExamYears(stored.examYears).length>0&&bankExamYears(candidate.examYears).length===0&&confirm('Подтвердите сброс годов при смене экзамена'))});
-   await qwBankSnapshotSmall();
+   // Commit confirmed. Close only after the combined transaction succeeds.
+   inkHost?.close();inkHost=null;
+   stored=saved;transaction.initialDraft=JSON.stringify(draft);
    if(!active()||!d.isConnected)return;
-   d.close();qwBank({...returnFilters,__view:saved.id,__editedNumber:saved.bankNumber});
+   d.close();await qwBankSnapshotSmall();qwBank({...returnFilters,__view:saved.id,__editedNumber:saved.bankNumber});
    status(creating?'Задание добавлено в банк':'Изменения сохранены в банке');
   }catch(e){showError('Не удалось сохранить: '+e.message);}
   finally{saving=false;save.disabled=false;layout.inert=false;top.inert=false;}
@@ -2608,6 +2626,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
    (entry.topic?'<small>'+qwEsc(entry.topic+(entry.subtopic?' / '+entry.subtopic:''))+'</small>':'')+'<small>Год происхождения: '+qwEsc(entry.year||'—')+'</small>'+qwYearTagHTML(entry)+'</div>'+
    '<div class="qw-bank-preview-actions">'+star(entry.id)+'<button type="button" class="qw-primary" data-bank-add="'+qwEsc(entry.id)+'">Добавить в работу</button>'+
    ''+
+   '<button type="button" data-bank-ink="'+qwEsc(entry.id)+'">Решение</button>'+
    '<button type="button" data-bank-edit="'+qwEsc(entry.id)+'">Редактировать</button>'+
    '<button type="button" data-bank-paper aria-pressed="false">Белый лист</button>'+
    '<button type="button" data-bank-enlarge aria-pressed="false">Увеличить</button>'+
@@ -3071,7 +3090,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   if(action==='bank-assemble'){void loadAndAdd(ordered([...selected.keys()]),{replace:true});return;}
   if(action==='bank-add-selection'){void loadAndAdd(ordered([...selected.keys()]));return;}
   const ink=e.target.closest('[data-bank-ink]');
-  if(ink){void qwOpenInk({id:ink.dataset.bankInk}).catch(e=>reportStatus(e.message,true));return;}
+  if(ink){const view=viewState();if(bankPage==='bank')qwBankViewState=view;void qwBankEdit(ink.dataset.bankInk,null,view,null,'comment').catch(e=>reportStatus(e.message,true));return;}
   const edit=e.target.closest('[data-bank-edit]');
   if(edit){const view=viewState();if(bankPage==='bank')qwBankViewState=view;qwBankEdit(edit.dataset.bankEdit,null,view);return;}
   const add=e.target.closest('[data-bank-add],[data-diag-bank]'),del=e.target.closest('[data-bank-delete]');

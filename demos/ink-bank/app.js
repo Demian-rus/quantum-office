@@ -32,6 +32,7 @@
     if(edit)$('save').before($('print-option'));
     else $('message').before($('print-option'));
     $('detail').hidden=true;$('library').hidden=true;$('bar').hidden=false;$('publication').hidden=false;
+    $('save').hidden=!edit||!!host?.draftMode;
     $('reset-current').hidden=!edit||!host;$('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=false;
   }
   function selectionAction(field,value){
@@ -106,6 +107,7 @@
   }
   function keyboard(e){
     if(!session||busy||e.defaultPrevented||e.isComposing)return;
+    if(host?.draftMode&&(e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();host.requestSave?.();return;}
     const text=e.target.closest?.('input,textarea,[contenteditable]');
     if(e.target.isContentEditable||text&&(text.isContentEditable||text.tagName==='TEXTAREA'||['text','number','search','url','email','tel','password'].includes(text.type)))return;
     let cmd;
@@ -264,7 +266,7 @@
     if(session?.resources)QuantumInkImageView.release(session.resources);
     const resources=new Map(),figures=host?.images?host.images.figures(source):[];
     for(const entry of reset?[]:stored.resources||[])resources.set(entry.ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector));
-    session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:book.model,resources,figures};
+    session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:reset?null:book.model,resources,figures};
     $('image-insert').hidden=!host?.images;
     conditionChoices(figures);
     const screenStyle=doc.createElement('style');
@@ -277,11 +279,17 @@
     await redraw();
     message(stale&&!reset?'Условие изменилось. Открыта закреплённая редакция. Для новой привязки выберите «Начать заново».':'Задание № '+task.number);
   }
-  async function save(){
+  async function collectDraft(){
+    if(!session)throw Error('Решение ещё не открыто');
     bindings.forEach(b=>b.cancel());
     const s=session,identity=store.identity(s.bank,s.task);
     const record=await InkContract.attachment(identity,s.revision+1,s.source,s.layout,s.book.model);
     const resources=record.version===3?[...QuantumInkImages.refs([record.ink]).values()].map(ref=>{const r=s.resources.get(ref.key);if(!r)throw Error('Ресурс Ink недоступен');return {ref:r.ref,data:r.data};}):[];
+    return {record,resources,previousHash:s.previousHash};
+  }
+  async function save(){
+    if(host?.draftMode){host.requestSave?.();return;}
+    const s=session,{record,resources}=await collectDraft();
     const revision=await store.save(db,record,s.task.revision,s.previousHash,resources);s.previousHash=record.sha256;if(host)s.task.revision=revision;s.saved=s.book.model;s.revision=record.revision;
     message('Сохранена редакция '+s.revision);
   }
@@ -323,6 +331,9 @@
       $('workspace').dataset.theme=host.theme;
       $('library').hidden=true;$('bar').hidden=false;$('edit').hidden=true;$('back').textContent='Закрыть';if(host.embedded&&!host.work)$('back').hidden=true;
       message('Подготовка листов…');host.dirty=()=>!!session&&session.saved!==session.book.model;host.busy=()=>busy;
+      host.collectDraft=async()=>{if(busy)throw Error('Дождитесь завершения операции Ink');if(!session)throw Error('Решение не открыто: '+$('message').textContent);return session.saved===session.book.model?null:collectDraft();};
+      host.sourceHash=async()=>session?InkContract.digest(session.source):null;
+      host.release=()=>{cancelBindings();if(session?.resources)QuantumInkImageView.release(session.resources);session=null;};
       if(host.work){if(host.publicationModes){await exportPair();return;}await hostPublication();return;}
       await open(host.id);return;
     }
