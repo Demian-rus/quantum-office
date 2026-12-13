@@ -50,6 +50,11 @@ async function run({p,ctx,out}){
   }
   await qwBank();
  },fixtures);
+ await p.locator('#qw-bank-list [data-bank-entry]').first().waitFor();
+ await p.screenshot({path:out+'/catalogue-final.png'});
+ const menu=p.locator('.qw-bank-selection-menu');
+ await menu.locator('summary').click();assert.equal(await menu.locator('[data-qw-action=bank-classify]').isVisible(),true);await p.keyboard.press('Escape');
+ assert.equal(await menu.evaluate(e=>e.open),false);
  for(const [i,f] of fixtures.entries()){
   const id='publication-demo-'+i;
   await p.evaluate(id=>qwBankEdit(id,null,{},null,'comment'),id);
@@ -60,6 +65,9 @@ async function run({p,ctx,out}){
    const r=snapshot.record,model=structuredClone(r.ink);
    let page=model.pages.at(-1),bottom=Math.max(8,...r.layout.at(-1).boxes.map(b=>b[2]+b[4])),y=Math.max(65,Math.ceil((bottom+12)/5)*5);
    if(y+lines.length*12>280){page={id:crypto.randomUUID(),grid:false,strokes:[]};model.pages.push(page);y=25;}
+   // On the physics force example, add a real margin stroke to prove the
+   // optional running header cannot cover the author's ink.
+   if(id==='publication-demo-1')page.strokes.push({id:crypto.randomUUID(),tool:'pen',profile:'adaptive-pen-v1',color:'#17395c',widthMm:.34,captureScale:1,points:[[15,3],[28,4],[40,3]]});
    for(const line of lines){
     let x=20;for(let char of line){
      if(char===' '){x+=4;continue;}
@@ -97,7 +105,8 @@ async function run({p,ctx,out}){
   assert.equal(await teacher.locator('main>.qw-print-page').count(),2);
   assert.equal(await p.locator('[data-design-group=typography]').isVisible(),false);
   assert.equal(await p.locator('[data-print-setting=orientation]').isVisible(),false);
-  assert.equal(await teacher.locator('.ink-published-header').count(),2);
+  assert.equal(await teacher.locator('.ink-published-header').count(),subject==='physics'?1:2);
+  if(subject==='physics')assert.match(await p.locator('#qw-publication-notice').innerText(),/колонтитулы пропущены/);
   assert.equal(await teacher.locator('.ink-published-footer').count(),2);
   assert.ok(await teacher.locator('.ink-layer > path:not(.lab-grid)').count()>30);
   assert.doesNotMatch(await teacher.locator('body').innerText(),/НЕ ПЕЧАТАТЬ/);

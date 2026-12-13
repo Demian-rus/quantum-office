@@ -65,6 +65,52 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    const restored=await target.readInk(row.id);if(restored.ink.sha256!==record.sha256||restored.resources.length!==3)throw Error('restore mismatch');if(!nativeMode)await target.close();
    return {nativeMode,resources:entries.map(e=>({width:e.ref.width,height:e.ref.height,bytes:e.ref.size,sha256:e.ref.sha256})),timings,wireBytes,wireMs,archiveBytes:archive.manifest.bytes};
   },nativeMode);
+  // Separate checkpoint measurement after releasing the prior backup/restore
+  // working set. Uses the actual repository, including WebView2 IPC in native CI.
+  phase='protected-checkpoint';await snap('protected-checkpoint-start');
+  const checkpoint=await p.evaluate(async()=>{
+   const row=await qwBankRepository.getTask('load4k'),main=await qwBankRepository.readInk(row.id);
+   const id={bankId:main.bank,taskId:row.id,born:main.task.born,generation:main.task.generation};
+   const record=await InkContract.attachment(id,main.ink.revision+1,main.ink.source,main.ink.layout,main.ink.ink);
+   const data={version:1,candidate:row,baseRevision:row.revision,baseHash:await bankRecoveryBase(row),baseBank:main.bank,updatedAt:new Date().toISOString(),inkDraft:{record,resources:main.resources,previousHash:main.ink.sha256}};
+   let begin=performance.now();const token=await qwBankRepository.writeInkRecovery(row.id,data,null),writeMs=performance.now()-begin;
+   begin=performance.now();const restored=await qwBankRepository.readInkRecovery(row.id),readMs=performance.now()-begin;
+   if(restored.token!==token||restored.inkDraft.record.sha256!==record.sha256||restored.inkDraft.resources.length!==3)throw Error('4K checkpoint mismatch');
+   const unchanged=await qwBankRepository.getTask(row.id);
+   if(unchanged.revision!==row.revision)throw Error('checkpoint changed main record');
+   await qwBankRepository.discardInkRecovery(row.id,token);
+   if(await qwBankRepository.readInkRecovery(row.id)!==null)throw Error('checkpoint discard');
+   return {writeMs,readMs,resources:3,bytes:JSON.stringify(data).length,mainRevision:row.revision};
+  });
+  result.checkpoint=checkpoint;await snap('protected-checkpoint-complete');
+  if(!nativeMode){
+   // Actual Chromium origin quota (not a synthetic exception). A small
+   // acknowledged checkpoint must survive a failed much larger replacement.
+   phase='quota';const origin=new URL(p.url()).origin;
+   const small=await p.evaluate(async()=>{
+    const row=await qwBankRepository.getTask('load4k'),main=await qwBankRepository.readInk(row.id);
+    const model={version:1,pages:main.ink.ink.pages.map(page=>({...page,strokes:[]}))};
+    const identity={bankId:main.bank,taskId:row.id,born:main.task.born,generation:main.task.generation};
+    const record=await InkContract.attachment(identity,main.ink.revision+1,main.ink.source,main.ink.layout,model);
+    const data={version:1,candidate:row,baseRevision:row.revision,baseHash:await bankRecoveryBase(row),baseBank:main.bank,updatedAt:new Date().toISOString(),inkDraft:{record,resources:[],previousHash:main.ink.sha256}};
+    return qwBankRepository.writeInkRecovery(row.id,data,null);
+   });
+   const usage=await cdp.send('Storage.getUsageAndQuota',{origin});
+   await cdp.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:Math.ceil(usage.usage+1024*1024)});
+   let quota;
+   try{quota=await p.evaluate(async token=>{
+    const old=await qwBankRepository.readInkRecovery('load4k'),main=await qwBankRepository.readInk('load4k');
+    const identity={bankId:main.bank,taskId:main.task.id,born:main.task.born,generation:main.task.generation};
+    const record=await InkContract.attachment(identity,main.ink.revision+1,main.ink.source,main.ink.layout,main.ink.ink);
+    try{await qwBankRepository.writeInkRecovery('load4k',{...old,inkDraft:{record,resources:main.resources,previousHash:main.ink.sha256}},token);return {accepted:true};}
+    catch(e){return {accepted:false,name:e.name,message:e.message};}
+   },small);}finally{await cdp.send('Storage.overrideQuotaForOrigin',{origin});}
+   assert.equal(quota.accepted,false,'origin quota must reject large replacement');assert.match(quota.name+' '+quota.message,/quota/i);
+   const preserved=await p.evaluate(async()=>{const r=await qwBankRepository.readInkRecovery('load4k'),info=(await qwBankRepository.listInkRecoveries()).find(x=>x.id==='load4k');return {token:r.token,index:info.token,resources:r.inkDraft.resources.length,revision:(await qwBankRepository.getTask('load4k')).revision};});
+   assert.equal(preserved.token,small);assert.equal(preserved.index,small);assert.equal(preserved.resources,0);assert.equal(preserved.revision,checkpoint.mainRevision);
+   await p.evaluate(token=>qwBankRepository.discardInkRecovery('load4k',token),small);
+   result.quota={...quota,usageBefore:usage.usage,limit:Math.ceil(usage.usage+1024*1024),preserved:true};
+  }
   if(nativeMode){
    await p.evaluate(()=>qwOpenInk({id:'load4k'}));const f=p.frameLocator('dialog.qw-ink-dialog iframe'),images=f.frameLocator('#publication').locator('[data-ink-image]');
    await images.first().waitFor({state:'attached',timeout:60000});assert.equal(await images.count(),3);

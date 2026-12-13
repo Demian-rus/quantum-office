@@ -26,6 +26,21 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   assert.equal(first.main.task.revision,1);assert.equal(first.main.ink,null);assert.equal(first.r.inkDraft.resources.length,2);
   assert.equal(first.r.inkDraft.record.ink.pages[0].strokes.length,4);
   await assert.rejects(p.evaluate(async()=>{const r=await qwBankRepository.readInkRecovery('recover-a');await qwBankRepository.writeInkRecovery('recover-a',r,'wrong-token');}),/другом окне/);
+  // Abort a real IDB write transaction after the body request has been
+  // queued and before both body/index writes can commit. This is not a mock repository.
+  const interrupted=await p.evaluate(async()=>{
+   const before=await qwBankRepository.readInkRecovery('recover-a'),proto=IDBObjectStore.prototype,put=proto.put;
+   let reached=false,error='';
+   proto.put=function(value,...args){
+    const req=put.call(this,value,...args);
+    if(this.name==='meta'&&value.key==='inkRecoveryInfo:recover-a'){reached=true;this.transaction.abort();}
+    return req;
+   };
+   try{await qwBankRepository.writeInkRecovery('recover-a',{...before,updatedAt:new Date().toISOString()},before.token);}catch(e){error=e.message;}finally{proto.put=put;}
+   const after=await qwBankRepository.readInkRecovery('recover-a'),info=(await qwBankRepository.listInkRecoveries()).find(r=>r.id==='recover-a');
+   return {reached,error,old:before.token,new:after.token,index:info.token};
+  });
+  assert.equal(interrupted.reached,true);assert.ok(interrupted.error);assert.equal(interrupted.old,interrupted.new);assert.equal(interrupted.old,interrupted.index);
   await p.screenshot({path:out+'/protected-draft.png'});
   await p.close({runBeforeUnload:false});p=await fresh();
   await p.evaluate(()=>{route('work');return qwBankEdit('recover-a',null,{},null,'comment');});await objects().first().waitFor({state:'attached'});
@@ -50,7 +65,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   assert.equal(await p.locator('.qw-bank-edit-dialog[open]').count(),0);
   assert.equal(await p.evaluate(async()=> (await qwBankRepository.readInkRecovery('recover-a')).token),token);
   assert.equal(await p.evaluate(async()=> (await qwBankRepository.getTask('recover-a')).revision),3);
-  assert.deepEqual(errors,[]);await fs.writeFile(out+'/recovery.json',JSON.stringify({result:'PASS',resources:2,newTaskRecovered:true,conflictProtected:true},null,2));
+  assert.deepEqual(errors,[]);await fs.writeFile(out+'/recovery.json',JSON.stringify({result:'PASS',resources:2,newTaskRecovered:true,conflictProtected:true,interruptedTransaction:interrupted},null,2));
   console.log('PASS product quality 01C: durable checkpoints, restart, raster/vector/shape recovery, new task cancellation, conflict');
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

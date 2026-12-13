@@ -1370,7 +1370,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const choices='<div data-bank-choices-wrap><label>Варианты ответа, по одному в строке<textarea data-bank-choices rows="4" maxlength="3600">'+qwEsc((task.choices||[]).join('\n'))+'</textarea></label><button type="button" data-choice-equation>Формула в варианте</button><ol class="qw-choice-list qw-rich" data-bank-choice-preview></ol></div>';
  const fields=QW_BANK_SECTIONS.map(([key,title])=>qwBankRichField(key,title,task[key],key==='prompt'?choices:'',!!work)).join('');
  const tabs='<div class="qw-bank-edit-tabs" role="tablist" aria-label="Содержание задания">'+
-  QW_BANK_SECTIONS.map(([key,title])=>'<button type="button" role="tab" id="qw-bank-tab-'+key+'" data-bank-tab="'+key+'" aria-controls="qw-bank-field-'+key+'">'+(key==='comment'?'Решение':title)+'</button>').join('')+'</div>';
+  QW_BANK_SECTIONS.map(([key,title])=>'<button type="button" role="tab" id="qw-bank-tab-'+key+'" data-bank-tab="'+key+'" aria-controls="qw-bank-field-'+key+'">'+(key==='comment'?(work&&!(task.source?.kind==='bank'&&task.source.createdAt)?'Решение для ключа':'Решение'):title)+'</button>').join('')+'</div>';
  const formatButtons=[
   ['bold','<b>Ж</b>','Жирный (Ctrl+B)'],['italic','<i>К</i>','Курсив (Ctrl+I)'],
   ['underline','<u>Ч</u>','Подчёркивание (Ctrl+U)'],['list','•','Маркированный список'],['numbered','1.','Нумерованный список'],
@@ -1681,8 +1681,11 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    icon.setAttribute('aria-hidden','true');icon.textContent=look.icon;heading.prepend(icon);}
   historyFor(input).before=before;commitLive(surface);currentCallout=null;syncCallout(block);
  }
+ // A standalone constructor task still has an editable text solution for
+ // the explicit separate key; handwritten publication remains bank-only.
+ function isInkTab(key){return key==='comment'&&(!work||task.source?.kind==='bank'&&!!task.source.createdAt);}
  function updateEducationSelection(){
-  if(transaction.view.tab==='comment'||transaction.view.mode!=='visual'||formula||d.closest('[inert]')){contextBar.hidden=true;syncCallout(null);return;}
+  if(isInkTab(transaction.view.tab)||transaction.view.mode!=='visual'||formula||d.closest('[inert]')){contextBar.hidden=true;syncCallout(null);return;}
   const surface=live(transaction.view.tab),range=qwLiveRange(surface);
   const anchor=range?.startContainer.nodeType===1?range.startContainer:range?.startContainer.parentElement;
   if(!calloutPanel.open&&range&&surface.contains(document.activeElement))syncCallout(anchor?.closest('[data-qw-callout]')||null);
@@ -1906,7 +1909,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    if(selected&&focus)btn.focus();
   }
   renderEditor();scroller.scrollTop=view.offsets[key]??0;
-  if(key==='comment'&&!inkHost)void openInlineInk();
+  if(isInkTab(key)&&!inkHost)void openInlineInk();
   else if(key==='comment'&&!work&&inkHost)void checkInlineSource().catch(e=>showError(e.message));
  }
  function updateFigurePlacement(surface){
@@ -1937,7 +1940,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const {tab,mode}=transaction.view,show=mode==='preview',publish=mode==='publish';
   layout.classList.toggle('qw-ink-focus',!work&&tab==='comment');
   top.querySelector('.qw-dock-controls')?.toggleAttribute('hidden',!work&&tab==='comment');
-  if(tab==='comment'){
+  if(isInkTab(tab)){
    publishingPane.hidden=true;d.querySelector('.qw-bank-edit-commandbar').hidden=true;d.querySelector('.qw-edit-scroll').hidden=true;
    sourceButton.hidden=previewButton.hidden=true;top.querySelector('.qw-zoom').hidden=true;inkMount.hidden=false;return;
   }
