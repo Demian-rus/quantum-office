@@ -76,5 +76,6 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   }
   assert.deepEqual(errors,[]);await fs.writeFile(out+'/result.json',JSON.stringify({readiness,warning:outputs.missing,status:'PASS'},null,2));
   console.log('PASS product quality 01A: queue, selection, filter, exact readiness, stale bank-copy exclusion, paired PDFs');
+  await require('./product_quality01b.cjs').run({p,ctx,out});
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

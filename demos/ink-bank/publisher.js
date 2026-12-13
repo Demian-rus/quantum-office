@@ -100,16 +100,56 @@ const InkPublisher=(()=>{
   }
   function publicWork(work){return office().qwInkStudentWork(work);}
   async function studentWork(work){return render(frame(),publicWork(work),false,{format:work.layout},false);}
+  // Decoration is applied only to the published clone, never to the layout witness.
+  // Reserve the existing 8 mm margin, but never cover author ink in that margin.
+  function marginClear(sheet,from,to){
+    const base=sheet.getBoundingClientRect(),scale=297/base.height;
+    if(!Number.isFinite(scale))return false;
+    const elements=[...sheet.querySelectorAll('.qw-print-section,.ink-layer > :not(.lab-grid)')];
+    return elements.every(el=>{
+      const r=el.getBoundingClientRect();let pad=0;
+      if(el.closest('.ink-layer')){
+        pad=.5;
+        for(const node of [el,...el.querySelectorAll('[stroke]')]){
+          const style=el.ownerDocument.defaultView.getComputedStyle(node);
+          if(style.stroke!=='none')pad=Math.max(pad,(parseFloat(style.strokeWidth)||0)/2+.5);
+        }
+      }
+      return (r.bottom-base.top)*scale+pad<=from||(r.top-base.top)*scale-pad>=to;
+    });
+  }
+  function decoratePage(sheet,n,meta){
+    if(!meta)return false;let skipped=false;const doc=sheet.ownerDocument;
+    const band=(name,top)=>{
+      const el=doc.createElement('div');el.className=name;el.style.cssText='position:absolute;left:8mm;right:8mm;top:'+top+'mm;height:5mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;overflow:hidden;font:8.5pt sans-serif;color:#333;pointer-events:none;z-index:1;white-space:nowrap;';return el;
+    };
+    if(meta.title||meta.brand){
+      if(marginClear(sheet,1,7)){
+        const header=band('ink-published-header',1),title=doc.createElement('span'),brand=doc.createElement('span');
+        title.textContent=meta.title;title.style.cssText='min-width:0;overflow:hidden;text-overflow:ellipsis';brand.textContent=meta.brand?'QX | Квант Икс':'';brand.style.flexShrink='0';header.append(title,brand);sheet.append(header);
+      }else skipped=true;
+    }
+    if(meta.pages){
+      if(marginClear(sheet,290,296)){
+        const footer=band('ink-published-footer',290);footer.style.justifyContent='center';footer.textContent=String(n);sheet.append(footer);
+      }else skipped=true;
+    }
+    return skipped;
+  }
   async function teacher(rows,printGrid,format,emitSheet,sourceWork) {
     const work=publicWork(sourceWork||selectedWork(rows.map(row=>row.task),format));
     const numbered=await render(document.querySelector('#measure'),work,false,{format},false);
+    const showNumbers=numbered.querySelector('main')?.dataset.qwNumbering!=='none';
     const labels=rows.map((_,i)=>numbered.querySelector('[data-task="'+(i+1)+'"] .qw-task-number, [data-task="'+(i+1)+'"] .qw-print-number')?.textContent);
-    if(labels.some(label=>!label))throw Error('Издатель не вернул номер задания');
+    if(showNumbers&&labels.some(label=>!label))throw Error('Издатель не вернул номер задания');
+    const meta=sourceWork?{title:numbered.querySelector('.qw-print-title')?.textContent||'',brand:numbered.body.dataset.qwTheme==='academic',pages:numbered.body.dataset.qwShowPages==='true'}:null;
     const doc=await shell(InkContract.condition(rows[0].task.task)),main=doc.querySelector('main');
     doc.body.classList.toggle('print-grid',printGrid);
-    let outputCount=0;
+    let outputCount=0,skipped=0;
     async function finish(sheet){
       if(++outputCount>100)throw Error('Максимальный размер одного PDF — 100 страниц');
+      if(decoratePage(sheet,outputCount,meta))skipped++;
+      doc.body.dataset.inkSkippedHeaders=String(skipped);
       if(emitSheet){await emitSheet(sheet,outputCount,doc);sheet.remove();}
     }
     for(const [index,{task,ink,resources=[]}] of rows.entries()) {
@@ -123,9 +163,9 @@ const InkPublisher=(()=>{
       const blankTemplate=emptySheet(sheets[0]);
       for(let i=0;i<Math.max(sheets.length,inkPages.length);i++){
         const last=sheets[i]||emptySheet(blankTemplate);
-        const label=last.querySelector('.qw-task-number');if(label)label.textContent=labels[index];
+        const label=last.querySelector('.qw-task-number');if(label){if(showNumbers)label.textContent=labels[index];else label.style.visibility='hidden';}
         main.append(last);
-        if(label){
+        if(label&&showNumbers){
           // Work numbers can include a permanent bank number, wider than the
           // reserved gutter. Keep the pinned condition and all Ink coordinates.
           const flow=last.querySelector('.qw-task-flow'),range=doc.createRange();

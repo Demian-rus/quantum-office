@@ -856,7 +856,7 @@ async function qwPreview(output='tasks',restored=null){
    const failed=error=>{if(!current())return;printButton.disabled=true;pages.setAttribute('aria-busy','false');d.querySelector('#qw-page-count').textContent='Ошибка: '+error.message;};
    try{
     const host=await qwOpenInk({work:structuredClone(qwDoc),mount,publicationPreview:true,printGrid:!!gridControl?.checked,
-     onPublicationReady:(doc,warnings)=>{if(!current()||mount!==teacherMount)return;teacherDoc=doc;rezoom();setupNavigation(doc,true);pages.setAttribute('aria-busy','false');d.querySelector('#qw-page-count').textContent='Страниц: '+sheetsOf(doc).length;notice.textContent=['Расположение условия и рукописи закреплено. Ориентация и размеры текста относятся к ученическому макету.',...warnings].join(' ');notice.hidden=false;printButton.disabled=false;},
+     onPublicationReady:(doc,warnings)=>{if(!current()||mount!==teacherMount)return;teacherDoc=doc;rezoom();setupNavigation(doc,true);pages.setAttribute('aria-busy','false');d.querySelector('#qw-page-count').textContent='Страниц: '+sheetsOf(doc).length;notice.textContent=['Расположение условия и рукописи закреплено. Ориентация и размеры текста относятся к ученическому макету.',...warnings,Number(doc.body.dataset.inkSkippedHeaders)?'На '+doc.body.dataset.inkSkippedHeaders+' листах колонтитулы пропущены, чтобы не перекрыть рукопись.':''].filter(Boolean).join(' ');notice.hidden=false;printButton.disabled=false;},
      onPublicationError:failed});
     if(!current()||mount!==teacherMount){host?.close();mount.remove();return;}
     teacherHost=host;if(!host)failed(Error('Предпросмотр не открыт'));
