@@ -125,10 +125,9 @@ module.exports=async function ergonomics(browser,url,output){
     }
     const student=await print('student'),teacher=await print('teacher');
     assert.deepEqual(student.paths,[]);assert.doesNotMatch(student.html,/ink-layer|ink-strokes/);
-    // The second sheet was explicitly added and left blank. Keep that sheet;
-    // place the answer with the handwriting on the first sheet when it fits.
+    // Keep every added sheet without appending an automatic answer.
     const preview=await ctx.newPage();await preview.setContent(teacher.html);
-    assert.deepEqual(await preview.locator('main>.qw-print-page').evaluateAll(s=>s.map(p=>!!p.querySelector('.qw-answer-caption'))),[true,false]);
+    assert.deepEqual(await preview.locator('main>.qw-print-page').evaluateAll(s=>s.map(p=>!!p.querySelector('.qw-answer-caption'))),[false,false]);
     await preview.close();
     assert.deepEqual(teacher.paths,selected);assert.doesNotMatch(teacher.raw,/\/Subtype \/Image\b/);
     assert.match(teacher.streams,/1 0 1 RG/);assert.doesNotMatch(student.streams,/1 0 1 RG/);

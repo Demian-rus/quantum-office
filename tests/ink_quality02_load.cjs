@@ -70,7 +70,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   if(nativeMode){
    await p.evaluate(()=>qwOpenInk({id:'load4k'}));const f=p.frameLocator('dialog.qw-ink-dialog iframe'),images=f.frameLocator('#publication').locator('[data-ink-image]');
    await images.first().waitFor({state:'attached',timeout:60000});assert.equal(await images.count(),3);
-   await f.locator('#image-file').waitFor({state:'visible'});await f.locator('#zoom').selectOption('4');
+   await f.locator('#select').click();await f.locator('#image-file').waitFor({state:'visible'});await f.locator('#zoom').selectOption('4');
    await f.locator('#back').click();await p.locator('.qw-ink-dialog').waitFor({state:'detached'});
   }
   phase='complete';await snap('complete');

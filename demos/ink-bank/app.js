@@ -292,7 +292,7 @@
       const rows=await Promise.all(ids.map(id=>store.read(db,id)));
       if(rows.some(r=>r.unbound&&r.candidates.length))throw Error('Откройте решение и подтвердите принадлежность прежней рукописи перед печатью.');
       const missing=rows.filter(r=>!r.ink?.ink.pages.some(p=>p.strokes.length)).map(r=>r.task.number);
-      if(missing.length&&!confirm('Отсутствует рукописное решение для № '+missing.join(', ')+'. Продолжить печать с имеющимися ответами?'))return;
+      if(missing.length&&!confirm('Отсутствует рукописное решение для № '+missing.join(', ')+'. Продолжить без этих решений?'))return;
       view(false);$('print').hidden=true;await publisher.teacher(rows,$('print-grid').checked,$('format').value);
     }else{
       const tasks=db.transaction('tasks').objectStore('tasks');

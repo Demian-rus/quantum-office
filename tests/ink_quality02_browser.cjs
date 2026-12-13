@@ -20,7 +20,7 @@ const http=require('node:http'),{chromium}=require('playwright');
    await qwOpenInk({id:'ink02'});
   });
   const f=p.frameLocator('dialog.qw-ink-dialog iframe'),sheet=f.frameLocator('#publication'),layer=sheet.locator('.ink-layer').first(),images=sheet.locator('[data-ink-image]');
-  await layer.waitFor();await f.locator('#image-file').waitFor();
+  await layer.waitFor();await f.locator('#select').click();await f.locator('#image-file').waitFor();
   const png=await p.evaluate(()=>{
    const c=document.createElement('canvas');c.width=800;c.height=400;const x=c.getContext('2d');x.fillStyle='#3366cc';x.fillRect(0,0,800,400);x.fillStyle='#ffffff';x.fillRect(20,30,500,40);return c.toDataURL('image/png').split(',')[1];
   });
