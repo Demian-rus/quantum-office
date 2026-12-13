@@ -145,3 +145,6 @@ body.qo-sheet-tab-reordering .sheet-tab{user-select:none;cursor:grabbing}
 @import "./styles/work-author.css";
 @import "./styles/material-studio.css";
 @import "./styles/material-illustration.css";
+
+/* PRODUCT-QUALITY-01: compact catalogue readiness, independent of exam tags. */
+.qw-ink-state{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;line-height:1.35;color:inherit;opacity:.78;margin:3px 6px 0 0;white-space:nowrap}.qw-ink-state::before{content:'';width:7px;height:7px;border-radius:50%;background:#87939e;flex:none}.qw-ink-state[data-ink-state=ready]::before{background:#25946b}.qw-ink-state[data-ink-state=review]::before{background:#d39a34}.qw-bank-preview-meta .qw-ink-state{font-size:12px;opacity:1}.qw-bank-toolbar [data-qw-action=bank-solve-selection]{white-space:nowrap}

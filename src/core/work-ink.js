@@ -10,7 +10,7 @@ async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicati
   identity:(bank,t)=>({bankId:bank,taskId:t.id,born:t.born,generation:t.generation}),
   save:async(_,record,revision,previousHash,resources)=>{const next=await qwBankRepository.saveInk(record,revision,previousHash,resources);onSaved?.(next);return next;}
  };
- const rows=[];
+ const rows=[],stale=[];
  if(work&&(!publicationModes||publicationModes.includes('teacher'))){
   await qwBankRepository.open();
   for(const [index,q] of work.tasks.entries()){
@@ -18,11 +18,16 @@ async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicati
    if(ref?.kind==='bank'&&ref.createdAt){
     const row=await store.read(null,ref.id);
     if(row.task.born!==ref.createdAt||row.task.number!==ref.number)throw Error('Изменилась принадлежность задания № '+(index+1));
-    row.task.task={...q,id:row.task.task.id};rows.push(row);
+    const current=row.task.task,copy={...q,id:current.id};
+    if(row.ink&&(row.ink.sourceHash!==await InkContract.digest(InkContract.condition(current))||row.ink.sourceHash!==await InkContract.digest(InkContract.condition(copy)))){
+     stale.push(index+1);row.ink=null;row.resources=[];
+    }
+    row.task.task=copy;rows.push(row);
    }else rows.push({task:{task:q,number:index+1},ink:null});
   }
-  const missing=rows.flatMap((r,i)=>r.ink?.ink.pages.some(p=>p.strokes.length)?[]:[i+1]);
-  if(missing.length&&!confirm('Отсутствуют рукописные решения для заданий '+missing.join(', ')+'. Продолжить без этих решений? Отмена — вернуться к редактированию.'))return;
+  const missing=rows.flatMap((r,i)=>r.ink?.ink.pages.some(p=>p.strokes.length)||stale.includes(i+1)?[]:[i+1]);
+  const warnings=[missing.length?'Отсутствуют рукописные решения для заданий '+missing.join(', ')+'.':'',stale.length?'Требуют сверки решения заданий '+stale.join(', ')+'. Устаревшие рукописи исключены.':''].filter(Boolean);
+  if(warnings.length&&!confirm(warnings.join('\n')+' Продолжить без этих решений? Отмена — вернуться к редактированию.'))return;
  }
  const host={id,work,rows,store,embedded:!!mount,draftMode:!!draftSession,requestSave,publicationModes,images:{stageRaster:inkStageRasterResource,stageVector:inkStageVector,renderVector:inkRenderVector,figures:inkConditionFigures},theme:document.documentElement.dataset.qoTheme||'',
   office:{qwPrintDocumentHTML,qwPrintStyles,qwProject,qwPrintPreparedFrame},close:()=>mount?dispose():dialog.close()};

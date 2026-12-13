@@ -30,6 +30,12 @@ class SQLiteBankRepository{
   if(validateAssets)await bankAssetPrepareMany([record]);return record;
  }
  async getTask(id){return (await this._run('get',{id:String(id)}))??undefined;}
+ async inkReadiness(ids){
+  const result={};for(let offset=0;offset<ids.length;offset+=8){
+   const rows=await this._run('ink_readiness',{ids:ids.slice(offset,offset+8)});
+   for(const {id,entry,ink} of rows)result[id]=await bankInkReadiness(entry,ink);
+  }return result;
+ }
  async readInk(id){
   const {entry,bank,ink,resources=[]}=await this._run('ink_read',{id});
   const result=await bankInkSession(entry,bank,ink);

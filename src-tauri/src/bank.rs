@@ -459,8 +459,8 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   },
   "year_targets"=>{
    let (cond,args)=filter_sql(p["filters"].as_object().context("INVALID_REQUEST: filters")?)?;
-   let mut st=c.prepare(&format!("SELECT id,revision,json_extract(body,'$.exam') FROM tasks WHERE {cond} ORDER BY number"))?;
-   let items=st.query_map(params_from_iter(args.iter()),|r|Ok(json!({"id":r.get::<_,String>(0)?,"revision":r.get::<_,i64>(1)?,"exam":r.get::<_,String>(2)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
+   let mut st=c.prepare(&format!("SELECT id,revision,json_extract(body,'$.exam'),json_extract(body,'$.inkGeneration') FROM tasks WHERE {cond} ORDER BY number"))?;
+   let items=st.query_map(params_from_iter(args.iter()),|r|Ok(json!({"id":r.get::<_,String>(0)?,"revision":r.get::<_,i64>(1)?,"exam":r.get::<_,String>(2)?,"inkGeneration":r.get::<_,Option<String>>(3)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
    json!(items)
   },
   "class_update"=>{
@@ -504,6 +504,19 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
     c.execute("UPDATE tasks SET revision=?2,updated_at=?3,body=?4 WHERE id=?1",params![id,rev,now,r.to_string()])?;changed+=1;
    }
    json!({"changed":changed})
+  },
+  "ink_readiness"=>{
+   let ids=p["ids"].as_array().context("INVALID_REQUEST: ids")?;ensure!(ids.len()<=8,"LIMIT: readiness");let mut out=Vec::new();
+   for value in ids{let id=value.as_str().context("INVALID_REQUEST: id")?;let mut entry=get(c,id,false)?.unwrap_or(Value::Null);let mut ink=Value::Null;
+    if let Some(g)=entry["inkGeneration"].as_str(){
+     let a=optional_meta(c,&ink_key(g,n(&entry,"inkRevision")?))?;
+     if !a.is_null(){let has=a["ink"]["pages"].as_array().is_some_and(|pages|pages.iter().any(|page|page["strokes"].as_array().is_some_and(|s|!s.is_empty())));
+      ink=json!({"taskId":a["taskId"],"born":a["born"],"generation":a["generation"],"revision":a["revision"],"sourceHash":a["sourceHash"],"ink":{"pages":[{"strokes":if has{json!([1])}else{json!([])}}]}});
+      if has{entry=hydrate(c,entry)?;}
+     }
+    }
+    out.push(json!({"id":id,"entry":entry,"ink":ink}));
+   }json!(out)
   },
   "ink_identity"=>optional_meta(c,"inkBank")?,
   "ink_read"=>{

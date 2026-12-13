@@ -101,6 +101,15 @@ function bankAttachDraft(tx,row,draft,done,fail){
   row.inkGeneration=record.generation;row.inkRevision=record.revision;done();
  }catch(e){fail(e);}};
 }
+// Readiness is a derived view, not a persisted flag. No Ink binary resources are
+// read and no archive/schema migration is needed. Compare the exact pinned condition.
+async function bankInkReadiness(entry,ink){
+ if(!entry)return 'missing';
+ if(!entry.inkGeneration)return 'missing';
+ if(!ink||ink.taskId!==entry.id||ink.born!==entry.createdAt||ink.generation!==entry.inkGeneration||ink.revision!==entry.inkRevision)return 'review';
+ if(!ink.ink?.pages?.some(p=>p.strokes?.length))return 'missing';
+ return ink.sourceHash===await InkContract.digest(InkContract.condition(entry.task))?'ready':'review';
+}
 async function bankInkSession(entry,bank,ink){
  if(entry.inkGeneration){
   if(!ink||ink.bankId!==bank||ink.taskId!==entry.id||ink.born!==entry.createdAt||
@@ -525,6 +534,31 @@ class BankRepository{
    }
   });
  }
+ async inkReadiness(ids){
+  const result={};
+  for(let offset=0;offset<ids.length;offset+=8){
+   const keys=ids.slice(offset,offset+8);
+   const data=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE],'readonly',(tx,set,fail)=>{
+    const tasks=tx.objectStore('tasks'),meta=tx.objectStore('meta'),items=[],records=[];let left=keys.length;
+    const finish=()=>{if(!--left)bankAssetCollect(tx,records,assets=>set({items,records,assets}),fail);};
+    for(const id of keys){
+     const row=tasks.get(id);row.onerror=()=>fail(row.error);
+     row.onsuccess=()=>{try{
+      const entry=row.result;
+      if(!entry||!entry.inkGeneration){items.push({id,entry:null,ink:null});finish();return;}
+      const pin=meta.get(bankInkKey(entry.inkGeneration,entry.inkRevision));pin.onerror=()=>fail(pin.error);
+      pin.onsuccess=()=>{try{
+       const a=pin.result?.value,ink=a?{taskId:a.taskId,born:a.born,generation:a.generation,revision:a.revision,sourceHash:a.sourceHash,ink:{pages:[{strokes:a.ink?.pages?.some(p=>p.strokes?.length)?[1]:[]}]}}:null;
+       items.push({id,entry,ink});if(ink?.ink.pages[0].strokes.length)records.push(entry);finish();
+      }catch(e){fail(e);}};
+     }catch(e){fail(e);}};
+    }
+   });
+   const hydrated=new Map((await bankHydrateSet(data)).map(r=>[r.id,r]));
+   for(const item of data.items)result[item.id]=await bankInkReadiness(hydrated.get(item.id)||item.entry,item.ink);
+  }
+  return result;
+ }
  async readInk(id){
   const data=await bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE,INK_VECTOR_STORE],'readonly',(tx,set,fail)=>{
    const tasks=tx.objectStore('tasks'),meta=tx.objectStore('meta'),row=tasks.get(id),bank=meta.get('inkBank');
@@ -624,7 +658,7 @@ class BankRepository{
   return bankTransaction(this._db(),'tasks','readonly',(tx,set,fail)=>{
    const list=[],specific=!['all','none'].includes(filters.examYear),req=tx.objectStore('tasks').index(specific?'examYears':'bankNumber').openCursor(specific?IDBKeyRange.only(Number(filters.examYear)):null);
    req.onerror=()=>fail(req.error);req.onsuccess=()=>{try{const c=req.result;if(!c){if(specific)list.sort((a,b)=>a.bankNumber-b.bankNumber);set(list.map(({bankNumber,...target})=>target));return;}
-    const r=c.value;if(bankSearchMatch(r,filters))list.push({id:r.id,revision:r.revision,exam:r.exam,bankNumber:r.bankNumber});c.continue();
+    const r=c.value;if(bankSearchMatch(r,filters))list.push({id:r.id,revision:r.revision,exam:r.exam,bankNumber:r.bankNumber,inkGeneration:r.inkGeneration||null});c.continue();
    }catch(e){fail(e);}};
   });
  }
