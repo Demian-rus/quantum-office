@@ -2435,10 +2435,12 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  d.querySelector('[data-qw-close]').onclick=back;
  d.querySelector('[data-qw-action="bank-edit-back"]').onclick=back;
  async function checkInlineSource(){
-  if(!inkHost?.sourceHash)return;
-  const hash=await inkHost.sourceHash();if(!hash||!inkHost)return;
-  const current=await InkContract.digest(InkContract.condition(qwBankNormalize({...draft,id:creating?draft.id:id,task}).task));
-  if(hash!==current)showError('Условие изменилось. Рукопись остаётся привязана к прежнему листу. Для нового условия используйте «Начать заново»; несохранённую рукопись не переносим автоматически.');
+  if(!inkHost?.refreshSource)return;
+  const ready=await inkHost.refreshSource();
+  // The Ink toolbar owns the actionable review state, not a blocking alert
+  // on the parent task editor. All changes remain in the mounted session.
+  if(ready)showError('');
+  return ready;
  }
  async function openInlineInk(){
   if(saving||imagePending||!d.isConnected||inkHost)return;
@@ -2486,6 +2488,9 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    const candidate=qwBankNormalize({...draft,id:creating?draft.id:id,task});
    await qwBankOpen();
    if(!active()||!d.isConnected)return;
+   if(inkHost?.refreshSource&&!(await inkHost.refreshSource())){
+    saving=false;selectSection('comment');throw Error('Обновите условие во вкладке «Решение» и подтвердите сверку. Изменения сохранены в редакторе.');
+   }
    await pauseRecovery();
    const inkDraft=inkHost?.collectDraft?await inkHost.collectDraft():null;
    if(recovery&&!inkDraft)throw Error('Откройте восстановленное решение перед сохранением.');

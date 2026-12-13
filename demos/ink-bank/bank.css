@@ -23,7 +23,7 @@ h2{font-size:20px;margin:0}.row,.commands,#edit,#bar,#colors{display:flex;align-
 #shape-kind{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}#shape-kind button{height:31px;padding:0}#properties #shape-kind svg{width:25px;height:25px}
 #presets{display:flex;gap:4px;margin-top:5px}#presets button{border:1px solid var(--edge);flex:1;padding:2px}
 #options input,#options select{min-width:0;color:inherit;background:var(--panel);font:inherit;border:1px solid var(--edge);border-radius:4px}#width{width:55px;margin-left:auto}
-#colors{margin:4px 0 8px}#colors button{width:23px;height:23px;border:1px solid var(--edge);padding:0;border-radius:50%}#colors button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+#colors{margin:4px 0 8px;padding:4px;box-sizing:border-box;gap:7px;flex-wrap:wrap;min-width:0}#colors button{flex:0 0 23px;width:23px;height:23px;border:1px solid var(--edge);padding:0;border-radius:50%}#colors button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}#bar #update-condition,#bar #confirm-condition{border:1px solid #17694f;color:#17694f;background:#e6f4ec;font-weight:600}
 #options input[type=color]{width:32px;height:24px;padding:1px}#opacity{width:65px}#alpha{min-width:28px}#sample{width:100%;background:#fafbf9;border-radius:5px;color:#29404c}#selection-count{flex:1}#selection-actions button{padding:3px}
 @media(max-width:1039px){#workspace.editing{padding-right:48px}#properties:not(.folded){width:185px}}
 @media(prefers-color-scheme:dark){#workspace:not([data-theme=light]){--panel:#233136;--fg:#e4eeea;--edge:#506460;--hover:#344b47;--active:#284f42;--accent:#ace7cd;--shadow:#101d2266;background:#182428}}

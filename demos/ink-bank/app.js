@@ -7,18 +7,18 @@
   let db,session=null,detail=null,bindings=[],busy=false,visibility=null,mountPage=null;
   const message=text=>{$('message').textContent=text;};
   const action=(id,fn)=>$(id).onclick=()=>run(fn);
-  async function run(fn) {
-    if(busy)return;busy=true;document.body.inert=true;
-    try{await fn();}catch(e){
+  async function run(fn,propagate=false) {
+    if(busy){if(propagate)throw Error('Дождитесь завершения операции Ink');return;}busy=true;document.body.inert=true;
+    try{return await fn();}catch(e){
       if(!session && !$('library').hidden && !$('publication').hidden) $('publication').hidden=true;
       if(!host && !session && $('library').hidden) leave();
       if(host?.id&&e.code==='INK_LAYOUT_CHANGED')$('recover-current').hidden=false;
-      message(e.message);if(host?.publicationPreview)host.onPublicationError?.(e);
+      message(e.message);if(host?.publicationPreview)host.onPublicationError?.(e);if(propagate)throw e;
     }finally{busy=false;document.body.inert=false;}
   }
   function cancelBindings(){visibility?.disconnect();visibility=null;mountPage=null;bindings.forEach(b=>b.destroy());bindings=[];}
   function leave(){
-    if(session && session.book.model!==session.saved && !confirm('Закрыть без сохранения изменений рукописи?'))return;
+    if(session && isDirty(session) && !confirm('Закрыть без сохранения изменений рукописи?'))return;
     cancelBindings();if(session?.resources)QuantumInkImageView.release(session.resources);session=null;tools.close();if(host){host.close();return;}
     $('workspace').hidden=true;$('properties').hidden=$('dock').hidden=true;
     $('message').before($('print-option'));
@@ -33,7 +33,7 @@
     else $('message').before($('print-option'));
     $('detail').hidden=true;$('library').hidden=true;$('bar').hidden=false;$('publication').hidden=false;
     $('save').hidden=!edit||!!host?.draftMode;
-    $('reset-current').hidden=!edit||!host;$('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=!!host?.draftMode;
+    $('reset-current').hidden=!edit||!host;$('update-condition').hidden=$('confirm-condition').hidden=true;$('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=!!host?.draftMode;
   }
   function selectionAction(field,value){
     if(!session||busy)return;
@@ -61,7 +61,9 @@
     button.title=i<session.layout.length?'Лист условия защищён от удаления':'Удалить дополнительный лист '+(i+1);
     button.dataset.conditionPages=String(session.layout.length);
   }
-  function history(){if(!session)return;tools.selection(bindings.flatMap(b=>b.selection?.items()||[]));$('undo').disabled=!session.book.past.length;$('redo').disabled=!session.book.future.length;pageControls();host?.onDirtyChanged?.(session.book.model!==session.saved,session.book.model);}
+  const hasObjects=model=>model.pages.some(p=>p.strokes.length);
+  const isDirty=s=>!!s&&(s.saved!==s.book.model||s.sourceChanged);
+  function history(){if(!session)return;tools.selection(bindings.flatMap(b=>b.selection?.items()||[]));$('undo').disabled=!session.book.past.length;$('redo').disabled=!session.book.future.length;pageControls();host?.onDirtyChanged?.(isDirty(session),session.book.model);}
   function toolChanged(){
     if(!session)return;
     const style=tools.settings(), doc=session.doc;
@@ -281,8 +283,9 @@
     const current=InkContract.condition(task.task);
     const stale=manuscript&&manuscript.sourceHash!==await InkContract.digest(current);
     if(reset&&!requiredBinding&&!confirm('Начать новое решение для текущего условия? Предыдущая редакция останется в истории вложения.'))return;
-    const source=reset||!manuscript?current:manuscript.source;
-    const proof=await publisher.prepared(source,reset?null:manuscript?.layout);
+    const auto=!!stale&&!reset&&!hasObjects(manuscript.ink);
+    const source=reset||!manuscript||auto?current:manuscript.source;
+    const proof=await publisher.prepared(source,reset||auto?null:manuscript?.layout);
     const book=new QuantumInk.Notebook();
     if(manuscript&&!reset)book.model=QuantumInk.validateModel(manuscript.ink);
     if(proof.sheets.length>100)throw Error('Условие превышает 100 листов.');
@@ -292,7 +295,7 @@
     if(session?.resources)QuantumInkImageView.release(session.resources);
     const resources=new Map(),figures=host?.images?host.images.figures(source):[];
     for(const entry of reset?[]:recovered?.resources||stored.resources||[])resources.set(entry.ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector));
-    session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:reset||recovered?null:book.model,resources,figures};
+    session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:reset||recovered||auto?null:book.model,resources,figures,sourceChanged:auto,reviewRequired:!!recovered?.reviewRequired&&!auto};
     $('image-insert').hidden=!host?.images;
     conditionChoices(figures);
     const screenStyle=doc.createElement('style');
@@ -308,7 +311,60 @@
     doc.addEventListener('touchmove',()=>{session.pageLocked=false;},{passive:true});
     doc.addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&!isTextTarget(e.target)&&['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(e.key))session.pageLocked=false;},true);
     await redraw();
-    message(stale&&!reset?'Условие изменилось. Открыта закреплённая редакция. Для новой привязки выберите «Начать заново».':'Задание № '+task.number);
+    if(stale&&!reset&&!auto)sourceNotice(true);
+    else if(session.reviewRequired)sourceNotice(false);
+    else message(auto?'Условие и раскладка обновлены.':'Задание № '+task.number);
+  }
+  function sourceNotice(stale){
+    $('update-condition').hidden=!stale;
+    $('confirm-condition').hidden=stale||!session?.reviewRequired;
+    if(stale)message('Условие изменилось. Нажмите «Обновить условие»: все рукописные объекты останутся на прежних местах.');
+    else if(session.reviewRequired)message('Сверьте условие и рукопись на всех затронутых листах. При необходимости переместите объекты вручную, затем нажмите «Подтвердить сверку».');
+  }
+  async function currentCondition(){
+    const latest=await store.read(db,session.task.id);
+    // Keep the original task CAS revision; never acknowledge another editor's write.
+    return InkContract.condition(latest.task.task);
+  }
+  async function rebase(source,review){
+    const s=session;
+    bindings.forEach(b=>b.cancel());
+    const proof=await publisher.prepared(source,null,s.profile);
+    if(proof.sheets.length>100)throw Error('Условие превышает 100 листов.');
+    // Preserve all existing pages, IDs, object coordinates and history. Pad
+    // earlier undo/redo snapshots with the same empty pages so no history
+    // action can remove a newly required condition page.
+    const extra=[];
+    while(s.book.model.pages.length+extra.length<proof.sheets.length)extra.push({id:crypto.randomUUID(),grid:false,strokes:[]});
+    const pad=model=>{
+      const pages=model.pages.slice();
+      for(let i=pages.length;i<proof.sheets.length;i++){
+        const existing=s.book.model.pages[i]||extra[i-s.book.model.pages.length];
+        pages.push({id:existing.id,grid:existing.grid,strokes:[]});
+      }
+      return QuantumInk.validateModel({...model,pages});
+    };
+    const next=pad(s.book.model),past=s.book.past.map(pad),future=s.book.future.map(pad);
+    // Do not change the live source until layout preparation and validation pass.
+    s.book.model=next;s.book.past=past;s.book.future=future;
+    Object.assign(s,proof,{source,sourceChanged:true,reviewRequired:review});
+    s.figures=host?.images?host.images.figures(source):[];
+    conditionChoices(s.figures);
+    await redraw();
+    sourceNotice(false);
+    if(!review)message('Условие и раскладка обновлены.');
+    return !review;
+  }
+  async function refreshSource(explicit=false){
+    if(!session)throw Error('Решение ещё не открыто');
+    const source=await currentCondition(),s=session;
+    if(await InkContract.digest(source)===await InkContract.digest(s.source)){
+      sourceNotice(false);
+      return !s.reviewRequired;
+    }
+    const nonempty=hasObjects(s.book.model);
+    if(nonempty&&!explicit){sourceNotice(true);return false;}
+    return rebase(source,nonempty);
   }
   async function collectDraft(cancel=true){
     if(!session)throw Error('Решение ещё не открыто');
@@ -317,12 +373,13 @@
     const s=session,identity=store.identity(s.bank,s.task),model=s.book.model;
     const record=await InkContract.attachment(identity,s.revision+1,s.source,s.layout,model);
     const resources=record.version===3?[...QuantumInkImages.refs([record.ink]).values()].map(ref=>{const r=s.resources.get(ref.key);if(!r)throw Error('Ресурс Ink недоступен');return {ref:r.ref,data:r.data};}):[];
-    return {record,resources,previousHash:s.previousHash};
+    return {record,resources,previousHash:s.previousHash,...(s.reviewRequired?{reviewRequired:true}:{})};
   }
   async function save(){
     if(host?.draftMode){host.requestSave?.();return;}
+    if(!await refreshSource())return;
     const s=session,{record,resources}=await collectDraft();
-    const revision=await store.save(db,record,s.task.revision,s.previousHash,resources);s.previousHash=record.sha256;if(host)s.task.revision=revision;s.saved=s.book.model;s.revision=record.revision;
+    const revision=await store.save(db,record,s.task.revision,s.previousHash,resources);s.previousHash=record.sha256;if(host)s.task.revision=revision;s.saved=s.book.model;s.sourceChanged=false;s.revision=record.revision;
     message('Сохранена редакция '+s.revision);
   }
   async function publish(teacher){
@@ -364,8 +421,9 @@
     if(host){
       $('workspace').dataset.theme=host.theme;document.body.classList.toggle('embedded-solution',host.embedded&&!host.work);
       $('library').hidden=true;$('bar').hidden=false;$('edit').hidden=true;$('back').textContent='Закрыть';if(host.embedded&&!host.work)$('back').hidden=true;
-      message('Подготовка листов…');host.dirty=()=>!!session&&session.saved!==session.book.model;host.busy=()=>busy;
-      host.collectDraft=async()=>{if(busy)throw Error('Дождитесь завершения операции Ink');if(!session)throw Error('Решение не открыто: '+$('message').textContent);return session.saved===session.book.model?null:collectDraft();};
+      message('Подготовка листов…');host.dirty=()=>!!session&&isDirty(session);host.busy=()=>busy;
+      host.refreshSource=()=>run(()=>refreshSource(),true);
+      host.collectDraft=async()=>{if(busy)throw Error('Дождитесь завершения операции Ink');if(!session)throw Error('Решение не открыто: '+$('message').textContent);if(session.reviewRequired)throw Error('Подтвердите сверку обновлённого условия.');return isDirty(session)?collectDraft():null;};
       host.captureRecovery=async()=>{if(busy||!session||bindings.some(b=>b.active))return null;return collectDraft(false);};
       host.sourceHash=async()=>session?InkContract.digest(session.source):null;
       host.release=()=>{cancelBindings();if(session?.resources)QuantumInkImageView.release(session.resources);session=null;};
@@ -409,13 +467,19 @@
   for(const op of ['undo','redo'])$(op).onclick=()=>command(op);
   action('open-ink',()=>open(detail));action('reset-ink',()=>open(detail,true));
   action('recover-current',()=>open(host.id,true));
+  action('update-condition',()=>refreshSource(true));
+  action('confirm-condition',async()=>{
+    const s=session;if(!s?.reviewRequired)return;
+    const current=await currentCondition();if(await InkContract.digest(current)!==await InkContract.digest(s.source)){sourceNotice(true);return;}
+    s.reviewRequired=false;s.book.model={...s.book.model};sourceNotice(false);history();message('Сверка подтверждена. Решение можно сохранить.');
+  });
   action('reset-current',async()=>{
-    if(session.saved!==session.book.model&&!confirm('Отменить несохранённые изменения?'))return;
+    if(isDirty(session)&&!confirm('Отменить несохранённые изменения?'))return;
     await open(session.task.id,true);
   });
   action('back',leave);action('save',save);action('student',()=>publish(false));action('teacher',()=>publish(true));action('print',publisher.print);
   window.addEventListener('beforeunload',event=>{
-    if(session && session.book.model!==session.saved){event.preventDefault();event.returnValue='';}
+    if(session && isDirty(session)){event.preventDefault();event.returnValue='';}
   });
   run(init);
 })();
