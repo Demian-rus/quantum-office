@@ -1,20 +1,18 @@
 /* 3 distinct full-size 4K PNGs; browser process RSS and serialized native adapter payload. */
-const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=require('node:http'),{execFileSync,spawn}=require('node:child_process'),{chromium}=require('playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=require('node:http'),{execFileSync}=require('node:child_process'),{chromium}=require('playwright');
 (async()=>{
  const html=await fs.readFile('Quantum-Office.html'),server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(html);});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const nativeMode=process.env.QO_NATIVE_TEST==='1';let nativeProcess,browser;
+ const nativeMode=process.env.QO_NATIVE_TEST==='1';let browser,nativePage;
  if(nativeMode){
-  if(process.platform!=='win32'||process.env.GITHUB_ACTIONS!=='true')throw Error('Native stress test must run on disposable Windows CI');
-  nativeProcess=spawn('src-tauri/target/debug/quantum-office.exe',[],{env:{...process.env,WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-port=9222'},stdio:'inherit'});
-  for(let i=0;i<120&&!browser;i++){try{const r=await fetch('http://127.0.0.1:9222/json/version');if(r.ok)browser=await chromium.connectOverCDP('http://127.0.0.1:9222');}catch{}if(!browser)await new Promise(r=>setTimeout(r,500));}
-  if(!browser){nativeProcess.kill();server.close();throw Error('Real WebView2 CDP unavailable');}
+  if(process.platform!=='win32'||process.env.GITHUB_ACTIONS!=='true'||process.env.RUNNER_ENVIRONMENT!=='github-hosted'||!process.env.QO_NATIVE_PID)throw Error('Native stress test must run on disposable Windows CI');
+  try{const connected=await require('./task1664_cdp.cjs').connectNative('ink-quality023');browser=connected.browser;nativePage=connected.page;}catch(e){server.close();throw e;}
  }else browser=await chromium.launch();
  let interval;const samples=[];
  const rss=()=>{try{if(nativeMode){return Number(execFileSync('powershell.exe',['-NoProfile','-Command','(Get-Process quantum-office,msedgewebview2 -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum'],{encoding:'utf8'}).trim())||0;}return execFileSync('ps',['-eo','pid,ppid,rss,args'],{encoding:'utf8'}).split('\n').filter(l=>/\/(?:chrome|headless_shell|chrome-headless-shell)(?: |$)/.test(l)).reduce((n,l)=>n+Number(l.trim().split(/\s+/)[2]||0),0)*1024;}catch{return null;}};
  try{
-  const p=nativeMode?browser.contexts()[0].pages()[0]:await browser.newPage({viewport:{width:1450,height:1000}});
-  if(nativeMode){await p.waitForFunction(()=>typeof qwOpenInk==='function'&&typeof qwBankRepository!=='undefined'&&qoNativeDesktop&&!!globalThis.__TAURI__?.core?.invoke,{},{timeout:60000});assert.equal(await p.evaluate(()=>qoNativeDesktop),true);}else await p.goto('http://127.0.0.1:'+server.address().port);
+  const p=nativeMode?nativePage:await browser.newPage({viewport:{width:1450,height:1000}});
+  if(nativeMode){await p.waitForFunction(()=>typeof qwOpenInk==='function'&&typeof qwBankRepository!=='undefined'&&qoNativeDesktop&&!!globalThis.__TAURI__?.core?.invoke,{},{timeout:60000});assert.equal(await p.evaluate(()=>qwBankRepository instanceof SQLiteBankRepository),true);}else await p.goto('http://127.0.0.1:'+server.address().port);
   const cdp=await p.context().newCDPSession(p);await cdp.send('Performance.enable');
   let phase='baseline';interval=setInterval(()=>samples.push({phase,rss:rss()}),nativeMode?1500:500);
   const snap=async label=>{const m=await cdp.send('Performance.getMetrics');samples.push({phase:label,rss:rss(),jsHeap:m.metrics.find(m=>m.name==='JSHeapUsedSize')?.value});};
@@ -72,10 +70,27 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    await images.first().waitFor({state:'attached',timeout:60000});assert.equal(await images.count(),3);
    await f.locator('#select').click();await f.locator('#image-file').waitFor({state:'visible'});await f.locator('#zoom').selectOption('4');
    await f.locator('#back').click();await p.locator('.qw-ink-dialog').waitFor({state:'detached'});
+   // Real native editor and atomic task+ink create through WebView2, not mocked IPC.
+   await p.evaluate(()=>{route('work');return qwBankEdit(null);});
+   await p.locator('[data-bank-source]').click();await p.locator('[data-bank-task-field=prompt]').fill('Native unified Ink draft');
+   await p.locator('[data-bank-tab=comment]').click();
+   const embedded=p.frameLocator('.qw-ink-embedded iframe'),layer=embedded.frameLocator('#publication').locator('.ink-layer').first();
+   await layer.waitFor({timeout:60000});assert.equal(await embedded.locator('#save').isVisible(),false);
+   await embedded.locator('#zoom').selectOption('0.75');
+   const b=await layer.boundingBox();await p.mouse.move(b.x+b.width*.12,b.y+b.height*.25);await p.mouse.down();await p.mouse.move(b.x+b.width*.22,b.y+b.height*.28,{steps:6});await p.mouse.up();
+   assert.equal(await embedded.frameLocator('#publication').locator('[data-stroke]').count(),1);
+   assert.equal(await p.evaluate(async()=> (await qwBankRepository.getStatistics()).count),1);
+   await p.locator('[data-bank-tab=answer]').click();await p.locator('[data-bank-task-field=answer]').fill('Native answer retained');
+   await p.locator('[data-qw-action=bank-edit-save]').click();
+   await p.locator('.qw-ink-embedded iframe').waitFor({state:'detached'});
+   await p.waitForFunction(async()=> (await qwBankRepository.getStatistics()).count===2);
+   const unified=await p.evaluate(async()=>{const r=qwBankRead().find(x=>x.task.prompt==='Native unified Ink draft');return r?await qwBankRepository.readInk(r.id):null;});
+   assert.equal(unified.task.task.answer,'Native answer retained');assert.equal(unified.task.revision,1);assert.equal(unified.ink.revision,1);assert.equal(unified.ink.ink.pages[0].strokes.length,1);
+   result.unifiedNativeSave=true;
   }
   phase='complete';await snap('complete');
   result.memory={samples,peakBrowserRssBytes:Math.max(...samples.map(s=>s.rss||0)),baselineRssBytes:samples[0].rss};
   assert.equal(result.resources.length,3);assert.ok(result.resources.every(r=>r.bytes>4_500_000));
   await fs.mkdir('evidence/ink-quality02',{recursive:true});await fs.writeFile('evidence/ink-quality02/'+(nativeMode?'native-load.json':'load.json'),JSON.stringify(result,null,2));console.log(nativeMode?'PASS actual WebView2 IPC and SQLite 4K':'PASS 4K browser and serialized adapter payload',JSON.stringify({...result,memory:{peakBrowserRssBytes:result.memory.peakBrowserRssBytes,baselineRssBytes:result.memory.baselineRssBytes}}));
- }finally{clearInterval(interval);await browser.close().catch(()=>{});nativeProcess?.kill();server.close();}
+ }finally{clearInterval(interval);await browser.close().catch(()=>{});server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
