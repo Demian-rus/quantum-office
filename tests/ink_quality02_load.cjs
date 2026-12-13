@@ -28,7 +28,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
     const x=c.getContext('2d'),noise=x.createImageData(3840,720);let seed=1234567+j*1723;
     for(let i=0;i<noise.data.length;i+=4){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;noise.data[i]=seed>>>24;noise.data[i+1]=(seed>>>16)&255;noise.data[i+2]=(seed>>>8)&255;noise.data[i+3]=255;}
     x.fillStyle=['#ffffff','#dbeafe','#fef3c7'][j];x.fillRect(0,0,c.width,c.height);x.putImageData(noise,0,j*720);x.fillStyle='#111111';x.font='80px sans-serif';x.fillText('4K '+j,100,1800);
-    const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));const e=await inkStageRasterResource(blob);
+    const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));const e=await inkStageRasterResource(blob,{binary});
     if(e.ref.width!==3840||e.ref.height!==2160)throw Error('4K size changed');if(e.ref.size<=4500000)throw Error('4K fixture too compressible: '+e.ref.size);entries.push(e);c.width=c.height=1;
    }
    timings.stageMs=now()-start;
@@ -44,8 +44,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    model.pages[0].id=session.ink.ink.pages[0].id;
    const record=await InkContract.attachment({bankId:session.bank,taskId:row.id,born:session.task.born,generation:session.task.generation},2,source,session.ink.layout,model);
    QuantumOfficeInkHost.close();
+   if(binary)qwBankRepository.transportMetrics={written:0,read:0,frames:0,reused:0};
    start=now();await qwBankRepository.saveInk(record,session.task.revision,session.ink.sha256,entries);timings.saveMs=now()-start;
-   start=now();const loaded=await qwBankRepository.readInk(row.id);timings.readMs=now()-start;
+   start=now();const loaded=await qwBankRepository.readInk(row.id,{binaryResources:binary});timings.readMs=now()-start;
+   const transport=binary?{...qwBankRepository.transportMetrics}:null;
+   if(binary&&!loaded.resources.every(e=>inkIsBlob(e.data)))throw Error('binary editor resources required');
    if(loaded.resources.length!==3||loaded.ink.sha256!==record.sha256)throw Error('read mismatch');
    // Exercise the real SQLite adapter up to the Tauri invoke boundary. Transport
    // is deliberately simulated by serialization, not claimed as WebView2 IPC.
@@ -60,41 +63,43 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
     return 2;
    }}};
    try{const native=new SQLiteBankRepository();start=now();await native.saveInk(record,session.task.revision,session.ink.sha256,entries);timings.adapterMs=now()-start;}finally{globalThis.__TAURI__=old;}}
-   else{const begin=now(),serialized=JSON.stringify({operation:'ink_save',payload:{resources:entries,canonical:InkContract.canonical(record),sha256:record.sha256,revision:session.task.revision},requestId:'load4k'});wireBytes=new TextEncoder().encode(serialized).length;wireMs=now()-begin;}
+   else if(binary){wireBytes=transport.written;wireMs=null;}else{const begin=now(),serialized=JSON.stringify({operation:'ink_save',payload:{resources:entries,canonical:InkContract.canonical(record),sha256:record.sha256,revision:session.task.revision},requestId:'load4k'});wireBytes=new TextEncoder().encode(serialized).length;wireMs=now()-begin;}
    start=now();const archive=await qwBankRepository.createVerifiedBackup();timings.backupMs=now()-start;
    const target=nativeMode?qwBankRepository:new BankRepository({dbName:'load4k-restore',normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});
    start=now();const plan=await target.inspectRestore(archive);await target.restoreVerifiedBackup({token:plan.token,mode:nativeMode?'replace':'empty'});timings.restoreMs=now()-start;
-   const restored=await target.readInk(row.id);if(restored.ink.sha256!==record.sha256||restored.resources.length!==3)throw Error('restore mismatch');if(!nativeMode)await target.close();
-   return {nativeMode,binary,resources:entries.map(e=>({width:e.ref.width,height:e.ref.height,bytes:e.ref.size,sha256:e.ref.sha256})),timings,wireBytes,wireMs,archiveBytes:archive.manifest.bytes};
+   const restored=await target.readInk(row.id,{binaryResources:binary});if(restored.ink.sha256!==record.sha256||restored.resources.length!==3)throw Error('restore mismatch');if(!nativeMode)await target.close();
+   return {nativeMode,binary,resources:entries.map(e=>({width:e.ref.width,height:e.ref.height,bytes:e.ref.size,sha256:e.ref.sha256})),timings,wireBytes,wireMs,transport,archiveBytes:archive.manifest.bytes};
   },nativeMode);
   if(nativeMode&&process.env.QO_BANK_BINARY_EXPECT!==undefined)assert.equal(result.binary,process.env.QO_BANK_BINARY_EXPECT==='1','selected real transport');
   // Separate checkpoint measurement after releasing the prior backup/restore
   // working set. Uses the actual repository, including WebView2 IPC in native CI.
   phase='protected-checkpoint';await snap('protected-checkpoint-start');
   const checkpoint=await p.evaluate(async()=>{
-   const row=await qwBankRepository.getTask('load4k'),main=await qwBankRepository.readInk(row.id);
+   const row=await qwBankRepository.getTask('load4k'),main=await qwBankRepository.readInk(row.id,{binaryResources:!!qwBankRepository.compactRecovery});
    const id={bankId:main.bank,taskId:row.id,born:main.task.born,generation:main.task.generation};
    const record=await InkContract.attachment(id,main.ink.revision+1,main.ink.source,main.ink.layout,main.ink.ink);
    const data={version:1,candidate:row,baseRevision:row.revision,baseHash:await bankRecoveryBase(row),baseBank:main.bank,updatedAt:new Date().toISOString(),inkDraft:{record,resources:main.resources,previousHash:main.ink.sha256}};
    let begin=performance.now();const token=await qwBankRepository.writeInkRecovery(row.id,data,null),writeMs=performance.now()-begin;
-   begin=performance.now();const restored=await qwBankRepository.readInkRecovery(row.id),readMs=performance.now()-begin;
+   begin=performance.now();const restored=await qwBankRepository.readInkRecovery(row.id,{binaryResources:!!qwBankRepository.compactRecovery}),readMs=performance.now()-begin;
    if(restored.token!==token||restored.inkDraft.record.sha256!==record.sha256||restored.inkDraft.resources.length!==3)throw Error('4K checkpoint mismatch');
    const unchanged=await qwBankRepository.getTask(row.id);
    if(unchanged.revision!==row.revision)throw Error('checkpoint changed main record');
    let compact=null,finalToken=token;
    if(qwBankRepository.compactRecovery){
-    const raw=await qwBankRepository._run('ink_recovery_read_parts',{id:row.id});
+    const raw=await qwBankRepository._binaryCall('ink_recovery_read_parts',{id:row.id});
     if(raw.envelope.format!=='refs-v1')throw Error('expected compact native checkpoint');
     const next={...data,inkDraft:{...data.inkDraft,resources:main.resources.map(e=>({ref:e.ref}))}};
+    const beforeBytes=qwBankRepository.transportMetrics.written;
     begin=performance.now();finalToken=await qwBankRepository.writeInkRecovery(row.id,next,token);const repeatMs=performance.now()-begin;
+    if(qwBankRepository.transportMetrics.written!==beforeBytes)throw Error('unchanged resource retransmitted');
     if(await qwBankRepository.writeInkRecovery(row.id,next,token).then(()=>true,()=>false))throw Error('stale compact CAS accepted');
-    const verified=await qwBankRepository.readInkRecovery(row.id);
+    const verified=await qwBankRepository.readInkRecovery(row.id,{binaryResources:true});
     if(verified.token!==finalToken||verified.inkDraft.record.sha256!==record.sha256)throw Error('compact reread mismatch');
     compact={repeatMs,manifestBytes:new TextEncoder().encode(raw.envelope.body).length,repeatResourceBytes:0,cas:true};
    }
    await qwBankRepository.discardInkRecovery(row.id,finalToken);
    if(await qwBankRepository.readInkRecovery(row.id)!==null)throw Error('checkpoint discard');
-   return {writeMs,readMs,resources:3,bytes:JSON.stringify(data).length,mainRevision:row.revision,compact};
+   return {writeMs,readMs,resources:3,bytes:compact?compact.manifestBytes:JSON.stringify(data).length,mainRevision:row.revision,compact};
   });
   result.checkpoint=checkpoint;await snap('protected-checkpoint-complete');
   if(!nativeMode){

@@ -1336,7 +1336,7 @@ async function qwBankEdit(id,draft=null,returnFilters={},transaction=null,initia
  let recovery=null,baseHash=stored?await bankRecoveryBase(stored):null;
  if(!transaction&&!draft&&(id||recoveryId)){
   try{
-   await qwBankOpen();const checkpoint=await qwBankRepository.readInkRecovery(id||recoveryId);
+   await qwBankOpen();const checkpoint=await qwBankRepository.readInkRecovery(id||recoveryId,{binaryResources:true});
    if(!active())return;
    if(checkpoint){
     const bank=await qwBankRepository.currentInkIdentity();
@@ -1467,6 +1467,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const tabsList=[...d.querySelectorAll('[data-bank-tab]')];
  let saving=false,imagePending=false,inkHost=null,inkSession=null,inkMount=d.querySelector('[data-bank-ink-mount]');
  let recoveryToken=recovery?.token||null,recoveryBaseBank=recovery?.baseBank??null,recoveryTimer=0,recoveryPending=null,recoveryPaused=false,recoverySeq=0,recoveryAck=0,recoveryModel=null,recoveryFingerprint=JSON.stringify(draft),recoveryError='';
+ let acknowledgedResources=new Map();
  const recoveryState=d.querySelector('[data-ink-recovery-state]'),recoveryExport=d.querySelector('[data-ink-recovery-export]');
  function recoveryNotice(message,bad=false){if(!recoveryState)return;recoveryState.textContent=message;recoveryState.classList.toggle('qw-error',bad);recoveryExport.hidden=!bad;}
  function scheduleRecovery(dirty,model){
@@ -1489,7 +1490,17 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    try{
     const snapshot=await recoverySnapshot();if(!snapshot)return;
     recoveryNotice('Запись черновика…');
-    recoveryToken=await qwBankRepository.writeInkRecovery(draft.id,snapshot,recoveryToken);
+    const entries=snapshot.inkDraft.resources;
+    let payload=snapshot;
+    if(qwBankRepository.compactRecovery||qwBankRepository.experimentalCompactRecovery){
+     const resources=entries.map(e=>{
+      const old=acknowledgedResources.get(e.ref.key);
+      return recoveryToken&&old&&old.data===e.data&&inkResourceEqual(old.ref,e.ref)?{ref:e.ref}:e;
+     });
+     payload={...snapshot,inkDraft:{...snapshot.inkDraft,resources}};
+    }
+    recoveryToken=await qwBankRepository.writeInkRecovery(draft.id,payload,recoveryToken);
+    acknowledgedResources=new Map(entries.map(e=>[e.ref.key,e]));
     recoveryAck=sequence;recoveryError='';recoveryNotice(recoverySeq===sequence?'Черновик защищён':'Есть новые изменения…');
    }catch(e){recoveryError=e.message;recoveryNotice('Черновик не записан: '+e.message,true);}
   })();
@@ -1498,7 +1509,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  }
  async function pauseRecovery(){recoveryPaused=true;clearTimeout(recoveryTimer);recoveryTimer=0;if(recoveryPending)await recoveryPending;}
  async function removeRecovery(){if(recoveryToken){await qwBankRepository.discardInkRecovery(draft.id,recoveryToken);recoveryToken=null;}}
- if(recoveryExport)recoveryExport.onclick=async()=>{try{const snapshot=await recoverySnapshot();if(!snapshot)throw Error('Завершите текущий жест');await download('Ink-recovery-'+draft.id+'.json',JSON.stringify(snapshot),'application/json');}catch(e){showError(e.message);}};
+ if(recoveryExport)recoveryExport.onclick=async()=>{try{const snapshot=await recoverySnapshot();if(!snapshot)throw Error('Завершите текущий жест');snapshot.inkDraft.resources=await inkPortableEntries(snapshot.inkDraft.resources);await download('Ink-recovery-'+draft.id+'.json',JSON.stringify(snapshot),'application/json');}catch(e){showError(e.message);}};
  const onRecoveryHidden=()=>{if(document.hidden&&recoverySeq!==recoveryAck){clearTimeout(recoveryTimer);recoveryTimer=0;void checkpointRecovery();}};
  if(!work){document.addEventListener('visibilitychange',onRecoveryHidden);const detach=new MutationObserver(()=>{if(!d.isConnected){clearTimeout(recoveryTimer);document.removeEventListener('visibilitychange',onRecoveryHidden);detach.disconnect();}});detach.observe(document.getElementById('app'),{childList:true,subtree:true});d.addEventListener('close',()=>{clearTimeout(recoveryTimer);document.removeEventListener('visibilitychange',onRecoveryHidden);detach.disconnect();});}
  const live=key=>d.querySelector('[data-bank-live="'+key+'"]');
@@ -2465,7 +2476,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
     const currentBank=await qwBankRepository.currentInkIdentity();if(!recoveryBaseBank)recoveryBaseBank=currentBank;
     if(creating)inkSession={bank:currentBank||recovery?.inkDraft.record.bankId||bankIdentity(),task:{id:draft.id,number:0,born:recovery?.inkDraft.record.born||new Date().toISOString(),revision:0,generation:recovery?.inkDraft.record.generation||bankIdentity(),task:candidate.task},ink:null,resources:[]};
     else{
-     inkSession=await qwBankRepository.readInk(id);
+     inkSession=await qwBankRepository.readInk(id,{binaryResources:!!qwBankRepository.compactRecovery});
      if(inkSession.task.revision!==stored.revision)throw Error('Задание изменено в другом окне. Сохранение отменено.');
      if(recovery&&!inkSession.ink){inkSession.bank=currentBank||recovery.inkDraft.record.bankId;inkSession.task.generation=recovery.inkDraft.record.generation;}
     }

@@ -38,6 +38,10 @@
  }
  function prepare(entry,renderVector,{portable=false}={}){
   if(entry.ref.kind==='raster'){
+   if(Object.prototype.toString.call(entry.data)==='[object Blob]'){
+    if(portable)throw Error('Бинарный ресурс нужно подготовить к автономной публикации');
+    return {...entry,href:URL.createObjectURL(entry.data)};
+   }
    const raw=atob(entry.data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
    return {...entry,href:portable?'data:'+entry.ref.mime+';base64,'+entry.data:URL.createObjectURL(new Blob([bytes],{type:entry.ref.mime}))};
   }

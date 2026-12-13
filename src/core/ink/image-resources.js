@@ -37,9 +37,25 @@ async function inkStageVector(kind,model){
  QuantumInkImages.validateRef(ref);
  return {ref,data:json};
 }
+const verifiedBlobs=new WeakMap();
+function inkIsBlob(value){return Object.prototype.toString.call(value)==='[object Blob]'&&typeof value.arrayBuffer==='function';}
+async function inkPortableEntries(entries){
+ const result=[];
+ for(const entry of entries){
+  if(entry.ref.kind==='raster'&&inkIsBlob(entry.data)){
+   result.push({ref:entry.ref,data:bankAssetB64(new Uint8Array(await entry.data.arrayBuffer()))});
+  }else result.push(entry);
+ }
+ return result;
+}
 async function inkStageRasterResource(blob,options={}){
  const {asset,ref}=await stageInkRaster(blob,{maxPixels:QuantumInkImages.limits.pixels,maxBytes:QuantumInkImages.limits.bytes,...options});
  QuantumInkImages.validateRef(ref);
+ if(options.binary){
+  const data=new Blob([asset.bytes],{type:ref.mime});
+  verifiedBlobs.set(data,inkResourceCanonical(ref));
+  return {ref,data};
+ }
  return {ref,data:bankAssetB64(new Uint8Array(asset.bytes))};
 }
 function inkResourceStorage(entry){
@@ -60,7 +76,18 @@ async function inkVerifyResource(entry,{decode=bankAssetValidateRaster}={}){
  if(!entry||Object.keys(entry).length!==2||!Object.hasOwn(entry,'ref')||!Object.hasOwn(entry,'data'))throw Error('Некорректная запись ресурса Ink');
  const {ref,data}=entry;QuantumInkImages.validateRef(ref);
  if(ref.kind==='raster'){
-  const asset=inkResourceStorage(entry),bytes=new Uint8Array(asset.bytes);
+  const binary=inkIsBlob(data);
+  if(binary&&(data.size!==ref.size||data.type!==ref.mime))throw Error('Размер или MIME ресурса Ink не совпадает');
+  const witness=inkResourceCanonical(ref);
+  // Cache only successful validation of an immutable Blob. Strings and
+  // mutable ArrayBuffers never bypass the original integrity checks.
+  if(binary&&verifiedBlobs.get(data)===witness&&decode===bankAssetValidateRaster)return entry;
+  let asset;
+  if(binary){
+   const buffer=await data.arrayBuffer();
+   asset={key:ref.key,mime:ref.mime,sha256:ref.sha256,size:ref.size,bytes:buffer instanceof ArrayBuffer?buffer:Uint8Array.from(new Uint8Array(buffer)).buffer};
+  }else asset=inkResourceStorage(entry);
+  const bytes=new Uint8Array(asset.bytes);
   bankAssetValidate(asset,ref);
   const header=inkRasterHeader(bytes);
   if(header.mime!==ref.mime||header.width>QuantumInkImages.limits.pixels/header.height||
@@ -69,6 +96,7 @@ async function inkVerifyResource(entry,{decode=bankAssetValidateRaster}={}){
   // Node has no decoder; only a conservative header check is possible there.
   const dimensions=actual||header;
   if(dimensions.width!==ref.width||dimensions.height!==ref.height)throw Error('Размер изображения Ink не совпадает');
+  if(binary&&decode===bankAssetValidateRaster)verifiedBlobs.set(data,witness);
  }else{
   if(typeof data!=='string'||data.length>QuantumInkImages.limits.vectorBytes)throw Error('Некорректный векторный ресурс');
   const bytes=inkResourceBytes(data);
@@ -93,4 +121,4 @@ async function inkVerifyResourceSet(versions,entries,options){
  }
  return out;
 }
-export {INK_VECTOR_STORE,inkResourceCanonical,inkResourceEqual,inkStageVector,inkStageRasterResource,inkResourceStorage,inkPortableResource,inkVerifyResource,inkVerifyResourceSet,inkArchiveRefs,inkRenderVector};
+export {INK_VECTOR_STORE,inkResourceCanonical,inkResourceEqual,inkStageVector,inkStageRasterResource,inkResourceStorage,inkPortableResource,inkVerifyResource,inkVerifyResourceSet,inkArchiveRefs,inkRenderVector,inkIsBlob,inkPortableEntries};

@@ -9,8 +9,13 @@ async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicati
  dialog.className=mount?'qw-ink-embedded':'qw-ink-dialog';frame.title=work?'Публикация PDF':'Решение задания';
  dialog.style.cssText=mount?'width:100%;height:100%;min-height:0;display:block':'padding:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0';
  frame.style.cssText='border:0;width:100%;height:100%;display:block';frame.allowFullscreen=true;
+ // Negotiate binary capability before opening an editor. Publication keeps
+ // the old self-contained representation until the archive/publisher path
+ // has its own verified resource lifetime contract.
+ if(!work)await qwBankRepository.open();
+ const binaryEditor=!work&&qwBankRepository.binaryInk&&qwBankRepository.compactRecovery;
  const store={
-  read:(_,key)=>draftSession?draftSession():qwBankRepository.readInk(key),
+  read:(_,key)=>draftSession?draftSession():qwBankRepository.readInk(key,{binaryResources:binaryEditor}),
   identity:(bank,t)=>({bankId:bank,taskId:t.id,born:t.born,generation:t.generation}),
   save:async(_,record,revision,previousHash,resources)=>{const next=await qwBankRepository.saveInk(record,revision,previousHash,resources);onSaved?.(next);return next;}
  };
@@ -36,7 +41,7 @@ async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicati
  if(mount&&!mount.isConnected)return;
  // A preview request may have been cancelled while awaiting the bank.
  if(globalThis.QuantumOfficeInkHost)throw Error('Другой редактор решения уже открыт');
- const host={id,work,rows,store,embedded:!!mount,draftMode:!!draftSession,requestSave,onDirtyChanged,publicationModes,publicationPreview,printGrid,warnings,onPublicationReady,onPublicationError,images:{stageRaster:inkStageRasterResource,stageVector:inkStageVector,renderVector:inkRenderVector,figures:inkConditionFigures},theme:document.documentElement.dataset.qoTheme||'',
+ const host={id,work,rows,store,embedded:!!mount,draftMode:!!draftSession,requestSave,onDirtyChanged,publicationModes,publicationPreview,printGrid,warnings,onPublicationReady,onPublicationError,images:{stageRaster:blob=>inkStageRasterResource(blob,{binary:!!binaryEditor}),stageVector:inkStageVector,renderVector:inkRenderVector,figures:inkConditionFigures},theme:document.documentElement.dataset.qoTheme||'',
   office:{qwPrintDocumentHTML,qwPrintStyles,qwProject,qwPrintPreparedFrame,qwInkStudentWork},close:()=>mount?dispose():dialog.close()};
  dialog.oncancel=e=>{if(host.busy?.()||host.dirty?.()&&!confirm('Закрыть без сохранения рукописи?'))e.preventDefault();};
  let disposed=false;function dispose(){if(disposed)return;disposed=true;host.release?.();theme.disconnect();detached.disconnect();dialog.remove();if(globalThis.QuantumOfficeInkHost===host)delete globalThis.QuantumOfficeInkHost;onClose?.();}
