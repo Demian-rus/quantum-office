@@ -53,7 +53,7 @@ async function qwRenderPages(project,teacher=false,options={answers:true,criteri
   activeTask=0;const q=d.tasks[i];if(!q.prompt.trim())throw Error('Заполните условие задания '+(i+1));const image=q.figure!=='none'?await qwFigureImage(q):null;let position=qwFigurePosition(q,d.printSettings),requested=q.figureWidth*(q.figureWidthMode==='manual'?0.75:1),imageW=Math.min(requested,position==='below'?W-2*M:184);if(q.figureWidthMode==='manual'&&requested>184){position='below';imageW=Math.min(requested,W-2*M);}
   if(image&&position!=='below'&&qwPrintTokens(q.prompt).some(t=>t.t==='math'&&qwMathBox(ctx,t.ast,11).w>W-2*M-imageW-12)){position='below';imageW=Math.min(requested,W-2*M);}
   let imageH=image?imageW*image.height/image.width:0;const maxH=position==='below'?300:108;if(imageH>maxH){imageW*=maxH/imageH;imageH=maxH;}if(q.pageBreak&&i>0)newPage();ensure(20+Math.max(22,imageH)+(q.answerVisible?20:0));if(q.part&&q.part!==part){flow(q.part,null,12,true);y+=7;part=q.part;}
-  const heading='Задание '+(i+1),headingWidth=textWidth(heading,10,true)+12;
+  const heading=(i+1)+'.',headingWidth=textWidth(heading,10,true)+12;
   const inlineTokens=qwPrintTokens(q.prompt),inline=!image&&!q.solutionVisible&&!q.prompt.includes('\n')&&inlineTokens.reduce((sum,t)=>sum+(t.t==='math'?qwMathBox(ctx,t.ast,11).w:t.t==='blank'?t.size*6:textWidth(t.v||'',11)),0)<W-2*M-headingWidth;
   const inlineAscent=Math.max(8.8,...inlineTokens.filter(t=>t.t==='math').map(t=>qwMathBox(ctx,t.ast,11).a));
   text(heading,M,y+(inline?inlineAscent:10),10,true);if(!inline)y+=18;activeTask=i+1;

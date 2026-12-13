@@ -48,7 +48,7 @@ writeFileSync(resolve(root,'dist-native/ink.html'),inkTemplate.replace('</head>'
 writeFileSync(resolve(root,'dist-native/ink.js'),inkJS);
 writeFileSync(resolve(root,'dist-native/ink.css'),inkCSS);
 writeFileSync(resolve(root,'dist-native/app.css'),styles+'\n'+QW_PRINT_FONT_CSS+'\n'+mathFontCSS);
-for(const orientation of ['portrait','landscape'])writeFileSync(resolve(root,'dist-native/print-'+orientation+'.css'),qwPrintStyles(orientation,'spread',mathFontCSS));
+for(const orientation of ['portrait','landscape']){writeFileSync(resolve(root,'dist-native/print-'+orientation+'.css'),qwPrintStyles(orientation,'spread',mathFontCSS));writeFileSync(resolve(root,'dist-native/print-'+orientation+'-ink-pinned.css'),qwPrintStyles(orientation,'spread',mathFontCSS,true));}
 
 // Standalone print document uses exactly the three functions embedded by the browser renderer.
 // Do not strip imports from the full stylesheet module: top-level CSS dependencies

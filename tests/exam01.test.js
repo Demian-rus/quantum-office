@@ -3,8 +3,8 @@ import test from 'node:test';
 import {qwProject,qwTask,qwValidate,qwPrintSettings,qwExamPublication,qwExamVariant,qwExamNumberText} from '../src/core/work-model.js';
 
 test('EXAM-01 number text uses only valid permanent numbers',()=>{
- assert.equal(qwExamNumberText(0,815),'№ 1 (00815).');
- for(const invalid of [undefined,null,0,-1,100000,'815','uuid'])assert.equal(qwExamNumberText(0,invalid),'№ 1.');
+ assert.equal(qwExamNumberText(0,815),'1. (00815)');
+ for(const invalid of [undefined,null,0,-1,100000,'815','uuid'])assert.equal(qwExamNumberText(0,invalid),'1.');
  assert.equal(qwExamVariant('015'),'15');assert.equal(qwExamVariant('old'),'1');
 });
 test('EXAM-01 legacy QWORK and explicit section settings round trip without changing data',()=>{

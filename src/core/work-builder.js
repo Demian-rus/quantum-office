@@ -378,8 +378,8 @@ function qwExamNumberHTML(index,bankNumber){
  const number=qwBankNumber(bankNumber);
  return '<b class="qw-task-number qw-print-number qw-exam-number-line"'+(number?' data-qw-bank-number="'+number+'"':'')+'>'+qwExamNumberText(index,number)+'</b>';
 }
-function qwTaskHeading(index,bankNumber,exam=false){
- return '<header class="qw-task-heading">'+(exam?qwExamNumberHTML(index,bankNumber):'<b class="qw-task-number qw-print-number qw-task-marker">'+(index+1)+'</b>'+qwPrintBankLabel(bankNumber))+'</header>';
+function qwTaskHeading(index,bankNumber,exam=false,inkPinnedLayout=false){
+ return '<header class="qw-task-heading">'+(exam?qwExamNumberHTML(index,bankNumber):'<b class="qw-task-number qw-print-number qw-task-marker">'+(index+1)+(inkPinnedLayout?'':'.')+'</b>'+qwPrintBankLabel(bankNumber))+'</header>';
 }
 function qwCatalogueNumber(number){
  return qwBankNumber(number)?'<b class="qw-catalogue-number" data-qw-bank-number="'+number+'">№ '+String(number).padStart(5,'0')+'.</b>':'';
@@ -405,7 +405,7 @@ function qwStudyTask(q,index,preferences,bankNumber,showWritingSpace,exam=false,
   figure+(tables.length?'<div class="qw-study-tables qw-study-text qw-rich">'+tables.map(table=>table.outerHTML).join('')+'</div>':'')+
   answer+'</div>'+(showWritingSpace&&q.solutionVisible?'<div aria-label="Место для решения" class="qw-solution-preview qw-solution-'+q.solutionStyle+'" style="height:'+q.solutionHeight+'px"></div>':'')+'</article>';
 }
-function qwTaskPreview(q,index=0,layout=qwDoc.layout,printing=false,preferences=null,rich=false,bankNumber=null,exam=null){
+function qwTaskPreview(q,index=0,layout=qwDoc.layout,printing=false,preferences=null,rich=false,bankNumber=null,exam=null,inkPinnedLayout=false){
  exam=exam??(!printing&&!rich&&qwExamPublication(qwDoc,layout));
  if(!printing)return qwStudyTask(q,index,preferences||(rich?null:qwDoc.printSettings),bankNumber,!exam&&!rich&&layout==='worksheet',exam);
  const figure=qwStudyFigureHTML(q,true);
@@ -416,13 +416,13 @@ function qwTaskPreview(q,index=0,layout=qwDoc.layout,printing=false,preferences=
  const text='<div class="qw-task-text'+(richText?' qw-rich qw-print-rich':'')+'">'+(q.prompt?qwPublishedFieldHTML(q,'prompt',format):format('Условие не заполнено'))+(q.type==='choice'?'<ol class="qw-choice-list">'+q.choices.map(c=>'<li>'+qwPrintFieldHTML(c)+'</li>').join('')+'</ol>':'')+'</div>';
  const position=qwFigurePosition(q,preferences);
  const flow='<div class="qw-task-flow qw-figure-'+position+'">'+text+figure+'</div>';
- const heading=standardized?qwTaskHeading(index,permanent,exam):'';
+ const heading=standardized?qwTaskHeading(index,permanent,exam,inkPinnedLayout):'';
  if(layout==='booklet'||exam)return '<article class="qw-paper-task qw-compact-entry qw-booklet-entry qw-standard-task'+(exam?' qw-exam-publication':'')+'">'+heading+flow+
   (q.answerVisible&&!qwMatchTable(q)?'<div class="qw-booklet-answer">Ответ: <span></span></div>':'')+'</article>';
  const standardClass=standardized?' qw-standard-task':'';
  if(layout==='compact'||layout==='practice')return '<article class="qw-paper-task qw-compact-entry'+standardClass+'">'+(heading||'<header><b class="qw-task-number qw-print-number">'+(index+1)+'.</b></header>')+flow+'</article>';
  if(layout==='exam')return standardized?'<article class="qw-paper-task qw-exam-task qw-standard-task">'+heading+flow+'</article>':'<article class="qw-paper-task qw-exam-task"><div class="qw-exam-grid"><b class="qw-exam-number qw-print-number">'+(index+1)+'.</b><div class="qw-exam-body">'+flow+'</div></div></article>';
- return '<article class="qw-paper-task qw-worksheet-task'+standardClass+'">'+(heading||'<header><b class="qw-print-number">'+(preferences?.numbering==='continuous'?(index+1)+'.':'Задание '+(index+1))+'</b></header>')+flow+
+ return '<article class="qw-paper-task qw-worksheet-task'+standardClass+'">'+(heading||'<header><b class="qw-print-number">'+((index+1)+'.')+'</b></header>')+flow+
   (q.answerVisible&&!qwMatchTable(q)?'<div class="qw-answer-preview">Ответ: '+(q.answerStyle==='boxes'?Array.from({length:q.boxes},()=>'<i></i>').join(''):q.answerStyle==='box'?'<i class="qw-answer-box"></i>':'<span></span>')+'</div>':'')+
   (q.solutionVisible?'<div class="qw-solution-preview qw-solution-'+q.solutionStyle+'" style="height:'+q.solutionHeight+'px"></div>':'')+'</article>';
 }
@@ -566,9 +566,9 @@ function qwPrintDocumentHTML(project,teacher=false,options={answers:true,criteri
    (p.examPartHeadings&&q.part&&q.part!==d.tasks[i-1]?.part?q.part:
     p.examTopicHeadings&&q.topic&&q.topic!==d.tasks[i-1]?.topic?q.topic:''):
    partHeading||(showTopic?topic:'');
-  return '<section class="qw-print-section" data-task="'+(i+1)+'" data-explicit-break="'+(q.pageBreak&&i>0)+'">'+(heading?'<h2 class="qw-topic-title">'+qwEsc(heading)+'</h2>':'')+qwTaskPreview(q,qwPreviewTaskIndex(i,options),format,true,d.printSettings,false,null,examStandard)+'</section>';
+  return '<section class="qw-print-section" data-task="'+(i+1)+'" data-explicit-break="'+(q.pageBreak&&i>0)+'">'+(heading?'<h2 class="qw-topic-title">'+qwEsc(heading)+'</h2>':'')+qwTaskPreview(q,qwPreviewTaskIndex(i,options),format,true,d.printSettings,false,null,examStandard,options.inkPinnedLayout===true)+'</section>';
  }).join('');
- const printTheme=qwPrintTheme({theme:p.theme??(['booklet','answers'].includes(format)?'academic':''),monochrome:p.monochrome??false,...options}),styles=qwPrintStyles(p.orientation??'portrait','spread');
+ const printTheme=qwPrintTheme({theme:p.theme??(['booklet','answers'].includes(format)?'academic':''),monochrome:p.monochrome??false,...options}),styles=qwPrintStyles(p.orientation??'portrait','spread',undefined,options.inkPinnedLayout===true);
  const meta=showMeta?(qwEsc(subject)+(d.grade?' · '+qwEsc(d.grade)+' класс':'')+(format!=='booklet'&&showVariant&&d.variant?' · Вариант '+qwEsc(d.variant):'')+(format==='answers'?' · Ключ ответов':'')):'';
  const detailed=options.keyMode==='detailed'||(!options.keyMode&&(options.includeComments===true||options.includeCriteria===true));
  const examTitle='Вариант '+qwExamVariant(d.variant)+(format==='answers'?
@@ -582,7 +582,7 @@ function qwPrintDocumentHTML(project,teacher=false,options={answers:true,criteri
  const css=(d.printSettings?'--qw-print-size:'+p.fontPt+'pt;':'')+'--qw-title-size:'+(p.titlePt??14)+'pt;--qw-title-color:'+(examStandard?'#000000':p.titleColor??'#000000')+
   ';--qw-body-color:'+(examStandard?'#000000':p.bodyColor??'#000000')+';--qw-title-align:'+(p.titleAlign??'center')+';';
  return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>'+qwEsc(d.title)+
-  '</title>'+(qoNativeDesktop?'<link rel="stylesheet" href="'+qwEsc(new URL('print-'+(p.orientation??'portrait')+'.css',location.href).href)+'">':'<style>'+styles+'</style>')+'</head><body style="'+css+'" data-qw-font="'+(p.bodyFont??(['booklet','answers'].includes(format)?'serif':'sans'))+'" data-qw-title-custom="'+(['titlePt','titleFont','titleColor','titleAlign'].some(k=>p[k]!==undefined))+'" data-qw-math-custom="'+(p.bodyFont!==undefined)+'" data-qw-title-font="'+(p.titleFont??'sans')+
+  '</title>'+(qoNativeDesktop?'<link rel="stylesheet" href="'+qwEsc(new URL('print-'+(p.orientation??'portrait')+(options.inkPinnedLayout?'-ink-pinned':'')+'.css',location.href).href)+'">':'<style>'+styles+'</style>')+'</head><body style="'+css+'" data-qw-font="'+(p.bodyFont??(['booklet','answers'].includes(format)?'serif':'sans'))+'" data-qw-title-custom="'+(['titlePt','titleFont','titleColor','titleAlign'].some(k=>p[k]!==undefined))+'" data-qw-math-custom="'+(p.bodyFont!==undefined)+'" data-qw-title-font="'+(p.titleFont??'sans')+
   '" data-qw-show-pages="'+(p.showPageNumbers!==false)+'" data-qw-orientation="'+(p.orientation??'portrait')+'" data-qw-landscape-layout="spread" '+(printTheme.id?'data-qw-theme="'+printTheme.id+'" ':'')+'data-qw-monochrome="'+printTheme.monochrome+
   '" data-qw-exam-standard="'+examStandard+'" data-qw-profile="'+(p.profile||'')+'" data-qw-format="'+format+'" data-practice-count="'+(d.practice?.perPage||2)+'" data-practice-grid="'+(d.practice?.grid||'fine')+'" class="'+(exam?'qw-print-exam':'qw-print-worksheet')+
   '"><main class="qw-print-document" data-qw-numbering="'+(format==='answers'?'auto':numbering)+'"><div class="qw-print-source"><header class="qw-print-header">'+header+'</header>'+tasks+'</div></main>'+(qoNativeDesktop?'<script src="'+qwEsc(new URL('print.js',location.href).href)+'"></script>':'<script>'+qwAlignSVGText.toString()+';'+qwMeasureSVGInk.toString()+';'+qwPreparePrintDocument.toString()+';window.qwPrintReady=qwPreparePrintDocument().catch(error=>{window.__qwPrintError=error.message;document.body.textContent=error.message;document.body.className="qw-print-error";return null;});</script>')+'</body></html>';

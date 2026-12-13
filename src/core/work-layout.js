@@ -72,6 +72,9 @@ const QW_RADICAL_CSS=`
  }
 }
 `;
+// Keep the previous stylesheet bytes only for verifying historical Ink layout witnesses.
+const QW_PINNED_ORDINAL_RULE=".qw-task-heading>.qw-task-marker{display:grid;place-items:center;box-sizing:border-box;width:var(--qw-task-marker);height:var(--qw-task-marker);padding:0;border:.22mm solid currentColor;font:700 10pt/1 \"QO Print Serif\",Georgia,serif;text-align:center}";
+const QW_PLAIN_ORDINAL_RULE=".qw-task-heading>.qw-task-marker{display:block;box-sizing:border-box;width:auto;height:auto;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;font:700 10pt/1.2 \"QO Print Serif\",Georgia,serif;text-align:left}";
 const QW_PUBLISH_CSS=QW_EDUCATION_TEXT_CSS+QW_RADICAL_CSS+`
 .qw-match-lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3mm;margin-block:2mm}.qw-match-lists[data-order=stacked]{grid-template-columns:1fr}
 .qw-match-side,.qw-match-item>div{min-width:0}.qw-match-side>strong{display:block;border-bottom:1px solid currentColor;padding-bottom:1mm}
@@ -97,7 +100,7 @@ const QW_PUBLISH_CSS=QW_EDUCATION_TEXT_CSS+QW_RADICAL_CSS+`
 :root{--qw-math-family:"QO Math","DejaVu Math TeX Gyre","Cambria Math",serif;--qw-task-marker:7mm;--qw-task-indent:2mm;--qw-task-text-leading:1.27;--qw-task-heading-gap:.8mm;--qw-task-paragraph-gap:.9mm}
 .qw-paper-task.qw-standard-task{display:grid;grid-template-columns:var(--qw-task-marker) minmax(0,1fr);column-gap:var(--qw-task-indent);row-gap:0;align-items:start}
 .qw-paper-task.qw-standard-task>.qw-task-heading{display:grid;grid-column:1/-1;grid-row:1;grid-template-columns:var(--qw-task-marker) minmax(0,1fr);column-gap:var(--qw-task-indent);align-items:center;margin:0 0 var(--qw-task-heading-gap);padding:0;width:auto;height:auto;border:0;min-width:0}
-.qw-task-heading>.qw-task-marker{display:grid;place-items:center;box-sizing:border-box;width:var(--qw-task-marker);height:var(--qw-task-marker);padding:0;border:.22mm solid currentColor;font:700 10pt/1 "QO Print Serif",Georgia,serif;text-align:center}
+${QW_PLAIN_ORDINAL_RULE}
 .qw-booklet-bank-id{font:700 9.5pt/1.2 "QO Print Serif",Georgia,serif;white-space:nowrap}
 .qw-task-heading>.qw-booklet-bank-id{display:block;justify-self:start;margin:0;color:inherit;text-box:trim-both cap alphabetic}
 @supports not (text-box:trim-both cap alphabetic){.qw-task-heading>.qw-booklet-bank-id{padding-block-start:1.1pt}}
@@ -121,7 +124,7 @@ const QW_PUBLISH_CSS=QW_EDUCATION_TEXT_CSS+QW_RADICAL_CSS+`
 :is(.qw-rich,.qw-print-rich,.qw-task-tables,.qw-teacher-notes) table[data-publish-header]:not([data-publish-header="shade"]) th{background:transparent}
 :is(.qw-rich,.qw-print-rich,.qw-task-tables,.qw-teacher-notes) table[data-publish-header="plain"] th{font-weight:400}
 `;
-function qwPrintStyles(orientation='portrait',landscapeLayout='spread',mathFont=typeof QW_MATH_FONT_CSS==='string'?QW_MATH_FONT_CSS:''){return QW_PRINT_FONT_CSS+mathFont+`
+function qwPrintStyles(orientation='portrait',landscapeLayout='spread',mathFont=typeof QW_MATH_FONT_CSS==='string'?QW_MATH_FONT_CSS:'',inkPinnedLayout=false){return QW_PRINT_FONT_CSS+mathFont+`
 @page{size:${orientation==='landscape'?'A4 landscape':'A4 portrait'};margin:0}
 :root{--qw-print-family:"QO Print Sans",Arial,"Liberation Sans",sans-serif}
 *{box-sizing:border-box}
@@ -395,7 +398,7 @@ body[data-qw-exam-standard=true] .qw-exam-brief-item>.qw-print-number{text-align
 .qw-print-error{margin:12mm;color:#981b1b;font-size:11pt}
 @media screen{html{background:#e8edf2}body{padding:12px}.qw-print-page{margin:0 auto 12px;box-shadow:0 2px 8px #1f2b3740}}
 @media print{.qw-print-page{margin:0;box-shadow:none}}
-`+qwPrintThemeStyles()+QW_PUBLISH_CSS;}
+`+qwPrintThemeStyles()+(inkPinnedLayout?QW_PUBLISH_CSS.replace(QW_PLAIN_ORDINAL_RULE,QW_PINNED_ORDINAL_RULE):QW_PUBLISH_CSS);}
 async function qwPreparePrintDocument(){
  // A blocked stylesheet must never produce a seemingly successful unstyled PDF.
  const printBody=document.body;

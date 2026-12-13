@@ -28,7 +28,7 @@ function qwExamVariant(value){
 }
 function qwExamNumberText(index,number){
  const valid=Number.isInteger(number)&&number>0&&number<=99999;
- return '№ '+(index+1)+(valid?' ('+String(number).padStart(5,'0')+')':'')+'.';
+ return (index+1)+'.'+(valid?' ('+String(number).padStart(5,'0')+')':'');
 }
 function qwPrintSettings(raw={}){
  if(!raw||typeof raw!=='object'||Array.isArray(raw))throw Error('Некорректные параметры печати');

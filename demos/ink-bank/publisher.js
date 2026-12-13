@@ -21,7 +21,7 @@ const InkPublisher=(()=>{
       printSettings:{orientation:'portrait',showTitle:false,showMeta:false,showVariant:false,showPageNumbers:false,partHeadings:false}};
   }
   async function render(target,work,teacher,options,minimal) {
-    let html=office().qwPrintDocumentHTML(work,teacher,options);
+    let html=office().qwPrintDocumentHTML(work,teacher,minimal?{...options,inkPinnedLayout:true}:options);
     if(minimal)html=html.replace('</head>','<style>'+cleanCSS+'</style></head>');
     await new Promise(resolve=>{target.onload=resolve;target.srcdoc=html;});
     target.onload=null;
@@ -55,12 +55,14 @@ const InkPublisher=(()=>{
     const host=document.querySelector('#measure');
     const doc=await render(host,project([publicTask(source)]),false,{format:'booklet',singleTaskPreview:true},true);
     const sheets=pages(doc),layout=sheets.map(measured);
-    const cssHash=await InkContract.digest([...doc.querySelectorAll('head style,head link[rel="stylesheet"]')].map(e=>e.tagName==='LINK'?office().qwPrintStyles('portrait','spread'):e.textContent));
+    const cssHash=await InkContract.digest([...doc.querySelectorAll('head style,head link[rel="stylesheet"]')].map(e=>e.tagName==='LINK'?office().qwPrintStyles('portrait','spread',undefined,true):e.textContent));
     layout.forEach(p=>{p.cssHash=cssHash;});
     const witness=p=>[p.cssHash,p.boxes,p.lines];
     if(savedLayout && await InkContract.digest(savedLayout.map(witness))!==await InkContract.digest(layout.map(witness)))
       throw Object.assign(Error('Раскладка издателя изменилась. Исходная рукопись сохранена. Требуется сверка расположения.'),{code:'INK_LAYOUT_CHANGED'});
-    return {layout,sheets:sheets.map(p=>p.cloneNode(true))};
+    // The witness keeps historical bytes/geometry. Only the displayed ordinal changes;
+    // the pinned flow and all millimetre coordinates stay unchanged.
+    return {layout,sheets:sheets.map(p=>{const clone=p.cloneNode(true);for(const n of clone.querySelectorAll('.qw-task-marker')){if(/^\d+$/.test(n.textContent))n.textContent+='.';}return clone;})};
   }
   function emptySheet(example) {
     const clone=example.cloneNode(false);
