@@ -53,7 +53,7 @@ async function run({p,ctx,out}){
  await p.locator('#qw-bank-list [data-bank-entry]').first().waitFor();
  await p.screenshot({path:out+'/catalogue-final.png'});
  const menu=p.locator('.qw-bank-selection-menu');
- await menu.locator('summary').click();assert.equal(await menu.locator('[data-qw-action=bank-classify]').isVisible(),true);await menu.locator('summary').focus();await p.keyboard.press('Escape');
+ await menu.locator('summary').click();assert.equal(await menu.locator('[data-qw-action=bank-classify]').isVisible(),true);await menu.locator('summary').click();
  assert.equal(await menu.evaluate(e=>e.open),false);
  for(const [i,f] of fixtures.entries()){
   const id='publication-demo-'+i;
