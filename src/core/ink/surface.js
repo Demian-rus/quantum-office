@@ -40,6 +40,25 @@
       frame = 0;
       if (active?.gesture) preview.innerHTML = strokeSVG(active.gesture.style, active.gesture.preview());
     }
+    function shapeHit(stroke,from,to,radius){
+      const path=ink.querySelector('[data-stroke="'+stroke.id+'"]')?.firstElementChild;
+      if(!path)return false;
+      const b=path.getBBox(),pad=radius+stroke.widthMm/2;
+      if(Math.max(from.x,to.x)+pad<b.x||Math.min(from.x,to.x)-pad>b.x+b.width||Math.max(from.y,to.y)+pad<b.y||Math.min(from.y,to.y)-pad>b.y+b.height)return false;
+      // Use the painted SVG geometry, not the transparent selection target.
+      // Sample the swept circular eraser densely enough to cover short pointer jumps.
+      const distance=Math.hypot(to.x-from.x,to.y-from.y),steps=Math.max(1,Math.ceil(distance/Math.max(.05,radius/3)));
+      const length=path.getTotalLength(),interval=Math.max(.025,Math.min(radius/3,stroke.widthMm/4));
+      for(let j=0;j<=steps;j++){
+       const p=new DOMPoint(from.x+(to.x-from.x)*j/steps,from.y+(to.y-from.y)*j/steps);
+       if(stroke.fill&&path.isPointInFill(p)||path.isPointInStroke(p))return true;
+      }
+      // Distance to the actual curve with a bounded flattening error.
+      let prev=path.getPointAtLength(0);
+      const n=Math.max(1,Math.ceil(length/interval));
+      for(let i=1;i<=n;i++){const q=path.getPointAtLength(length*i/n);if(QuantumInkBoard.distanceBetweenSegmentsSquared(from,to,prev,q)<=pad*pad)return true;prev=q;}
+      return false;
+    }
     function sample(point, modifiers) {
       if (active.editShape) editor.move(point,modifiers);
       else if (active.gesture) {
@@ -47,7 +66,11 @@
         if (!frame) frame = requestAnimationFrame(drawPreview);
       } else {
         for (const stroke of page().strokes) {
-          if (['pen','marker'].includes(stroke.tool) && !active.hidden.has(stroke.id) && hitStroke(stroke, active.last, point, active.radius)) {
+          if(active.hidden.has(stroke.id))continue;
+          const hit=stroke.tool==='shape'?active.eraseShapes&&shapeHit(stroke,active.last,point,active.radius):
+            stroke.tool==='image'?active.eraseImages&&QuantumInkImageGeometry.imageHitSweep(stroke,active.last,point,active.radius):
+            hitStroke(stroke,active.last,point,active.radius);
+          if (hit) {
             active.hidden.add(stroke.id);
             ink.querySelector('[data-stroke="'+stroke.id+'"]').setAttribute('display','none');
           }
@@ -92,7 +115,7 @@
       const scale = Math.hypot(matrix.a,matrix.b);
       const style = settings();
       const {tool, color, widthMm, eraserPx} = style;
-      active = {pointerId:event.pointerId, hidden:new Set(), radius:eraserPx/(2*scale)};
+      active = {pointerId:event.pointerId, hidden:new Set(), radius:eraserPx/(2*scale),eraseShapes:style.eraseShapes===true,eraseImages:style.eraseImages===true};
       active.last = position(event,matrix.inverse());
       active.editShape = tool === 'shape' || tool === 'select';
       if(active.editShape) editor.begin(event,active.last,style);

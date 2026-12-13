@@ -132,6 +132,8 @@
   }
   async function insertImages(entries,index,point){
     const s=session,page=s.book.model.pages[index];if(!page)throw Error('Лист недоступен');
+    const sheet=s.doc.querySelector('[data-ink-page="'+index+'"]'),rect=sheet?.getBoundingClientRect();
+    if(!point&&rect?.width&&rect?.height){const x=(Math.max(0,rect.left)+Math.min(s.doc.documentElement.clientWidth,rect.right))/2,y=(Math.max(0,rect.top)+Math.min(s.doc.documentElement.clientHeight,rect.bottom))/2;point={x:(x-rect.left)*210/rect.width,y:(y-rect.top)*297/rect.height};}
     const objects=[];
     for(const [i,entry] of entries.entries()){
       if(!s.resources.has(entry.ref.key))s.resources.set(entry.ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector));
@@ -178,7 +180,20 @@
   }
   $('image-file').onclick=()=>$('image-picker').click();
   $('image-picker').onchange=()=>{const files=[...$('image-picker').files];$('image-picker').value='';if(files.length)run(()=>insertFiles(files,Number($('page').value)||0));};
-  $('image-copy').onclick=()=>run(()=>copyFigure($('image-source').value,Number($('page').value)||0));
+  $('image-copy').onclick=()=>run(()=>copyFigure(session.figures[0].id,Number($('page').value)||0));
+  function conditionChoices(figures){
+    $('image-condition').hidden=!figures.length;$('image-copy').hidden=figures.length!==1;
+    const choices=$('image-choices');choices.hidden=figures.length<2;choices.replaceChildren();
+    if(figures.length<2)return;
+    for(const [i,f] of figures.entries()){
+      const button=document.createElement('button');button.type='button';button.className='ink-figure-choice';button.dataset.figureId=f.id;
+      const thumbnail=document.createElement('span');thumbnail.className='ink-figure-thumb';
+      if(f.kind==='image'){const img=document.createElement('img');img.src=f.value;img.alt='';thumbnail.append(img);}
+      else thumbnail.innerHTML=host.images.renderVector(f.kind,f.value).markup;
+      const text=document.createElement('span');text.textContent=f.caption||({image:'Изображение',graph:'График',diagram:'Схема'}[f.kind]+' '+(i+1));
+      button.append(thumbnail,text);button.onclick=()=>run(()=>copyFigure(f.id,Number($('page').value)||0));choices.append(button);
+    }
+  }
   async function redraw(){
     cancelBindings();const s=session,doc=s.doc,main=doc.querySelector('main');
     const scroll={left:doc.scrollingElement.scrollLeft,top:doc.scrollingElement.scrollTop};
@@ -251,8 +266,7 @@
     for(const entry of reset?[]:stored.resources||[])resources.set(entry.ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector));
     session={task,bank,previousHash:ink?.sha256||null,revision:ink?.revision||0,source,book,doc,...proof,saved:book.model,resources,figures};
     $('image-insert').hidden=!host?.images;
-    $('image-source').replaceChildren(...figures.map((figure,i)=>new Option(figure.caption||('Рисунок '+(i+1)+' · '+({graph:'график',diagram:'схема',image:'изображение'}[figure.kind])),figure.id)));
-    $('image-copy').disabled=!figures.length;
+    conditionChoices(figures);
     const screenStyle=doc.createElement('style');
     screenStyle.textContent='@media screen{html,body{overflow-anchor:none;background:#e8edf1}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}.ink-layer:focus{outline:none}}.selecting [data-shape]{cursor:move}';
     doc.head.append(screenStyle);

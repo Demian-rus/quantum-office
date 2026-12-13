@@ -60,6 +60,15 @@ export function imageInRect(frame,rect){
   return Math.abs(dot(delta,axis))<=radius+projected+EPS;
  });
 }
+export function imageHitSweep(frame,from,to,radius){
+ const f=validateImageFrame(frame),c=center(f),[a,b]=basis(f.rotation);
+ const local=p=>({x:dot({x:p.x-c.x,y:p.y-c.y},a),y:dot({x:p.x-c.x,y:p.y-c.y},b)});
+ const p=local(from),q=local(to),w=f.width/2,h=f.height/2;
+ const inside=p=>Math.abs(p.x)<=w&&Math.abs(p.y)<=h;
+ if(inside(p)||inside(q))return true;
+ const corners=[{x:-w,y:-h},{x:w,y:-h},{x:w,y:h},{x:-w,y:h}];
+ return corners.some((v,i)=>QuantumInkBoard.distanceBetweenSegmentsSquared(p,q,v,corners[(i+1)%4])<=radius*radius);
+}
 export function rotateImage(frame,angle){
  validateImageFrame(frame);
  return {...frame,rotation:normalizeRotation(angle)};
@@ -153,4 +162,4 @@ export function uniformInkScaleInterval(objects,anchor){
  return {min,max};
 }
 // Classic Ink host consumes the same functions, not a second geometry engine.
-globalThis.QuantumInkImageGeometry=Object.freeze({FULL_CROP,validateImageFrame,imageCorners,imageBounds,imageInRect,rotateImage,resizeImageCorner,cropImageFrame,fitImageFrame,translateImage,reorderInkObjects,uniformInkScaleInterval});
+globalThis.QuantumInkImageGeometry=Object.freeze({FULL_CROP,validateImageFrame,imageCorners,imageBounds,imageInRect,imageHitSweep,rotateImage,resizeImageCorner,cropImageFrame,fitImageFrame,translateImage,reorderInkObjects,uniformInkScaleInterval});

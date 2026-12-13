@@ -21,10 +21,10 @@ function createInkTools(onChange,selectionAction=()=>{}) {
        f==='opacity'&&v>=.05&&v<=1&&Number.isFinite(v)||f==='eraserPx'&&Number.isInteger(v)&&v>=4&&v<=100||
        f==='lineStyle'&&['solid','dash','dot'].includes(v))s[f]=v;
   }
-  let tool='pen',kind='arrow',selected=[],zoom=1;
+  let tool='pen',kind='arrow',selected=[],zoom=1,eraseShapes=false,eraseImages=false;
   const panels=read(pref+'.panels')||{},panelState=id=>panels[id]||={x:8,y:10};
   const style=()=>tool==='select'?(selected[0]||{}):styles[tool==='shape'?kind:tool];
-  const settings=()=>({...style(),tool,shape:kind==='dashLine'?'line':kind});
+  const settings=()=>({...style(),eraseShapes,eraseImages,tool,shape:kind==='dashLine'?'line':kind});
   function locate(){
     const space=$('workspace');
     for(const id of ['dock','properties']){
@@ -79,15 +79,18 @@ function createInkTools(onChange,selectionAction=()=>{}) {
     const s=style(),sel=tool==='select',eraser=tool==='eraser',has=!sel||!!selected.length;
     const image=sel&&selected.length===1&&selected[0].tool==='image'?selected[0]:null;
     const imageEnabled=!!window.parent.QuantumOfficeInkHost?.images;
+    $('image-insert').hidden=!imageEnabled||!sel;
+    $('eraser-options').hidden=!eraser;$('erase-shapes').checked=eraseShapes;$('erase-images').checked=eraseImages;
     $('image-properties').hidden=!imageEnabled||!image;$('image-layers').hidden=!imageEnabled||!sel||!selected.length;
     if(image){const fields={'image-width':image.width,'image-angle':image.rotation,'crop-left':100*image.crop.left,'crop-top':100*image.crop.top,'crop-right':100*(1-image.crop.right),'crop-bottom':100*(1-image.crop.bottom)};for(const [id,value] of Object.entries(fields))if(document.activeElement!==$(id))$(id).value=Number(value.toFixed(5));}
     const applies=fn=>sel?selected.some(fn):fn(settings());
     for(const k of Object.keys(keys).slice(0,5))$(k).setAttribute('aria-pressed',String(k===tool));
     $('option-title').textContent=names[tool];$('shape-option').hidden=tool!=='shape';
     for(const b of $('shape-kind').children)b.setAttribute('aria-pressed',String(kind===b.dataset.kind));
-    $('selection-actions').hidden=!sel;$('selection-count').textContent='Выбрано: '+selected.length;
+    $('selection-actions').hidden=!sel||!selected.length;$('selection-count').textContent='Выбрано: '+selected.length;
     $('duplicate').disabled=$('remove').disabled=!selected.length;
-    $('palette-option').hidden=!has||eraser||!!image;$('width-option').hidden=!has||!!image;
+    const onlyImages=sel&&selected.length>0&&selected.every(s=>s.tool==='image');
+    $('palette-option').hidden=!has||eraser||onlyImages;$('width-option').hidden=!has||onlyImages;
     $('fill-option').hidden=!applies(v=>v.tool==='shape'&&QuantumInkShapes.closed(v.shape));
     $('stroke-option').hidden=!applies(v=>v.tool==='shape');$('opacity-option').hidden=!applies(v=>v.tool==='marker');
     const marker=selected.find(v=>v.tool==='marker')||s,shape=selected.find(v=>v.tool==='shape')||s;
@@ -106,6 +109,7 @@ function createInkTools(onChange,selectionAction=()=>{}) {
       '<path d="M12 '+height/2+' Q40 3 78 '+height/2+' T158 '+height/2+'" fill="none" stroke="'+(s.color||'#000000')+'" stroke-width="'+diameter+'" opacity="'+(s.opacity??1)+'" stroke-linecap="round"/>';
     locate();
   }
+  $('erase-shapes').onchange=e=>{eraseShapes=e.target.checked;onChange();};$('erase-images').onchange=e=>{eraseImages=e.target.checked;onChange();};
   $('width').onchange=e=>{if(e.target.value&&e.target.validity.valid)change(tool==='eraser'?'eraserPx':'widthMm',e.target.valueAsNumber);};
   $('width').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
   $('color').oninput=e=>change('color',e.target.value);$('line-style').onchange=e=>change('lineStyle',e.target.value);
