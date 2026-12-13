@@ -59,12 +59,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   assert.deepEqual(replacement.record.ink,initial.ink.ink);assert.deepEqual(replacement.resources,initial.resources);assert.equal(replacement.reviewRequired,true);
   await ink().locator('#confirm-condition').click();await idle();assert.equal((await capture()).reviewRequired,undefined);
   await go('prompt');await remove();await p.locator('[data-bank-source]').click();
-  const long='**Рассчитайте путь** тела. \\(s=vt\\).\n\n'+Array.from({length:42},(_,i)=>'Строка '+(i+1)+'. Рассмотрите движение тела с постоянной скоростью.').join('\n\n');
+  const long='**Рассчитайте путь** тела. \\(s=vt\\).\n\n'+Array.from({length:95},(_,i)=>'Строка '+(i+1)+'. Рассмотрите движение тела с постоянной скоростью.').join('\n\n');
   await p.locator('[data-bank-task-field=prompt]').fill(long);
   // Saving on the condition tab leads to the actionable review, not a dead end.
   await p.locator('[data-qw-action=bank-edit-save]').click();await ink().locator('#update-condition').waitFor();
   await ink().locator('#update-condition').click();await ink().locator('#confirm-condition').waitFor();
-  const changed=await capture();assert.equal(changed.record.source.illustrations?.length||0,0);assert.equal(changed.reviewRequired,true);assert.ok(changed.record.layout.length>=2);
+  const changed=await capture();assert.equal(changed.record.source.illustrations?.length||0,0);assert.equal(changed.reviewRequired,true);assert.equal(changed.record.source.prompt,long);console.log('Expanded condition',JSON.stringify({chars:long.length,pages:changed.record.layout.length,boxes:changed.record.layout.map(l=>l.boxes.length)}));assert.ok(changed.record.layout.length>=2);
   assert.deepEqual(changed.record.ink.pages.slice(0,initial.ink.ink.pages.length),initial.ink.ink.pages);
   assert.deepEqual(changed.resources,initial.resources);
   await p.screenshot({path:out+'/condition-review.png'});
