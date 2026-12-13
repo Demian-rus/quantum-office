@@ -18,7 +18,7 @@ const RESERVE:u64=64*1024*1024;
 // a concurrent writer can consume free space after this call; I/O and SQLite
 // errors still determine whether the operation commits.
 #[cfg(windows)]
-fn free_space(path:&Path)->Result<Option<u64>>{
+pub(crate) fn free_space(path:&Path)->Result<Option<u64>>{
  use std::os::windows::ffi::OsStrExt;
  #[link(name="kernel32")]
  extern "system"{fn GetDiskFreeSpaceExW(path:*const u16,available:*mut u64,total:*mut u64,free:*mut u64)->i32;}
@@ -30,8 +30,8 @@ fn free_space(path:&Path)->Result<Option<u64>>{
  Ok(Some(available))
 }
 #[cfg(not(windows))]
-fn free_space(_path:&Path)->Result<Option<u64>>{Ok(None)}
-fn require_space(available:Option<u64>,needed:u64)->Result<()>{
+pub(crate) fn free_space(_path:&Path)->Result<Option<u64>>{Ok(None)}
+pub(crate) fn require_space(available:Option<u64>,needed:u64)->Result<()>{
  let required=needed.checked_add(RESERVE).context("SCALE_LIMIT: space arithmetic")?;
  if let Some(n)=available{ensure!(n>=required,"SCALE_NO_SPACE: available {n}, required {required}");}
  Ok(())
@@ -178,7 +178,7 @@ impl Experiment{
 }
 #[derive(Default)]
 pub struct ExperimentState(Mutex<Option<Experiment>>);
-fn isolated()->Result<()>{
+pub(crate) fn isolated()->Result<()>{
  ensure!(cfg!(debug_assertions)&&std::env::var("GITHUB_ACTIONS").as_deref()==Ok("true")&&std::env::var("RUNNER_ENVIRONMENT").as_deref()==Ok("github-hosted")&&std::env::var("QO_STORAGE_SCALE_TEST").as_deref()==Ok("1"),"SCALE_DISABLED: disposable CI only");
  Ok(())
 }

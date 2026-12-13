@@ -250,7 +250,7 @@ fn ink_upgrade(c:&Connection,version:i64)->Result<()>{
  Ok(())
 }
 type InkRefs=std::collections::BTreeMap<String,Value>;
-fn ink_ref(v:&Value)->Result<()>{
+pub(crate) fn ink_ref(v:&Value)->Result<()>{
  let kind=s(v,"kind")?;let hash=s(v,"sha256")?;let size=n(v,"size")?;
  ensure!(hash.len()==64&&hash.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f')),"INK_RESOURCE: SHA-256");
  let w=v["width"].as_f64().context("INK_RESOURCE: width")?;let h=v["height"].as_f64().context("INK_RESOURCE: height")?;
@@ -283,6 +283,12 @@ fn ink_decode_raster(r:&Value,data:&str)->Result<Vec<u8>>{
  ensure!(data.len()<=44_739_244,"INK_RESOURCE: base64 size");
  let bytes=STANDARD.decode(data)?;
  ensure!(STANDARD.encode(&bytes)==data&&bytes.len() as i64==n(r,"size")?&&sha(&bytes)==s(r,"sha256")?,"INK_RESOURCE: raster checksum");
+ ink_validate_raster_bytes(r,&bytes)?;
+ Ok(bytes)
+}
+pub(crate) fn ink_validate_raster_bytes(r:&Value,bytes:&[u8])->Result<()>{
+ ink_ref(r)?;
+ ensure!(bytes.len() as i64==n(r,"size")?&&sha(bytes)==s(r,"sha256")?,"INK_RESOURCE: raster checksum");
  let mime=s(r,"mime")?;
  let format=match mime{"image/png"=>image::ImageFormat::Png,"image/jpeg"=>image::ImageFormat::Jpeg,"image/webp"=>image::ImageFormat::WebP,_=>bail!("INK_RESOURCE: MIME")};
  ensure!(image::guess_format(&bytes)?==format,"INK_RESOURCE: MIME mismatch");
@@ -311,7 +317,7 @@ fn ink_decode_raster(r:&Value,data:&str)->Result<Vec<u8>>{
  let mut decoded=image::DynamicImage::from_decoder(decoder)?;
  decoded.apply_orientation(orient);
  ensure!(f64::from(decoded.width())==r["width"].as_f64().unwrap_or(0.0)&&f64::from(decoded.height())==r["height"].as_f64().unwrap_or(0.0),"INK_RESOURCE: decoded dimensions");
- Ok(bytes)
+ Ok(())
 }
 fn ink_vector_payload(r:&Value,data:&str)->Result<()>{
  ensure!(data.len() as i64==n(r,"size")?&&sha(data.as_bytes())==s(r,"sha256")?,"INK_RESOURCE: vector checksum");
@@ -394,8 +400,59 @@ fn snapshot(c:&Connection,f:&AtomicBool)->Result<Value>{let mut snap=json!({"rec
  else{ensure!(versions.is_empty(),"INK_FORMAT: archive without bank");}
  Ok(snap)}
 fn next(c:&Connection)->Result<i64>{Ok(meta(c,"sequence")?.as_i64().context("CORRUPT: sequence")?.max(c.query_row("SELECT coalesce(max(number),0) FROM tasks",[],|r|r.get(0))?))}
+// Experimental transport changes only the route by which bytes arrive in
+// the existing assets table; the attachment and archive schemas are unchanged.
+pub(crate) type BinaryInputs=std::collections::BTreeMap<String,(Value,tempfile::NamedTempFile)>;
+pub(crate) fn binary_known(c:&Connection,r:&Value)->Result<bool>{
+ ink_ref(r)?;ensure!(r["kind"]=="raster","INK_RESOURCE: binary raster only");
+ if ink_schema(c)?<3{return Ok(false);}
+ let known:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM ink_raster_refs i JOIN assets a ON a.key=i.asset_key WHERE a.key=?1 AND a.mime=?2 AND a.sha256=?3 AND a.size=?4 AND i.ref=?5)",params![s(r,"key")?,s(r,"mime")?,s(r,"sha256")?,n(r,"size")?,r.to_string()],|row|row.get(0))?;
+ Ok(known)
+}
+fn ink_store_binary(c:&Connection,refs:&InkRefs,entries:&Value,inputs:&mut BinaryInputs,f:&AtomicBool)->Result<()>{
+ use std::io::{Read,Seek,SeekFrom,Write};
+ let empty=Vec::new();let rows=if entries.is_null(){&empty}else{entries.as_array().context("INK_RESOURCE: entries")?};
+ ensure!(rows.len()==refs.len(),"INK_RESOURCE: missing or extra payload");
+ let mut seen=std::collections::BTreeSet::new();
+ for e in rows{
+  cancel(f)?;let r=&e["ref"];let key=s(r,"key")?;
+  ensure!(refs.get(key)==Some(r)&&seen.insert(key),"INK_RESOURCE: conflicting payload");
+  if r["kind"]=="vector"{ink_vector_payload(r,s(e,"data")?)?;ink_store_entries(c,&[e.clone()])?;continue;}
+  ensure!(e.get("data").is_none(),"INK_RESOURCE: Base64 forbidden on binary route");
+  if let Some((staged,file))=inputs.remove(key){
+   ensure!(staged==*r,"INK_RESOURCE: staged reference differs");
+   // Staging is already independently decoded and hashed. Rehash while
+   // writing to protect against changes between validation and transaction.
+   let inserted=c.execute("INSERT OR IGNORE INTO assets(key,mime,sha256,size,bytes) VALUES(?1,?2,?3,?4,zeroblob(?4))",params![key,s(r,"mime")?,s(r,"sha256")?,n(r,"size")?])?;
+   let (rowid,mime,hash,size):(i64,String,String,i64)=c.query_row("SELECT rowid,mime,sha256,size FROM assets WHERE key=?1",[key],|row|Ok((row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?)))?;
+   ensure!(mime==s(r,"mime")?&&hash==s(r,"sha256")?&&size==n(r,"size")?,"ASSET_COLLISION: stored metadata differs");
+   let mut file=file;let source=file.as_file_mut();source.seek(SeekFrom::Start(0))?;
+   let mut blob=c.blob_open("main","assets","bytes",rowid,inserted==0)?;
+   let mut buf=vec![0u8;256*1024];let mut old=vec![0u8;256*1024];let mut digest=Sha256::new();let mut remaining=size as usize;
+   while remaining>0{
+    cancel(f)?;let len=remaining.min(buf.len());source.read_exact(&mut buf[..len])?;digest.update(&buf[..len]);
+    if inserted==1{blob.write_all(&buf[..len])?;}else{blob.read_exact(&mut old[..len])?;ensure!(old[..len]==buf[..len],"ASSET_COLLISION: stored bytes differ");}
+    remaining-=len;
+   }
+   ensure!(format!("{:x}",digest.finalize())==hash,"INK_RESOURCE: changed staging file");
+  }else{ensure!(binary_known(c,r)?,"INK_RESOURCE: unverified or missing binary resource");}
+ }
+ ensure!(inputs.is_empty(),"INK_RESOURCE: unused staged payload");
+ Ok(())
+}
+fn ink_store_request(c:&Connection,a:&Value,p:&Value,binary:Option<&mut BinaryInputs>,f:&AtomicBool)->Result<()>{
+ let refs=ink_refs(a)?;
+ if let Some(inputs)=binary{
+  ink_upgrade(c,n(a,"version")?)?;
+  ink_store_binary(c,&refs,&p["resources"],inputs,f)?;
+ }else{
+  let entries=ink_verify_entries(&refs,&p["resources"])?;
+  ink_upgrade(c,n(a,"version")?)?;ink_store_entries(c,&entries)?;
+ }
+ Ok(())
+}
 // Called inside the same immediate transaction as task creation/update.
-fn attach_draft(c:&Connection,row:&mut Value,p:&Value)->Result<()>{
+fn attach_draft(c:&Connection,row:&mut Value,p:&Value,binary:Option<&mut BinaryInputs>,f:&AtomicBool)->Result<()>{
  if p.is_null(){return Ok(());}
  let canonical=s(p,"canonical")?;let hash=s(p,"sha256")?;
  ensure!(sha(canonical.as_bytes())==hash,"INK_CHECKSUM: SHA-256");
@@ -406,8 +463,7 @@ fn attach_draft(c:&Connection,row:&mut Value,p:&Value)->Result<()>{
  let previous:Option<String>=c.query_row("SELECT json_extract(value,'$.sha256') FROM meta WHERE key=?1",[ink_key(g,rev.checked_sub(1).context("invalid revision")?)],|r|r.get(0)).optional()?;
  ensure!(row["id"]==a["taskId"]&&row["createdAt"]==a["born"]&&(bank.is_null()||bank==a["bankId"])&&
   (row["inkGeneration"].is_null()||row["inkGeneration"]==g)&&rev==row["inkRevision"].as_i64().unwrap_or(0)+1&&previous.as_deref()==p["previousHash"].as_str(),"REVISION_CONFLICT: Откройте рукопись заново");
- let refs=ink_refs(&a)?;let entries=ink_verify_entries(&refs,&p["resources"])?;
- ink_upgrade(c,n(&a,"version")?)?;ink_store_entries(c,&entries)?;
+ ink_store_request(c,&a,p,binary,f)?;
  c.execute("INSERT INTO meta(key,value) VALUES(?1,?2)",params![ink_key(g,rev),a.to_string()])?;
  if a["version"]==3{ink_index(c,&a)?;}
  if bank.is_null(){set(c,"inkBank",&a["bankId"])?;}
@@ -423,7 +479,8 @@ fn backup(c:&Connection,path:&Path,protect:bool)->Result<PathBuf>{
  // Never prune a recovery snapshot from another process. Explicit offline retention only.
  Ok(dest)
 }
-pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
+pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{run_with_binary(path,op,p,f,None)}
+pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut binary:Option<&mut BinaryInputs>)->Result<Value>{
  cancel(f)?;ensure!(p.is_object(),"INVALID_REQUEST: payload");
  let mut conn=open(path,op=="open")?;
  if op=="open"{return Ok(json!({"storage":"SQLite"}));}
@@ -541,10 +598,11 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    }
   },
   "ink_identity"=>optional_meta(c,"inkBank")?,
-  "ink_read"=>{
+  "ink_read"|"ink_read_refs"=>{
+   ensure!(op!="ink_read_refs"||binary.is_some(),"INVALID_REQUEST: binary route required");
    let entry=get(c,s(p,"id")?,true)?.context("NOT_FOUND: Задание удалено")?;
    let ink=if let Some(g)=entry["inkGeneration"].as_str(){meta(c,&ink_key(g,n(&entry,"inkRevision")?))?}else{Value::Null};
-   let refs=ink_refs(&ink)?;let resources:Vec<Value>=refs.values().map(|r|ink_payload(c,r)).collect::<Result<_>>()?;
+   let refs=ink_refs(&ink)?;let resources:Vec<Value>=refs.values().map(|r|if op=="ink_read_refs"&&r["kind"]=="raster"{Ok(json!({"ref":r}))}else{ink_payload(c,r)}).collect::<Result<_>>()?;
    json!({"entry":entry,"bank":optional_meta(c,"inkBank")?,"ink":ink,"resources":resources})
   },
   "ink_save"=>{
@@ -559,8 +617,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    ensure!(previous_hash.as_deref()==p["previousHash"].as_str()&&row["revision"]==p["revision"]&&row["createdAt"]==a["born"]&&
       (bank.is_null()||bank==a["bankId"])&&(row["inkGeneration"].is_null()||row["inkGeneration"]==g)&&
       rev==row["inkRevision"].as_i64().unwrap_or(0)+1,"REVISION_CONFLICT: Откройте рукопись заново");
-   let refs=ink_refs(a)?;let entries=ink_verify_entries(&refs,&p["resources"])?;
-   ink_upgrade(c,n(a,"version")?)?;ink_store_entries(c,&entries)?;
+   ink_store_request(c,a,p,binary.as_deref_mut(),f)?;
    c.execute("INSERT INTO meta(key,value) VALUES(?1,?2)",params![ink_key(g,rev),a.to_string()])?;
    if a["version"]==3{ink_index(c,a)?;}
    if bank.is_null(){set(c,"inkBank",&a["bankId"])?;}
@@ -575,7 +632,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
    else{let old=get(c,&id,false)?.context("NOT_FOUND: Запись удалена")?;ensure!(n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Задание изменено");if old["exam"]==r["exam"]&&r.get("examYears").is_none(){if let Some(years)=old.get("examYears"){r["examYears"]=years.clone();}}
    if !old["inkGeneration"].is_null(){r["inkGeneration"]=old["inkGeneration"].clone();r["inkRevision"]=old["inkRevision"].clone();}
    ensure!(old["exam"]==r["exam"]||record_years(&old)?.is_empty()||p["confirmExamReset"]==true,"EXAM_RESET_REQUIRED: Подтвердите сброс годов");alloc(&mut r,n(&old,"bankNumber")?,n(&old,"revision")?.checked_add(1).context("revision overflow")?,s(&old,"createdAt")?,now);}
-   attach_draft(c,&mut r,&p["inkDraft"])?;
+   attach_draft(c,&mut r,&p["inkDraft"],binary.as_deref_mut(),f)?;
    write(c,&r,a.as_ref(),op=="update")?;hydrate(c,r)?
   },
   "delete"=>{let id=s(p,"id")?;let old=get(c,id,true)?.context("NOT_FOUND: Запись удалена")?;ensure!(p["revision"].is_null()||n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Запись изменена");c.execute("DELETE FROM tasks WHERE id=?1",[id])?;let mut org=organization(c)?;if !org.is_null(){for key in ["favorites","recent"]{if let Some(ids)=org[key].as_array_mut(){ids.retain(|v|v!=id);}}if let Some(groups)=org["collections"].as_array_mut(){for group in groups{if let Some(ids)=group["ids"].as_array_mut(){ids.retain(|v|v!=id);}}}set(c,"organization",&org)?;}old},
@@ -646,6 +703,7 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
   },
   _=>bail!("INVALID_REQUEST: unknown operation")
  };
+ if let Some(inputs)=binary{ensure!(inputs.is_empty(),"INK_RESOURCE: unused staged payload");}
  cancel(f)?;if writable&&!matches!(op,"ink_recovery_write"|"ink_recovery_discard")&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}tx.commit()?;Ok(result)
 }
 #[cfg(test)]mod tests{

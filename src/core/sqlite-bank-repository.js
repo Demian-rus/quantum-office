@@ -1,4 +1,5 @@
 import {bankRecoveryEnvelope,bankRecoveryDecode} from './bank-repository.js';
+import {bankAssetB64,bankAssetSHA} from './bank-assets.js';
 import {inkVerifyResourceSet} from './ink/image-resources.js';
 import {qwComparableTask} from './work-classification.js';
 /* TASK166.4 — native IPC adapter, sharing QWORK/backup validators. */
@@ -9,7 +10,7 @@ async function qoNativeInvoke(command,args={}){
  try{return await invoke(command,args);}catch(e){const message=typeof e==='string'?e:e?.message||String(e);throw new BankStorageError(message,message.split(':')[0]||'SQLITE_ERROR');}
 }
 class SQLiteBankRepository{
- constructor({normalize=e=>e}={}){this.normalize=normalize;this.db=null;this._opening=null;this._restorePlan=null;this.legacyStorage=null;this.assetMigrationError=null;this.storage='SQLite';}
+ constructor({normalize=e=>e}={}){this.normalize=normalize;this.db=null;this._opening=null;this._restorePlan=null;this.legacyStorage=null;this.assetMigrationError=null;this.storage='SQLite';this.binaryInk=false;}
  async _call(operation,payload={},signal){
   if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');
   const requestId=bankIdentity(),abort=()=>void qoNativeInvoke('bank_cancel',{requestId}).catch(()=>{});
@@ -17,7 +18,7 @@ class SQLiteBankRepository{
   try{return await qoNativeInvoke('bank_command',{operation,payload,requestId});}finally{signal?.removeEventListener('abort',abort);}
  }
  async open(){if(this.db)return this;if(this._opening)return this._opening;
-  this._opening=(async()=>{await this._call('open');this.db=true;return this;})();
+  this._opening=(async()=>{const info=await this._call('open');this.binaryInk=info.binaryInk===true;this.db=true;return this;})();
   try{return await this._opening;}finally{this._opening=null;}}
  async close(){if(this._opening)await this._opening;this.db=null;this._restorePlan=null;}
  async _run(operation,payload={},signal){await this.open();return this._call(operation,payload,signal);}
@@ -37,16 +38,61 @@ class SQLiteBankRepository{
    for(const {id,entry,ink} of rows)result[id]=await bankInkReadiness(entry,ink);
   }return result;
  }
+ async _binaryCall(operation,payload,tokens=[],signal){
+  if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');
+  const requestId=bankIdentity(),abort=()=>void qoNativeInvoke('bank_cancel',{requestId}).catch(()=>{});
+  signal?.addEventListener('abort',abort,{once:true});
+  try{return await qoNativeInvoke('bank_binary_command',{operation,payload,tokens,requestId});}
+  finally{signal?.removeEventListener('abort',abort);}
+ }
+ async _binaryWrite(operation,payload,part,signal){
+  const stage=(operation,payload={})=>qoNativeInvoke('bank_binary_stage',{operation,payload}),tokens=[],wire=[];
+  try{
+   for(const resource of part.resources){
+    signal?.throwIfAborted();const ref=resource.ref;
+    if(ref.kind!=='raster'){wire.push(resource);continue;}
+    const begin=await stage('begin',{ref});wire.push({ref});
+    if(begin.existing)continue;
+    tokens.push(begin.token);
+    // Compatibility at the editor boundary only. No Base64 is passed over IPC.
+    const raw=atob(resource.data),chunk=begin.chunkBytes;
+    for(let offset=0;offset<raw.length;offset+=chunk){
+     signal?.throwIfAborted();const length=Math.min(chunk,raw.length-offset),frame=new Uint8Array(24+length);
+     frame.set(begin.token.replaceAll('-','').match(/../g).map(v=>parseInt(v,16)));new DataView(frame.buffer).setBigUint64(16,BigInt(offset),true);
+     for(let i=0;i<length;i++)frame[24+i]=raw.charCodeAt(offset+i);
+     const ack=await qoNativeInvoke('bank_binary_chunk',frame);
+     if(ack!==offset+length)throw Error('Неполная запись ресурса Ink');
+    }
+    await stage('finish',{token:begin.token});
+   }
+   signal?.throwIfAborted();
+   return await this._binaryCall(operation,part===payload?{...payload,resources:wire}:{...payload,inkDraft:{...part,resources:wire}},tokens,signal);
+  }finally{for(const token of tokens)await stage('cancel',{token}).catch(()=>{});}
+ }
  async readInk(id){
-  const {entry,bank,ink,resources=[]}=await this._run('ink_read',{id});
+  await this.open();
+  const {entry,bank,ink,resources=[]}=this.binaryInk?await this._binaryCall('ink_read_refs',{id}):await this._run('ink_read',{id});
+  if(this.binaryInk)for(const resource of resources){
+   const ref=resource.ref;if(ref.kind!=='raster')continue;
+   const data=new Uint8Array(ref.size);
+   for(let offset=0;offset<data.length;offset+=256*1024){
+    const bytes=Math.min(256*1024,data.length-offset),raw=await qoNativeInvoke('bank_binary_read',{reference:ref,offset,bytes});
+    if(!(raw instanceof ArrayBuffer)&&!ArrayBuffer.isView(raw))throw Error('Ожидался бинарный ресурс Ink');
+    const chunk=raw instanceof ArrayBuffer?new Uint8Array(raw):new Uint8Array(raw.buffer,raw.byteOffset,raw.byteLength);
+    if(chunk.length!==bytes)throw Error('Неполное чтение ресурса Ink');data.set(chunk,offset);
+   }
+   if(await bankAssetSHA(data)!==ref.sha256)throw Error('Контрольная сумма ресурса Ink не совпадает');
+   resource.data=bankAssetB64(data);
+  }
   const result=await bankInkSession(entry,bank,ink);
   if(ink?.version===3)await inkVerifyResourceSet([ink],resources);
   return {...result,resources};
  }
- async saveInk(record,expected,previousHash=null,resources=[]){
+ async saveInk(record,expected,previousHash=null,resources=[],{signal}={}){
   await InkContract.verify(record);await inkVerifyResourceSet([record],resources);
   const {sha256,...body}=record;
-  return this._run('ink_save',{canonical:InkContract.canonical(body),sha256,previousHash,revision:expected,resources,now:new Date().toISOString()});
+  await this.open();const payload={canonical:InkContract.canonical(body),sha256,previousHash,revision:expected,resources,now:new Date().toISOString()};
+  return this.binaryInk?this._binaryWrite('ink_save',payload,payload,signal):this._run('ink_save',payload,signal);
  }
  async coverageRows(){return this._run('coverage');}
  async organization(){return await this._run('organization')||bankEmptyOrganization();}
@@ -62,8 +108,8 @@ class SQLiteBankRepository{
  async writeInkRecovery(id,data,expected=null){const envelope=await bankRecoveryEnvelope(id,data);return this._run('ink_recovery_write',{id,expected,envelope});}
  async discardInkRecovery(id,expected){return this._run('ink_recovery_discard',{id,expected});}
  async _inkDraft(record,draft){const v=await bankPrepareInkDraft(record,draft);if(!v)return null;const {sha256,...body}=v.record;return {canonical:InkContract.canonical(body),sha256,previousHash:v.previousHash,resources:v.resources};}
- async createTask(input,{inkDraft=null}={}){const record=await this._clean({...input,id:input.id||bankIdentity()});return this._run('create',{record,inkDraft:await this._inkDraft(record,inkDraft),now:new Date().toISOString()});}
- async updateTask(id,input,revision,{confirmExamReset=false,inkDraft=null}={}){if(!Number.isInteger(revision))throw new BankStorageError('Требуется revision','REVISION_CONFLICT');const record=await this._clean({...input,id});return this._run('update',{record,inkDraft:await this._inkDraft(record,inkDraft),revision,confirmExamReset,now:new Date().toISOString()});}
+ async createTask(input,{inkDraft=null,signal}={}){const record=await this._clean({...input,id:input.id||bankIdentity()});await this.open();const payload={record,inkDraft:await this._inkDraft(record,inkDraft),now:new Date().toISOString()};return this.binaryInk&&payload.inkDraft?this._binaryWrite('create',payload,payload.inkDraft,signal):this._run('create',payload,signal);}
+ async updateTask(id,input,revision,{confirmExamReset=false,inkDraft=null,signal}={}){if(!Number.isInteger(revision))throw new BankStorageError('Требуется revision','REVISION_CONFLICT');const record=await this._clean({...input,id});await this.open();const payload={record,inkDraft:await this._inkDraft(record,inkDraft),revision,confirmExamReset,now:new Date().toISOString()};return this.binaryInk&&payload.inkDraft?this._binaryWrite('update',payload,payload.inkDraft,signal):this._run('update',payload,signal);}
  async listYearTargets(filters={}){return this._run('year_targets',{filters:{...filters,examYear:bankYearFilter(filters.examYear)}});}
  async updateExamYears(targets,mode,values){if(!Array.isArray(values))throw new BankStorageError('Требуется массив годов','INVALID_EXAM_YEARS');return this._run('year_update',{targets,mode,years:bankExamYears(values),now:new Date().toISOString()});}
  async updateClassification(targets,mode,values){return this._run('class_update',{targets,mode,values,now:new Date().toISOString()});}

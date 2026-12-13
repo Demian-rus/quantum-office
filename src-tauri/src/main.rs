@@ -2,6 +2,8 @@
 mod bank;
 #[cfg(feature="storage-scale-experiment")]
 mod storage_scale;
+#[cfg(feature="storage-scale-experiment")]
+mod bank_binary;
 mod materials;
 #[tauri::command]
 async fn material_command(app:AppHandle,operation:String,payload:Value)->Result<Value,String>{
@@ -22,6 +24,21 @@ async fn bank_command(app:AppHandle,requests:State<'_,Requests>,operation:String
  let file=path(&app)?;let flag=Arc::new(AtomicBool::new(false));
  {let mut map=requests.0.lock().map_err(|_|"SQLITE: lock")?;if map.len()>=128||map.contains_key(&request_id){return Err("BUSY: too many requests".into());}map.insert(request_id.clone(),flag.clone());}
  let result=tauri::async_runtime::spawn_blocking(move||bank::run(&file,&operation,&payload,&flag).map_err(|e|format!("{e:#}"))).await;
+ if let Ok(mut map)=requests.0.lock(){map.remove(&request_id);}
+ let mut value=result.map_err(|e|e.to_string())??;
+ #[cfg(feature="storage-scale-experiment")]
+ if value.get("storage").and_then(Value::as_str)==Some("SQLite")&&storage_scale::isolated().is_ok(){value["binaryInk"]=Value::Bool(true);}
+ Ok(value)
+}
+#[cfg(feature="storage-scale-experiment")]
+#[tauri::command]
+async fn bank_binary_command(app:AppHandle,requests:State<'_,Requests>,state:State<'_,bank_binary::BinaryState>,operation:String,payload:Value,request_id:String,tokens:Vec<Value>)->Result<Value,String>{
+ storage_scale::isolated().map_err(|e|e.to_string())?;
+ if !matches!(operation.as_str(),"ink_save"|"create"|"update"|"ink_read_refs")||request_id.len()>100||tokens.len()>128{return Err("BINARY_OPERATION".into());}
+ let file=path(&app)?;let flag=Arc::new(AtomicBool::new(false));
+ let mut inputs=bank_binary::take_inputs(&app,&state,&tokens)?;
+ {let mut map=requests.0.lock().map_err(|_|"SQLITE: lock")?;if map.len()>=128||map.contains_key(&request_id){return Err("BUSY: too many requests".into());}map.insert(request_id.clone(),flag.clone());}
+ let result=tauri::async_runtime::spawn_blocking(move||bank::run_with_binary(&file,&operation,&payload,&flag,Some(&mut inputs)).map_err(|e|format!("{e:#}"))).await;
  if let Ok(mut map)=requests.0.lock(){map.remove(&request_id);}result.map_err(|e|e.to_string())?
 }
 #[tauri::command]fn bank_cancel(requests:State<'_,Requests>,request_id:String)->Result<(),String>{if let Some(flag)=requests.0.lock().map_err(|_|"SQLITE: lock")?.get(&request_id){flag.store(true,Ordering::SeqCst);}Ok(())}
@@ -50,12 +67,12 @@ fn draft_path(app:&AppHandle)->Result<PathBuf,String>{Ok(app.path().app_data_dir
 }
 fn main(){let builder=tauri::Builder::default().manage(Requests::default());
  #[cfg(feature="storage-scale-experiment")]
- let builder=builder.manage(storage_scale::ExperimentState::default());
+ let builder=builder.manage(storage_scale::ExperimentState::default()).manage(bank_binary::BinaryState::default());
  let builder=builder
  .on_window_event(|window,event|{if window.label()=="main"{if let tauri::WindowEvent::CloseRequested{api,..}=event{api.prevent_close();let _=window.emit("qo-draft-close",());}}})
  ;
  #[cfg(not(feature="storage-scale-experiment"))]
  let builder=builder.invoke_handler(tauri::generate_handler![material_command,bank_command,bank_cancel,open_data_folder,save_export,draft_load,draft_write,draft_close]);
  #[cfg(feature="storage-scale-experiment")]
- let builder=builder.invoke_handler(tauri::generate_handler![material_command,bank_command,bank_cancel,open_data_folder,save_export,draft_load,draft_write,draft_close,storage_scale::scale_transport,storage_scale::scale_chunk,storage_scale::scale_read_chunk]);
+ let builder=builder.invoke_handler(tauri::generate_handler![material_command,bank_command,bank_cancel,open_data_folder,save_export,draft_load,draft_write,draft_close,storage_scale::scale_transport,storage_scale::scale_chunk,storage_scale::scale_read_chunk,bank_binary::bank_binary_stage,bank_binary::bank_binary_chunk,bank_binary::bank_binary_read,bank_binary_command]);
  builder.run(tauri::generate_context!()).expect("Quantum Office desktop startup failed");}
