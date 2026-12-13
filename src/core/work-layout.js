@@ -773,9 +773,14 @@ async function qwPreparePrintDocument(){
   current.content.append(section);
   if(fits(current)){fragments.push(section);continue;}
   const capacity=current.content.getBoundingClientRect().height;
-  const splitInPlace=section.querySelector('.qw-callout')&&section.getBoundingClientRect().height>capacity;
+  // A task which cannot fit on any single fresh page need not force an
+  // otherwise unnecessary break in compact student publications. Do not
+  // touch pinned Ink pagination or the explicit-break semantics.
+  const compactLong=format==='compact'&&printBody.dataset.qwInkPinned!=='true'&&
+   section.dataset.explicitBreak!=='true'&&section.getBoundingClientRect().height>capacity;
+  const splitInPlace=(section.querySelector('.qw-callout')&&section.getBoundingClientRect().height>capacity)||compactLong;
   section.remove();
-  if(splitInPlace&&capacity-used(current)>38*MM){splitLong(section);continue;}
+  if(splitInPlace&&capacity-used(current)>(compactLong?55:38)*MM){splitLong(section);continue;}
   if(current.content.querySelector('.qw-print-section'))current=newPage();
   current.content.append(section);if(fits(current)){fragments.push(section);continue;}
   section.remove();splitLong(section);

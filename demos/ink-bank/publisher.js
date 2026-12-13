@@ -184,7 +184,7 @@ const InkPublisher=(()=>{
     // Screen treatment only, outside the historical layout hash.
     const screen=doc.createElement('style');screen.textContent='@media screen{html,body{background:#e8edf2}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}}';
     doc.head.append(screen);
-    let outputCount=0,skipped=0,skippedIdentity=0;
+    let outputCount=0,skipped=0,skippedIdentity=0;const collisions=[];
     async function finish(sheet){
       if(++outputCount>100)throw Error('Максимальный размер одного PDF — 100 страниц');
       if(decoratePage(sheet,outputCount,meta))skipped++;
@@ -223,6 +223,26 @@ const InkPublisher=(()=>{
           if(stroke.tool==='image')svg.append(QuantumInkImageView.create(stroke,imageResources.get(stroke.resource.key),doc));
           else svg.insertAdjacentHTML('beforeend',QuantumInk.publishStroke(stroke));
         }
+        // Conservative text-overlap warning in the final prepared DOM.
+        // Keep author objects and condition geometry unchanged. A drawing
+        // over a diagram may be intentional; do not call it a text overlap.
+        if(inkPages[i]?.strokes.length&&layout[i]){
+          const base=last.getBoundingClientRect(),factor=297/base.height;
+          const condition=[...last.querySelectorAll('.qw-task-text')].flatMap(el=>{
+            const walker=doc.createTreeWalker(el,NodeFilter.SHOW_TEXT),rects=[];
+            while(walker.nextNode()){
+              if(!walker.currentNode.textContent.trim()||walker.currentNode.parentElement.closest('figure,svg,math'))continue;
+              const range=doc.createRange();range.selectNodeContents(walker.currentNode);
+              rects.push(...range.getClientRects());
+            }
+            return rects;
+          });
+          const objects=[...svg.children].filter(el=>!el.classList.contains('lab-grid'));
+          // Screen-space bounds are conservative; no automatic relocation.
+          if(Number.isFinite(factor)&&objects.some(el=>{
+            const a=el.getBoundingClientRect();return condition.some(b=>a.width>0&&a.height>0&&a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top);
+          }))collisions.push({task:index+1,sheet:i+1});
+        }
         if(identity){
           const flow=last.querySelector('.qw-task-flow'),rect=identity.getBoundingClientRect();
           if((flow&&rect.right>flow.getBoundingClientRect().left)||!inkClear(last,identity)){
@@ -236,6 +256,7 @@ const InkPublisher=(()=>{
       }
       for(const sheet of taskSheets)await finish(sheet);
     }
+    doc.body.dataset.inkTextCollisions=JSON.stringify(collisions);
     return doc;
   }
   async function print(){

@@ -33,6 +33,22 @@ const root=path.resolve(__dirname,'..'),out=process.env.QW_TASK1493_EVIDENCE||pa
   fs.mkdirSync(path.join(out,'stress'),{recursive:true});await stress.pdf({path:path.join(out,'stress/long-layout.pdf'),preferCSSPageSize:true,printBackground:true});
   checks.push({name:'long student conditions and manual solution area',pages:stressReport.pages.length,status:'PASS',layout:stressReport});await stress.close();
 
+  // Long second condition should use available space on the first compact
+  // page, unless the author explicitly requested a page break.
+  const compactLong=structuredClone(long);compactLong.tasks.reverse();
+  compactLong.tasks[1].figure='none';compactLong.tasks[1].diagram=[];compactLong.tasks[1].image='';delete compactLong.tasks[1].illustrations;
+  compactLong.tasks[1].solutionVisible=false;compactLong.tasks[1].answerVisible=false;compactLong.tasks[1].pageBreak=false;
+  const placed=await render(compactLong),placement=await placed.evaluate(()=>window.__qwPrintLayout);
+  assert.ok(placement.pages[0].tasks.some(t=>t.task===1)&&placement.pages[0].tasks.some(t=>t.task===2),'long task must begin in available first-page space');
+  assert.ok(placement.pages.every(p=>p.freeMm>=-.2),'no overflow after compact split');
+  const whole=await placed.locator('.qw-print-section[data-task="2"] .qw-task-text').allTextContents();
+  assert.equal(whole.join('').replace(/\s+/g,' ').trim(),expected);
+  await placed.close();
+  compactLong.tasks[1].pageBreak=true;const explicit=await render(compactLong);
+  const forced=await explicit.evaluate(()=>window.__qwPrintLayout);assert.ok(forced.pages.find(p=>p.tasks.some(t=>t.task===2)).page>1);
+  await explicit.close();
+  checks.push({name:'compact long condition uses available space; explicit breaks retained',status:'PASS',layout:placement});
+
   const wide=task149CompactSamples()[0].project;wide.tasks=wide.tasks.slice(2,3);wide.tasks[0].position='below';wide.tasks[0].figureWidth=470;
   const full=await render(wide);const width=await full.locator('figure').evaluate(e=>e.getBoundingClientRect().width*25.4/96);assert.ok(width>170,'manual full width is available');await full.close();
   const left=task149CompactSamples()[0].project;left.tasks=left.tasks.slice(0,1);left.tasks[0].position='left';left.tasks[0].answerVisible=false;

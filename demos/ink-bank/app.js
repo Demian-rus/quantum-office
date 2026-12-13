@@ -425,6 +425,13 @@
   }
   async function exportPair(){
     const modes=host.publicationModes;view(false);$('print').hidden=true;
+    // Preflight before either document is printed. Avoid half of a pair
+    // being emitted when the teacher cancels a collision warning.
+    if(modes.includes('teacher')){
+      const proof=await publisher.teacher(host.rows,host.printGrid,host.work.layout,undefined,host.work);
+      const collisions=JSON.parse(proof.body.dataset.inkTextCollisions||'[]');
+      if(collisions.length&&!window.parent.confirm('Возможное пересечение текста условия с рукописью: '+collisions.map(p=>'задание '+p.task+', лист '+p.sheet).join('; ')+'. Проверьте расположение объектов. Продолжить печать без перемещения рукописи?')){host.close();return;}
+    }
     for(const mode of modes){
       message(mode==='teacher'?'Подготовка PDF с рукописными решениями…':'Подготовка PDF с заданиями…');
       if(mode==='teacher')await publisher.teacher(host.rows,host.printGrid,host.work.layout,undefined,host.work);

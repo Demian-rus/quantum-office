@@ -128,10 +128,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   await p.evaluate(async()=>{
    route('work');const rows=await Promise.all(['refresh-empty','refresh-objects','refresh-legacy'].map(id=>qwBankRepository.getTask(id)));
    qwDoc={...qwProject(),title:'Механика · кинематика',subject:'physics',layout:'compact',printSettings:{showTitle:true,showPageNumbers:true,theme:'academic'},tasks:rows.map(r=>({...r.task,source:qwBankSource(r)}))};
-   window.__pair=[];qwPrintPreparedFrame=frame=>{window.__pair.push(frame.contentDocument.documentElement.outerHTML);frame.contentWindow.dispatchEvent(new Event('afterprint'));};await qwPreview();
+   window.__pair=[];window.__collisionWarnings=[];window.confirm=message=>{window.__collisionWarnings.push(message);return true;};qwPrintPreparedFrame=frame=>{window.__pair.push(frame.contentDocument.documentElement.outerHTML);frame.contentWindow.dispatchEvent(new Event('afterprint'));};await qwPreview();
   });
   await p.locator('[data-ink-export=teacher]').check();await p.locator('[data-qw-action=preview-pdf]').click();await p.waitForFunction(()=>window.__pair.length===2,null,{timeout:60000});
   const pair=await p.evaluate(()=>window.__pair),report=[];
+  const collisionWarnings=await p.evaluate(()=>window.__collisionWarnings);
+  assert.ok(collisionWarnings.some(s=>s.includes('Возможное пересечение текста условия с рукописью')),'warn before export with deliberately intersecting objects');
   for(const [i,name] of ['student','teacher'].entries()){
    const tab=await ctx.newPage();await tab.setContent(pair[i]);await tab.evaluate(()=>document.fonts.ready);
    assert.doesNotMatch(await tab.locator('body').innerText(),/AUTO_ANSWER_NEVER_PRINT|OLD_TEXT_NEVER_PRINT/);
