@@ -63,6 +63,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   // Clean isolated storage partition for the quota test. Prior catalogue
   // deletion may not immediately reduce the origin usage estimate.
   await context.close();context=await browser.newContext();p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto(origin);cdp=await context.newCDPSession(p);await cdp.send('Performance.enable');
+  // Set a real quota before opening the experimental DB, avoiding a cached
+  // allowance from earlier writes in Chromium's quota manager.
+  const quotaLimit=35*1024*1024;
+  await cdp.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:quotaLimit});
+  const initialQuota=await cdp.send('Storage.getUsageAndQuota',{origin});
+  assert.equal(initialQuota.overrideActive,true,'CDP quota override must be active');
+  assert.equal(initialQuota.quota,quotaLimit,'CDP quota must report the requested limit');
   // Independent experimental store: demonstrates the intended transaction,
   // not a new persistent database shipped with Quantum Office.
   await p.evaluate(async()=>{
@@ -102,7 +109,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    window.__scaleExperiment={name,db,commit,head,stats,refs,extra,second,report:{firstMs,secondMs,firstBytes:first.written,strokeResourceBytes:second.written,manifestBytes:new TextEncoder().encode(JSON.stringify({manifest:{strokes:2},refs})).length,cas:true,interruption:true}};
   });
   const manifestBefore=await p.evaluate(()=>window.__scaleExperiment.report);await fs.writeFile('evidence/storage-scale01/indexeddb-manifest-before-quota.json',JSON.stringify(manifestBefore,null,2));console.log('PASS immutable Blob checkpoints',JSON.stringify(manifestBefore));
-  const usage=await cdp.send('Storage.getUsageAndQuota',{origin});await cdp.send('Storage.overrideQuotaForOrigin',{origin,quotaSize:Math.ceil(usage.usage+1024*1024)});console.log('Quota preflight',JSON.stringify({usage,override:Math.ceil(usage.usage+1024*1024)}));
+  const usage=await cdp.send('Storage.getUsageAndQuota',{origin});console.log('Quota preflight',JSON.stringify({usage,override:quotaLimit}));
+  assert.equal(usage.overrideActive,true);assert.ok(usage.usage<quotaLimit&&usage.usage+16*1024*1024>quotaLimit,'fixture must exceed quota only on replacement');
   let manifest;
   try{manifest=await p.evaluate(async()=>{
    const e=window.__scaleExperiment;let failure;
