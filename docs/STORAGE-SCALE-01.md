@@ -52,3 +52,21 @@ Current teacher publisher already prepares one condition at a time but keeps fin
 3. Approve metadata projection and number schema with forward/backward compatibility. Read old archives; test migration on synthetic 100k and corrupt/partial records. For UI keep Save/Backup/Restore/Export; progress/cancel in existing operations, not technical controls.
 4. Approve new archive wire contract and migration separately; demonstrate multi-GB streaming with bounded RAM and same data after restore.
 5. Approve PDF batching after native proof. No install or version change, no branch merge. Owner practical acceptance separate.
+
+## 7. Additional local experiments (not release acceptance)
+
+### Composite readiness index
+
+A second Linux SQLite 3.46.1 run adds readiness.number and index (state,number), orders by readiness.number rather than the joined tasks.number, and keeps the conditionHash equality guard. 100k rows: page query median 23.786 ms with the temporary sort vs 0.024 ms with compound index; count remains 22.474 ms. Query plan searches readiness_state_number and then the primary key of tasks, with no temp B-tree. 1k/5k/20k/100k page medians for the compound query: 0.022/0.023/0.027/0.024 ms. These are warm-cache database queries for 30 integer identifiers, not WebView2 or full catalogue UI latency. The read projection must be updated atomically and invalidated on any relevant condition/attachment change. The compound experiment is supplied separately as scripts/storage-scale-index-bench.py.
+
+### PDF merge-only proof
+
+scripts/storage-scale-pdf-bench.py runs on the synthetic PDFs from [accepted 794042dc CI evidence](https://github.com/Demian-rus/quantum-office/actions/runs/49099222611/artifacts/16669936595). PyMuPDF 1.26.7, Linux, nine repeated source pages (physics, math, workflow, image fixture and added synthetic marker transparency). Batch 20 pages; each batch is saved, reopened and copied; final merger retains its output document object, so this is not constant-memory proof. For every output page verified media dimensions, exact text, number of vector paths, raster images and opacity list; 24 sampled pages per size exactly matched rendered pixels at 72 DPI. Results:
+
+| Pages | Merge/write seconds | Output bytes | Peak process RSS bytes |
+| --- | ---: | ---: | ---: |
+| 100 | 0.064 | 1185253 | 166260736 |
+| 250 | 0.234 | 3078950 | 209903616 |
+| 1000 | 2.825 | 11855743 | 411787264 |
+
+Largest temporary batch 238402 bytes. Sources repeat; this measures merge only (no 1000-page Chromium DOM, unique 4K resources, global numbering or printer backend). The increase in RSS itself argues for an incremental/native final merger instead of retaining the entire document object. PyMuPDF is a local research tool, not a proposed new application dependency. Do not increase the product cap based on this evidence.
