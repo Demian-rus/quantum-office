@@ -24,6 +24,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   await action('bank-zip-protections');await p.getByRole('button',{name:'Восстановить эту копию'}).waitFor();
   await p.getByRole('button',{name:'Восстановить эту копию'}).click();await p.locator('#qw-bank-zip-confirm').waitFor();await p.locator('#qw-bank-zip-accept').check();await p.locator('#qw-bank-zip-confirm').click();
   await p.getByText('Банк восстановлен и проверен. Прежний банк сохранён в защитных копиях.',{exact:true}).waitFor();assert.equal((await p.evaluate(()=>qwBankRepository.getStatistics())).count,2);
+  await action('bank-zip-temporary');await p.getByRole('button',{name:'Удалить временный файл'}).first().waitFor();
+  const before=await p.evaluate(()=>qwBankRepository.listArchiveTemporaryFiles());assert.ok(before.some(f=>f.state==='download-pending'&&f.bytes>0));
+  const pending=before.find(f=>f.state==='download-pending');assert.equal(await p.evaluate(name=>qwBankRepository.removeArchiveTemporaryFile(name).then(()=>false,()=>true),pending.name),true,'no unconfirmed deletion');
+  p.once('dialog',dialog=>dialog.dismiss());await p.getByRole('button',{name:'Удалить временный файл'}).first().click();assert.equal((await p.evaluate(()=>qwBankRepository.listArchiveTemporaryFiles())).length,before.length);
+  p.once('dialog',dialog=>dialog.accept());await p.getByRole('button',{name:'Удалить временный файл'}).first().click();
+  await p.getByText('Временный файл удалён по подтверждению.',{exact:true}).waitFor();assert.equal((await p.evaluate(()=>qwBankRepository.listArchiveTemporaryFiles())).length,before.length-1);
   await p.reload();assert.equal(await p.evaluate(async()=>{await qwBankRepository.open();return (await qwBankRepository.getStatistics()).count;}),2);
   assert.deepEqual(errors,[]);console.log('PASS existing bank UI ZIP64 download, verify, restore, protective restore, reopen');
  }finally{await browser.close();server.close();await fs.rm(tmp,{recursive:true,force:true});}

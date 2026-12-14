@@ -9,7 +9,26 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   await quota(2*1024**3);
   await p.exposeBinding('cutArchiveQuota',async()=>{
    const q=await cdp.send('Storage.getUsageAndQuota',{origin});
-   const quotaSize=q.usage+1024*1024;await quota(quotaSize);return {usage:q.usage,quotaSize};
+   const quotaSize=Math.ceil(q.usage)+8*1024*1024;await quota(quotaSize);
+   return {usage:q.usage,quotaSize,after:await cdp.send('Storage.getUsageAndQuota',{origin})};
+  });
+  // Allocate real data after the operation has passed preflight. The
+  // quota override is not itself proof: require an actual IDB write error.
+  await p.evaluate(()=>{
+   globalThis.fillArchiveQuota=async()=>{
+    const cut=await cutArchiveQuota(),name='qo-quota-filler-'+crypto.randomUUID();
+    const db=await new Promise((resolve,reject)=>{const q=indexedDB.open(name,1);q.onupgradeneeded=()=>q.result.createObjectStore('fill');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+    globalThis.quotaFiller=name;
+    let written=0,error=null;
+    try{for(let i=0;i<32;i++){
+     const bytes=new Uint8Array(1024*1024);for(let n=0;n<bytes.length;n+=65536)crypto.getRandomValues(bytes.subarray(n,n+65536));
+     try{await new Promise((resolve,reject)=>{const tx=db.transaction('fill','readwrite',{durability:'strict'});tx.objectStore('fill').put(bytes,i);tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});written+=bytes.length;}
+     catch(e){error=e?.name;break;}
+    }}finally{db.close();}
+    if(error!=='QuotaExceededError')throw Error('real quota filler did not exhaust storage: '+error+' '+written+' '+JSON.stringify(cut));
+    return {cut,written,error,estimate:await navigator.storage.estimate()};
+   };
+   globalThis.removeQuotaFiller=async()=>{if(!globalThis.quotaFiller)return;const name=quotaFiller;await new Promise((resolve,reject)=>{const q=indexedDB.deleteDatabase(name);q.onsuccess=resolve;q.onerror=()=>reject(q.error);});globalThis.quotaFiller=null;};
   });
   const result=await p.evaluate(async()=>{
    const make=()=>new BankRepository({dbName:'qo-scale-compact-'+crypto.randomUUID(),experimentalCompactRecovery:true,normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});
@@ -32,20 +51,22 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    }
    const t=performance.now();globalThis.archive=await source.exportZip64();return {bytes:archive.bytes,rawBytes,exportMs:performance.now()-t};
   });
-  assert.ok(result.bytes>100*1024**2,'substantial real archive required');
+  assert.ok(result.bytes>100*1024**2,'substantial real archive required');console.log('PASS >100MiB actual OPFS archive export',JSON.stringify(result));
   const failExport=await p.evaluate(async()=>{
-   let cut;try{const a=await source.exportZip64({onCheckpoint:async stage=>{if(stage==='zip-writing')cut=await cutArchiveQuota();}});await a.dispose();throw Error('unexpected success');}
+   let cut;try{const a=await source.exportZip64({onCheckpoint:async stage=>{if(stage==='zip-writing')cut=await fillArchiveQuota();}});await a.dispose();throw Error('unexpected success');}
    catch(e){return {cut,name:e.name,code:e.code,message:e.message,count:(await source.getStatistics()).count};}
   });
-  assert.ok(failExport.cut,'quota cut must occur after writer has started');assert.match(failExport.name+' '+failExport.message,/QuotaExceeded|quota|space|места/i);assert.equal(failExport.count,4);
-  await quota(2*1024**3);
+  console.log('ARCHIVE_QUOTA_EXPORT',JSON.stringify(failExport));
+  assert.ok(failExport.cut,'quota filler must run after writer has started');assert.equal(failExport.cut.error,'QuotaExceededError');assert.match(failExport.name+' '+failExport.message,/QuotaExceeded|quota|space|места/i);assert.equal(failExport.count,4);
+  await quota(2*1024**3);await p.evaluate(()=>removeQuotaFiller());
   const failedRestore=await p.evaluate(async()=>{
    globalThis.inspection=await target.verifyZip64(archive.file);
-   let cut;try{await target.restoreZip64(archive.file,inspection,{onCheckpoint:async stage=>{if(stage==='candidate-writing')cut=await cutArchiveQuota();}});throw Error('unexpected success');}
+   let cut;try{await target.restoreZip64(archive.file,inspection,{onCheckpoint:async stage=>{if(stage==='candidate-writing')cut=await fillArchiveQuota();}});throw Error('unexpected success');}
    catch(e){return {cut,name:e.name,code:e.code,message:e.message,count:(await target.getStatistics()).count,live:!!await target.getTask('live'),protections:(await target.listProtectiveSnapshots()).length};}
   });
-  assert.ok(failedRestore.cut);assert.match(failedRestore.name+' '+failedRestore.message,/QuotaExceeded|quota|space|места/i);assert.equal(failedRestore.count,1);assert.equal(failedRestore.live,true);assert.equal(failedRestore.protections,0);
-  await quota(2*1024**3);
+  console.log('ARCHIVE_QUOTA_RESTORE',JSON.stringify(failedRestore));
+  assert.ok(failedRestore.cut);assert.equal(failedRestore.cut.error,'QuotaExceededError');assert.match(failedRestore.name+' '+failedRestore.message,/QuotaExceeded|quota|space|места/i);assert.equal(failedRestore.count,1);assert.equal(failedRestore.live,true);assert.equal(failedRestore.protections,0);
+  await quota(2*1024**3);await p.evaluate(()=>removeQuotaFiller());
   const restored=await p.evaluate(async()=>{
    const t=performance.now(),plan=await target.verifyZip64(archive.file),verifyMs=performance.now()-t,start=performance.now(),out=await target.restoreZip64(archive.file,plan),restoreMs=performance.now()-start;
    const ink=await target.readInk('load-3');await archive.dispose();

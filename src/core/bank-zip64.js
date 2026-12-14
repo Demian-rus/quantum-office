@@ -405,6 +405,9 @@ async function bzExportLocked(repo,name,{signal,onProgress,onCheckpoint}={}){
    if(i===0)await onCheckpoint?.('zip-writing');
   }
   for await(const a of bzRows(repo,BANK_ASSET_STORE,signal)){
+   // OPFS may reserve quota lazily or retain an open writer's old quota.
+   // Detect concurrent origin consumption during the actual export as well.
+   await bzSpace(a.size);
    const name=bzRasterName(a.key,a.mime,a.sha256,a.size);bzCheck(a.bytes instanceof ArrayBuffer&&a.bytes.byteLength===a.size&&await bankAssetSHA(new Uint8Array(a.bytes))===a.sha256,'ZIP64: source raster checksum');
    rasterCount++;rasterBytes+=a.size;payloadBytes+=a.size;bzCheck(rasterCount+BZ_TABLES.length+1<=BZ_MAX_ENTRIES&&payloadBytes<=BZ_TOTAL,'ZIP64: resource limits');
    await writer.add(name,new z.BlobReader(new Blob([a.bytes])),{level:0,zip64:true,signal,useWebWorkers:false});
