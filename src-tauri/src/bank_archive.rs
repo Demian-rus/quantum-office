@@ -131,7 +131,7 @@ fn read_manifest(z:&mut ZipArchive<fs::File>)->Result<Value>{
  let mut entry=z.by_name("manifest.json")?;ensure!(entry.size()<=64*1024,"ARCHIVE_MANIFEST: size");
  let mut raw=Vec::new();entry.read_to_end(&mut raw)?;drop(entry);let m:Value=serde_json::from_slice(&raw)?;
  ensure!(serde_json::to_vec(&m)?==raw,"ARCHIVE_MANIFEST: noncanonical or duplicate keys");
- ensure!(m.as_object().map(|o|o.len())==Some(10)&&m["format"]=="quantum-office-bank-zip"&&m["version"]==1&&m["scope"]=="bank"&&m["schema"]==4,"ARCHIVE_MANIFEST: version");
+ ensure!(m.as_object().map(|o|o.len())==Some(10)&&m["format"]=="quantum-office-bank-zip"&&m["version"]==1&&m["scope"]=="bank"&&matches!(m["schema"].as_i64(),Some(4|6)),"ARCHIVE_MANIFEST: version");
  let list=m["tables"].as_array().context("ARCHIVE_MANIFEST: tables")?;
  ensure!(list.len()==TABLES.len(),"ARCHIVE_MANIFEST: tables");
  let mut bytes=size(&m,"rasterBytes")?;ensure!(bytes<=MAX_TOTAL,"ARCHIVE_LIMIT");
@@ -182,7 +182,7 @@ fn attachment_check(a:&Value)->Result<()>{
  ensure!(js_digest(&body)?==s(a,"sha256")?&&js_digest(&a["source"])?==s(a,"sourceHash")?,"ARCHIVE_CHECKSUM: Ink attachment");
  ink_refs(a)?;Ok(())
 }
-fn validate_bank(c:&Connection,f:&AtomicBool)->Result<()>{
+fn validate_bank(c:&Connection,f:&AtomicBool,portable:bool)->Result<()>{
  ensure!(catalogue_enabled(c)?&&c.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0))?=="ok","ARCHIVE_SQLITE: integrity");
  ensure!(c.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?==0,"ARCHIVE_SQLITE: foreign keys");
  let seq=meta(c,"sequence")?.as_i64().context("ARCHIVE_SEQUENCE")?;
@@ -194,7 +194,7 @@ fn validate_bank(c:&Connection,f:&AtomicBool)->Result<()>{
  while let Some(row)=rows.next()?{
   cancel(f)?;let (id,num,rev,born,updated,raw,search,sig):(String,i64,i64,String,String,String,String,String)=(row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?,row.get(5)?,row.get(6)?,row.get(7)?);
   let task:Value=serde_json::from_str(&raw)?;ensure!(task["id"]==id&&task["bankNumber"]==num&&task["revision"]==rev&&task["createdAt"]==born&&task["updatedAt"]==updated&&task["task"]["image"]=="","ARCHIVE_TASK: row identity");
-  record_years(&task)?;ensure!(search_text(&task,num)?==search&&signature(&task,&asset_identity(c,&id)?)==sig,"ARCHIVE_TASK: derived fields");
+  record_years(&task)?;if portable{ensure!(search.is_empty()&&sig.is_empty(),"ARCHIVE_TASK: browser derived placeholders");}else{ensure!(search_text(&task,num)?==search&&signature(&task,&asset_identity(c,&id)?)==sig,"ARCHIVE_TASK: derived fields");}
   let mut expected=std::collections::BTreeMap::new();let image=asset_identity(c,&id)?;
   if !image.is_null(){expected.insert("image".to_owned(),image);}
   else{ensure!(task["task"]["figure"]!="image","ARCHIVE_TASK: missing figure");}
@@ -263,7 +263,7 @@ fn candidate(file:fs::File,root:&Path,f:&AtomicBool)->Result<Candidate>{
  // Re-serialize the candidate rows to detect coercion or unpreserved metadata.
  for(t,d)in TABLES.iter().zip(m["tables"].as_array().unwrap()){ensure!(sum_table(&tx,t,&mut std::io::sink(),f)?==*d,"ARCHIVE_VERIFY: row round trip");}
  ensure!(count(&tx)?==n(&m,"tasks")?&&meta(&tx,"sequence")?==m["sequence"],"ARCHIVE_VERIFY: totals");
- validate_bank(&tx,f)?;cancel(f)?;tx.commit()?;drop(c);fs::OpenOptions::new().write(true).open(&path)?.sync_all()?;
+ validate_bank(&tx,f,m["schema"]==6)?;cancel(f)?;tx.commit()?;drop(c);fs::OpenOptions::new().write(true).open(&path)?.sync_all()?;
  Ok(Candidate{_dir:dir,path,manifest:m})
 }
 // An archive inspection binds both the main generation and protected draft
@@ -324,6 +324,14 @@ fn switch_candidate(c:&mut Connection,path:&Path,checked:&Candidate,p:&Value,f:&
    while let Some(row)=q.next()?{cancel(f)?;let id:i64=row.get(0)?;let hash:String=row.get(1)?;let len:i64=row.get(2)?;
     let mut blob=tx.blob_open("main","assets","bytes",id,true)?;
     ensure!(copy_hash(&mut blob,&mut std::io::sink(),len as u64,f)?==hash,"ARCHIVE_VERIFY: live raster copy");
+   }
+  }
+  // Browser profile uses the same logical table layout. Search/signature are
+  // backend-specific derived values, never trusted as supplied by IndexedDB.
+  if checked.manifest["schema"]==6{
+   let mut st=tx.prepare("SELECT id,number,body FROM tasks ORDER BY id")?;let mut q=st.query([])?;
+   while let Some(row)=q.next()?{cancel(f)?;let id:String=row.get(0)?;let num:i64=row.get(1)?;let raw:String=row.get(2)?;let task:Value=serde_json::from_str(&raw)?;
+    tx.execute("UPDATE tasks SET search_text=?2,signature=?3 WHERE id=?1",params![id,search_text(&task,num)?,signature(&task,&asset_identity(&tx,&id)?)])?;
    }
   }
   let epoch=uuid::Uuid::new_v4().to_string();

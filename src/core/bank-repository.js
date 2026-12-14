@@ -1,3 +1,4 @@
+import {bankZipExport,bankZipInspect,bankZipRestore} from './bank-zip64.js';
 import {qwClassified,qwClassChange,qwTagKey,qwComparableTask} from './work-classification.js';
 import {createBankBackupV3,verifyBankBackupV3,bankStableJSON,bankExamYears,bankValidateExamYears,bankChangeExamYears} from './bank-backup.js';
 import {bankOrganization,bankEmptyOrganization,bankOrganizationIds} from './bank-backup.js';
@@ -38,7 +39,7 @@ function bankTransaction(db,names,mode,work){
    const stores=typeof names==='string'?[names]:[...names];
    if(mode==='readwrite'&&stores.includes('tasks')&&db.objectStoreNames.contains(BANK_INK_CATALOGUE)&&!stores.includes(BANK_INK_CATALOGUE))stores.push(BANK_INK_CATALOGUE);
    if(bankGenerationManaged(db)&&!stores.includes('meta'))stores.push('meta');
-   tx=db.transaction(stores,mode);
+   tx=bankGenerationManaged(db)&&mode==='readwrite'?db.transaction(stores,mode,{durability:'strict'}):db.transaction(stores,mode);
   }catch(error){reject(error);return;}
   let response,manualError=null;
   tx.oncomplete=()=>resolve(response);
@@ -1224,6 +1225,9 @@ class BankRepository{
   if(snapshot.meta.ink?.resources)await inkVerifyResourceSet(snapshot.meta.ink.versions,snapshot.meta.ink.resources);
   return {records:await bankHydrateSet(snapshot),meta:snapshot.meta};
  }
+ async exportZip64(options={}){return bankZipExport(this,options);}
+ async verifyZip64(file,options={}){return bankZipInspect(this,file,options);}
+ async restoreZip64(file,inspection,options={}){return bankZipRestore(this,file,inspection,options);}
  async createVerifiedBackup({signal,onProgress}={}){
   await this.open();
   if(signal?.aborted)throw new BankStorageError('Создание копии отменено','BACKUP_CANCELLED');
@@ -1492,4 +1496,4 @@ class BankRepository{
 }
 function createBankRepository(options){return new BankRepository(options);}
 export {BANK_DB_NAME,BANK_DB_VERSION,BANK_LEGACY_KEY,BANK_PAGE_LIMIT,
- BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch,bankExactNumber,bankSearchInput,bankRecoveryEnvelope,bankRecoveryDecode,bankCompactEnvelope,bankCompactRecovery,bankRecoveryValidate};
+ BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch,bankExactNumber,bankSearchInput,bankRecoveryEnvelope,bankRecoveryDecode,bankCompactEnvelope,bankCompactRecovery,bankRecoveryValidate,bankRequest,bankTransaction,bankCatalogueWrite,bankInkKey,bankGenerationCancel,bankRecoveryInfoKey};
