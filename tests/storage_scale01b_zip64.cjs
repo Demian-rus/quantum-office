@@ -104,6 +104,28 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
     const preserved=await target.exportProtectiveSnapshot(protections[0].name);try{if(preserved.manifest.tasks!==2)throw Error('protective export mismatch');}finally{await preserved.dispose();}
     const damaged=archive.file.slice(0,archive.file.size-1);
     if(await target.verifyZip64(damaged).then(()=>true,()=>false))throw Error('truncated archive accepted');
+    // Rewrite a SMALL fixture with a semantically invalid Ink image and
+    // valid attachment, table and manifest hashes. CRC comes from zip.js.
+    const z=bzZip(),parsed=await bzOpen(archive.file),metaName='tables/meta.jsonl';
+    let invalid;
+    try{
+     const manifest=structuredClone(archive.manifest),raw=await bzBytes(parsed.entries.get(metaName),8*1024*1024),lines=new TextDecoder().decode(raw).trimEnd().split('\n').map(JSON.parse);
+     const record=lines.find(x=>x[0]===bankInkKey(a.generation,2));if(!record)throw Error('missing test pin');
+     const model=JSON.parse(record[1]);model.ink.pages[0].strokes[0].width=1;
+     delete model.sha256;model.sha256=await InkContract.digest(model);record[1]=bzJSON(model);
+     const modified=new TextEncoder().encode(lines.map(bzJSON).join('\n')+'\n'),desc=manifest.tables.find(x=>x.name===metaName);
+     manifest.payloadBytes+=modified.length-desc.bytes;desc.bytes=modified.length;desc.sha256=await bankAssetSHA(modified);
+     const writer=new z.ZipWriter(new z.BlobWriter('application/zip'),{level:0,zip64:true,useWebWorkers:false});
+     for(const [name,entry] of parsed.entries){
+      const bytes=name===metaName?modified:name==='manifest.json'?new TextEncoder().encode(bzJSON(manifest)):await bzBytes(entry,32*1024*1024);
+      await writer.add(name,new z.BlobReader(new Blob([bytes])),{level:0,zip64:true,useWebWorkers:false});
+     }
+     invalid=await writer.close(undefined,{zip64:true});
+    }finally{await parsed.reader.close();}
+    const bad=await target.verifyZip64(invalid).then(()=>null,e=>e.message);
+    if(!bad||!(/Ink|изображени/i.test(bad)))throw Error('invalid model with recomputed hashes not rejected: '+bad);
+    if((await target.readInk(row.id)).ink.sha256!==a.sha256)throw Error('semantic reject modified bank');
+    console.log('PASS browser ZIP64 rejects rehashed semantic corruption');
     // Small exchange fixture only. Production export never returns all bytes.
     globalThis.exchangeFile=archive.file;globalThis.exchangeDispose=archive.dispose;
     return {bytes:archive.bytes,profile:archive.manifest.schema,restored:true,status:r.status,history:inspection.history,drafts:inspection.drafts,resources:loaded.resources.map(e=>e.ref.sha256)};

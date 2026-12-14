@@ -56,7 +56,18 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
     const protectedDraft=await page.evaluate(async name=>r.readProtectiveDraft(name,'live'),observed.protective[0].name);
     assert.equal(protectedDraft.token,live.token);assert.equal(protectedDraft.inkDraft.record.sha256,live.hash);
    }else if(stage!=='zip-writing')assert.ok(observed.detached.length>=1,'unlinked candidate discoverable');
-   if(stage==='zip-writing')assert.ok(observed.temporary.some(f=>f.state==='writing'||f.state==='unclassified'),'interrupted stage discoverable');
+   if(stage==='zip-writing'){
+    const orphan=observed.temporary.find(f=>f.state==='writing'||f.state==='unclassified');assert.ok(orphan,'interrupted stage discoverable');
+    const cleanup=await page.evaluate(async name=>{
+     const verified=await r.exportZip64();
+     if(!await r.removeArchiveTemporaryFile(name).then(()=>false,()=>true))throw Error('unconfirmed deletion accepted');
+     await r.removeArchiveTemporaryFile(name,{confirmed:true});
+     const files=await r.listArchiveTemporaryFiles();if(files.some(f=>f.name===name)||!files.some(f=>f.name===verified.name&&f.state==='verified'))throw Error('wrong archive removed');
+     const check=await r.verifyZip64(verified.file);await verified.dispose();
+     return {verified:check.verified,token:(await r.readInkRecovery('live')).token};
+    },orphan.name);
+    assert.equal(cleanup.verified,true);assert.equal(cleanup.token,live.token);console.log('PASS crash orphan explicit cleanup, verified archive retained and retry');
+   }
    console.log('PASS hard Chromium SIGKILL',JSON.stringify({stage,killedPid:killed,restartedPid:proc.pid,committed,protective:observed.protective.length,detached:observed.detached.length,temporary:observed.temporary.length}));
   }
  }finally{

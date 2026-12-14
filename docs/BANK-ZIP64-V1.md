@@ -55,3 +55,18 @@ Native catalogue projection is local derived state; not a ZIP member. It is buil
 Actual OPFS quota failure after space guard passed at 9debf7c, 49394496777/152027836576, with retained live bank/draft and same persistent profile restart/retry (115631723 bytes). Restore test exposed stream close masking original error; fixed to preserve the primary write failure through reader cleanup. The repeat restore acceptance is not yet asserted here. Modern OPFS file names include a hash of the bank root; old files without a valid ownership marker are retained and cannot be accessed/deleted via another bank's menu. No automatic protective deletion. Compatibility tests now include editable original data, graph/diagram models, two historical attachment revisions, inline and compact envelopes and all four schemas of SHA-256 backup v3. Results must be recorded from actual CI.
 
 Local browser trial only: `file://` returned ARCHIVE_UNSUPPORTED in 49385665170/151995917124. The included script uses loopback HTTP and a new isolated Chromium profile. This is not a native installer or production migration.
+
+### Explicit compatibility matrix (closing test scope)
+
+| Container / version | Supported operation | Evidence at last recorded checkpoint |
+|---|---|---|
+| QWBANK exchange v1, v2, v4/schema 1 | Import tasks, no claim of bank history or drafts | Expanded browser import matrix in current CI; native legacy import adapter unchanged, full native matrix not yet confirmed |
+| Bank backup v3 / schemas 1, 2 | SHA-256 restore without Ink / with extended illustrations | New browser + native restore fixtures, awaiting final logs |
+| Bank backup v3 / schema 3 | v2 historical Ink with original witnesses | New fixture, awaiting final logs |
+| Bank backup v3 / schema 4 | v2/v3 history and raster/vector resources | Prior native/browsers pass; expanded fixture awaiting final logs |
+| Office QBACKUP v1, v2, v3 | v1 workbook; v2 four editors; v3 bank plus editors as separate recovery operations | Existing TASK134 and TASK166.2 / stability tests; not a new all-workspace ZIP64 product |
+| QWORK v1 | Preserve bank source id/number/createdAt across restore | Expanded roundtrip fixture awaiting final logs |
+| ZIP64 v1 profiles 4/6 | Logical bank, all history, both draft envelope forms, editable originals | Bidirectional baseline PASS; expanded history/original/inline fixtures awaiting final logs |
+| Ink transfer envelope v1 | Lab transfer QWORK/QWBANK/QBACKUP | Existing ink_bank_browser test, not a production replacement format |
+
+Unsupported versions fail closed; QWBANK task import deliberately lacks the semantics of a full bank backup. Legacy backup v3 does not acquire a new draft-export promise. Historical inline recovery is preserved unchanged by ZIP64. Raw model corruption with valid recomputed checksums has a native regression test and now a browser ZIP reader fixture. No destructive normalization or new container format.
