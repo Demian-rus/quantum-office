@@ -17,5 +17,9 @@ image = {version = "=0.25.10", default-features = false, features = ["png", "jpe
 tempfile = "3"
 rfd = "=0.15.4"
 
+zip = { version = "=6.0.0", default-features = false, optional = true }
+fs2 = { version = "=0.4.3", optional = true }
+ryu-js = { version = "=1.0.4", optional = true }
+
 [features]
-storage-scale-experiment = []
+storage-scale-experiment = ["dep:zip", "dep:fs2", "dep:ryu-js"]

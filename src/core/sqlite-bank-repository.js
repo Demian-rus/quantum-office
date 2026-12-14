@@ -188,6 +188,9 @@ class SQLiteBankRepository{
   return this._run('import',{records,now:new Date().toISOString()},signal);
  }
  async _captureBackupSnapshot(){const {records,meta}=await this._run('snapshot');return {records,meta};}
+ // Explicit isolated native archive path; the legacy browser/file UI remains unchanged.
+ async exportZip64(name,{signal}={}){if(!this.compactRecovery)await this.open();if(!this.compactRecovery)throw new BankStorageError("ZIP64 доступен только в испытательной схеме","ARCHIVE_DISABLED");return this._run("zip_export",{name},signal);}
+ async verifyZip64(name,{signal}={}){await this.open();return this._run("zip_verify",{name},signal);}
  async createVerifiedBackup({signal,onProgress}={}){
   onProgress?.('Чтение согласованного снимка SQLite…');const {records,meta}=await this._run('snapshot',{},signal);
   onProgress?.('Проверка SHA-256…');return createBankBackupV3({records,meta},{signal});

@@ -27,6 +27,12 @@ async fn bank_command(app:AppHandle,requests:State<'_,Requests>,operation:String
   // No renderer can request a migration directly. Only the debug disposable
   // CI process opts in before opening its synthetic bank.
   if operation=="migrate_v4"{return Err("MIGRATION: direct request forbidden".into());}
+  if operation.starts_with("zip_"){
+   #[cfg(not(feature="storage-scale-experiment"))]
+   return Err("ARCHIVE_DISABLED: experimental only".into());
+   #[cfg(feature="storage-scale-experiment")]
+   {storage_scale::isolated().map_err(|e|e.to_string())?;if std::env::var("QO_BANK_SCHEMA_V4").as_deref()!=Ok("1"){return Err("ARCHIVE_DISABLED: synthetic v4 required".into());}}
+  }
   #[cfg(feature="storage-scale-experiment")]
   if operation=="open"&&std::env::var("QO_BANK_SCHEMA_V4").as_deref()==Ok("1")&&storage_scale::isolated().is_ok(){
    bank::run(&file,"open",&payload,&flag).map_err(|e|format!("{e:#}"))?;

@@ -1,0 +1,311 @@
+//! Experimental logical bank archive. Standard ZIP64, stored entries only.
+//! Never execute SQL or extract paths supplied by an archive.
+use super::*;
+use std::io::{BufRead,BufReader,Read,Seek,SeekFrom,Write};
+use rusqlite::{DatabaseName,types::{Value as SqlValue,ValueRef}};
+use zip::{ZipArchive,ZipWriter,CompressionMethod,write::SimpleFileOptions};
+const CHUNK:usize=1024*1024;
+const MAX_TOTAL:u64=128*1024*1024*1024;
+const MAX_ENTRIES:u64=1_000_000;
+const MAX_CENTRAL:u64=128*1024*1024;
+const MAX_META:u64=384*1024*1024; // escaped legacy inline checkpoint, not a bulk buffer
+const RESERVE:u64=64*1024*1024;
+struct Table { name:&'static str, columns:&'static str, order:&'static str, width:usize }
+const TABLES:&[Table]=&[
+ Table{name:"meta",columns:"key,value",order:"key",width:2},
+ Table{name:"tasks",columns:"id,number,revision,created_at,updated_at,body,search_text,signature",order:"id",width:8},
+ Table{name:"assets",columns:"key,mime,sha256,size",order:"key",width:4},
+ Table{name:"ink_vectors",columns:"key,ref,data",order:"key",width:3},
+ Table{name:"task_assets",columns:"task_id,role,asset_key,suffix",order:"task_id,role",width:4},
+ Table{name:"ink_raster_refs",columns:"attachment_key,asset_key,ref",order:"attachment_key,asset_key",width:3},
+ Table{name:"ink_vector_refs",columns:"attachment_key,asset_key,ref",order:"attachment_key,asset_key",width:3},
+ Table{name:"ink_recovery_raster_refs",columns:"draft_key,asset_key,ref",order:"draft_key,asset_key",width:3},
+ Table{name:"ink_recovery_vector_refs",columns:"draft_key,asset_key,ref",order:"draft_key,asset_key",width:3},
+];
+fn opts()->SimpleFileOptions{SimpleFileOptions::default().compression_method(CompressionMethod::Stored).large_file(true)}
+fn table_name(t:&Table)->String{format!("tables/{}.jsonl",t.name)}
+fn hash_ok(s:&str)->bool{s.len()==64&&s.bytes().all(|b|b.is_ascii_digit()||matches!(b,b'a'..=b'f'))}
+fn raster_name(key:&str,mime:&str,hash:&str,size:i64)->Result<String>{
+ let ext=match mime{"image/png"=>"png","image/jpeg"=>"jpeg","image/webp"=>"webp",_=>bail!("ARCHIVE_RESOURCE: MIME")};
+ ensure!(hash_ok(hash)&&key==format!("{mime}:{hash}")&&(1..=32*1024*1024).contains(&size),"ARCHIVE_RESOURCE: identity");
+ Ok(format!("raster/{ext}/{hash}"))
+}
+fn checked_space(dir:&Path,bytes:u64)->Result<()>{
+ ensure!(fs2::available_space(dir)? >= bytes.checked_add(RESERVE).context("ARCHIVE_LIMIT: space")?,"ARCHIVE_SPACE: недостаточно свободного места");
+ Ok(())
+}
+fn row_limit(t:&Table)->u64{if t.name=="meta"{MAX_META}else{8*1024*1024}}
+fn size(v:&Value,k:&str)->Result<u64>{v[k].as_u64().context("ARCHIVE_MANIFEST: integer")}
+fn total_add(total:&mut u64,n:u64)->Result<()>{*total=total.checked_add(n).context("ARCHIVE_LIMIT: size overflow")?;ensure!(*total<=MAX_TOTAL,"ARCHIVE_LIMIT: size");Ok(())}
+fn sum_table<W:Write>(c:&Connection,t:&Table,out:&mut W,f:&AtomicBool)->Result<Value>{
+ let mut st=c.prepare(&format!("SELECT {} FROM {} ORDER BY {}",t.columns,t.name,t.order))?;
+ let mut rows=st.query([])?;let mut digest=Sha256::new();let(mut count,mut bytes)=(0u64,0u64);
+ while let Some(row)=rows.next()?{
+  cancel(f)?;let mut fields=Vec::with_capacity(t.width);
+  for i in 0..t.width{fields.push(match row.get_ref(i)?{
+   ValueRef::Integer(x)=>json!(x),ValueRef::Text(x)=>json!(std::str::from_utf8(x)?),_=>bail!("ARCHIVE_ROW: unexpected SQLite type")
+  });}
+  let mut line=serde_json::to_vec(&fields)?;line.push(b'\n');
+  ensure!(line.len() as u64<=row_limit(t),"ARCHIVE_LIMIT: row");
+  count+=1;ensure!(count<=10*MAX_ENTRIES,"ARCHIVE_LIMIT: rows");total_add(&mut bytes,line.len() as u64)?;
+  digest.update(&line);out.write_all(&line)?;
+ }
+ Ok(json!({"name":table_name(t),"rows":count,"bytes":bytes,"sha256":format!("{:x}",digest.finalize())}))
+}
+fn copy_hash<R:Read,W:Write>(input:&mut R,output:&mut W,expected:u64,f:&AtomicBool)->Result<String>{
+ let mut buf=vec![0u8;CHUNK];let mut bytes=0u64;let mut hash=Sha256::new();
+ loop{cancel(f)?;let n=input.read(&mut buf)?;if n==0{break;}bytes=bytes.checked_add(n as u64).context("ARCHIVE_LIMIT")?;
+  ensure!(bytes<=expected,"ARCHIVE_SIZE: extra payload");hash.update(&buf[..n]);output.write_all(&buf[..n])?;
+ }
+ ensure!(bytes==expected,"ARCHIVE_SIZE: truncated payload");Ok(format!("{:x}",hash.finalize()))
+}
+fn write_archive(c:&Connection,file:&mut fs::File,f:&AtomicBool)->Result<Value>{
+ let mut zip=ZipWriter::new(file);let mut tables=Vec::new();let(mut bytes,mut raster_count,mut raster_bytes)=(0u64,0u64,0u64);
+ for t in TABLES{cancel(f)?;zip.start_file(table_name(t),opts())?;let d=sum_table(c,t,&mut zip,f)?;total_add(&mut bytes,size(&d,"bytes")?)?;tables.push(d);}
+ let mut st=c.prepare("SELECT rowid,key,mime,sha256,size FROM assets ORDER BY key")?;
+ let mut q=st.query([])?;
+ while let Some(row)=q.next()?{
+  cancel(f)?;let (id,key,mime,hash,len):(i64,String,String,String,i64)=(row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?);
+  let name=raster_name(&key,&mime,&hash,len)?;raster_count+=1;ensure!(raster_count+TABLES.len() as u64+1<=MAX_ENTRIES,"ARCHIVE_LIMIT: entries");
+  total_add(&mut bytes,len as u64)?;total_add(&mut raster_bytes,len as u64)?;
+  zip.start_file(name,opts())?;
+  let mut blob=c.blob_open(DatabaseName::Main,"assets","bytes",id,true)?;
+  ensure!(copy_hash(&mut blob,&mut zip,len as u64,f)?==hash,"ARCHIVE_CHECKSUM: stored raster");
+ }
+ let manifest=json!({"format":"quantum-office-bank-zip","version":1,"scope":"bank","schema":4,"tables":tables,
+  "rasterCount":raster_count,"rasterBytes":raster_bytes,"payloadBytes":bytes,"tasks":count(c)?,"sequence":meta(c,"sequence")?});
+ zip.start_file("manifest.json",opts())?;zip.write_all(&serde_json::to_vec(&manifest)?)?;
+ zip.finish()?.sync_all()?;Ok(manifest)
+}
+// The ZIP library's name map can collapse duplicate central records. Check the
+// standard directory structure and count before asking it to allocate metadata.
+// Only single-disk, no-comment archives with ordinary/ZIP64 end records are v1.
+fn le16(x:&[u8])->u16{u16::from_le_bytes(x.try_into().unwrap())}
+fn le32(x:&[u8])->u32{u32::from_le_bytes(x.try_into().unwrap())}
+fn le64(x:&[u8])->u64{u64::from_le_bytes(x.try_into().unwrap())}
+fn at(file:&mut fs::File,offset:u64,buf:&mut[u8])->Result<()>{file.seek(SeekFrom::Start(offset))?;file.read_exact(buf)?;Ok(())}
+fn directory(file:&mut fs::File)->Result<(u64,u64)>{
+ let len=file.metadata()?.len();ensure!((22..=MAX_TOTAL+MAX_CENTRAL+CHUNK as u64).contains(&len),"ARCHIVE_LIMIT: file");
+ let mut end=[0u8;22];at(file,len-22,&mut end)?;
+ ensure!(&end[..4]==b"PK\x05\x06"&&end[4..8]==[0;4]&&end[20..22]==[0;2],"ARCHIVE_ZIP: end record");
+ let (n1,n2)=(le16(&end[8..10]),le16(&end[10..12]));ensure!(n1==n2,"ARCHIVE_ZIP: multidisk");
+ let (mut entries,mut bytes,mut offset,mut boundary)=(n2 as u64,le32(&end[12..16]) as u64,le32(&end[16..20]) as u64,len-22);
+ if entries==u16::MAX as u64||bytes==u32::MAX as u64||offset==u32::MAX as u64{
+  ensure!(len>=98,"ARCHIVE_ZIP: ZIP64 length");let mut loc=[0u8;20];at(file,len-42,&mut loc)?;
+  ensure!(&loc[..4]==b"PK\x06\x07"&&loc[4..8]==[0;4]&&le32(&loc[16..20])==1,"ARCHIVE_ZIP: ZIP64 locator");
+  boundary=le64(&loc[8..16]);ensure!(boundary.checked_add(56)==Some(len-42),"ARCHIVE_ZIP: ZIP64 location");
+  let mut e=[0u8;56];at(file,boundary,&mut e)?;
+  ensure!(&e[..4]==b"PK\x06\x06"&&le64(&e[4..12])==44&&e[16..24]==[0;8]&&le64(&e[24..32])==le64(&e[32..40]),"ARCHIVE_ZIP: ZIP64 record");
+  let (nn,bb,oo)=(le64(&e[32..40]),le64(&e[40..48]),le64(&e[48..56]));
+  ensure!((entries==u16::MAX as u64||entries==nn)&&(bytes==u32::MAX as u64||bytes==bb)&&(offset==u32::MAX as u64||offset==oo),"ARCHIVE_ZIP: conflicting directory");
+  entries=nn;bytes=bb;offset=oo;
+ }
+ ensure!((1..=MAX_ENTRIES).contains(&entries)&&bytes<=MAX_CENTRAL&&offset.checked_add(bytes)==Some(boundary),"ARCHIVE_ZIP: directory bounds");
+ let mut cursor=offset;let mut header=[0u8;46];
+ for _ in 0..entries{
+  ensure!(cursor.checked_add(46).is_some_and(|x|x<=boundary),"ARCHIVE_ZIP: central header");at(file,cursor,&mut header)?;
+  ensure!(&header[..4]==b"PK\x01\x02"&&le16(&header[10..12])==0&&le16(&header[8..10])&1==0&&le16(&header[34..36])==0,"ARCHIVE_ZIP: stored single disk only");
+  let name=le16(&header[28..30]) as u64;let extra=le16(&header[30..32]) as u64;let comment=le16(&header[32..34]) as u64;
+  ensure!((1..=128).contains(&name)&&extra<=1024&&comment==0,"ARCHIVE_ZIP: name or extra bounds");
+  cursor=cursor.checked_add(46+name+extra).context("ARCHIVE_ZIP: overflow")?;
+ }
+ ensure!(cursor==boundary,"ARCHIVE_ZIP: unexpected central records");Ok((entries,offset))
+}
+fn open_archive(mut file:fs::File)->Result<ZipArchive<fs::File>>{
+ let(entries,central)=directory(&mut file)?;file.seek(SeekFrom::Start(0))?;
+ let mut z=ZipArchive::new(file)?;
+ ensure!(z.len() as u64==entries&&z.offset()==0&&z.central_directory_start()==central,"ARCHIVE_ZIP: duplicate or hidden records");
+ let mut spans=Vec::with_capacity(z.len());let mut total=0;
+ for i in 0..z.len(){
+  let e=z.by_index(i)?;let name=e.name();
+  let allowed=name=="manifest.json"||TABLES.iter().any(|t|table_name(t)==name)||
+   ["raster/png/","raster/jpeg/","raster/webp/"].iter().any(|p|name.strip_prefix(p).is_some_and(hash_ok));
+  ensure!(allowed&&e.is_file()&&!e.encrypted()&&e.compression()==CompressionMethod::Stored&&e.compressed_size()==e.size(),"ARCHIVE_ZIP: entry not allowed");
+  total_add(&mut total,e.size())?;
+  let start=e.header_start();let data=e.data_start();let end=data.checked_add(e.size()).context("ARCHIVE_ZIP: overflow")?;
+  ensure!(start<data&&end<=central,"ARCHIVE_ZIP: local entry bounds");spans.push((start,end));
+ }
+ spans.sort_unstable();ensure!(spans.windows(2).all(|p|p[0].1<=p[1].0),"ARCHIVE_ZIP: overlapping entries");Ok(z)
+}
+fn read_manifest(z:&mut ZipArchive<fs::File>)->Result<Value>{
+ let mut entry=z.by_name("manifest.json")?;ensure!(entry.size()<=64*1024,"ARCHIVE_MANIFEST: size");
+ let mut raw=Vec::new();entry.read_to_end(&mut raw)?;let m:Value=serde_json::from_slice(&raw)?;
+ ensure!(m.as_object().map(|o|o.len())==Some(9)&&m["format"]=="quantum-office-bank-zip"&&m["version"]==1&&m["scope"]=="bank"&&m["schema"]==4,"ARCHIVE_MANIFEST: version");
+ let list=m["tables"].as_array().context("ARCHIVE_MANIFEST: tables")?;
+ ensure!(list.len()==TABLES.len(),"ARCHIVE_MANIFEST: tables");
+ let mut bytes=size(&m,"rasterBytes")?;ensure!(bytes<=MAX_TOTAL,"ARCHIVE_LIMIT");
+ for(t,d)in TABLES.iter().zip(list){
+  ensure!(d.as_object().map(|o|o.len())==Some(4)&&d["name"]==table_name(t)&&hash_ok(s(d,"sha256")?)&&size(d,"rows")?<=10*MAX_ENTRIES,"ARCHIVE_MANIFEST: table descriptor");
+  total_add(&mut bytes,size(d,"bytes")?)?;
+ }
+ ensure!(bytes==size(&m,"payloadBytes")?&&size(&m,"rasterCount")?.checked_add(TABLES.len() as u64+1)==Some(z.len() as u64)&&size(&m,"tasks")?<=10*MAX_ENTRIES&&size(&m,"sequence")?<=999_999_999,"ARCHIVE_MANIFEST: totals");
+ Ok(m)
+}
+fn read_table(c:&Connection,z:&mut ZipArchive<fs::File>,t:&Table,d:&Value,f:&AtomicBool)->Result<()>{
+ let entry=z.by_name(&table_name(t))?;let declared=size(d,"bytes")?;
+ ensure!(entry.size()==declared,"ARCHIVE_SIZE: table");
+ let mut input=BufReader::with_capacity(CHUNK,entry);let mut hash=Sha256::new();let(mut bytes,mut rows)=(0u64,0u64);
+ let sql=if t.name=="assets"{"INSERT INTO assets(key,mime,sha256,size,bytes) VALUES(?1,?2,?3,?4,zeroblob(?4))".into()}
+  else{format!("INSERT INTO {}({}) VALUES({})",t.name,t.columns,vec!["?";t.width].join(","))};
+ let mut st=c.prepare(&sql)?;let mut line=Vec::new();
+ loop{
+  cancel(f)?;line.clear();let got=input.by_ref().take(row_limit(t)+1).read_until(b'\n',&mut line)?;
+  if got==0{break;}ensure!(got as u64<=row_limit(t)&&line.last()==Some(&b'\n'),"ARCHIVE_ROW: length");
+  total_add(&mut bytes,got as u64)?;rows+=1;ensure!(bytes<=declared&&rows<=size(d,"rows")?,"ARCHIVE_SIZE: table rows");
+  hash.update(&line);let fields:Vec<Value>=serde_json::from_slice(&line)?;ensure!(fields.len()==t.width,"ARCHIVE_ROW: columns");
+  if t.name=="assets"{raster_name(fields[0].as_str().context("key")?,fields[1].as_str().context("mime")?,fields[2].as_str().context("hash")?,fields[3].as_i64().context("size")?)?;}
+  let args=fields.into_iter().map(|x|match x{Value::String(s)=>Ok(SqlValue::Text(s)),Value::Number(n)=>Ok(SqlValue::Integer(n.as_i64().context("ARCHIVE_ROW: integer")?)),_=>bail!("ARCHIVE_ROW: type")}).collect::<Result<Vec<_>>>()?;
+  st.execute(params_from_iter(args.iter()))?;
+ }
+ ensure!(rows==size(d,"rows")?&&bytes==declared&&format!("{:x}",hash.finalize())==s(d,"sha256")?,"ARCHIVE_CHECKSUM: table {}",t.name);Ok(())
+}
+// Match JS InkContract.canonical (UTF-16 key ordering and ECMAScript number spelling).
+fn js_digest(v:&Value)->Result<String>{
+ fn emit(v:&Value,h:&mut Sha256)->Result<()>{
+  match v{
+   Value::Array(a)=>{h.update(b"[");for(i,x)in a.iter().enumerate(){if i>0{h.update(b",");}emit(x,h)?;}h.update(b"]");}
+   Value::Object(o)=>{let mut fields=o.iter().collect::<Vec<_>>();fields.sort_by(|a,b|a.0.encode_utf16().cmp(b.0.encode_utf16()));h.update(b"{");for(i,(k,x))in fields.into_iter().enumerate(){if i>0{h.update(b",");}h.update(serde_json::to_string(k)?.as_bytes());h.update(b":");emit(x,h)?;}h.update(b"}");}
+   Value::Number(n)=>{let x=n.as_f64().context("ARCHIVE_NUMBER")?;ensure!(x.is_finite(),"ARCHIVE_NUMBER");if x==0.0{h.update(b"0");}else{h.update(ryu_js::Buffer::new().format_finite(x).as_bytes());}}
+   _=>h.update(serde_json::to_string(v)?.as_bytes()),
+  }Ok(())
+ }
+ let mut h=Sha256::new();emit(v,&mut h)?;Ok(format!("{:x}",h.finalize()))
+}
+fn attachment_check(a:&Value)->Result<()>{
+ ensure!(a["kind"]=="quantum-ink-attachment"&&matches!(a["version"].as_i64(),Some(2|3))&&a["unit"]=="mm"&&a["paper"]=="A4-portrait"&&n(a,"revision")?>0,"ARCHIVE_INK: shape");
+ for key in ["bankId","taskId","born","generation"]{let v=s(a,key)?;ensure!(!v.is_empty()&&v.len()<=100,"ARCHIVE_INK: identity");}
+ let pages=a["ink"]["pages"].as_array().context("ARCHIVE_INK: pages")?;let layout=a["layout"].as_array().context("ARCHIVE_INK: layout")?;
+ ensure!(!layout.is_empty()&&layout.len()<=pages.len()&&pages.len()<=100,"ARCHIVE_INK: layout count");
+ for(i,p)in layout.iter().enumerate(){ensure!(p["pageId"]==pages[i]["id"]&&p["markup"].is_string()&&p["boxes"].is_array()&&p["lines"].is_array()&&hash_ok(s(p,"cssHash")?),"ARCHIVE_INK: layout witness");}
+ let mut body=a.clone();body.as_object_mut().context("ARCHIVE_INK")?.remove("sha256");
+ ensure!(js_digest(&body)?==s(a,"sha256")?&&js_digest(&a["source"])?==s(a,"sourceHash")?,"ARCHIVE_CHECKSUM: Ink attachment");
+ ink_refs(a)?;Ok(())
+}
+fn validate_bank(c:&Connection,f:&AtomicBool)->Result<()>{
+ ensure!(catalogue_enabled(c)?&&c.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0))?=="ok","ARCHIVE_SQLITE: integrity");
+ ensure!(c.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?==0,"ARCHIVE_SQLITE: foreign keys");
+ let seq=n(&json!({"n":meta(c,"sequence")?}),"n")?;
+ ensure!((0..=999_999_999).contains(&seq)&&next(c)?==seq&&gen(c)?>=0,"ARCHIVE_SEQUENCE");
+ let bank=optional_meta(c,"inkBank")?;
+ let org=organization(c)?;if !org.is_null(){for id in organization_ids(&org)?{ensure!(get(c,id,false)?.is_some(),"ARCHIVE_ORGANIZATION: missing task");}}
+ let mut st=c.prepare("SELECT id,number,revision,created_at,updated_at,body,search_text,signature FROM tasks ORDER BY id")?;
+ let mut rows=st.query([])?;
+ while let Some(row)=rows.next()?{
+  cancel(f)?;let (id,num,rev,born,updated,raw,search,sig):(String,i64,i64,String,String,String,String,String)=(row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?,row.get(5)?,row.get(6)?,row.get(7)?);
+  let task:Value=serde_json::from_str(&raw)?;ensure!(task["id"]==id&&task["bankNumber"]==num&&task["revision"]==rev&&task["createdAt"]==born&&task["updatedAt"]==updated&&task["task"]["image"]=="","ARCHIVE_TASK: row identity");
+  record_years(&task)?;ensure!(search_text(&task,num)?==search&&signature(&task,&asset_identity(c,&id)?)==sig,"ARCHIVE_TASK: derived fields");
+  let mut expected=std::collections::BTreeMap::new();let image=asset_identity(c,&id)?;
+  if !image.is_null(){expected.insert("image".to_owned(),image);}
+  else{ensure!(task["task"]["figure"]!="image","ARCHIVE_TASK: missing figure");}
+  if let Some(items)=task["task"]["illustrations"].as_array(){for(i,item)in items.iter().enumerate(){if item["kind"]=="image"{
+   let a=&item["asset"];expected.insert(format!("illustration-{i}"),json!([s(a,"key")?,s(a,"suffix")?]));
+   if let Some(original)=item.get("illustration"){let a=&original["asset"];expected.insert(format!("original-{i}"),json!([s(a,"key")?,s(a,"suffix")?]));}
+  }}}
+  let mut links=c.prepare("SELECT role,asset_key,suffix FROM task_assets WHERE task_id=?")?;
+  let actual=links.query_map([&id],|r|Ok((r.get::<_,String>(0)?,json!([r.get::<_,String>(1)?,r.get::<_,String>(2)?]))))?.collect::<rusqlite::Result<std::collections::BTreeMap<_,_>>>()?;
+  ensure!(expected==actual,"ARCHIVE_TASK: asset links");
+  if let Some(g)=task["inkGeneration"].as_str(){
+   let a=meta(c,&ink_key(g,n(&task,"inkRevision")?))?;
+   ensure!(a["taskId"]==id&&a["born"]==born&&a["generation"]==g&&a["revision"]==task["inkRevision"]&&a["bankId"]==bank,"ARCHIVE_INK: current pin");
+  }else{ensure!(task["inkRevision"].is_null(),"ARCHIVE_INK: incomplete pin");}
+ }
+ let mut st=c.prepare("SELECT key,value FROM meta WHERE key LIKE 'ink:%' ORDER BY key")?;let mut q=st.query([])?;let mut ref_count=0i64;
+ while let Some(row)=q.next()?{
+  cancel(f)?;let key:String=row.get(0)?;let a:Value=serde_json::from_str(&row.get::<_,String>(1)?)?;attachment_check(&a)?;
+  let rev=n(&a,"revision")?;let g=s(&a,"generation")?;
+  ensure!(!bank.is_null()&&a["bankId"]==bank&&key==ink_key(g,rev),"ARCHIVE_INK: history identity");
+  if rev>1{let prev=meta(c,&ink_key(g,rev-1))?;ensure!(prev["bankId"]==a["bankId"]&&prev["taskId"]==a["taskId"]&&prev["born"]==a["born"],"ARCHIVE_INK: history gap");}
+  let refs=ink_refs(&a)?;let mut actual=InkRefs::new();
+  for(table,kind)in [("ink_raster_refs","raster"),("ink_vector_refs","vector")]{let mut st=c.prepare(&format!("SELECT asset_key,ref FROM {table} WHERE attachment_key=?"))?;let mut rs=st.query([&key])?;
+   while let Some(r)=rs.next()?{let k:String=r.get(0)?;let v:Value=serde_json::from_str(&r.get::<_,String>(1)?)?;ensure!(v["kind"]==kind&&actual.insert(k,v).is_none(),"ARCHIVE_INK: ref");}
+  }
+  ensure!(actual==refs,"ARCHIVE_INK: history refs");ref_count+=refs.len() as i64;
+ }
+ ensure!(c.query_row("SELECT (SELECT count(*) FROM ink_raster_refs)+(SELECT count(*) FROM ink_vector_refs)",[],|r|r.get::<_,i64>(0))?==ref_count,"ARCHIVE_INK: orphan history refs");
+ recovery_validate_index(c,f,false)?;
+ let mut st=c.prepare("SELECT key,value FROM meta WHERE key LIKE 'inkRecovery:%'")?;let mut q=st.query([])?;
+ while let Some(row)=q.next()?{cancel(f)?;let key:String=row.get(0)?;let e:Value=serde_json::from_str(&row.get::<_,String>(1)?)?;let d=recovery_body(key.strip_prefix("inkRecovery:").context("ARCHIVE_DRAFT")?,&e)?;let a=&d["inkDraft"]["record"];attachment_check(a)?;
+  if e["format"]!="refs-v1"{ink_verify_entries(&ink_refs(a)?,&d["inkDraft"]["resources"])?;}
+ }
+ // Stored asset bytes were streamed and hashed already. Independently validate
+ // their metadata and every ref, decode each distinct referenced raster once.
+ let mut st=c.prepare("SELECT key,mime,sha256,size,bytes FROM assets ORDER BY key")?;let mut q=st.query([])?;
+ while let Some(row)=q.next()?{
+  cancel(f)?;let(key,mime,hash,len,bytes):(String,String,String,i64,Vec<u8>)=(row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?);
+  raster_name(&key,&mime,&hash,len)?;ensure!(sha(&bytes)==hash&&bytes.len() as i64==len,"ARCHIVE_CHECKSUM: raster");
+  let mut st=c.prepare("SELECT ref FROM ink_raster_refs WHERE asset_key=?1 UNION SELECT ref FROM ink_recovery_raster_refs WHERE asset_key=?1")?;let mut rs=st.query([&key])?;let mut first:Option<Value>=None;
+  while let Some(r)=rs.next()?{let v:Value=serde_json::from_str(&r.get::<_,String>(0)?)?;ink_ref(&v)?;ensure!(v["key"]==key&&v["mime"]==mime&&v["sha256"]==hash&&v["size"]==len,"ARCHIVE_RESOURCE: raster ref");if let Some(ref old)=first{ensure!(old==&v,"ARCHIVE_RESOURCE: conflicting refs");}else{ink_validate_raster_bytes(&v,&bytes)?;first=Some(v);}}
+ }
+ let mut st=c.prepare("SELECT key,ref,data FROM ink_vectors ORDER BY key")?;let mut q=st.query([])?;
+ while let Some(row)=q.next()?{cancel(f)?;let(key,raw,data):(String,String,String)=(row.get(0)?,row.get(1)?,row.get(2)?);let r:Value=serde_json::from_str(&raw)?;ink_ref(&r)?;ensure!(r["key"]==key&&r["kind"]=="vector","ARCHIVE_VECTOR: key");ink_vector_payload(&r,&data)?;
+  let mut st=c.prepare("SELECT ref FROM ink_vector_refs WHERE asset_key=?1 UNION SELECT ref FROM ink_recovery_vector_refs WHERE asset_key=?1")?;let mut rs=st.query([&key])?;while let Some(v)=rs.next()?{ensure!(serde_json::from_str::<Value>(&v.get::<_,String>(0)?)?==r,"ARCHIVE_VECTOR: ref");}
+ }
+ Ok(())
+}
+struct Candidate{_dir:tempfile::TempDir,path:PathBuf,manifest:Value}
+fn candidate(file:fs::File,root:&Path,f:&AtomicBool)->Result<Candidate>{
+ let mut z=open_archive(file)?;let m=read_manifest(&mut z)?;
+ checked_space(root,size(&m,"payloadBytes")?.checked_mul(2).context("ARCHIVE_SPACE")?)?;
+ let dir=tempfile::Builder::new().prefix(".candidate-").tempdir_in(root)?;let path=dir.path().join("bank.sqlite3");
+ initialize(&path)?;let mut c=Connection::open(&path)?;
+ c.pragma_update(None,"foreign_keys",false)?;c.pragma_update(None,"trusted_schema",true)?;c.pragma_update(None,"synchronous","FULL")?;
+ let tx=c.transaction_with_behavior(TransactionBehavior::Immediate)?;ink_upgrade(&tx,4)?;tx.execute("DELETE FROM meta",[])?;
+ for(t,d)in TABLES.iter().zip(m["tables"].as_array().unwrap()){read_table(&tx,&mut z,t,d,f)?;}
+ {
+  let mut st=tx.prepare("SELECT rowid,key,mime,sha256,size FROM assets ORDER BY key")?;let mut q=st.query([])?;let(mut count,mut bytes)=(0u64,0u64);
+  while let Some(row)=q.next()?{cancel(f)?;let(id,key,mime,hash,len):(i64,String,String,String,i64)=(row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?);
+   let name=raster_name(&key,&mime,&hash,len)?;let mut file=z.by_name(&name)?;ensure!(file.size()==len as u64,"ARCHIVE_SIZE: raster");let mut blob=tx.blob_open(DatabaseName::Main,"assets","bytes",id,false)?;
+   ensure!(copy_hash(&mut file,&mut blob,len as u64,f)?==hash,"ARCHIVE_CHECKSUM: raster");count+=1;total_add(&mut bytes,len as u64)?;
+  }
+  ensure!(count==size(&m,"rasterCount")?&&bytes==size(&m,"rasterBytes")?,"ARCHIVE_SIZE: raster totals");
+ }
+ // Re-serialize the candidate rows to detect coercion or unpreserved metadata.
+ for(t,d)in TABLES.iter().zip(m["tables"].as_array().unwrap()){ensure!(sum_table(&tx,t,&mut std::io::sink(),f)?==*d,"ARCHIVE_VERIFY: row round trip");}
+ ensure!(count(&tx)?==n(&m,"tasks")?&&meta(&tx,"sequence")?==m["sequence"],"ARCHIVE_VERIFY: totals");
+ validate_bank(&tx,f)?;cancel(f)?;tx.commit()?;drop(c);fs::OpenOptions::new().write(true).open(&path)?.sync_all()?;
+ Ok(Candidate{_dir:dir,path,manifest:m})
+}
+fn archive_path(path:&Path,p:&Value)->Result<(PathBuf,PathBuf)>{
+ let name=s(p,"name")?;ensure!((1..=100).contains(&name.len())&&name.ends_with(".qbank.zip")&&name.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'-'|b'_'|b'.'))&&!name.starts_with('.'),"ARCHIVE_PATH: invalid name");
+ let root=path.parent().context("ARCHIVE_PATH")?.join("archive-test");fs::create_dir_all(&root)?;Ok((root.clone(),root.join(name)))
+}
+pub(super) fn command(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
+ ensure!(catalogue_enabled(c)?,"ARCHIVE_DISABLED: synthetic v4 required");
+ let(root,dest)=archive_path(path,p)?;
+ if op=="zip_verify"{let checked=candidate(fs::File::open(dest)?,&root,f)?;return Ok(json!({"verified":true,"manifest":checked.manifest}));}
+ ensure!(op=="zip_export"&&!dest.exists(),"ARCHIVE_EXISTS: choose new name");
+ let pages:u64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let page_size:u64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;
+ checked_space(&root,pages.checked_mul(page_size).and_then(|b|b.checked_mul(3)).context("ARCHIVE_SPACE")?)?;
+ let mut temp=tempfile::Builder::new().prefix(".zip-").suffix(".partial").tempfile_in(&root)?;
+ let tx=c.transaction_with_behavior(TransactionBehavior::Deferred)?;
+ let manifest=write_archive(&tx,temp.as_file_mut(),f)?;tx.commit()?;
+ let verified=candidate(temp.reopen()?,&root,f)?;ensure!(verified.manifest==manifest,"ARCHIVE_VERIFY: manifest mismatch");drop(verified);
+ cancel(f)?;let bytes=temp.as_file().metadata()?.len();temp.persist_noclobber(&dest)?;
+ Ok(json!({"verified":true,"path":dest,"bytes":bytes,"manifest":manifest}))
+}
+#[cfg(test)]
+mod tests{
+ use super::*;
+ fn task(id:&str)->Value{json!({"id":id,"bankNumber":0,"subject":"physics","grade":"8","exam":"general","year":"","part":"","slot":"","difficulty":"","type":"short","topic":"Mechanics","subtopic":"","origin":"original","task":{"id":id,"type":"short","figure":"none","image":"","prompt":"Synthetic ZIP archive","answer":"2","comment":"solution","criteria":"1"}})}
+ #[test]
+ fn zip_bank_roundtrip()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let f=AtomicBool::new(false);
+  let call=|op:&str,p:Value|super::super::run(&path,op,&p,&f);
+  call("open",json!({}))?;call("migrate_v4",json!({}))?;
+  call("create",json!({"record":task("one"),"now":"2026-12-14"}))?;
+  let name=json!({"name":"first.qbank.zip"});let exported=call("zip_export",name.clone())?;
+  assert_eq!(exported["manifest"]["tasks"],1);assert_eq!(call("zip_verify",name.clone())?["manifest"],exported["manifest"]);
+  assert!(call("zip_export",name.clone()).is_err());
+  let root=dir.path().join("archive-test");let checked=candidate(fs::File::open(root.join("first.qbank.zip"))?,&root,&f)?;
+  let c=super::super::open(&checked.path,false)?;assert_eq!(get(&c,"one",false)?,get(&super::super::open(&path,false)?,"one",false)?);
+  drop(c);drop(checked);
+  let mut damaged=fs::OpenOptions::new().write(true).open(root.join("first.qbank.zip"))?;let len=damaged.metadata()?.len();damaged.set_len(len-1)?;damaged.flush()?;drop(damaged);
+  assert!(call("zip_verify",name).is_err());assert_eq!(call("get",json!({"id":"one"}))?["id"],"one");
+  assert!(call("zip_export",json!({"name":"../escape.qbank.zip"})).is_err());
+  Ok(())
+ }
+ #[test]
+ fn zip_bank_canonical_numbers()->Result<()>{
+  assert_eq!(js_digest(&json!({"z":1.0,"a":-0.0,"b":1e-7,"c":1e21}))?,sha(br#"{"a":0,"b":1e-7,"c":1e+21,"z":1}"#));Ok(())
+ }
+}

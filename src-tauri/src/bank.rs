@@ -4,6 +4,8 @@ use rusqlite::{params,params_from_iter,Connection,OpenFlags,OptionalExtension,Tr
 use serde_json::{json,Value};
 use sha2::{Digest,Sha256};
 use std::{fs,path::{Path,PathBuf},sync::atomic::{AtomicBool,Ordering},time::Duration};
+#[cfg(feature="storage-scale-experiment")]
+#[path="bank_archive.rs"] mod archive;
 const FILTERS:[&str;11]=["subject","grade","exam","year","part","slot","difficulty","type","topic","subtopic","origin"];
 fn sha(b:&[u8])->String{format!("{:x}",Sha256::digest(b))}
 fn decoder()->GeneralPurpose{GeneralPurpose::new(&base64::alphabet::STANDARD,GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true).with_decode_padding_mode(DecodePaddingMode::Indifferent))}
@@ -609,6 +611,8 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{run_with_bi
 pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut binary:Option<&mut BinaryInputs>)->Result<Value>{
  cancel(f)?;ensure!(p.is_object(),"INVALID_REQUEST: payload");
  let mut conn=open(path,op=="open")?;
+ #[cfg(feature="storage-scale-experiment")]
+ if matches!(op,"zip_export"|"zip_verify"){return archive::command(&mut conn,path,op,p,f);}
  if op=="open"{return Ok(json!({"storage":"SQLite","schema":ink_schema(&conn)?,"compactRecovery":ink_schema(&conn)?==4,"indexedInkCatalogue":catalogue_enabled(&conn)?}));}
  // Only the guarded test command in main.rs may invoke this on a desktop.
  if op=="migrate_v4"{
