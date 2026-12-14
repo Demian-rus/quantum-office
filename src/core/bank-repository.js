@@ -29,7 +29,7 @@ function bankRequest(req){return new Promise((resolve,reject)=>{
 // Trial v6 generations: every repository transaction joins the same metadata
 // lock. The old generation's durable next pointer is a write/read fence.
 const BANK_ARCHIVE_NEXT='__qoArchiveNext',BANK_ARCHIVE_STAMP='__qoArchiveStamp',BANK_ARCHIVE_PARENT='__qoArchiveParent';
-const bankGenerationCandidates=new WeakSet(),bankGenerationReadOnly=new WeakSet();
+const bankGenerationCandidates=new WeakSet(),bankGenerationReadOnly=new WeakSet(),bankGenerationPriorToken=new WeakMap();
 function bankGenerationManaged(db){return db.version===6&&/^qo-scale-compact-[a-z0-9-]+$/.test(db.name);}
 function bankGenerationName(root,name){return typeof name==='string'&&name.startsWith(root+'-generation-')&&/^[a-f0-9-]{36}$/.test(name.slice((root+'-generation-').length));}
 function bankGenerationCancel(signal){if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');}
@@ -50,9 +50,10 @@ function bankTransaction(db,names,mode,work){
   const fail=error=>{if(!manualError)manualError=error;try{tx.abort();}catch{}};
   const start=()=>{try{work(tx,set,fail);}catch(error){fail(error);}};
   if(bankGenerationManaged(db)&&!bankGenerationReadOnly.has(db)){
-   const meta=tx.objectStore('meta'),gate=meta.get(BANK_ARCHIVE_NEXT);
-   gate.onerror=()=>fail(gate.error);gate.onsuccess=()=>{try{
+   const meta=tx.objectStore('meta'),gate=meta.get(BANK_ARCHIVE_NEXT),prior=meta.get(BANK_ARCHIVE_STAMP);
+   gate.onerror=prior.onerror=()=>fail(gate.error||prior.error);prior.onsuccess=()=>{try{
     if(gate.result)throw new BankStorageError('Банк восстановлен в другом окне. Откройте его заново.','RESTORE_CONFLICT');
+    bankGenerationPriorToken.set(tx,prior.result?.value??null);
     if(mode==='readwrite')meta.put({key:BANK_ARCHIVE_STAMP,value:bankIdentity()});
     start();
    }catch(e){fail(e);}};
@@ -1520,7 +1521,12 @@ class BankRepository{
      const xx=new Uint8Array(xb),yy=new Uint8Array(yb);
      return bankStableJSON(xm)===bankStableJSON(ym)&&xx.length===yy.length&&xx.every((v,j)=>v===yy[j]);
     });
-    if(!same(current.tasks,before.tasks)||!same(current.meta,before.meta)||!same(current[INK_VECTOR_STORE],before[INK_VECTOR_STORE])||!sameRaster(current[BANK_ASSET_STORE],before[BANK_ASSET_STORE]))
+    // The guard itself rotates the stamp in this transaction. Compare the
+    // pre-write token, plus every original domain row and resource byte.
+    const originalStamp=before.meta.find(x=>x.key===BANK_ARCHIVE_STAMP)?.value??null;
+    const tokenConflict=bankGenerationManaged(this._db())&&bankGenerationPriorToken.get(tx)!==originalStamp;
+    const domain=rows=>rows.filter(x=>x.key!==BANK_ARCHIVE_STAMP);
+    if(tokenConflict||!same(current.tasks,before.tasks)||!same(domain(current.meta),domain(before.meta))||!same(current[INK_VECTOR_STORE],before[INK_VECTOR_STORE])||!sameRaster(current[BANK_ASSET_STORE],before[BANK_ASSET_STORE]))
      throw new BankAssetError('Банк изменился во время проверки; повторите диагностику','ASSET_CONFLICT');
     for(const [store,key] of orphans){if(signal?.aborted){abort();return;}tx.objectStore(store).delete(key);report.deleted++;}
     set(report);

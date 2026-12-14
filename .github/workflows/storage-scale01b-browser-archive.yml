@@ -1,0 +1,24 @@
+name: Storage scale 01B browser ZIP64
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration']
+    paths: ['src/core/bank-repository.js','src/core/bank-zip64.js','src/vendor/zip64.min.js','src/vendor/js-sha256.min.js','tests/storage_scale01b_generation.cjs','tests/storage_scale01b_zip64.cjs','.github/workflows/storage-scale01b-browser-archive.yml']
+  workflow_dispatch:
+concurrency:
+  group: storage-scale01b-browser-archive-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  browser-archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/storage_scale01a_compact.cjs
+      - run: node tests/storage_scale01b_generation.cjs
+      - run: node tests/storage_scale01b_zip64.cjs
