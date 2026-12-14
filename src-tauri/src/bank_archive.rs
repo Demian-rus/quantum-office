@@ -421,6 +421,161 @@ mod tests{
   assert!(call("update",json!({"record":task("archived"),"revision":1,"now":"2026-12-14","archiveEpoch":null})).is_err(),"pre-restore editor epoch must not write");
   Ok(())
  }
+ // Independent, deterministic, non-repeating PNG resources. Each image is
+ // encoded from its own pixel stream, never padding or duplicate content.
+ fn raster(w:u32,h:u32,seed:u32)->Result<(Value,Vec<u8>)>{
+  use image::ImageEncoder;
+  let mut raw=vec![0u8;w as usize*h as usize*3];let mut x=seed.max(1);
+  for b in &mut raw{x^=x<<13;x^=x>>17;x^=x<<5;*b=(x>>24) as u8;}
+  let mut bytes=Vec::new();image::codecs::png::PngEncoder::new_with_quality(&mut bytes,image::codecs::png::CompressionType::Fast,image::codecs::png::FilterType::NoFilter)
+   .write_image(&raw,w,h,image::ExtendedColorType::Rgb8)?;
+  let hash=sha(&bytes);let r=json!({"kind":"raster","key":format!("image/png:{hash}"),"mime":"image/png","sha256":hash,"size":bytes.len(),"width":w,"height":h});
+  ink_validate_raster_bytes(&r,&bytes)?;Ok((r,bytes))
+ }
+ fn attachment(row:&Value,g:&str,rev:i64,refs:&[Value])->Result<Value>{
+  let source=json!({"id":row["task"]["id"],"type":"short","figure":"none","image":"","prompt":row["task"]["prompt"]});
+  let strokes=refs.iter().enumerate().map(|(i,r)|json!({"id":format!("img-{i}"),"tool":"image","resource":r,"x":10,"y":15+i*60,"width":100,"height":50,"rotation":0,"crop":{"left":0,"top":0,"right":1,"bottom":1}})).collect::<Vec<_>>();
+  let mut a=json!({"kind":"quantum-ink-attachment","version":3,"unit":"mm","paper":"A4-portrait","bankId":"zip-fixture-bank","taskId":row["id"],"born":row["createdAt"],"generation":g,"revision":rev,"source":source,"sourceHash":js_digest(&source)?,"layout":[{"pageId":"p","markup":"synthetic layout","cssHash":"0".repeat(64),"boxes":[],"lines":[]}],"ink":{"version":3,"pages":[{"id":"p","grid":true,"strokes":strokes}]}});
+  a["sha256"]=json!(js_digest(&a)?);Ok(a)
+ }
+ fn request_attachment(a:&Value)->Result<Value>{
+  let mut body=a.clone();let hash=body.as_object_mut().unwrap().remove("sha256").unwrap();
+  // This fixture uses only integer numbers and ASCII keys; Rust JSON spelling
+  // is the same as the JS canonical contract for these particular records.
+  let canonical=body.to_string();ensure!(sha(canonical.as_bytes())==hash.as_str().unwrap(),"fixture canonical");
+  Ok(json!({"canonical":canonical,"sha256":hash}))
+ }
+ fn staged(root:&Path,r:&Value,bytes:&[u8])->Result<BinaryInputs>{
+  let mut file=tempfile::NamedTempFile::new_in(root)?;file.write_all(bytes)?;file.as_file().sync_all()?;
+  let mut inputs=BinaryInputs::new();inputs.insert(s(r,"key")?.to_owned(),(r.clone(),file));Ok(inputs)
+ }
+ fn seed_image(path:&Path,id:&str,w:u32,h:u32,seed:u32,f:&AtomicBool)->Result<(Value,Value)>{
+  let row=super::super::run(path,"create",&json!({"record":task(id),"now":"2026-12-14"}),f)?;
+  let(r,bytes)=raster(w,h,seed)?;let a=attachment(&row,&format!("generation-{id}"),1,&[r.clone()])?;
+  let mut req=request_attachment(&a)?;req["revision"]=row["revision"].clone();req["now"]=json!("2026-12-14");req["resources"]=json!([{"ref":r}]);
+  let mut inputs=staged(path.parent().unwrap(),&r,&bytes)?;
+  super::super::run_with_binary(path,"ink_save",&req,f,Some(&mut inputs))?;Ok((a,r))
+ }
+ fn seed_history_and_draft(path:&Path,a:&Value,r:&Value,f:&AtomicBool)->Result<(Value,Value)>{
+  let id=s(a,"taskId")?;let g=s(a,"generation")?;let row=super::super::run(path,"get",&json!({"id":id}),f)?;
+  let next_a=attachment(&row,g,2,&[r.clone()])?;let mut req=request_attachment(&next_a)?;req["revision"]=row["revision"].clone();req["previousHash"]=a["sha256"].clone();req["now"]=json!("2026-12-14");req["resources"]=json!([{"ref":r}]);
+  super::super::run_with_binary(path,"ink_save",&req,f,Some(&mut BinaryInputs::new()))?;
+  let row=super::super::run(path,"get",&json!({"id":id}),f)?;
+  let(draft_r,bytes)=raster(64,48,9876543)?;let draft_a=attachment(&row,g,3,&[r.clone(),draft_r.clone()])?;
+  let d=json!({"version":1,"candidate":row,"baseRevision":row["revision"],"baseHash":js_digest(&row)?,"baseBank":"zip-fixture-bank","updatedAt":"2026-12-14","inkDraft":{"record":draft_a,"previousHash":next_a["sha256"]}});
+  let body=d.to_string();let envelope=json!({"format":"refs-v1","token":"archive-draft-token","body":body,"sha256":sha(body.as_bytes()),"info":{"id":id,"token":"archive-draft-token","baseRevision":row["revision"],"updatedAt":"2026-12-14","title":"Synthetic archive draft"}});
+  let mut inputs=staged(path.parent().unwrap(),&draft_r,&bytes)?;
+  super::super::run_with_binary(path,"ink_recovery_write_compact",&json!({"id":id,"expected":null,"envelope":envelope,"resources":[{"ref":r},{"ref":draft_r}]}),f,Some(&mut inputs))?;
+  Ok((next_a,envelope))
+ }
+ fn restore_request(inspect:&Value,name:&str)->Value{json!({"name":name,"manifestSha256":inspect["manifestSha256"],"liveStamp":inspect["liveStamp"]})}
+ #[test]
+ fn zip_bank_resources_history_draft()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let target=dir.path().join("target.sqlite3");let f=AtomicBool::new(false);
+  let run=|p:&Path,op:&str,v:Value|super::super::run(p,op,&v,&f);
+  for p in [&path,&target]{run(p,"open",json!({}))?;run(p,"migrate_v4",json!({}))?;}
+  let(a,r)=seed_image(&path,"image",80,40,1234,&f)?;let(current,draft)=seed_history_and_draft(&path,&a,&r,&f)?;
+  let source=super::super::open(&path,false)?;set(&source,"sequence",&json!(100_000))?;drop(source);
+  run(&path,"save_organization",json!({"before":{"favorites":[],"recent":[],"collections":[]},"value":{"favorites":["image"],"recent":[],"collections":[{"id":"fixture","name":"Synthetic","ids":["image"]}]}}))?;
+  let name="resources.qbank.zip";let export=run(&path,"zip_export",json!({"name":name}))?;
+  assert_eq!(export["manifest"]["rasterCount"],2);assert_eq!(export["manifest"]["sequence"],100_000);
+  let verified=run(&target,"zip_verify",json!({"name":name}))?;
+  let restored=run(&target,"zip_restore",restore_request(&verified,name))?;assert_eq!(restored["restored"],true);
+  let reopened=run(&target,"ink_read",json!({"id":"image"}))?;assert_eq!(reopened["ink"],current);assert_eq!(reopened["resources"][0]["ref"],r);
+  let old=super::super::open(&target,false)?;assert_eq!(meta(&old,&ink_key(s(&a,"generation")?,1))?,a);
+  assert_eq!(meta(&old,"inkRecovery:image")?,draft);assert_eq!(meta(&old,"sequence")?,100_000);
+  assert_eq!(organization(&old)?["favorites"],json!(["image"]));drop(old);
+  let archive=dir.path().join("archive-test").join(name);
+  let mut z=open_archive(fs::File::open(&archive)?)?;let at=z.by_name(&raster_name(s(&r,"key")?,s(&r,"mime")?,s(&r,"sha256")?,n(&r,"size")?)?)?.data_start();drop(z);
+  let mut raw=fs::OpenOptions::new().read(true).write(true).open(&archive)?;raw.seek(SeekFrom::Start(at))?;let mut b=[0];raw.read_exact(&mut b)?;raw.seek(SeekFrom::Start(at))?;raw.write_all(&[b[0]^1])?;raw.sync_all()?;drop(raw);
+  assert!(run(&target,"zip_verify",json!({"name":name})).is_err());
+  assert_eq!(run(&target,"ink_read",json!({"id":"image"}))?["ink"],current);
+  Ok(())
+ }
+ #[test]
+ fn zip_bank_crash_child()->Result<()>{
+  let Some(p)=std::env::var_os("QO_ZIP_CRASH_PATH") else{return Ok(())};
+  let path=PathBuf::from(p);let f=AtomicBool::new(false);let name="crash.qbank.zip";
+  let inspect=super::super::run(&path,"zip_verify",&json!({"name":name}),&f)?;
+  super::super::run(&path,"zip_restore",&restore_request(&inspect,name),&f)?;
+  bail!("ZIP64 crash barrier not reached")
+ }
+ #[test]
+ fn zip_bank_forced_exit()->Result<()>{
+  use std::{process::{Command,Stdio},time::Instant};
+  for phase in ["candidate-verified","protective-synced","before-commit","after-commit"]{
+   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let f=AtomicBool::new(false);
+   let call=|op:&str,p:Value|super::super::run(&path,op,&p,&f);
+   call("open",json!({}))?;call("migrate_v4",json!({}))?;call("create",json!({"record":task("archived"),"now":"2026-12-14"}))?;
+   call("zip_export",json!({"name":"crash.qbank.zip"}))?;call("create",json!({"record":task("old-live"),"now":"2026-12-14"}))?;
+   let mut child=Command::new(std::env::current_exe()?).args(["--exact","bank::archive::tests::zip_bank_crash_child","--nocapture"])
+    .env("QO_ZIP_CRASH_PATH",&path).env("QO_BANK_CRASH_OP","zip_restore").env("QO_BANK_CRASH_PHASE",phase).stdout(Stdio::inherit()).stderr(Stdio::inherit()).spawn()?;
+   let deadline=Instant::now()+Duration::from_secs(60);let marker=dir.path().join("bank-crash-ready");
+   let reached=loop{if fs::read_to_string(&marker).ok().as_deref()==Some(phase){break true;}if child.try_wait()?.is_some()||Instant::now()>=deadline{break false;}std::thread::sleep(Duration::from_millis(25));};
+   let _=child.kill();let _=child.wait();ensure!(reached,"ZIP64 crash barrier {phase}");
+   assert_eq!(call("state",json!({}))?["count"],if phase=="after-commit"{1}else{2});
+   let live=super::super::open(&path,false)?;assert_eq!(live.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?,"ok");
+   assert_eq!(live.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?,0);
+  }
+  Ok(())
+ }
+ #[test]
+ fn zip_bank_cancel_and_bad_paths()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let f=AtomicBool::new(false);
+  let call=|op:&str,p:Value|super::super::run(&path,op,&p,&f);
+  call("open",json!({}))?;call("migrate_v4",json!({}))?;
+  let root=dir.path().join("archive-test");fs::create_dir_all(&root)?;
+  let file=fs::File::create(root.join("bad.qbank.zip"))?;let mut z=ZipWriter::new(file);z.start_file("../outside",opts())?;z.write_all(b"unsafe path")?;z.finish()?;
+  assert!(call("zip_verify",json!({"name":"bad.qbank.zip"})).is_err());assert!(!dir.path().join("outside").exists());
+  f.store(true,Ordering::SeqCst);assert!(call("zip_export",json!({"name":"cancelled.qbank.zip"})).is_err());assert!(!root.join("cancelled.qbank.zip").exists());
+  Ok(())
+ }
+ fn peak_rss()->Option<u64>{
+  #[cfg(target_os="linux")]{return fs::read_to_string("/proc/self/status").ok()?.lines().find(|x|x.starts_with("VmHWM:"))?.split_whitespace().nth(1)?.parse::<u64>().ok().map(|x|x*1024);}
+  #[cfg(target_os="windows")]{let out=std::process::Command::new("powershell.exe").args(["-NoProfile","-Command",&format!("(Get-Process -Id {}).PeakWorkingSet64",std::process::id())]).output().ok()?;return String::from_utf8_lossy(&out.stdout).trim().parse().ok();}
+  #[allow(unreachable_code)]None
+ }
+ #[test]
+ #[ignore = "large synthetic bank, explicit disposable CI job"]
+ fn zip_bank_large_roundtrip()->Result<()>{
+  ensure!(std::env::var("GITHUB_ACTIONS").as_deref()==Ok("true")&&std::env::var("RUNNER_ENVIRONMENT").as_deref()==Ok("github-hosted")&&std::env::var("QO_ZIP64_LARGE").as_deref()==Ok("1"),"ARCHIVE_TEST: disposable CI only");
+  use std::{time::Instant,sync::{Arc,atomic::AtomicU64}};
+  let root=PathBuf::from(std::env::var_os("QO_ZIP64_TEST_ROOT").context("ARCHIVE_TEST: root")?);
+  let dir=tempfile::Builder::new().prefix("qo-zip64-large-").tempdir_in(&root)?;
+  let initial=fs2::available_space(dir.path())?;ensure!(initial>=21*1024*1024*1024,"ARCHIVE_TEST: need at least 21 GiB free, found {initial}");
+  let minimum=Arc::new(AtomicU64::new(initial));let stop=Arc::new(AtomicBool::new(false));
+  let sampler={let root=dir.path().to_owned();let min=minimum.clone();let stop=stop.clone();std::thread::spawn(move||while !stop.load(Ordering::Relaxed){if let Ok(v)=fs2::available_space(&root){min.fetch_min(v,Ordering::Relaxed);}std::thread::sleep(Duration::from_millis(250));})};
+  let result=(||->Result<Value>{
+   let path=dir.path().join("source.sqlite3");let target=dir.path().join("target.sqlite3");let f=AtomicBool::new(false);let start=Instant::now();
+   let run=|p:&Path,op:&str,v:Value|super::super::run(p,op,&v,&f);
+   for p in [&path,&target]{run(p,"open",json!({}))?;run(p,"migrate_v4",json!({}))?;}
+   let mut bytes=0u64;let mut records=0u64;let mut first=None;let mut last=None;
+   while bytes<=4*1024*1024*1024+64*1024*1024{
+    records+=1;let id=format!("large-{records:04}");let(a,r)=seed_image(&path,&id,4000,2000,1234567+records as u32*1733,&f)?;
+    bytes+=size(&r,"size")?;if records==1{first=Some((a.clone(),r.clone()));}last=Some(a);
+    if records%20==0{println!("ZIP64 seed {records} resources {bytes} bytes");}
+   }
+   let(first_a,first_r)=first.unwrap();let(current,draft)=seed_history_and_draft(&path,&first_a,&first_r,&f)?;
+   let source=super::super::open(&path,false)?;set(&source,"sequence",&json!(999_999_998))?;drop(source);
+   let high=run(&path,"create",json!({"record":task("max-number"),"now":"2026-12-14"}))?;assert_eq!(high["bankNumber"],999_999_999);
+   run(&path,"save_organization",json!({"before":{"favorites":[],"recent":[],"collections":[]},"value":{"favorites":["large-0001"],"recent":[],"collections":[{"id":"large","name":"Synthetic large collection","ids":["large-0001","max-number"]}]}}))?;
+   let seed_ms=start.elapsed().as_millis();let name="large.qbank.zip";let t=Instant::now();let exported=run(&path,"zip_export",json!({"name":name}))?;let export_ms=t.elapsed().as_millis();
+   assert!(size(&exported,"bytes")?>u32::MAX as u64);assert!(size(&exported["manifest"],"rasterBytes")?>4*1024*1024*1024);
+   let t=Instant::now();let inspection=run(&target,"zip_verify",json!({"name":name}))?;let verify_ms=t.elapsed().as_millis();
+   let t=Instant::now();let restored=run(&target,"zip_restore",restore_request(&inspection,name))?;let restore_ms=t.elapsed().as_millis();assert_eq!(restored["restored"],true);
+   let c=super::super::open(&target,false)?;
+   assert_eq!(count(&c)?,records as i64+1);assert_eq!(meta(&c,"sequence")?,999_999_999);assert_eq!(meta(&c,&ink_key(s(&first_a,"generation")?,1))?,first_a);assert_eq!(meta(&c,"inkRecovery:large-0001")?,draft);
+   assert_eq!(organization(&c)?["favorites"],json!(["large-0001"]));drop(c);
+   for a in [current,last.unwrap()]{
+    let loaded=super::super::run_with_binary(&target,"ink_read_refs",&json!({"id":a["taskId"]}),&f,Some(&mut BinaryInputs::new()))?;assert_eq!(loaded["ink"],a);assert!(!loaded["resources"].as_array().unwrap().is_empty());
+   }
+   Ok(json!({"resourceBytes":bytes,"distinctLargeResources":records,"archiveBytes":exported["bytes"],"manifest":exported["manifest"],"seedMs":seed_ms,"exportMs":export_ms,"verifyMs":verify_ms,"restoreMs":restore_ms,"peakProcessRssBytes":peak_rss(),"initialFreeBytes":initial,"restored":true,"history":true,"protectedDraft":true,"organization":true,"maxNumber":true,"binaryReadReopen":true}))
+  })();
+  stop.store(true,Ordering::Relaxed);let _=sampler.join();let mut report=result?;report["peakAdditionalDiskBytes"]=json!(initial.saturating_sub(minimum.load(Ordering::Relaxed)));
+  println!("ZIP64_LARGE_RESULT {}",report);
+  if let Some(p)=std::env::var_os("QO_ZIP64_EVIDENCE"){let p=PathBuf::from(p);fs::create_dir_all(p.parent().context("evidence")?)?;fs::write(p,serde_json::to_vec_pretty(&report)?)?;}
+  Ok(())
+ }
  #[test]
  fn zip_bank_canonical_numbers()->Result<()>{
   assert_eq!(js_digest(&json!({"z":1.0,"a":-0.0,"b":1e-7,"c":1e21}))?,sha(br#"{"a":0,"b":1e-7,"c":1e+21,"z":1}"#));Ok(())

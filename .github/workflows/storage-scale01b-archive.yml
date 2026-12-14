@@ -22,3 +22,30 @@ jobs:
       - run: node scripts/native-icon.mjs
       - run: cargo test --locked --features storage-scale-experiment zip_bank_ -- --nocapture
         working-directory: src-tauri
+
+  archive-large:
+    runs-on: windows-2025
+    timeout-minutes: 75
+    env:
+      QO_ZIP64_LARGE: '1'
+      QO_ZIP64_TEST_ROOT: ${{ runner.temp }}
+      QO_ZIP64_EVIDENCE: ${{ github.workspace }}/evidence/storage-scale01b/zip64-large.json
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/native-icon.mjs
+      - run: Get-PSDrive -PSProvider FileSystem | Format-Table Name,Used,Free
+        shell: pwsh
+      - run: cargo test --release --locked --features storage-scale-experiment zip_bank_large_roundtrip -- --ignored --nocapture
+        working-directory: src-tauri
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zip64-large-roundtrip
+          path: evidence/storage-scale01b/zip64-large.json
+          if-no-files-found: warn
