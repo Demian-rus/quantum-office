@@ -2916,9 +2916,12 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   const illustration=preview.querySelector('img[alt="Иллюстрация задания"]');
   if(illustration){const failed=()=>{if(token===previewSequence&&d.isConnected)reportStatus('Изображение повреждено. Исходные данные сохранены; можно заменить рисунок через редактирование.',true);};illustration.addEventListener('error',failed,{once:true});if(illustration.complete&&!illustration.naturalWidth)failed();}
  }
+ let catalogueController=null;
+ d.addEventListener('close',()=>catalogueController?.abort());
  const refresh=async(listScroll=null)=>{
   if(!d.isConnected||!sameWorkspace())return;
   const token=++requestSequence;
+  catalogueController?.abort();const ctrl=new AbortController();catalogueController=ctrl;
   const query=readFilters();
   setQueryPending(true);
   let result;
@@ -2927,7 +2930,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
     const matches=await matchingTargets(query),valid=new Set(matches.map(x=>x.id)),ids=scopeIds()?(scopeIds()||[]).filter(id=>valid.has(id)):matches.map(x=>x.id);
     if(pick('sort')==='reverse')ids.reverse();
     result={items:await qwBankRepository.summariesById(ids.slice(pageOffset,pageOffset+pageSize)),total:ids.length,hasMore:ids.length>pageOffset+pageSize};
-   }else result=await qwBankRepository.listTasks(query,{offset:pageOffset,limit:pageSize,includeImages:false,descending:pick('sort')==='reverse'});
+   }else result=await qwBankRepository.listTasks(query,{offset:pageOffset,limit:pageSize,includeImages:false,descending:pick('sort')==='reverse',signal:ctrl.signal,onProgress:p=>{if(token===requestSequence&&d.isConnected){reportStatus('Проверено решений: '+p.done+'. Изменение фильтра прерывает проверку; следующий запуск продолжит её.');}}});
    if(editedNumber&&activeId&&!result.items.some(row=>row.id===activeId)){
     const matches=await matchingTargets(query);
     if(token!==requestSequence||!sameWorkspace()||!d.isConnected)return;
@@ -2938,7 +2941,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
     if(position>=0){pageOffset=Math.floor(position/pageSize)*pageSize;editedNumber=null;return refresh(0);}
     reportStatus('Задание № '+String(editedNumber).padStart(5,'0')+' сохранено. Оно больше не входит в текущую выдачу.');
    }
-   const states=await qwBankRepository.inkReadiness(result.items.filter(x=>x.inkGeneration).map(x=>x.id));
+   const states=await qwBankRepository.inkReadiness(result.items.filter(x=>x.inkGeneration).map(x=>x.id),{signal:ctrl.signal});
    if(token!==requestSequence||!sameWorkspace()||!d.isConnected)return;
    readiness=states;
    if(token===requestSequence)editedNumber=null;
@@ -2953,7 +2956,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   if(token!==requestSequence||!d.isConnected||!sameWorkspace())return;
   const lastOffset=Math.max(0,Math.floor((result.total-1)/pageSize)*pageSize);
   if(pageOffset>lastOffset){pageOffset=lastOffset;return refresh(listScroll);}
-  if(queryError&&state.textContent===queryError)reportStatus('');
+  if((queryError&&state.textContent===queryError)||state.textContent.startsWith('Проверено решений:'))reportStatus('');
   queryError='';
   xs=result.items;
   get('count').textContent='Найдено: '+result.total+' / '+totalCount;

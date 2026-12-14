@@ -649,7 +649,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
  }
  if op=="native_backup"{return Ok(json!({"path":backup(&conn,path,false)?}));}
  let protective=if op=="restore"&&p["mode"]=="replace"{ensure!(gen(&conn)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");Some(backup(&conn,path,true)?)}else{None};
- let writable=matches!(op,"create"|"update"|"delete"|"import"|"ink_save"|"restore"|"year_update"|"class_update"|"save_organization"|"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard"|"ink_catalogue_publish")||(op=="diagnostics"&&p["clean"]==true);
+ let writable=matches!(op,"create"|"update"|"delete"|"import"|"ink_save"|"restore"|"year_update"|"class_update"|"save_organization"|"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard"|"ink_catalogue_publish"|"ink_catalogue_publish_batch")||(op=="diagnostics"&&p["clean"]==true);
  let tx=conn.transaction_with_behavior(if writable{TransactionBehavior::Immediate}else{TransactionBehavior::Deferred})?;let c=&*tx;
  if p.get("archiveEpoch").is_some(){ensure!(p["archiveEpoch"]==optional_meta(c,"archiveEpoch")?,"RESTORE_CONFLICT: reopen bank after restore");}
  let result=match op{
@@ -729,13 +729,13 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   },
   "ink_catalogue_unknown"=>{
    ensure!(catalogue_enabled(c)?,"CATALOGUE: v4 required");
-   let mut st=c.prepare("SELECT task_id FROM ink_catalogue WHERE state='unknown' ORDER BY number LIMIT 32")?;
+   let mut st=c.prepare("SELECT task_id FROM ink_catalogue WHERE state='unknown' ORDER BY number LIMIT 64")?;
    let ids=st.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;json!(ids)
   },
   "ink_catalogue_probe"=>{
    ensure!(catalogue_enabled(c)?,"CATALOGUE: v4 required");
-   let ids=p["ids"].as_array().context("INVALID_REQUEST: ids")?;ensure!(ids.len()<=8,"LIMIT: catalogue probe");
-   let stamp=gen(c)?;let bank=optional_meta(c,"inkBank")?;let mut out=Vec::new();
+   let ids=p["ids"].as_array().context("INVALID_REQUEST: ids")?;ensure!(ids.len()<=64,"LIMIT: catalogue probe");
+   let stamp=gen(c)?;let bank=optional_meta(c,"inkBank")?;let mut out=Vec::new();let mut bytes=0usize;
    for value in ids{cancel(f)?;let id=value.as_str().context("INVALID_REQUEST: id")?;
     let state:Option<String>=c.query_row("SELECT state FROM ink_catalogue WHERE task_id=?",[id],|r|r.get(0)).optional()?;
     match state.as_deref(){
@@ -744,11 +744,22 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
       let mut entry=get(c,id,false)?.context("CATALOGUE_CONFLICT: task missing")?;
       let pin=if let Some(g)=entry["inkGeneration"].as_str(){optional_meta(c,&ink_key(g,n(&entry,"inkRevision")?))?}else{Value::Null};
       if pin["ink"]["pages"].as_array().is_some_and(|pages|pages.iter().any(|p|p["strokes"].as_array().is_some_and(|s|!s.is_empty()))){entry=hydrate(c,entry)?;}
-      out.push(json!({"id":id,"entry":entry,"pin":pin,"bankId":bank,"stamp":stamp}));
+      let item=json!({"id":id,"entry":entry,"pin":pin,"bankId":bank,"stamp":stamp});let size=item.to_string().len();if !out.is_empty()&&bytes.saturating_add(size)>8*1024*1024{break;}bytes=bytes.saturating_add(size);out.push(item);
      },
      Some(state)=>out.push(json!({"id":id,"state":state}))
     }
    }json!(out)
+  },
+  "ink_catalogue_publish_batch"=>{
+   ensure!(catalogue_enabled(c)?,"CATALOGUE: v4 required");
+   let entries=p["entries"].as_array().context("INVALID_REQUEST: entries")?;ensure!(entries.len()<=64,"LIMIT: catalogue publish");
+   let stamp=gen(c)?;let mut out=serde_json::Map::new();
+   for proof in entries{cancel(f)?;let id=s(proof,"id")?;let row=get(c,id,false)?;
+    let state=if stamp!=n(proof,"stamp")?||row.as_ref().is_none_or(|r|r["revision"]!=proof["revision"]||r["createdAt"]!=proof["born"]||r["inkGeneration"]!=proof["inkGeneration"]||r["inkRevision"]!=proof["inkRevision"]){ "unknown".to_owned() }
+    else{catalogue_resolve(c,&row.unwrap(),proof["conditionHash"].as_str(),proof["attachmentHash"].as_str())?};
+    out.insert(id.to_owned(),json!(state));
+   }
+   json!(out)
   },
   "ink_catalogue_publish"=>{
    ensure!(catalogue_enabled(c)?,"CATALOGUE: v4 required");

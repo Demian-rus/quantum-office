@@ -38,27 +38,34 @@ class SQLiteBankRepository{
   if(validateAssets)await bankAssetPrepareMany([record]);return record;
  }
  async getTask(id){return (await this._run('get',{id:String(id)}))??undefined;}
- async _prepareCatalogueFilter(filters){
+ async _prepareCatalogueFilter(filters,options={}){
   if(!this.indexedInkCatalogue||!filters.inkReady||filters.inkReady==='all')return;
   const number=bankExactNumber(filters);
-  if(number===null){await this.rebuildInkCatalogue();return;}
-  const id=await this._run('number_target',{number});if(id!==null)await this.inkReadiness([id]);
+  if(number===null){await this.rebuildInkCatalogue(options);return;}
+  const id=await this._run('number_target',{number});if(id!==null)await this.inkReadiness([id],options);
  }
- async rebuildInkCatalogue(){
+ async rebuildInkCatalogue({signal,onProgress}={}){
   await this.open();if(!this.indexedInkCatalogue)return;
+  let done=0;
   for(;;){
-   const ids=await this._run('ink_catalogue_unknown');if(!ids.length)return;
-   const states=await this.inkReadiness(ids);
+   bankGenerationCancel(signal);
+   const ids=await this._run('ink_catalogue_unknown',{},signal);if(!ids.length)return;
+   const states=await this.inkReadiness(ids,{signal});
    if(ids.some(id=>states[id]==='unknown'))throw new BankStorageError('Банк изменился во время проверки решений. Повторите поиск.','REVISION_CONFLICT');
+   done+=ids.length;onProgress?.({stage:'catalogue-rebuild',done,total:null});
   }
  }
- async inkReadiness(ids){
+ async inkReadiness(ids,{signal}={}){
   await this.open();
   if(this.indexedInkCatalogue){
    const result=Object.create(null);
-   for(let offset=0;offset<ids.length;offset+=8){
-    const rows=await this._run('ink_catalogue_probe',{ids:ids.slice(offset,offset+8)});
+   for(let offset=0;offset<ids.length;){
+    bankGenerationCancel(signal);
+    const rows=await this._run('ink_catalogue_probe',{ids:ids.slice(offset,offset+64)},signal);
+    if(!rows.length)throw Error('Пустой пакет проверки каталога');
+    const proofs=[];
     for(const row of rows){
+     bankGenerationCancel(signal);
      if(row.state){result[row.id]=row.state;continue;}
      const {entry,pin,bankId,stamp}=row;
      let attachmentHash=null,conditionHash=null;
@@ -69,9 +76,11 @@ class SQLiteBankRepository{
        if(pin.ink.pages.some(p=>p.strokes.length))conditionHash=await InkContract.digest(InkContract.condition(entry.task));
       }
      }
-     result[row.id]=await this._run('ink_catalogue_publish',{id:row.id,stamp,revision:entry.revision,born:entry.createdAt,
+     proofs.push({id:row.id,stamp,revision:entry.revision,born:entry.createdAt,
       inkGeneration:entry.inkGeneration||null,inkRevision:entry.inkRevision||null,attachmentHash,conditionHash});
     }
+    if(proofs.length)Object.assign(result,await this._run('ink_catalogue_publish_batch',{entries:proofs},signal));
+    offset+=rows.length;
    }return result;
   }
   const result=Object.create(null);for(let offset=0;offset<ids.length;offset+=8){
@@ -155,7 +164,7 @@ class SQLiteBankRepository{
  async saveOrganization(before,value){bankOrganization(value);return this._run('save_organization',{before,value});}
  async summariesById(ids){return this._run('summaries',{ids});}
  async snapshotMetadata(){return this._run('metadata');}
- async listTasks(filters={},pagination={}){await this.open();await this._prepareCatalogueFilter(filters);return this._run('list',{filters:{...filters,examYear:bankYearFilter(filters.examYear)},offset:Math.max(0,Math.floor(Number(pagination.offset)||0)),limit:Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30))),includeImages:pagination.includeImages!==false,...(pagination.descending===true?{descending:true}:{})});}
+ async listTasks(filters={},pagination={}){await this.open();await this._prepareCatalogueFilter(filters,pagination);return this._run('list',{filters:{...filters,examYear:bankYearFilter(filters.examYear)},offset:Math.max(0,Math.floor(Number(pagination.offset)||0)),limit:Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30))),includeImages:pagination.includeImages!==false,...(pagination.descending===true?{descending:true}:{})});}
  async listFacets(fields=['topic','subtopic','year']){return this._run('facets',{fields});}
  async currentInkIdentity(){return await this._run('ink_identity')||null;}
  async draftInkIdentity(){return await this.currentInkIdentity()||bankIdentity();}
