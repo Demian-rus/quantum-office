@@ -45,6 +45,7 @@ jobs:
             evidence/native/cdp-storage-scale01b-memory*.json
             evidence/storage-scale01b/native-memory.json
             evidence/storage-scale01b/memory-fixture.json
+            evidence/storage-scale01b/native-zip64.json
           if-no-files-found: warn
   compact-checkpoint:
     runs-on: ubuntu-24.04
