@@ -25,11 +25,19 @@ function bankRequest(req){return new Promise((resolve,reject)=>{
  req.onsuccess=()=>resolve(req.result);
  req.onerror=()=>reject(req.error||new BankStorageError('Не удалось прочитать IndexedDB'));
 });}
+// Trial v6 generations: every repository transaction joins the same metadata
+// lock. The old generation's durable next pointer is a write/read fence.
+const BANK_ARCHIVE_NEXT='__qoArchiveNext',BANK_ARCHIVE_STAMP='__qoArchiveStamp',BANK_ARCHIVE_PARENT='__qoArchiveParent';
+const bankGenerationCandidates=new WeakSet();
+function bankGenerationManaged(db){return db.version===6&&/^qo-scale-compact-[a-z0-9-]+$/.test(db.name);}
+function bankGenerationName(root,name){return typeof name==='string'&&name.startsWith(root+'-generation-')&&/^[a-f0-9-]{36}$/.test(name.slice((root+'-generation-').length));}
+function bankGenerationCancel(signal){if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');}
 function bankTransaction(db,names,mode,work){
  return new Promise((resolve,reject)=>{
   let tx;try{
    const stores=typeof names==='string'?[names]:[...names];
    if(mode==='readwrite'&&stores.includes('tasks')&&db.objectStoreNames.contains(BANK_INK_CATALOGUE)&&!stores.includes(BANK_INK_CATALOGUE))stores.push(BANK_INK_CATALOGUE);
+   if(bankGenerationManaged(db)&&!stores.includes('meta'))stores.push('meta');
    tx=db.transaction(stores,mode);
   }catch(error){reject(error);return;}
   let response,manualError=null;
@@ -38,7 +46,15 @@ function bankTransaction(db,names,mode,work){
   tx.onerror=()=>{}; // onabort reports the transaction's final error
   const set=value=>{response=value;};
   const fail=error=>{if(!manualError)manualError=error;try{tx.abort();}catch{}};
-  try{work(tx,set,fail);}catch(error){fail(error);}
+  const start=()=>{try{work(tx,set,fail);}catch(error){fail(error);}};
+  if(bankGenerationManaged(db)){
+   const meta=tx.objectStore('meta'),gate=meta.get(BANK_ARCHIVE_NEXT);
+   gate.onerror=()=>fail(gate.error);gate.onsuccess=()=>{try{
+    if(gate.result)throw new BankStorageError('Банк восстановлен в другом окне. Откройте его заново.','RESTORE_CONFLICT');
+    if(mode==='readwrite')meta.put({key:BANK_ARCHIVE_STAMP,value:bankIdentity()});
+    start();
+   }catch(e){fail(e);}};
+  }else start();
  });
 }
 // A recovery checkpoint is deliberately outside the published Ink history.
@@ -314,15 +330,16 @@ class BankRepository{
  }
  async _open({onProgress}={}){
   if(!this.factory)throw new BankStorageError('IndexedDB недоступна. Банк не будет записан; сохраните QWBANK.', 'IDB_UNAVAILABLE');
-  const db=await new Promise((resolve,reject)=>{
+  const openOne=(name,existing=false)=>new Promise((resolve,reject)=>{
    let request;
-   try{request=this.factory.open(this.dbName,this.experimentalCompactRecovery?6:BANK_DB_VERSION);}
+   try{request=this.factory.open(name,this.experimentalCompactRecovery?6:BANK_DB_VERSION);}
    catch(error){
     reject(new BankStorageError('IndexedDB запрещена или недоступна в этом окне. Остальные редакторы работают; для банка откройте файл в обычном профиле браузера.', 'IDB_UNAVAILABLE'));
     return;
    }
    request.onupgradeneeded=()=>{
     const db=request.result,tx=request.transaction;
+    if(existing){tx.abort();return;}
     const tasks=db.objectStoreNames.contains('tasks')?tx.objectStore('tasks'):
      db.createObjectStore('tasks',{keyPath:'id'});
     for(const name of BANK_INDEX_FIELDS){
@@ -345,6 +362,21 @@ class BankRepository{
    request.onblocked=()=>{blocked=true;reject(new BankStorageError('Другая вкладка блокирует обновление базы. Закройте другие окна.', 'IDB_BLOCKED'));};
    request.onsuccess=()=>{if(blocked)request.result.close();else if(this.experimentalCompactRecovery&&!request.result.objectStoreNames.contains(BANK_INK_CATALOGUE)){request.result.close();reject(new BankStorageError('Промежуточная испытательная схема v6; создайте новый синтетический профиль.','EXPERIMENTAL_SCHEMA'));}else resolve(request.result);};
   });
+  let db=await openOne(this.dbName);
+  if(this.experimentalCompactRecovery){
+   const visited=new Set([db.name]);
+   try{
+    for(;;){
+     const pointer=await bankRequest(db.transaction('meta').objectStore('meta').get(BANK_ARCHIVE_NEXT));
+     if(!pointer)break;
+     const name=pointer.value?.name;
+     if(!bankGenerationName(this.dbName,name)||visited.has(name)||visited.size>=1024)throw new BankStorageError('Повреждён указатель поколения банка','RESTORE_POINTER');
+     const old=db;db=await openOne(name,true);old.close();visited.add(name);
+     const parent=await bankRequest(db.transaction('meta').objectStore('meta').get(BANK_ARCHIVE_PARENT));
+     if(parent?.value?.name!==old.name||parent.value.token!==pointer.value.token)throw new BankStorageError('Не подтверждено поколение банка','RESTORE_POINTER');
+    }
+   }catch(e){db.close();throw e;}
+  }
   db.onversionchange=()=>{db.close();if(this.db===db)this.db=null;};
   this.db=db;
   try{await this._migrateLegacy();await this.migrateAssets({onProgress});return this;}
@@ -365,7 +397,70 @@ class BankRepository{
   record.type=record.task.type;
   return record;
  }
- async _meta(key){return bankRequest(this._db().transaction('meta').objectStore('meta').get(key));}
+ async _meta(key){return bankTransaction(this._db(),'meta','readonly',(tx,set,fail)=>{const r=tx.objectStore('meta').get(key);r.onsuccess=()=>set(r.result);r.onerror=()=>fail(r.error);});}
+ // Read a generation token and allocation high-water under one transaction.
+ // All mutating repository operations (including draft-only operations)
+ // rotate the token in the very same transaction as their changes.
+ async _archiveStamp(){
+  if(!this.experimentalCompactRecovery)throw new BankStorageError('Архивы поколений доступны только в испытательной базе','ARCHIVE_DISABLED');
+  await this.open();const db=this._db();
+  return bankTransaction(db,['meta','tasks'],'readonly',(tx,set,fail)=>{
+   const m=tx.objectStore('meta'),r={name:db.name},keys=[BANK_ARCHIVE_STAMP,'sequence','inkBank'];let left=keys.length+1;
+   const done=()=>{if(!--left)set(r);};
+   for(const [i,key] of keys.entries()){const q=m.get(key);q.onerror=()=>fail(q.error);q.onsuccess=()=>{r[['token','sequence','bankId'][i]]=q.result?.value??(i===1?0:null);done();};}
+   const count=tx.objectStore('tasks').count();count.onerror=()=>fail(count.error);count.onsuccess=()=>{r.count=count.result;done();};
+  });
+ }
+ async _archiveCandidate(){
+  if(!this.experimentalCompactRecovery||!/^qo-scale-compact-[a-z0-9-]+$/.test(this.dbName))throw new BankStorageError('Только испытательная база','ARCHIVE_DISABLED');
+  const candidate=new BankRepository({indexedDB:this.factory,dbName:this.dbName+'-generation-'+crypto.randomUUID(),experimentalCompactRecovery:true,normalize:this.normalize,legacyStorage:{getItem(){return null;}}});
+  await candidate.open();bankGenerationCandidates.add(candidate);return candidate;
+ }
+ // Called only after candidate verification by the archive reader. The
+ // candidate is private to the operation, never pointed to before commit.
+ async _archivePublish(candidate,expected,{signal}={}){
+  bankGenerationCancel(signal);
+  if(!this.experimentalCompactRecovery||!bankGenerationCandidates.has(candidate)||candidate.factory!==this.factory||!bankGenerationName(this.dbName,candidate.dbName)||candidate.dbName!==candidate._db().name)throw new BankStorageError('Недопустимый кандидат','RESTORE_CANDIDATE');
+  const old=this._db(),next=candidate._db();
+  if(expected.name!==old.name)throw new BankStorageError('Поколение банка изменилось','RESTORE_CONFLICT');
+  const stamp=await candidate._archiveStamp(),token=bankIdentity(),pointer={name:next.name,token,at:new Date().toISOString()};
+  await bankTransaction(next,'meta','readwrite',(tx,set,fail)=>{
+   try{
+    const m=tx.objectStore('meta');
+    if(stamp.bankId===expected.bankId&&expected.sequence>stamp.sequence)m.put({key:'sequence',value:expected.sequence});
+    m.put({key:BANK_ARCHIVE_PARENT,value:{name:old.name,token,at:pointer.at}});
+   }catch(e){fail(e);}
+  });
+  bankGenerationCancel(signal);
+  // A single durable transaction in the CURRENT database serializes against
+  // every older tab. If interrupted before its commit, old stays authoritative;
+  // after commit, a fresh open follows this pointer, even if IPC/UI never returns.
+  await new Promise((resolve,reject)=>{
+   let tx;try{tx=old.transaction('meta','readwrite',{durability:'strict'});}catch(e){reject(e);return;}
+   let error;const fail=e=>{error=e;try{tx.abort();}catch{}};
+   const abort=()=>fail(new BankStorageError('Восстановление отменено','CANCELLED'));
+   const cleanup=()=>signal?.removeEventListener('abort',abort);
+   tx.oncomplete=()=>{cleanup();resolve();};tx.onabort=()=>{cleanup();reject(error||tx.error||new BankStorageError('Переключение прервано','RESTORE_ABORTED'));};
+   signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted){abort();return;}
+   const m=tx.objectStore('meta'),a=m.get(BANK_ARCHIVE_NEXT),b=m.get(BANK_ARCHIVE_STAMP);
+   a.onerror=b.onerror=()=>fail(a.error||b.error);
+   b.onsuccess=()=>{try{
+    if(a.result||(b.result?.value??null)!==expected.token)throw new BankStorageError('Банк или черновики изменились после проверки','RESTORE_CONFLICT');
+    bankGenerationCancel(signal);m.add({key:BANK_ARCHIVE_NEXT,value:pointer});
+   }catch(e){fail(e);}};
+  });
+  // From here the result is committed. Never translate a later error into
+  // "cancelled"; the old generation remains durable and discoverable.
+  bankGenerationCandidates.delete(candidate);old.close();candidate.db=null;this.db=next;this._restorePlan=null;
+  next.onversionchange=()=>{next.close();if(this.db===next)this.db=null;};
+  const result={restored:true,verified:false,status:'committed-unverified',generation:next.name,protectiveSnapshot:old.name};
+  try{
+   const opened=await this._archiveStamp();
+   if(opened.name!==next.name||opened.count!==stamp.count)throw Error('Проверка поколения после переключения');
+   result.verified=true;result.status='committed-verified';
+  }catch(e){result.warning=String(e);result.action='reopen-and-verify';}
+  return result;
+ }
  async _migrateLegacy(){
   // Always inspect the durable marker BEFORE touching legacy localStorage.
   // Once migration is confirmed, revoking localStorage must not hide the bank.
@@ -453,7 +548,7 @@ class BankRepository{
     };
    };
   });
-  const count=await bankRequest(this._db().transaction('tasks').objectStore('tasks').count());
+  const count=await bankTransaction(this._db(),'tasks','readonly',(tx,set,fail)=>{const r=tx.objectStore('tasks').count();r.onsuccess=()=>set(r.result);r.onerror=()=>fail(r.error);});
   const saved=await this._meta('legacyMigration');
   if(count!==records.length||saved?.hash!==digest||saved?.count!==records.length)
    throw new BankStorageError('Перенос не прошёл проверку целостности. Старый банк не удалён.', 'LEGACY_VERIFY');
@@ -626,7 +721,7 @@ class BankRepository{
  async _exactNumberQuery(filters,{limit=30,offset=0,includeImages=false,targets=false}={}){
   const number=bankExactNumber(filters),state=this.indexedInkCatalogue?bankCatalogueState(filters):null;
   if(state){
-   const id=await bankRequest(this._db().transaction('tasks').objectStore('tasks').index('bankNumber').getKey(number));
+   const id=await bankTransaction(this._db(),'tasks','readonly',(tx,set,fail)=>{const r=tx.objectStore('tasks').index('bankNumber').getKey(number);r.onsuccess=()=>set(r.result);r.onerror=()=>fail(r.error);});
    if(id!==undefined)await this._refreshCatalogueRow(id);
   }
   const names=['tasks',BANK_ASSET_STORE,...(state?[BANK_INK_CATALOGUE,'meta']:[])];
@@ -741,7 +836,7 @@ class BankRepository{
  async rebuildInkCatalogue(){
   if(!this.indexedInkCatalogue)return;
   for(;;){
-   const keys=await bankRequest(this._db().transaction(BANK_INK_CATALOGUE).objectStore(BANK_INK_CATALOGUE).index('stateNumber').getAllKeys(bankCatalogueRange('unknown'),32));
+   const keys=await bankTransaction(this._db(),BANK_INK_CATALOGUE,'readonly',(tx,set,fail)=>{const r=tx.objectStore(BANK_INK_CATALOGUE).index('stateNumber').getAllKeys(bankCatalogueRange('unknown'),32);r.onsuccess=()=>set(r.result);r.onerror=()=>fail(r.error);});
    if(!keys.length)return;
    for(const id of keys)if(await this._refreshCatalogueRow(id)==='unknown')throw new BankStorageError('Банк изменился во время проверки решений. Повторите поиск.','REVISION_CONFLICT');
    await new Promise(resolve=>setTimeout(resolve,0));
@@ -864,7 +959,7 @@ class BankRepository{
  }
  async currentInkIdentity(){return (await this._meta('inkBank'))?.value||null;}
  async draftInkIdentity(){return await this.currentInkIdentity()||bankIdentity();}
- async listInkRecoveries(){const tx=this._db().transaction('meta');return (await bankRequest(tx.objectStore('meta').getAll(IDBKeyRange.bound('inkRecoveryInfo:','inkRecoveryInfo;')))).map(row=>row.value);}
+ async listInkRecoveries(){return bankTransaction(this._db(),'meta','readonly',(tx,set,fail)=>{const r=tx.objectStore('meta').getAll(IDBKeyRange.bound('inkRecoveryInfo:','inkRecoveryInfo;'));r.onsuccess=()=>set(r.result.map(row=>row.value));r.onerror=()=>fail(r.error);});}
  async readInkRecovery(id){
   if(!this.experimentalCompactRecovery)return bankRecoveryDecode(id,(await this._meta(bankRecoveryKey(id)))?.value);
   // One consistent read transaction pins both the manifest and resources.
@@ -1188,7 +1283,7 @@ class BankRepository{
   let protectedDrafts=null;
   const draftRange=()=>IDBKeyRange.bound('inkRecovery:','inkRecovery;');
   if(this.experimentalCompactRecovery){
-   protectedDrafts=await bankRequest(this._db().transaction('meta').objectStore('meta').getAll(draftRange()));
+   protectedDrafts=await bankTransaction(this._db(),'meta','readonly',(tx,set,fail)=>{const r=tx.objectStore('meta').getAll(draftRange());r.onsuccess=()=>set(r.result);r.onerror=()=>fail(r.error);});
    for(const m of protectedDrafts){
     const data=await this.readInkRecovery(m.key.slice('inkRecovery:'.length));
     if(!data||data.token!==m.value.token)throw Error('Черновик изменился во время проверки восстановления');
@@ -1386,7 +1481,7 @@ class BankRepository{
  }
  async getStatistics(){
   const [count,migration,backup]=await Promise.all([
-   bankRequest(this._db().transaction('tasks').objectStore('tasks').count()),
+   bankTransaction(this._db(),'tasks','readonly',(tx,set,fail)=>{const r=tx.objectStore('tasks').count();r.onsuccess=()=>set(r.result);r.onerror=()=>fail(r.error);}),
    this._meta('legacyMigration'),this._meta('lastBackup')]);
   let estimatedBytes=null;
   try{estimatedBytes=(await navigator.storage?.estimate?.())?.usage??null;}catch{}
