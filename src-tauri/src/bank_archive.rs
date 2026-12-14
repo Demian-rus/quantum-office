@@ -2,7 +2,7 @@
 //! Never execute SQL or extract paths supplied by an archive.
 use super::*;
 use std::io::{BufRead,BufReader,Read,Seek,SeekFrom,Write};
-use rusqlite::{DatabaseName,types::{Value as SqlValue,ValueRef}};
+use rusqlite::types::{Value as SqlValue,ValueRef};
 use zip::{ZipArchive,ZipWriter,CompressionMethod,write::SimpleFileOptions};
 const CHUNK:usize=1024*1024;
 const MAX_TOTAL:u64=128*1024*1024*1024;
@@ -69,7 +69,7 @@ fn write_archive(c:&Connection,file:&mut fs::File,f:&AtomicBool)->Result<Value>{
   let name=raster_name(&key,&mime,&hash,len)?;raster_count+=1;ensure!(raster_count+TABLES.len() as u64+1<=MAX_ENTRIES,"ARCHIVE_LIMIT: entries");
   total_add(&mut bytes,len as u64)?;total_add(&mut raster_bytes,len as u64)?;
   zip.start_file(name,opts())?;
-  let mut blob=c.blob_open(DatabaseName::Main,"assets","bytes",id,true)?;
+  let mut blob=c.blob_open("main","assets","bytes",id,true)?;
   ensure!(copy_hash(&mut blob,&mut zip,len as u64,f)?==hash,"ARCHIVE_CHECKSUM: stored raster");
  }
  let manifest=json!({"format":"quantum-office-bank-zip","version":1,"scope":"bank","schema":4,"tables":tables,
@@ -129,7 +129,8 @@ fn open_archive(mut file:fs::File)->Result<ZipArchive<fs::File>>{
 }
 fn read_manifest(z:&mut ZipArchive<fs::File>)->Result<Value>{
  let mut entry=z.by_name("manifest.json")?;ensure!(entry.size()<=64*1024,"ARCHIVE_MANIFEST: size");
- let mut raw=Vec::new();entry.read_to_end(&mut raw)?;let m:Value=serde_json::from_slice(&raw)?;
+ let mut raw=Vec::new();entry.read_to_end(&mut raw)?;drop(entry);let m:Value=serde_json::from_slice(&raw)?;
+ ensure!(serde_json::to_vec(&m)?==raw,"ARCHIVE_MANIFEST: noncanonical or duplicate keys");
  ensure!(m.as_object().map(|o|o.len())==Some(10)&&m["format"]=="quantum-office-bank-zip"&&m["version"]==1&&m["scope"]=="bank"&&m["schema"]==4,"ARCHIVE_MANIFEST: version");
  let list=m["tables"].as_array().context("ARCHIVE_MANIFEST: tables")?;
  ensure!(list.len()==TABLES.len(),"ARCHIVE_MANIFEST: tables");
@@ -254,7 +255,7 @@ fn candidate(file:fs::File,root:&Path,f:&AtomicBool)->Result<Candidate>{
  {
   let mut st=tx.prepare("SELECT rowid,key,mime,sha256,size FROM assets ORDER BY key")?;let mut q=st.query([])?;let(mut count,mut bytes)=(0u64,0u64);
   while let Some(row)=q.next()?{cancel(f)?;let(id,key,mime,hash,len):(i64,String,String,String,i64)=(row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?);
-   let name=raster_name(&key,&mime,&hash,len)?;let mut file=z.by_name(&name)?;ensure!(file.size()==len as u64,"ARCHIVE_SIZE: raster");let mut blob=tx.blob_open(DatabaseName::Main,"assets","bytes",id,false)?;
+   let name=raster_name(&key,&mime,&hash,len)?;let mut file=z.by_name(&name)?;ensure!(file.size()==len as u64,"ARCHIVE_SIZE: raster");let mut blob=tx.blob_open("main","assets","bytes",id,false)?;
    ensure!(copy_hash(&mut file,&mut blob,len as u64,f)?==hash,"ARCHIVE_CHECKSUM: raster");count+=1;total_add(&mut bytes,len as u64)?;
   }
   ensure!(count==size(&m,"rasterCount")?&&bytes==size(&m,"rasterBytes")?,"ARCHIVE_SIZE: raster totals");
@@ -281,13 +282,14 @@ fn switch_candidate(c:&mut Connection,path:&Path,checked:&Candidate,p:&Value,f:&
  cancel(f)?;
  #[cfg(test)]bank_crash_barrier(path,"zip_restore","candidate-verified");
  let root=path.parent().context("ARCHIVE_PATH")?;
- let pages:u64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let ps:u64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;
+ let pages=u64::try_from(c.pragma_query_value(None,"page_count",|r|r.get::<_,i64>(0))?)?;let ps=u64::try_from(c.pragma_query_value(None,"page_size",|r|r.get::<_,i64>(0))?)?;
  let prior=pages.checked_mul(ps).context("ARCHIVE_SPACE")?;let next=fs::metadata(&checked.path)?.len();
  checked_space(root,prior.checked_add(next.checked_mul(2).context("ARCHIVE_SPACE")?).context("ARCHIVE_SPACE")?)?;
  c.execute("ATTACH DATABASE ? AS archive_candidate",[checked.path.to_str().context("ARCHIVE_PATH")?])?;
  let applied=(||->Result<Value>{
   let tx=c.transaction_with_behavior(TransactionBehavior::Immediate)?;
   let before=live_stamp(&tx,f)?;
+  if p.get("archiveEpoch").is_some(){ensure!(p["archiveEpoch"]==before["archiveEpoch"],"RESTORE_CONFLICT: reopen bank");}
   ensure!(before==p["liveStamp"],"RESTORE_CONFLICT: банк или защищённые черновики изменились после проверки");
   let old_gen=gen(&tx)?;let old_bank=optional_meta(&tx,"inkBank")?;let old_seq=next_number(&tx)?;
   // A separate readonly connection can snapshot the exact old WAL generation
@@ -320,7 +322,7 @@ fn switch_candidate(c:&mut Connection,path:&Path,checked:&Candidate,p:&Value,f:&
   {
    let mut st=tx.prepare("SELECT rowid,sha256,size FROM main.assets ORDER BY rowid")?;let mut q=st.query([])?;
    while let Some(row)=q.next()?{cancel(f)?;let id:i64=row.get(0)?;let hash:String=row.get(1)?;let len:i64=row.get(2)?;
-    let mut blob=tx.blob_open(DatabaseName::Main,"assets","bytes",id,true)?;
+    let mut blob=tx.blob_open("main","assets","bytes",id,true)?;
     ensure!(copy_hash(&mut blob,&mut std::io::sink(),len as u64,f)?==hash,"ARCHIVE_VERIFY: live raster copy");
    }
   }
@@ -328,7 +330,7 @@ fn switch_candidate(c:&mut Connection,path:&Path,checked:&Candidate,p:&Value,f:&
   let archived_gen=gen(&tx)?;let archived_seq=next_number(&tx)?;
   // Restoring the same bank must not allocate a number already issued after
   // the archived snapshot. In a different bank namespace use its own sequence.
-  if !old_bank.is_null()&&old_bank==optional_meta(&tx,"inkBank")?&&old_seq>archived_seq{set(&tx,"sequence",&json!(old_seq))?;}
+  if old_bank==optional_meta(&tx,"inkBank")?&&old_seq>archived_seq{set(&tx,"sequence",&json!(old_seq))?;}
   set(&tx,"generation",&json!(old_gen.max(archived_gen).checked_add(1).context("generation overflow")?))?;
   set(&tx,"archiveEpoch",&json!(epoch))?;
   ensure!(tx.query_row("PRAGMA main.quick_check",[],|r|r.get::<_,String>(0))?=="ok"&&tx.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?==0,"ARCHIVE_SQLITE: copied integrity");
@@ -360,17 +362,18 @@ pub(super) fn command(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&AtomicBoo
   let manifest_hash=js_digest(&checked.manifest)?;
   if op=="zip_verify"{
    let tx=c.transaction_with_behavior(TransactionBehavior::Deferred)?;
-   let stamp=live_stamp(&tx,f)?;tx.commit()?;
+   let stamp=live_stamp(&tx,f)?;if p.get("archiveEpoch").is_some(){ensure!(p["archiveEpoch"]==stamp["archiveEpoch"],"RESTORE_CONFLICT: reopen bank");}tx.commit()?;
    return Ok(json!({"verified":true,"manifest":checked.manifest,"manifestSha256":manifest_hash,"liveStamp":stamp}));
   }
   ensure!(s(p,"manifestSha256")?==manifest_hash,"ARCHIVE_CONFLICT: archive changed since verification");
   return switch_candidate(c,path,&checked,p,f);
  }
  ensure!(op=="zip_export"&&!dest.exists(),"ARCHIVE_EXISTS: choose new name");
- let pages:u64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let page_size:u64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;
+ let pages=u64::try_from(c.pragma_query_value(None,"page_count",|r|r.get::<_,i64>(0))?)?;let page_size=u64::try_from(c.pragma_query_value(None,"page_size",|r|r.get::<_,i64>(0))?)?;
  checked_space(&root,pages.checked_mul(page_size).and_then(|b|b.checked_mul(3)).context("ARCHIVE_SPACE")?)?;
  let mut temp=tempfile::Builder::new().prefix(".zip-").suffix(".partial").tempfile_in(&root)?;
  let tx=c.transaction_with_behavior(TransactionBehavior::Deferred)?;
+ if p.get("archiveEpoch").is_some(){ensure!(p["archiveEpoch"]==optional_meta(&tx,"archiveEpoch")?,"RESTORE_CONFLICT: reopen bank");}
  let manifest=write_archive(&tx,temp.as_file_mut(),f)?;tx.commit()?;
  let verified=candidate(temp.reopen()?,&root,f)?;ensure!(verified.manifest==manifest,"ARCHIVE_VERIFY: manifest mismatch");drop(verified);
  cancel(f)?;let bytes=temp.as_file().metadata()?.len();temp.persist_noclobber(&dest)?;
