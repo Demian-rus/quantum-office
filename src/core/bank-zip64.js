@@ -189,12 +189,13 @@ async function bzReadRows(entry,d,t,signal,consume){
   bzCheck(key.every(x=>typeof x==='string')&&(!prior||compare(prior,key)<0),'ZIP64: unordered or duplicate row');prior=key;
   bzCheck(++rows<=d.rows,'ZIP64: row count');await consume(row);
  };
- await entry.getData(new WritableStream({async write(chunk){
+ let firstError;
+ try{await entry.getData(new WritableStream({async write(chunk){try{
   bankGenerationCancel(signal);bytes+=chunk.length;bzCheck(bytes<=d.bytes,'ZIP64: table bytes');hash.update(chunk);
   let start=0;
   for(let i=0;i<chunk.length;i++)if(chunk[i]===10){const x=chunk.slice(start,i);parts.push(x);lineBytes+=x.length;await line();start=i+1;}
   if(start<chunk.length){const x=chunk.slice(start);parts.push(x);lineBytes+=x.length;bzCheck(lineBytes<=bzLineLimit(t),'ZIP64: row limit');}
- }}),{checkSignature:true,signal,useWebWorkers:false});
+ }catch(e){firstError=e;throw e;}}}),{checkSignature:true,signal,useWebWorkers:false});}catch(e){throw firstError||e;}
  bzCheck(!lineBytes&&rows===d.rows&&bytes===d.bytes&&hash.hex()===d.sha256,'ZIP64: SHA-256 или размер таблицы');
 }
 async function bzMetaInsert(repo,key,raw){
@@ -267,7 +268,7 @@ async function bzValidateCandidate(repo,manifest,signal){
 }
 async function bzCandidate(repo,file,{signal,onProgress,onCheckpoint}={}){
  bzScope(repo);bankGenerationCancel(signal);
- const {reader,entries}=await bzOpen(file,signal);let candidate;
+ const {reader,entries}=await bzOpen(file,signal);let candidate,primaryError;
  try{
   const manifest=await bzManifest(entries,signal);
   await bzSpace(manifest.payloadBytes*2);
@@ -300,7 +301,7 @@ async function bzCandidate(repo,file,{signal,onProgress,onCheckpoint}={}){
   bzCheck(rasterCount===manifest.rasterCount&&rasterBytes===manifest.rasterBytes,'ZIP64: raster inventory');
   const info=await bzValidateCandidate(candidate,manifest,signal);await onCheckpoint?.('candidate-verified');bankGenerationCancel(signal);
   return {candidate,manifest,manifestSha256:await InkContract.digest(manifest),...info};
- }catch(e){if(candidate)try{await bzDropCandidate(candidate);}catch(cleanup){e.archiveCleanupError=cleanup.message;}throw e;}finally{await reader.close();}
+ }catch(e){primaryError=e;if(candidate)try{await bzDropCandidate(candidate);}catch(cleanup){e.archiveCleanupError=cleanup.message;}throw e;}finally{try{await reader.close();}catch(e){if(!primaryError)throw e;primaryError.archiveReaderCloseError=e.message;}}
 }
 async function bankZipInspect(repo,file,options={}){
  const stamp=await repo._archiveStamp(),verified=await bzCandidate(repo,file,options);
