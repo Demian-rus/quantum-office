@@ -1,6 +1,6 @@
 # STORAGE-SCALE-01B — implementation checkpoint
 
-Scope: integration branch only; product version unchanged. No real bank migrations, installer, release or merge. This is the first implementation tranche of 01B, not acceptance of 50–100 GB.
+Scope: integration branch only; product version unchanged. No real bank migrations, installer, release or merge. This is a trial integration checkpoint, not acceptance of 50–100 GB.
 
 ## Compact recovery and migration
 
@@ -23,8 +23,10 @@ The gated SQLite v4 and IndexedDB v6 catalogue projections and permanent-number 
 
 BANK-ZIP64-V1.md defines the common profile 4/6 format. Native streaming export, WAL candidate restore, protected snapshots, committed outcome status, browser OPFS export, candidate generation switch and stale-tab fence are implemented. Bidirectional native/browser exchange with vector/raster/history/draft passed (49368250861 job 151936667568). Browser UI passed (49370285939 job 151940934543). The final f99d9046 native large archive test passed (49370285867 job 151944044147): 4369242381 bytes, export 58427 ms, verify 41744 ms, restore 107300 ms, peak process RSS 106754048 bytes. These are synthetic acceptance results, not production capacity proof.
 
-## Open work
+## Recovery checkpoint
 
-P0 TASK164: the previous smoke test waited for Ink to be committed, then read the earlier synchronous compatibility snapshot while the async catalogue refresh had not yet finished. Add deterministic post-commit barrier test with authoritative repository read, catalogue transition, editor reopen and persistent browser restart. No text solution publication changes.
+TASK164: the previous smoke test waited for Ink to be committed, then read the earlier synchronous compatibility snapshot before async catalogue refresh. The editor now waits for refresh before closing; a deterministic barrier reproduces the stale cache while direct storage already holds the new criteria. Repository read, catalogue, reopened editor and persistent Chromium restart passed in 49382125592/151983347992. The same job passed six real Chromium SIGKILL checkpoints, with task and draft verification and post-commit protective recovery. This job is not green overall: the quota override alone did not force an already-open OPFS writer to fail.
 
-Browser hard-process interruption, quota during archive writes, temporary OPFS/candidate inventory and retention, generation-chain lifecycle, file:// capability; native disk-full, mid-operation cancellation, model/layout validation, old format and editable illustration coverage; native ZIP64 user interface and 100k WebView2 catalogue remain open until evidence. Keep real data isolated. Full Quantum Office archive and ILLUSTRATION-LIBRARY-01 (#167) are separate future projects.
+Temporary stages now have explicit inventory and retention. Detached candidates are listed, not auto-deleted. Removed the fixed generation count cutoff; long-chain cost remains to be measured. Native gated picker/UI, progress, protective draft extraction and streamed semantic validator cursor are implemented; actual WebView2 UI, bounded disk-full and cancellation acceptance await their jobs. Native 100k scenario clones a real saved stroke/layout witness into 25k attachments (20k ready, 5k changed-condition), restores all 100k tasks through ZIP64, then exercises projection rebuild and catalogue through actual WebView2. It measures the fixture, not a diverse handwriting corpus. No performance claim until results.
+
+Open acceptance: genuine quota exhaustion during archive operations, file:// capability, long-chain test, comprehensive old formats/editable illustration/inline resource tests, native semantic/UI and disk-full tests, 100k native measurement, updated full-tree number-limit audit. Keep real data isolated. Full Quantum Office archive and ILLUSTRATION-LIBRARY-01 (#167) are separate future projects.

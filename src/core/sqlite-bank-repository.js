@@ -10,7 +10,7 @@ async function qoNativeInvoke(command,args={}){
  try{return await invoke(command,args);}catch(e){const message=typeof e==='string'?e:e?.message||String(e);throw new BankStorageError(message,message.split(':')[0]||'SQLITE_ERROR');}
 }
 class SQLiteBankRepository{
- constructor({normalize=e=>e}={}){this.normalize=normalize;this.db=null;this._opening=null;this._restorePlan=null;this.legacyStorage=null;this.assetMigrationError=null;this.storage='SQLite';this.binaryInk=false;this.compactRecovery=false;this.indexedInkCatalogue=false;this.archiveEpoch=null;this.transportMetrics={written:0,read:0,frames:0,reused:0};}
+ constructor({normalize=e=>e}={}){this.normalize=normalize;this.db=null;this._opening=null;this._restorePlan=null;this.legacyStorage=null;this.assetMigrationError=null;this.storage='SQLite';this.binaryInk=false;this.compactRecovery=false;this.archiveEnabled=false;this.indexedInkCatalogue=false;this.archiveEpoch=null;this.transportMetrics={written:0,read:0,frames:0,reused:0};}
  async _call(operation,payload={},signal,onProgress){
   if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');
   const requestId=bankIdentity(),abort=()=>void qoNativeInvoke('bank_cancel',{requestId}).catch(()=>{});
@@ -24,7 +24,7 @@ class SQLiteBankRepository{
   }finally{unlisten?.();signal?.removeEventListener('abort',abort);}
  }
  async open(){if(this.db)return this;if(this._opening)return this._opening;
-  this._opening=(async()=>{const info=await this._call('open');this.binaryInk=info.binaryInk===true;this.compactRecovery=info.compactRecovery===true;this.indexedInkCatalogue=info.indexedInkCatalogue===true;this.archiveEpoch=info.archiveEpoch??null;this.db=true;return this;})();
+  this._opening=(async()=>{const info=await this._call('open');this.binaryInk=info.binaryInk===true;this.compactRecovery=info.compactRecovery===true;this.archiveEnabled=info.archiveEnabled===true;this.indexedInkCatalogue=info.indexedInkCatalogue===true;this.archiveEpoch=info.archiveEpoch??null;this.db=true;return this;})();
   try{return await this._opening;}finally{this._opening=null;}}
  async close(){if(this._opening)await this._opening;this.db=null;this._restorePlan=null;}
  async _run(operation,payload={},signal,onProgress){await this.open();return this._call(operation,payload,signal,onProgress);}
@@ -206,7 +206,7 @@ class SQLiteBankRepository{
  async releaseZip64(file){if(file?.selection)await qoNativeInvoke('bank_archive_release',{selection:file.selection});}
  _zipPath(file){return file?.selection?{archiveSelection:file.selection}:{name:typeof file==='string'?file:file?.name};}
  async _verifyZipModels(result,{signal,onProgress}={}){
-  const token=result.semanticToken;if(!token)throw new BankStorageError('Нет кандидата семантической проверки','ARCHIVE_SEMANTIC');
+  const token=result.semanticToken;if(!token)throw new BankStorageError(result.semanticError||'Нет кандидата семантической проверки','ARCHIVE_SEMANTIC');
   try{
    for(const kind of ['tasks','ink','vectors','drafts']){
     let after='',done=0;

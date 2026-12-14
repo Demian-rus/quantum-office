@@ -84,7 +84,7 @@ async fn bank_command(app:AppHandle,requests:State<'_,Requests>,selections:State
  if let Ok(mut map)=requests.0.lock(){map.remove(&request_id);}
  let mut value=result.map_err(|e|e.to_string())??;
  #[cfg(feature="storage-scale-experiment")]
- if value.get("storage").and_then(Value::as_str)==Some("SQLite")&&storage_scale::isolated().is_ok(){value["binaryInk"]=Value::Bool(true);}
+ if value.get("storage").and_then(Value::as_str)==Some("SQLite")&&storage_scale::isolated().is_ok(){value["binaryInk"]=Value::Bool(true);if std::env::var("QO_BANK_SCHEMA_V4").as_deref()==Ok("1")&&value["compactRecovery"]==true{value["archiveEnabled"]=Value::Bool(true);}}
  Ok(value)
 }
 #[cfg(feature="storage-scale-experiment")]

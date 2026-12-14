@@ -550,7 +550,7 @@ pub(super) fn command_selected(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&
   let checked=candidate(temp.reopen()?,&root,f)?;ensure!(checked.manifest==manifest,"ARCHIVE_VERIFY: snapshot");
   cancel(f)?;let bytes=temp.as_file().metadata()?.len();temp.persist_noclobber(&dest)?;
   let mut result=json!({"verified":true,"path":dest,"bytes":bytes,"manifest":manifest});
-  if p["semantic"]==true{result["semanticToken"]=json!(semantic_stage(&root,checked)?);}
+  if p["semantic"]==true{match semantic_stage(&root,checked){Ok(token)=>result["semanticToken"]=json!(token),Err(e)=>result["semanticError"]=json!(format!("{e:#}"))}}
   return Ok(result);
  }
  if matches!(op,"zip_verify"|"zip_restore"){
@@ -584,7 +584,7 @@ pub(super) fn command_selected(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&
  let verified=candidate(temp.reopen()?,&root,f)?;ensure!(verified.manifest==manifest,"ARCHIVE_VERIFY: manifest mismatch");
  cancel(f)?;let bytes=temp.as_file().metadata()?.len();temp.persist_noclobber(&dest)?;
  let mut result=json!({"verified":true,"path":dest,"bytes":bytes,"manifest":manifest});
- if p["semantic"]==true{result["semanticToken"]=json!(semantic_stage(&root,verified)?);}
+ if p["semantic"]==true{match semantic_stage(&root,verified){Ok(token)=>result["semanticToken"]=json!(token),Err(e)=>result["semanticError"]=json!(format!("{e:#}"))}}
  Ok(result)
 }
 #[cfg(test)]
