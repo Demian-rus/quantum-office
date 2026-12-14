@@ -3026,7 +3026,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   let controller=null,plan=null,restoreMode=false,committed=false;
   const bytes=n=>n>=1024**3?(n/1024**3).toFixed(2)+' ГиБ':(n/1024**2).toFixed(2)+' МиБ';
   const stages={meta:'метаданные',tasks:'задания',assets:'растровые ресурсы',ink_vectors:'векторные ресурсы',task_assets:'связи иллюстраций',ink_raster_refs:'история растров',ink_vector_refs:'история векторов',ink_recovery_raster_refs:'черновики: растры',ink_recovery_vector_refs:'черновики: векторы',raster:'бинарные ресурсы'};
-  const progress=p=>{const [phase,...name]=p.stage.split('-'),label=stages[name.join('-')]||p.stage;reportStatus((phase==='export'?'Запись: ':'Проверка: ')+label+(p.total?' ('+(p.done+1)+'/'+p.total+')':p.done?' · '+bytes(p.done):''));};
+  const progress=p=>{if(p.stage==='catalogue-rebuild'){reportStatus('Подготовка каталога решений: '+p.done+' из '+p.total);return;}const [phase,...name]=p.stage.split('-'),label=stages[name.join('-')]||p.stage;reportStatus((phase==='export'?'Запись: ':'Проверка: ')+label+(p.total?' ('+(p.done+1)+'/'+p.total+')':p.done?' · '+bytes(p.done):''));};
   const clear=async()=>{const old=plan;plan=null;el('accept').checked=false;el('accept-label').hidden=true;el('confirm').hidden=true;el('confirm').disabled=true;el('protection-list').replaceChildren();if(old?.dispose)try{await old.dispose();}catch{}};
   const close=async()=>{if(controller){controller.abort();reportStatus('Отмена незавершённой операции…');return;}await clear();panel.hidden=true;};
   el('close').onclick=close;

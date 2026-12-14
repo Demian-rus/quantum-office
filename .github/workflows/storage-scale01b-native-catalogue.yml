@@ -2,7 +2,7 @@ name: Storage scale 01B native catalogue
 on:
   push:
     branches: ['codex/ink-quality-02-integration']
-    paths: ['src-tauri/src/bank_archive.rs','tests/storage_scale01b_native_catalogue.cjs','scripts/storage-scale01-native.ps1','.github/workflows/storage-scale01b-native-catalogue.yml']
+    paths: ['src-tauri/src/bank_archive.rs','src-tauri/src/bank.rs','src/core/sqlite-bank-repository.js','tests/storage_scale01b_native_catalogue.cjs','scripts/storage-scale01-native.ps1','.github/workflows/storage-scale01b-native-catalogue.yml']
   workflow_dispatch:
 jobs:
   native-catalogue:

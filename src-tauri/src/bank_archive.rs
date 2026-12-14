@@ -973,12 +973,33 @@ mod tests{
   assert_eq!(c.query_row("SELECT count(*) FROM ink_vectors",[],|r|r.get::<_,i64>(0))?,1);
   assert_eq!(c.query_row("SELECT count(*) FROM meta WHERE key LIKE 'ink:%'",[],|r|r.get::<_,i64>(0))?,2);
   assert!(optional_meta(&c,"inkRecovery:archive")?.is_object());
+  let expected:Value=serde_json::from_slice(&fs::read(root.join("expected.json"))?)?;
+  let restored_task=get(&c,"archive",true)?.context("restored task")?;
+  assert_eq!(js_digest(&restored_task["task"])?,js_digest(&expected["task"])?);
+  assert_eq!(restored_task["bankNumber"],expected["link"]["number"]);assert_eq!(restored_task["createdAt"],expected["link"]["createdAt"]);
+  let g=s(&restored_task,"inkGeneration")?;assert_eq!(meta(&c,&ink_key(g,1))?,expected["prior"]);assert_eq!(meta(&c,&ink_key(g,2))?,expected["ink"]);
+  let inline=optional_meta(&c,"inkRecovery:inline-draft")?;assert_eq!(inline["token"],expected["inline"]["token"]);
+  let data=recovery_body("inline-draft",&inline)?;assert_eq!(data["inkDraft"]["record"]["sha256"],expected["inline"]["hash"]);assert_eq!(data["inkDraft"]["resources"],expected["inline"]["resources"]);
+  assert_eq!(c.query_row("SELECT state FROM ink_catalogue WHERE task_id='archive'",[],|r|r.get::<_,String>(0))?,"ready");
   let matches=call("list",json!({"filters":{"search":"synthetic zip"},"limit":30,"offset":0,"includeImages":false}))?;
   assert_eq!(matches["total"],1,"rebuilt native derived search");
   drop(c);
   let exported=call("zip_export",json!({"name":"native.qbank.zip"}))?;
   assert_eq!(exported["manifest"]["schema"],4);
   fs::copy(dir.path().join("archive-test/native.qbank.zip"),root.join("native.qbank.zip"))?;
+  for schema in 1..=4{
+   let path=dir.path().join(format!("legacy-{schema}.sqlite3"));let mut backup:Value=serde_json::from_slice(&fs::read(root.join(format!("backup-schema-{schema}.json")))?)?;
+   let manifest=backup.as_object_mut().unwrap().remove("manifest").context("manifest")?;
+   let mut canonical=String::new();ink_id(&backup,&mut canonical)?;ensure!(sha(canonical.as_bytes())==s(&manifest,"sha256")?,"legacy fixture canonical");
+   super::super::run(&path,"open",&json!({}),&f)?;super::super::run(&path,"migrate_v4",&json!({}),&f)?;
+   let state=super::super::run(&path,"state",&json!({}),&f)?;
+   let result=super::super::run(&path,"restore",&json!({"canonical":canonical,"sha256":manifest["sha256"],"generation":state["generation"],"mode":"empty"}),&f)?;
+   assert_eq!(result["verified"],true);
+   let c=super::super::open(&path,false)?;assert_eq!(get(&c,"archive",true)?.unwrap(),backup["records"][0]);
+   if schema>=3{let pin=backup["meta"]["ink"]["versions"].as_array().unwrap().last().unwrap();assert_eq!(meta(&c,&ink_key(s(pin,"generation")?,n(pin,"revision")?))?,*pin);}
+   println!("PASS native legacy backup v3 schema {schema}");
+  }
+  println!("PASS native exact editable original, graph, diagram, historical witness, inline recovery and permanent QWORK identity");
   Ok(())
  }
  #[test]

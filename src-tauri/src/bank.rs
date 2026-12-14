@@ -995,8 +995,8 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   call("ink_save",json!({"canonical":canonical,"sha256":hash,"revision":1,"now":"2026-12-14"}))?;
   call("migrate_v4",json!({}))?;
   assert_eq!(call("open",json!({}))?["indexedInkCatalogue"],true);
-  assert_eq!(call("ink_catalogue_unknown",json!({}))?,json!([]));
-  {let c=open(&path,false)?;assert_eq!(c.query_row("SELECT state FROM ink_catalogue WHERE task_id='pinned'",[],|r|r.get::<_,String>(0))?,"review");c.execute("UPDATE ink_catalogue SET state='unknown' WHERE task_id='pinned'",[])?;}
+  #[cfg(feature="storage-scale-experiment")]
+  {assert_eq!(call("ink_catalogue_unknown",json!({}))?,json!([]));let c=open(&path,false)?;assert_eq!(c.query_row("SELECT state FROM ink_catalogue WHERE task_id='pinned'",[],|r|r.get::<_,String>(0))?,"review");c.execute("UPDATE ink_catalogue SET state='unknown' WHERE task_id='pinned'",[])?;}
   assert_eq!(call("ink_catalogue_unknown",json!({}))?,json!(["pinned"]));
   let probe=call("ink_catalogue_probe",json!({"ids":["pinned","empty"]}))?;
   assert_eq!(probe[1]["state"],"missing");

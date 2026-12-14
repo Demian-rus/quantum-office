@@ -9,13 +9,18 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   if(consume){
    assert.ok(root);await page.evaluate(()=>{const input=document.createElement('input');input.type='file';input.id='exchange-file';document.body.append(input);});
    await page.locator('#exchange-file').setInputFiles(path.join(root,'native.qbank.zip'));
-   const r=await page.evaluate(async()=>{
+   const expected=JSON.parse(await fs.readFile(path.join(root,'expected.json'),'utf8'));
+   const r=await page.evaluate(async expected=>{
     const repo=new BankRepository({dbName:'qo-scale-compact-'+crypto.randomUUID(),experimentalCompactRecovery:true,normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});await repo.open();
     const file=document.querySelector('#exchange-file').files[0],inspect=await repo.verifyZip64(file),restored=await repo.restoreZip64(file,inspect);
     const task=await repo.getTask('archive'),ink=await repo.readInk('archive'),draft=await repo.readInkRecovery('archive');
     if(!restored.verified||inspect.manifest.schema!==4||task.task.prompt!=='Synthetic ZIP archive'||ink.ink.revision!==2||ink.resources.length!==2||!draft||draft.inkDraft.record.revision!==3)throw Error('native to browser mismatch');
-    await repo.close();return {restored:true,profile:inspect.manifest.schema,history:inspect.history,drafts:inspect.drafts,resources:ink.resources.map(e=>e.ref.sha256)};
-   });
+    const prior=(await bzGet(repo,'meta',bankInkKey(task.inkGeneration,1))).value,inline=await repo.readInkRecovery('inline-draft');
+    if(bankStableJSON(task.task)!==bankStableJSON(expected.task)||bankStableJSON(ink.ink)!==bankStableJSON(expected.ink)||bankStableJSON(prior)!==bankStableJSON(expected.prior)||inline?.token!==expected.inline.token||inline.inkDraft.record.sha256!==expected.inline.hash||bankStableJSON(inline.inkDraft.resources)!==bankStableJSON(expected.inline.resources))throw Error('historical task, editable original, history or inline draft changed');
+    const doc=qwValidate({...qwProject(),tasks:[{...structuredClone(task.task),source:expected.link}]});
+    if(bankStableJSON(doc.tasks[0].source)!==bankStableJSON(expected.link)||task.bankNumber!==expected.link.number||task.createdAt!==expected.link.createdAt||task.id!==expected.link.id)throw Error('QWORK bank link changed');
+    await repo.close();return {restored:true,profile:inspect.manifest.schema,history:inspect.history,drafts:inspect.drafts,resources:ink.resources.map(e=>e.ref.sha256),editableOriginal:true,inline:true,historyExact:true,qworkLink:true};
+   },expected);
    console.log('PASS native ZIP64 -> IndexedDB',JSON.stringify(r));return;
   }
   // Existing real workspace repository, isolated synthetic name. Save the
@@ -24,7 +29,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    const r=qwBankRepository;await r.close();r.dbName='qo-scale-compact-'+crypto.randomUUID();r.experimentalCompactRecovery=true;r.indexedInkCatalogue=true;r.legacyStorage={getItem(){return null;}};await r.open();
    const task=qwTask('graph');task.prompt='Synthetic ZIP archive';
    const canvas=document.createElement('canvas');canvas.width=80;canvas.height=40;const c=canvas.getContext('2d');c.fillStyle='#336699';c.fillRect(0,0,80,40);c.fillStyle='#fff';c.fillRect(4,8,30,10);
-   task.illustrations=[{id:'condition-image',kind:'image',part:'prompt',layout:'below',align:'center',width:45,caption:'Synthetic',numbered:false,data:canvas.toDataURL('image/png')}];
+   const original=canvas.toDataURL('image/png'),processed=document.createElement('canvas');processed.width=40;processed.height=40;processed.getContext('2d').drawImage(canvas,0,0,40,40,0,0,40,40);
+   task.illustrations=[
+    {id:'condition-image',kind:'image',part:'prompt',layout:'below',align:'center',width:45,caption:'Synthetic',numbered:false,data:processed.toDataURL('image/png'),illustration:{version:1,original,crop:{x:0,y:0,w:.5,h:1},layers:[]}},
+    {id:'condition-graph',kind:'graph',part:'prompt',layout:'row',align:'center',width:45,caption:'Graph',numbered:false,model:qwGraphDefault()},
+    {id:'solution-diagram',kind:'diagram',part:'solution',layout:'row',align:'center',width:45,caption:'Diagram',numbered:false,model:[{kind:'arrow',x:60,y:120,x2:370,y2:120,label:'v'}]}
+   ];
    await r.createTask({id:'archive',subject:'physics',task});await qwOpenInk({id:'archive'});
   });
   const frame=page.frameLocator('dialog.qw-ink-dialog iframe');await frame.frameLocator('#publication').locator('.ink-layer').first().waitFor();
@@ -40,11 +50,46 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    await source.saveInk(a,row.revision,session.ink.sha256,resources);
    const current=await source.getTask(row.id),draft=await InkContract.attachment(identity,3,a.source,a.layout,a.ink);
    const token=await source.writeInkRecovery(row.id,{version:1,candidate:current,baseRevision:current.revision,baseHash:await bankRecoveryBase(current),baseBank:session.bank,updatedAt:new Date().toISOString(),inkDraft:{record:draft,resources,previousHash:a.sha256}},null);
+   // A historic inline envelope retains its original bytes and resources.
+   // Use the real previous writer's envelope constructor, not a mock.
+   const inlineRecord=await InkContract.attachment({bankId:identity.bankId,taskId:'inline-draft',born:identity.born,generation:'inline-generation'},1,a.source,a.layout,a.ink);
+   const inlineData={version:1,candidate:{...current,id:'inline-draft'},baseRevision:0,baseHash:null,baseBank:null,updatedAt:new Date().toISOString(),inkDraft:{record:inlineRecord,resources,previousHash:null}};
+   const inline=await bankRecoveryEnvelope('inline-draft',inlineData);
+   await bankTransaction(source._db(),'meta','readwrite',(tx)=>{const m=tx.objectStore('meta');m.put({key:bankRecoveryKey('inline-draft'),value:inline});m.put({key:bankRecoveryInfoKey('inline-draft'),value:inline.info});});
+   const expected={task:current.task,ink:a,prior:session.ink,inline:{token:inline.token,hash:inlineRecord.sha256,resources},link:{kind:'bank',id:current.id,number:current.bankNumber,createdAt:current.createdAt}};
+   globalThis.exchangeExpected=expected;
+   // Old SHA-256 backup format v3, all four schema variants. Historic
+   // attachments remain byte-for-byte, and legacy backups do not claim drafts.
+   const meta={sequence:current.bankNumber,legacyMigration:null,legacyBackup:null};
+   const simple={...current,task:qwTask('short')};simple.task.prompt='Synthetic old backup';delete simple.inkGeneration;delete simple.inkRevision;simple.type=simple.task.type;
+   const decorated={...current};delete decorated.inkGeneration;delete decorated.inkRevision;
+   const oldPin={...current,inkRevision:1};
+   const backups=[
+    await createBankBackupV3({records:[simple],meta}),
+    await createBankBackupV3({records:[decorated],meta}),
+    await createBankBackupV3({records:[oldPin],meta:{...meta,ink:{bankId:identity.bankId,versions:[session.ink]}}}),
+    await source.createVerifiedBackup()
+   ];
+   for(let i=0;i<backups.length;i++){
+    const copy=backups[i];if(copy.schema!==i+1)throw Error('wrong legacy schema '+copy.schema);
+    const repo=new BankRepository({dbName:'qo-scale-compact-'+crypto.randomUUID(),experimentalCompactRecovery:true,normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});
+    await repo.open();const plan=await repo.inspectRestore(copy);await repo.restoreVerifiedBackup({token:plan.token,mode:'empty'});
+    const restored=await repo.getTask(current.id);if(bankStableJSON(restored.task)!==bankStableJSON(copy.records[0].task)||restored.bankNumber!==copy.records[0].bankNumber)throw Error('legacy content '+copy.schema);
+    if(i>=2){const loaded=await repo.readInk(current.id);if(loaded.ink.sha256!==copy.meta.ink.versions.at(-1).sha256)throw Error('legacy attachment '+copy.schema);}
+    await repo.close();
+   }
+   for(const version of [1,2,4]){
+    const repo=new BankRepository({dbName:'qo-scale-compact-'+crypto.randomUUID(),experimentalCompactRecovery:true,normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});
+    await repo.open();const items=[version===4?decorated:simple],file={format:'quantum-work-bank',version,items,...(version===1?{}:{schema:1,count:1,checksum:bankHash(JSON.stringify(items))})};
+    const imported=await repo.importBank(file);if(imported.imported!==1||bankStableJSON((await repo.getTask(current.id)).task)!==bankStableJSON(items[0].task))throw Error('legacy import '+version);await repo.close();
+   }
+   globalThis.exchangeBackups=backups;
+   console.log('PASS QWBANK v1/v2/v4 import and backup v3 schema 1/2/3/4 browser');
    const add=async(repo,id)=>{const task=qwTask('short');task.prompt='Synthetic ZIP '+id;return repo.createTask({id,subject:'physics',task});};
    await add(target,'live');const archive=await source.exportZip64();
    try{
     const inspection=await target.verifyZip64(archive.file);
-    if(inspection.manifest.tasks!==1||inspection.history!==2||inspection.drafts!==1)throw Error('wrong manifest');
+    if(inspection.manifest.tasks!==1||inspection.history!==2||inspection.drafts!==2)throw Error('wrong manifest');
     await add(target,'conflict');
     if(await target.restoreZip64(archive.file,inspection).then(()=>true,()=>false))throw Error('stale restore accepted');
     if((await target.getStatistics()).count!==2)throw Error('lost live tasks');
@@ -53,6 +98,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
     await target.close();await target.open();
     const loaded=await target.readInk(row.id),recovery=await target.readInkRecovery(row.id);
     if(loaded.ink.sha256!==a.sha256||recovery.token!==token||recovery.inkDraft.record.sha256!==draft.sha256)throw Error('Ink restore mismatch');
+    const old=(await bzGet(target,'meta',bankInkKey(a.generation,1))).value,inlineRestored=await target.readInkRecovery('inline-draft');
+    if(bankStableJSON((await target.getTask(row.id)).task)!==bankStableJSON(expected.task)||bankStableJSON(old)!==bankStableJSON(expected.prior)||inlineRestored?.token!==inline.token||bankStableJSON(inlineRestored.inkDraft.resources)!==bankStableJSON(resources))throw Error('historic data changed');
     const protections=await target.listProtectiveSnapshots();if(protections.length!==1||protections[0].tasks!==2)throw Error('missing protective generation');
     const preserved=await target.exportProtectiveSnapshot(protections[0].name);try{if(preserved.manifest.tasks!==2)throw Error('protective export mismatch');}finally{await preserved.dispose();}
     const damaged=archive.file.slice(0,archive.file.size-1);
@@ -63,7 +110,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    }catch(e){await archive.dispose();throw e;}finally{await target.close();}
   });
   assert.equal(result.restored,true);console.log('PASS browser ZIP64 OPFS roundtrip',JSON.stringify(result));
-  if(root){await fs.mkdir(root,{recursive:true});const bytes=await page.evaluate(async()=>Array.from(new Uint8Array(await exchangeFile.arrayBuffer())));await fs.writeFile(path.join(root,'browser.qbank.zip'),Buffer.from(bytes));}
+  if(root){await fs.mkdir(root,{recursive:true});const bytes=await page.evaluate(async()=>Array.from(new Uint8Array(await exchangeFile.arrayBuffer())));await fs.writeFile(path.join(root,'browser.qbank.zip'),Buffer.from(bytes));const fixtures=await page.evaluate(()=>({expected:exchangeExpected,backups:exchangeBackups}));await fs.writeFile(path.join(root,'expected.json'),JSON.stringify(fixtures.expected));for(const backup of fixtures.backups)await fs.writeFile(path.join(root,'backup-schema-'+backup.schema+'.json'),JSON.stringify(backup));}
   await page.evaluate(()=>exchangeDispose());
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
