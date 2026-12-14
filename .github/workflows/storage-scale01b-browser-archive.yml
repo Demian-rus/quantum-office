@@ -2,7 +2,7 @@ name: Storage scale 01B browser ZIP64
 on:
   push:
     branches: ['codex/ink-quality-02-integration']
-    paths: ['src/core/bank-repository.js','src/core/bank-zip64.js','src/vendor/zip64.min.js','src/vendor/js-sha256.min.js','tests/storage_scale01b_generation.cjs','tests/storage_scale01b_zip64.cjs','tests/storage_scale01b_zip64_ui.cjs','src/core/work-builder.js','src/core/sqlite-bank-repository.js','scripts/build.mjs','.github/workflows/storage-scale01b-browser-archive.yml']
+    paths: ['src/core/bank-repository.js','src/core/bank-zip64.js','src/vendor/zip64.min.js','src/vendor/js-sha256.min.js','tests/storage_scale01b_generation.cjs','tests/storage_scale01b_zip64.cjs','tests/storage_scale01b_zip64_ui.cjs','tests/task164_bank_browser.cjs','tests/storage_scale01b_crash.cjs','tests/storage_scale01b_archive_load.cjs','src/core/work-builder.js','src/core/sqlite-bank-repository.js','scripts/build.mjs','.github/workflows/storage-scale01b-browser-archive.yml']
   workflow_dispatch:
 concurrency:
   group: storage-scale01b-browser-archive-${{ github.ref }}
@@ -10,7 +10,7 @@ concurrency:
 jobs:
   browser-archive:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,6 +25,9 @@ jobs:
       - run: node tests/storage_scale01b_generation.cjs
       - run: node tests/storage_scale01b_zip64.cjs
       - run: node tests/storage_scale01b_zip64_ui.cjs
+      - run: node tests/task164_bank_browser.cjs
+      - run: node tests/storage_scale01b_crash.cjs
+      - run: node tests/storage_scale01b_archive_load.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: Quantum-Office-Archive-Trial

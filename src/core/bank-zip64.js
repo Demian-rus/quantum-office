@@ -109,7 +109,10 @@ async function bzSpace(bytes){
  bzCheck(e&&Number.isFinite(e.quota)&&Number.isFinite(e.usage),'ZIP64: браузер не сообщил доступную квоту');
  if(e.quota-e.usage<bytes+64*1024**2)throw bzError('Недостаточно места в хранилище браузера','ARCHIVE_SPACE');
 }
-async function bzOPFS(){if(!navigator.storage?.getDirectory)throw bzError('Этот браузер не поддерживает потоковый архив на локальном диске','ARCHIVE_UNSUPPORTED');return navigator.storage.getDirectory();}
+async function bzOPFS(){
+ try{if(navigator.storage?.getDirectory)return await navigator.storage.getDirectory();}catch{}
+ throw bzError('Потоковые архивы недоступны в этом режиме браузера. Откройте испытательный HTML через локальный HTTP-сервер (127.0.0.1), в отдельном обычном профиле Chromium.','ARCHIVE_UNSUPPORTED');
+}
 async function bzDropCandidate(candidate){
  if(!candidate)return;const name=candidate.dbName,factory=candidate.factory;await candidate.close();
  await new Promise((resolve,reject)=>{const r=factory.deleteDatabase(name);r.onsuccess=()=>resolve();r.onerror=()=>reject(r.error);r.onblocked=()=>reject(bzError('Кандидат занят другой вкладкой'));});
@@ -353,6 +356,19 @@ async function bankZipTemporaryOpen(repo,name){
   return (await root.getFileHandle(name)).getFile();
  },{ifAvailable:true});
 }
+async function bankZipTemporaryDownload(repo,name,options={}){
+ const file=await bankZipTemporaryOpen(repo,name);
+ await bankZipInspect(repo,file,options);
+ bankGenerationCancel(options.signal);
+ return bzTempLock(name,async()=>{
+  const root=await bzOPFS(),state=await bzTempRead(root,name);
+  bzCheck(!state?.bankRoot||state.bankRoot===repo.dbName,'ZIP64: другой банк');
+  const current=await (await root.getFileHandle(name)).getFile();
+  bzCheck(current.size===file.size&&current.lastModified===file.lastModified,'ZIP64: временный файл изменился');
+  await bzTempState(root,name,{name,bankRoot:repo.dbName,state:'download-pending',createdAt:state?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()});
+  let url=bzTempURLs.get(name);if(!url){url=URL.createObjectURL(current);bzTempURLs.set(name,url);}return url;
+ });
+}
 async function bankZipTemporaryRemove(repo,name,{confirmed=false}={}){
  bzScope(repo);bzCheck(confirmed===true,'Подтвердите удаление временной копии; сохраните независимый проверенный файл');
  return bzTempLock(name,async()=>{
@@ -421,4 +437,4 @@ async function bzExportLocked(repo,name,{signal,onProgress,onCheckpoint}={}){
   throw e;
  }
 }
-export {bankZipExport,bankZipInspect,bankZipRestore,bankZipTemporaryList,bankZipTemporaryRemove,bankZipTemporaryOpen};
+export {bankZipExport,bankZipInspect,bankZipRestore,bankZipTemporaryList,bankZipTemporaryRemove,bankZipTemporaryOpen,bankZipTemporaryDownload};

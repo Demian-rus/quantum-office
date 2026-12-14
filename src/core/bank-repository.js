@@ -1,4 +1,4 @@
-import {bankZipExport,bankZipInspect,bankZipRestore,bankZipTemporaryList,bankZipTemporaryRemove,bankZipTemporaryOpen} from './bank-zip64.js';
+import {bankZipExport,bankZipInspect,bankZipRestore,bankZipTemporaryList,bankZipTemporaryRemove,bankZipTemporaryOpen,bankZipTemporaryDownload} from './bank-zip64.js';
 import {qwClassified,qwClassChange,qwTagKey,qwComparableTask} from './work-classification.js';
 import {createBankBackupV3,verifyBankBackupV3,bankStableJSON,bankExamYears,bankValidateExamYears,bankChangeExamYears} from './bank-backup.js';
 import {bankOrganization,bankEmptyOrganization,bankOrganizationIds} from './bank-backup.js';
@@ -1276,6 +1276,7 @@ class BankRepository{
  }
  async listArchiveTemporaryFiles(){return bankZipTemporaryList(this);}
  async openArchiveTemporaryFile(name){return bankZipTemporaryOpen(this,name);}
+ async downloadArchiveTemporaryFile(name,options={}){return bankZipTemporaryDownload(this,name,options);}
  async removeArchiveTemporaryFile(name,options={}){return bankZipTemporaryRemove(this,name,options);}
  async listDetachedArchiveCandidates(){
   await this.open();

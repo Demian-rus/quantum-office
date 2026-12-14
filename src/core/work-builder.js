@@ -3102,8 +3102,8 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
     if(file.exists){
      row.append(button('Проверить временный архив',()=>run(async signal=>{const f=await qwBankRepository.openArchiveTemporaryFile(file.name);await inspect(f,false,signal);})));
      row.append(button('Скачать временный архив',()=>run(async signal=>{
-      const f=await qwBankRepository.openArchiveTemporaryFile(file.name);await qwBankRepository.verifyZip64(f,{signal,onProgress:progress});
-      const a=document.createElement('a'),url=URL.createObjectURL(f);a.href=url;a.download=file.name;a.click();
+      const url=await qwBankRepository.downloadArchiveTemporaryFile(file.name,{signal,onProgress:progress});
+      const a=document.createElement('a');a.href=url;a.download=file.name;a.click();
       // Retain until this page is closed; the browser provides no download ACK.
       reportStatus('Проверенный архив запрошен на скачивание. Проверьте файл на диске.');
      })));
