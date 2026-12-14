@@ -61,7 +61,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    // Old SHA-256 backup format v3, all four schema variants. Historic
    // attachments remain byte-for-byte, and legacy backups do not claim drafts.
    const meta={sequence:current.bankNumber,legacyMigration:null,legacyBackup:null};
-   const simple={...current,task:qwTask('short')};simple.task.prompt='Synthetic old backup';delete simple.inkGeneration;delete simple.inkRevision;simple.type=simple.task.type;
+   const simple={...current,task:qwBankNormalize({...current,task:qwTask('short')}).task};simple.task.prompt='Synthetic old backup';delete simple.inkGeneration;delete simple.inkRevision;simple.type=simple.task.type;
    const decorated={...current};delete decorated.inkGeneration;delete decorated.inkRevision;
    const oldPin={...current,inkRevision:1};
    const backups=[

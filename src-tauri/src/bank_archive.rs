@@ -211,7 +211,7 @@ fn model_check(ink:&Value)->Result<()>{
      if let Some(l)=stroke.get("lineStyle"){ensure!(matches!(l.as_str(),Some("solid"|"dash"|"dot")),"ARCHIVE_INK: line style");}
     },
     "image"=>{
-     ensure!(version==3&&stroke.as_object().map(|o|o.len())==Some(9),"ARCHIVE_INK: image fields");let r=&stroke["resource"];ink_ref(r)?;
+     ensure!(version==3&&stroke.as_object().map(|o|o.len())==Some(9),"ARCHIVE_INK: image fields");let r=&stroke["resource"];ink_ref(r)?;ensure!(r.as_object().map(|o|o.len())==Some(7),"ARCHIVE_INK: resource fields");
      let crop=&stroke["crop"];ensure!(crop.as_object().map(|o|o.len())==Some(4)&&["left","right","top","bottom"].iter().all(|k|bounded(&crop[*k],0.,1.)),"ARCHIVE_INK: crop");
      let cw=crop["right"].as_f64().unwrap()-crop["left"].as_f64().unwrap();let ch=crop["bottom"].as_f64().unwrap()-crop["top"].as_f64().unwrap();
      ensure!(cw>=0.001&&ch>=0.001&&bounded(&stroke["x"],-1200.,1200.)&&bounded(&stroke["y"],-1200.,1200.)&&bounded(&stroke["width"],0.01,1200.)&&bounded(&stroke["height"],0.01,1200.)&&bounded(&stroke["rotation"],0.,360.)&&stroke["rotation"].as_f64()!=Some(360.),"ARCHIVE_INK: image geometry");
@@ -952,6 +952,14 @@ mod tests{
   assert!(call("get",json!({"id":"later"}))?.is_object());assert!(call("zip_protect_list",json!({}))?.as_array().unwrap().len()>=2);
   Ok(())
  }
+ fn fixture_canonical(v:&Value)->Result<String>{
+  Ok(match v{
+   Value::Array(a)=>format!("[{}]",a.iter().map(fixture_canonical).collect::<Result<Vec<_>>>()?.join(",")),
+   Value::Object(o)=>{let mut fields=o.iter().collect::<Vec<_>>();fields.sort_by(|a,b|a.0.encode_utf16().cmp(b.0.encode_utf16()));format!("{{{}}}",fields.into_iter().map(|(k,x)|Ok(format!("{}:{}",serde_json::to_string(k)?,fixture_canonical(x)?))).collect::<Result<Vec<_>>>()?.join(","))},
+   Value::Number(n)=>{let x=n.as_f64().context("ARCHIVE_NUMBER")?;if x==0.0{"0".into()}else{ryu_js::Buffer::new().format_finite(x).to_owned()}},
+   _=>serde_json::to_string(v)?
+  })
+ }
  #[test]
  fn zip_bank_exchange_browser_profile()->Result<()>{
   let Some(root)=std::env::var_os("QO_ZIP_EXCHANGE_ROOT") else{return Ok(())};
@@ -990,7 +998,7 @@ mod tests{
   for schema in 1..=4{
    let path=dir.path().join(format!("legacy-{schema}.sqlite3"));let mut backup:Value=serde_json::from_slice(&fs::read(root.join(format!("backup-schema-{schema}.json")))?)?;
    let manifest=backup.as_object_mut().unwrap().remove("manifest").context("manifest")?;
-   let mut canonical=String::new();ink_id(&backup,&mut canonical)?;ensure!(sha(canonical.as_bytes())==s(&manifest,"sha256")?,"legacy fixture canonical");
+   let canonical=fixture_canonical(&backup)?;ensure!(sha(canonical.as_bytes())==s(&manifest,"sha256")?,"legacy fixture canonical");
    super::super::run(&path,"open",&json!({}),&f)?;super::super::run(&path,"migrate_v4",&json!({}),&f)?;
    let state=super::super::run(&path,"state",&json!({}),&f)?;
    let result=super::super::run(&path,"restore",&json!({"canonical":canonical,"sha256":manifest["sha256"],"generation":state["generation"],"mode":"empty"}),&f)?;
