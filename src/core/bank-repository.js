@@ -11,7 +11,8 @@ const BANK_DB_VERSION=5;
 const BANK_INK_CATALOGUE='inkCatalogue';
 const BANK_LEGACY_KEY='quantum-office.work-bank.v1';
 const BANK_LEGACY_COUNTER_KEY='quantum-office.work-bank.number-sequence.v1';
-const BANK_NUMBER_LIMIT=99999;
+const BANK_LEGACY_NUMBER_LIMIT=99999;
+const BANK_NUMBER_LIMIT=999999999;
 const BANK_PAGE_LIMIT=80;
 const BANK_FILTER_FIELDS=['subject','grade','exam','year','part','slot','difficulty','type','topic','subtopic','origin'];
 const BANK_INDEX_FIELDS=['bankNumber',...BANK_FILTER_FIELDS,'updatedAt'];
@@ -332,6 +333,7 @@ class BankRepository{
   catch(e){this.db=null;db.close();throw e;}
  }
  _db(){if(!this.db)throw new BankStorageError('Банк не открыт. Повторите подключение к хранилищу.', 'IDB_CLOSED');return this.db;}
+ _numberLimit(){return this.indexedInkCatalogue?BANK_NUMBER_LIMIT:BANK_LEGACY_NUMBER_LIMIT;}
  _clean(input){
   const normalized=this.normalize(bankClone(input));
   if(!normalized||typeof normalized!=='object'||Array.isArray(normalized)||!normalized.task||
@@ -341,7 +343,7 @@ class BankRepository{
   if(input.examYears!==undefined)record.examYears=bankValidateExamYears({...record,examYears:input.examYears});
   else if(record.examYears!==undefined)record.examYears=bankValidateExamYears(record);
   record.id=normalized.id;
-  record.bankNumber=Number.isInteger(normalized.bankNumber)&&normalized.bankNumber>0&&normalized.bankNumber<=BANK_NUMBER_LIMIT?normalized.bankNumber:0;
+  record.bankNumber=Number.isInteger(normalized.bankNumber)&&normalized.bankNumber>0&&normalized.bankNumber<=this._numberLimit()?normalized.bankNumber:0;
   record.type=record.task.type;
   return record;
  }
@@ -399,8 +401,8 @@ class BankRepository{
    ids.add(r.id);if(r.bankNumber&&!numbers.has(r.bankNumber)){numbers.add(r.bankNumber);high=Math.max(high,r.bankNumber);}else r.bankNumber=0;
   }
   for(const r of records)if(!r.bankNumber){
-   do{high++;}while(numbers.has(high)&&high<=BANK_NUMBER_LIMIT);
-   if(high>BANK_NUMBER_LIMIT)throw new BankStorageError('Исчерпаны номера банка','BANK_NUMBERS_EXHAUSTED');
+   do{high++;}while(numbers.has(high)&&high<=BANK_LEGACY_NUMBER_LIMIT);
+   if(high>BANK_LEGACY_NUMBER_LIMIT)throw new BankStorageError('Исчерпаны номера банка','BANK_NUMBERS_EXHAUSTED');
    r.bankNumber=high;numbers.add(high);
   }
   let oldSeq=0;
@@ -426,7 +428,7 @@ class BankRepository{
      try{
       for(const r of records){const row={...r,createdAt:when,updatedAt:when,revision:1};store.add(row);bankCatalogueWrite(tx,row);}
       meta.put({key:'legacyBackup',raw,hash:digest,createdAt:when});
-      meta.put({key:'sequence',value:Math.max(high,Math.min(BANK_NUMBER_LIMIT,oldSeq))});
+      meta.put({key:'sequence',value:Math.max(high,Math.min(BANK_LEGACY_NUMBER_LIMIT,oldSeq))});
       const marker={key:'legacyMigration',state:'complete',count:records.length,hash:digest,createdAt:when};
       meta.put(marker);set(marker);
      }catch(error){fail(error);}
@@ -902,7 +904,7 @@ class BankRepository{
    const finish=()=>{
     if(++ready!==2)return;
     const number=Math.max(sequence,high)+1;
-    if(number>BANK_NUMBER_LIMIT){fail(new BankStorageError('Номера банка закончились','BANK_NUMBERS_EXHAUSTED'));return;}
+    if(number>this._numberLimit()){fail(new BankStorageError('Номера банка закончились','BANK_NUMBERS_EXHAUSTED'));return;}
     const now=new Date().toISOString(),record={...candidate,bankNumber:number,revision:1,createdAt:inkDraft?.record.born||now,updatedAt:now};
     const exists=tasks.get(record.id);
     exists.onsuccess=()=>{
@@ -1000,6 +1002,7 @@ class BankRepository{
    throw new BankStorageError('Контрольная сумма QWBANK не совпадает. Импорт не выполнен.','BAD_CHECKSUM');
   if(signal?.aborted)throw new BankAssetError('Импорт отменён','ASSET_CANCELLED');
   if(this.assetMigrationError)throw new BankAssetError('Сначала завершите перенос изображений: '+this.assetMigrationError,'ASSET_MIGRATION');
+  if(data.items.some(e=>Number(e.bankNumber)>BANK_LEGACY_NUMBER_LIMIT))throw new BankStorageError('QWBANK прежних версий не поддерживает номера выше 99999','LEGACY_NUMBER_LIMIT');
   const packed=await bankAssetPrepareMany(data.items.map(e=>this._clean({...e,id:e.id||bankIdentity()})));
   const entries=packed.records;
   if(signal?.aborted)throw new BankAssetError('Импорт отменён','ASSET_CANCELLED');
@@ -1028,10 +1031,10 @@ class BankRepository{
      signatures.set(signature,[meta]);
      let bankNumber=e.bankNumber;
      if(!bankNumber||used.has(bankNumber)||bankNumber<=next){
-      do{next++;}while(used.has(next)&&next<=BANK_NUMBER_LIMIT);
+      do{next++;}while(used.has(next)&&next<=this._numberLimit());
       bankNumber=next;
      }else next=Math.max(next,bankNumber);
-     if(bankNumber>BANK_NUMBER_LIMIT){fail(new BankStorageError('Номера банка закончились','BANK_NUMBERS_EXHAUSTED'));return;}
+     if(bankNumber>this._numberLimit()){fail(new BankStorageError('Номера банка закончились','BANK_NUMBERS_EXHAUSTED'));return;}
      used.add(bankNumber);
      let id=e.id;
      if(ids.has(id)){do{id=bankIdentity();}while(ids.has(id));}
@@ -1257,6 +1260,8 @@ class BankRepository{
 
  async exportBank(){
   const items=(await this._captureBackupSnapshot()).records.map(bankPortable);
+  if(items.some(e=>e.bankNumber>BANK_LEGACY_NUMBER_LIMIT))throw new BankStorageError('QWBANK прежних версий не поддерживает номера выше 99999','LEGACY_NUMBER_LIMIT');
+  if(items.length>20000)throw new BankStorageError('QWBANK прежних версий допускает не более 20000 заданий','BAD_EXPORT');
   if(items.some(e=>e.task.illustrations?.length||e.task.type==='matching'))return {format:'quantum-work-bank',version:4,schema:1,count:items.length,checksum:bankHash(JSON.stringify(items)),items};
   if(items.length<=500)return {format:'quantum-work-bank',version:1,items};
   // QWBANK v2 is the preliminary large-bank interchange format. A complete

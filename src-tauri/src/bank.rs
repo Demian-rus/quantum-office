@@ -192,7 +192,7 @@ fn search_text(r:&Value,number:i64)->Result<String>{
 }
 fn write(c:&Connection,r:&Value,a:Option<&Asset>,update:bool)->Result<()>{
  let id=s(r,"id")?;let number=n(r,"bankNumber")?;let rev=n(r,"revision")?;
- ensure!((1..=99999).contains(&number)&&rev>0,"INVALID_RECORD: allocation");
+ ensure!((1..=bank_number_limit(c)?).contains(&number)&&rev>0,"INVALID_RECORD: allocation");
  let created=s(r,"createdAt")?;let updated=s(r,"updatedAt")?;ensure!(created.len()<=80&&updated.len()<=80,"INVALID_RECORD: timestamp");
  let search=search_text(r,number)?;let sig=signature(r,&json!(a.map(|x|(&x.key,&x.suffix))));if let Some(a)=a{store(c,a)?;}
  if update{
@@ -245,8 +245,9 @@ fn organization_ids(value:&Value)->Result<std::collections::HashSet<&str>>{
 // Migration is lazy: legacy DBs remain readable by the accepted reader until
 // their first v3 commit. All schema DDL shares the writer's transaction.
 fn ink_schema(c:&Connection)->Result<i64>{Ok(c.pragma_query_value(None,"user_version",|r|r.get(0))?)}
+fn bank_number_limit(c:&Connection)->Result<i64>{Ok(if ink_schema(c)?==4{999_999_999}else{99_999})}
 fn catalogue_enabled(c:&Connection)->Result<bool>{
- Ok(ink_schema(c)?==4&&c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='ink_catalogue')",[],|r|r.get::<_,bool>(0))?)
+ Ok(ink_schema(c)?==4&&c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='ink_catalogue') AND EXISTS(SELECT 1 FROM sqlite_schema WHERE name='tasks' AND instr(sql,'999999999')>0)",[],|r|r.get::<_,bool>(0))?)
 }
 fn catalogue_resolve(c:&Connection,row:&Value,condition_hash:Option<&str>,attachment_hash:Option<&str>)->Result<String>{
  let id=s(row,"id")?;let mut state="missing";let mut checked_attachment=None;let mut checked_condition=None;
@@ -297,6 +298,8 @@ fn ink_upgrade(c:&Connection,version:i64)->Result<()>{
   CREATE TABLE ink_recovery_vector_refs(draft_key TEXT NOT NULL REFERENCES meta(key) ON DELETE CASCADE, asset_key TEXT NOT NULL REFERENCES ink_vectors(key) ON DELETE RESTRICT, ref TEXT NOT NULL CHECK(json_valid(ref)), PRIMARY KEY(draft_key,asset_key));
   CREATE INDEX ink_recovery_raster_by_asset ON ink_recovery_raster_refs(asset_key);
   CREATE INDEX ink_recovery_vector_by_asset ON ink_recovery_vector_refs(asset_key);")?;
+  ensure!(c.pragma_query_value(None,"foreign_keys",|r|r.get::<_,i64>(0))?==0,"MIGRATION_FK: isolated rebuild required");
+  c.execute_batch(include_str!("schema-v4-numbers.sql"))?;
   c.execute_batch(include_str!("schema-v4-catalogue.sql"))?;
  }
  if version>old{c.pragma_update(None,"user_version",version)?;}
@@ -611,6 +614,9 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
  if op=="migrate_v4"{
   if ink_schema(&conn)?==4{ensure!(catalogue_enabled(&conn)?,"EXPERIMENTAL_SCHEMA: intermediate v4; use a new synthetic database");return Ok(json!({"schema":4,"changed":false}));}
   let protective=backup(&conn,path,true)?;
+  // FK enforcement is connection-local. Disable only for the transactional table rebuild;
+  // foreign_key_check below verifies every preserved reference before commit.
+  conn.pragma_update(None,"foreign_keys",false)?;
   let tx=conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
   ink_upgrade(&tx,4)?;
   recovery_validate_index(&tx,f,false)?;
@@ -619,6 +625,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   cancel(f)?;
   #[cfg(test)]bank_crash_barrier(path,op,"before-commit");
   tx.commit()?;
+  conn.pragma_update(None,"foreign_keys",true)?;
   #[cfg(test)]bank_crash_barrier(path,op,"after-commit");
   return Ok(json!({"schema":4,"changed":true,"protectiveSnapshot":protective}));
  }
@@ -820,7 +827,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   },
   "create"|"update"=>{
    let (mut r,a)=pack(c,p["record"].clone())?;let id=s(&r,"id")?.to_owned();let now=s(p,"now")?;
-   if op=="create"{ensure!(get(c,&id,false)?.is_none(),"DUPLICATE_ID: existing");let seq=next(c)?+1;let born=if p["inkDraft"].is_null(){now.to_owned()}else{let a:Value=serde_json::from_str(s(&p["inkDraft"],"canonical")?)?;s(&a,"born")?.to_owned()};alloc(&mut r,seq,1,&born,now);set(c,"sequence",&json!(seq))?;}
+   if op=="create"{ensure!(get(c,&id,false)?.is_none(),"DUPLICATE_ID: existing");let seq=next(c)?.checked_add(1).context("BANK_NUMBERS_EXHAUSTED: overflow")?;ensure!(seq<=bank_number_limit(c)?,"BANK_NUMBERS_EXHAUSTED: limit");let born=if p["inkDraft"].is_null(){now.to_owned()}else{let a:Value=serde_json::from_str(s(&p["inkDraft"],"canonical")?)?;s(&a,"born")?.to_owned()};alloc(&mut r,seq,1,&born,now);set(c,"sequence",&json!(seq))?;}
    else{let old=get(c,&id,false)?.context("NOT_FOUND: Запись удалена")?;ensure!(n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Задание изменено");if old["exam"]==r["exam"]&&r.get("examYears").is_none(){if let Some(years)=old.get("examYears"){r["examYears"]=years.clone();}}
    if !old["inkGeneration"].is_null(){r["inkGeneration"]=old["inkGeneration"].clone();r["inkRevision"]=old["inkRevision"].clone();}
    ensure!(old["exam"]==r["exam"]||record_years(&old)?.is_empty()||p["confirmExamReset"]==true,"EXAM_RESET_REQUIRED: Подтвердите сброс годов");alloc(&mut r,n(&old,"bankNumber")?,n(&old,"revision")?.checked_add(1).context("revision overflow")?,s(&old,"createdAt")?,now);}
@@ -835,7 +842,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
    let now=s(p,"now")?;let mut seq=next(c)?;let(mut imported,mut skipped,mut year_conflicts,mut classification_conflicts)=(0,0,0,0);
    for v in input{cancel(f)?;let(mut r,a)=pack(c,v.clone())?;let asset=json!(a.as_ref().map(|x|(&x.key,&x.suffix)));let sig=signature(&r,&asset);
     let found:Option<String>=c.query_row("SELECT body FROM tasks WHERE signature=?1 ORDER BY number LIMIT 1",[sig],|r|r.get(0)).optional()?;let found=match found{Some(body)=>Some(serde_json::from_str(&body)?),None=>{let old=matching_content(c,&r,&asset)?;if old.is_some(){classification_conflicts+=1;}old}};if let Some(old)=found{if record_years(&old)?!=record_years(&r)?{year_conflicts+=1;}skipped+=1;continue;}
-    let requested=r["bankNumber"].as_i64().unwrap_or(0);seq=if requested>seq&&requested<=99999{requested}else{seq+1};ensure!(seq<=99999,"BANK_NUMBERS_EXHAUSTED: limit");
+    let requested=r["bankNumber"].as_i64().unwrap_or(0);ensure!(requested<=99_999,"LEGACY_NUMBER_LIMIT: QWBANK");seq=if requested>seq{requested}else{seq.checked_add(1).context("BANK_NUMBERS_EXHAUSTED: overflow")?};ensure!(seq<=bank_number_limit(c)?,"BANK_NUMBERS_EXHAUSTED: limit");
     let id=s(&r,"id")?.to_owned();if get(c,&id,false)?.is_some(){r["id"]=json!(format!("b{}",uuid::Uuid::new_v4()));}
     alloc(&mut r,seq,1,now,now);write(c,&r,a.as_ref(),false)?;imported+=1;
    }
@@ -921,6 +928,29 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
 
  // Migration tests are real bank databases in tempdir, not the isolated
  // experimental storage schema. Pin historical hashes across v1/v2/v3.
+ #[test]
+ fn compact_v4_number_range()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  {let c=open(&path,false)?;set(&c,"sequence",&json!(99_998))?;}
+  let create=|id:&str|call("create",json!({"record":record(id),"now":"2026-12-14"}));
+  assert_eq!(create("old")?["bankNumber"],99_999);
+  assert!(create("blocked").is_err());
+  call("migrate_v4",json!({}))?;
+  let first=create("new")?;assert_eq!(first["bankNumber"],100_000);
+  call("delete",json!({"id":"new","revision":1}))?;
+  assert_eq!(create("next")?["bankNumber"],100_001);
+  assert_eq!(call("get",json!({"id":"old"}))?["bankNumber"],99_999);
+  {let c=open(&path,false)?;set(&c,"sequence",&json!(999_999_998))?;}
+  assert_eq!(create("last")?["bankNumber"],999_999_999);
+  assert!(create("overflow").unwrap_err().to_string().contains("BANK_NUMBERS_EXHAUSTED"));
+  let c=open(&path,false)?;
+  assert_eq!(meta(&c,"sequence")?,json!(999_999_999));
+  assert_eq!(c.query_row("SELECT count(*) FROM tasks",[],|r|r.get::<_,i64>(0))?,3);
+  assert_eq!(c.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?,0);
+  Ok(())
+ }
  #[test]
  fn compact_v4_catalogue_transactions()->Result<()>{
   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);

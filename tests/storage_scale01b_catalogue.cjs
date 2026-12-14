@@ -18,7 +18,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    const layout=[{cssHash:'0'.repeat(64),markup:'synthetic only',boxes:[],lines:[]}];
    const model={version:3,pages:[{id:'p',grid:true,strokes:[{id:'pen',tool:'pen',profile:'adaptive-pen-v1',color:'#000000',widthMm:.6,captureScale:1,points:[[15,20],[30,22]]}]}]};
    const pinned=await InkContract.attachment(identity,1,InkContract.condition(session.task.task),layout,model);
-   await legacy.saveInk(pinned,first.revision,null,[]);await legacy.close();
+   await legacy.saveInk(pinned,first.revision,null,[]);
+   await new Promise((resolve,reject)=>{const tx=legacy._db().transaction('meta','readwrite');tx.objectStore('meta').put({key:'sequence',value:99999});tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});
+   check(await legacy.createTask({id:'legacy-overflow',subject:'physics',task}).then(()=>false,e=>e.code==='BANK_NUMBERS_EXHAUSTED'),'old allocation cap');
+   await legacy.close();
    const repo=new BankRepository({...options,experimentalCompactRecovery:true}),peer=new BankRepository({...options,experimentalCompactRecovery:true});
    const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
    const projection=id=>req(repo._db().transaction('inkCatalogue').objectStore('inkCatalogue').get(id));
@@ -59,9 +62,21 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
     check(!(await projection(row.id))&&(await page('ready')).total===0,'delete cascades projection');
     await repo.close();await repo.open();
     check((await page('missing')).total===1,'reopen projection');
+    const high=await repo.createTask({id:'wide-number',subject:'physics',task:{...task,prompt:'Wide number fixture'}});
+    check(high.bankNumber===100000,'wide allocation after migration');
+    check((await repo.getTask(empty.id)).bankNumber===empty.bankNumber,'old number preserved');
+    check(await repo.exportBank().then(()=>false,e=>e.code==='LEGACY_NUMBER_LIMIT'),'legacy export refuses wide number');
+    check(await repo.createVerifiedBackup().then(()=>false,e=>e.code==='LEGACY_NUMBER_LIMIT'),'legacy backup refuses wide number');
+    await repo.deleteTask(high.id,high.revision);
+    const nextNumber=await repo.createTask({id:'wide-number-next',subject:'physics',task:{...task,prompt:'Next wide number fixture'}});
+    check(nextNumber.bankNumber===100001,'deleted number not reused');
+    await new Promise((resolve,reject)=>{const tx=repo._db().transaction('meta','readwrite');tx.objectStore('meta').put({key:'sequence',value:999999998});tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});
+    const last=await repo.createTask({id:'wide-number-last',subject:'physics',task:{...task,prompt:'Last wide number fixture'}});
+    check(last.bankNumber===999999999,'maximum number');
+    check(await repo.createTask({id:'wide-number-overflow',subject:'physics',task}).then(()=>false,e=>e.code==='BANK_NUMBERS_EXHAUSTED'),'maximum rejects overflow');
     const old=new BankRepository(options);
     check(await old.open().then(()=>false,e=>e.name==='VersionError'),'v5 reader gate');
-    return {migration:true,exactBackfill:true,combinedFilters:true,selection:true,cas:true,unifiedSave:true,restoreRollback:true,restoreRebuild:true,delete:true,reopen:true};
+    return {numberRange:true,legacyExportRefusal:true,migration:true,exactBackfill:true,combinedFilters:true,selection:true,cas:true,unifiedSave:true,restoreRollback:true,restoreRebuild:true,delete:true,reopen:true};
    }finally{
     await peer.close();await repo.close();await req(indexedDB.deleteDatabase(options.dbName));
    }

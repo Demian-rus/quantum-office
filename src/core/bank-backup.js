@@ -114,6 +114,7 @@ export function validateBankBackupStructure(body){
 }
 export async function createBankBackupV3(snapshot,{signal}={}){
  if(signal?.aborted)throw new BankBackupError('Создание архива отменено','BACKUP_CANCELLED');
+ if(snapshot.meta?.sequence>99999||snapshot.records.some(r=>r.bankNumber>99999))throw new BankBackupError('Прежний формат резервной копии не поддерживает номера выше 99999','LEGACY_NUMBER_LIMIT');
  // Snapshot must originate from ONE readonly IndexedDB transaction.
  const extended=!!snapshot.meta?.organization||snapshot.records.some(r=>r.task?.illustrations?.length||r.task?.type==='matching');
  const body={format:BANK_BACKUP_FORMAT,version:BANK_BACKUP_VERSION,schema:snapshot.meta?.ink?.versions.some(a=>a.version===3)?4:snapshot.meta?.ink?3:extended?2:1,

@@ -27,7 +27,7 @@ function qwExamVariant(value){
  return /^\d{1,9}$/.test(number)&&Number(number)>0?String(Number(number)):'1';
 }
 function qwExamNumberText(index,number){
- const valid=Number.isInteger(number)&&number>0&&number<=99999;
+ const valid=Number.isInteger(number)&&number>0&&number<=999999999;
  return (index+1)+'.'+(valid?' ('+String(number).padStart(5,'0')+')':'');
 }
 function qwPrintSettings(raw={}){
@@ -227,7 +227,7 @@ function qwValidate(raw){
     q.source.createdAt=stamp;
    }
    if(number!==undefined){
-    if(!Number.isInteger(number)||number<1||number>99999)throw Error('Некорректный постоянный номер задания банка');
+    if(!Number.isInteger(number)||number<1||number>999999999)throw Error('Некорректный постоянный номер задания банка');
     q.source.number=number;
    }
    if(slot!==undefined){

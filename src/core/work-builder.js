@@ -1055,7 +1055,7 @@ async function qwPreview(output='tasks',restored=null){
 /* TASK166.1: IndexedDB is the only live bank. These short-lived snapshots only
    support older UI/tests at <=500 items; never act as a persistence backend. */
 let qwBankSnapshot=[];
-function qwBankNumber(value){return Number.isInteger(value)&&value>0&&value<=99999?value:0;}
+function qwBankNumber(value){return Number.isInteger(value)&&value>0&&value<=999999999?value:0;}
 function qwBankNormalize(x){
  if(!x||typeof x!=='object'||!x.task)throw Error('Некорректная запись банка');
  const task=qwValidate({...qwProject(),tasks:[x.task]}).tasks[0];
