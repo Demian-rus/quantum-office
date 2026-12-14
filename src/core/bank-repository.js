@@ -8,6 +8,7 @@ import {INK_VECTOR_STORE,inkResourceEqual,inkResourceStorage,inkPortableResource
    SQLite adapter is shipped with this browser implementation. */
 const BANK_DB_NAME='quantum-office-bank';
 const BANK_DB_VERSION=5;
+const BANK_INK_CATALOGUE='inkCatalogue';
 const BANK_LEGACY_KEY='quantum-office.work-bank.v1';
 const BANK_LEGACY_COUNTER_KEY='quantum-office.work-bank.number-sequence.v1';
 const BANK_NUMBER_LIMIT=99999;
@@ -25,7 +26,11 @@ function bankRequest(req){return new Promise((resolve,reject)=>{
 });}
 function bankTransaction(db,names,mode,work){
  return new Promise((resolve,reject)=>{
-  let tx;try{tx=db.transaction(names,mode);}catch(error){reject(error);return;}
+  let tx;try{
+   const stores=typeof names==='string'?[names]:[...names];
+   if(mode==='readwrite'&&stores.includes('tasks')&&db.objectStoreNames.contains(BANK_INK_CATALOGUE)&&!stores.includes(BANK_INK_CATALOGUE))stores.push(BANK_INK_CATALOGUE);
+   tx=db.transaction(stores,mode);
+  }catch(error){reject(error);return;}
   let response,manualError=null;
   tx.oncomplete=()=>resolve(response);
   tx.onabort=()=>reject(manualError||tx.error||new BankStorageError('Транзакция банка отменена'));
@@ -88,6 +93,32 @@ async function bankCompactEnvelope(id,data){
  const token=bankIdentity(),sha256=await bankAssetSHA(bytes);
  return {format:'refs-v1',token,sha256,body,info:{id,token,baseRevision:data.baseRevision,updatedAt:data.updatedAt,title:String(data.candidate.task?.title||data.candidate.task?.prompt||'Новое задание').slice(0,100)}};
 }
+// Derived metadata only. Never exported as part of a portable task/backup.
+function bankCatalogueEntry(row,checked=null){
+ return {id:row.id,number:row.bankNumber,born:row.createdAt,revision:row.revision,
+  generation:row.inkGeneration||null,inkRevision:row.inkRevision||null,exam:row.exam,
+  state:!row.inkGeneration?'missing':checked?.state||'unknown',
+  bankId:checked?.bankId||null,conditionHash:checked?.conditionHash||null,attachmentHash:checked?.attachmentHash||null};
+}
+function bankCatalogueMatches(entry,row){
+ return !!entry&&entry.id===row.id&&entry.number===row.bankNumber&&entry.revision===row.revision&&entry.born===row.createdAt&&
+  entry.generation===(row.inkGeneration||null)&&entry.inkRevision===(row.inkRevision||null);
+}
+function bankCatalogueWrite(tx,row,draft=null){
+ if(!tx.objectStoreNames.contains(BANK_INK_CATALOGUE))return;
+ // bankPrepareInkDraft and bankAttachDraft already proved the exact condition
+ // hash, attachment, resource set, identity and CAS in the enclosing write.
+ const a=draft?.record,checked=a?{state:a.ink.pages.some(p=>p.strokes.length)?'ready':'missing',
+  bankId:a.bankId,conditionHash:a.sourceHash,attachmentHash:a.sha256}:null;
+ tx.objectStore(BANK_INK_CATALOGUE).put(bankCatalogueEntry(row,checked));
+}
+function bankCatalogueState(filters){
+ const state=filters.inkReady;
+ if(state===undefined||state===null||state===''||state==='all')return null;
+ if(!['missing','ready','review'].includes(state))throw new BankStorageError('Недопустимый фильтр решения','INVALID_INK_STATE');
+ return state;
+}
+function bankCatalogueRange(state){return IDBKeyRange.bound([state,0],[state,Number.MAX_SAFE_INTEGER]);}
 function bankInkKey(generation,revision){return 'ink:'+generation+':'+String(revision).padStart(12,'0');}
 function bankInkRange(){return IDBKeyRange.bound('ink:','ink;');}
 function bankReadInkArchive(meta,done,fail){
@@ -250,6 +281,7 @@ class BankRepository{
  constructor({indexedDB,legacyStorage,normalize=e=>e,dbName=BANK_DB_NAME,experimentalCompactRecovery=false}={}){
   if(experimentalCompactRecovery&&!/^qo-scale-compact-[a-z0-9-]+$/.test(dbName))throw Error('Компактный черновик доступен только в отдельной испытательной базе');
   this.experimentalCompactRecovery=experimentalCompactRecovery;
+  this.indexedInkCatalogue=experimentalCompactRecovery;
   this.factory=indexedDB===undefined?bankSafeGlobal('indexedDB'):indexedDB;
   this.legacyStorage=legacyStorage===undefined?bankSafeGlobal('localStorage'):legacyStorage;
   this.normalize=normalize;
@@ -283,11 +315,16 @@ class BankRepository{
     if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta',{keyPath:'key'});
     if(!db.objectStoreNames.contains(BANK_ASSET_STORE))db.createObjectStore(BANK_ASSET_STORE,{keyPath:'key'});
     if(!db.objectStoreNames.contains(INK_VECTOR_STORE))db.createObjectStore(INK_VECTOR_STORE,{keyPath:'key'});
+    if(this.experimentalCompactRecovery&&!db.objectStoreNames.contains(BANK_INK_CATALOGUE)){
+     const catalogue=db.createObjectStore(BANK_INK_CATALOGUE,{keyPath:'id'});
+     catalogue.createIndex('stateNumber',['state','number'],{unique:true});
+     const req=tasks.openCursor();req.onsuccess=()=>{try{const cur=req.result;if(cur){catalogue.add(bankCatalogueEntry(cur.value));cur.continue();}}catch(e){tx.abort();}};
+    }
    };
    request.onerror=()=>reject(request.error||new BankStorageError('Не удалось открыть IndexedDB'));
    let blocked=false;
    request.onblocked=()=>{blocked=true;reject(new BankStorageError('Другая вкладка блокирует обновление базы. Закройте другие окна.', 'IDB_BLOCKED'));};
-   request.onsuccess=()=>{if(blocked)request.result.close();else resolve(request.result);};
+   request.onsuccess=()=>{if(blocked)request.result.close();else if(this.experimentalCompactRecovery&&!request.result.objectStoreNames.contains(BANK_INK_CATALOGUE)){request.result.close();reject(new BankStorageError('Промежуточная испытательная схема v6; создайте новый синтетический профиль.','EXPERIMENTAL_SCHEMA'));}else resolve(request.result);};
   });
   db.onversionchange=()=>{db.close();if(this.db===db)this.db=null;};
   this.db=db;
@@ -387,7 +424,7 @@ class BankRepository{
     count.onsuccess=()=>{
      if(count.result){fail(new BankStorageError('База содержит записи без подтверждённой миграции.','LEGACY_CONFLICT'));return;}
      try{
-      for(const r of records)store.add({...r,createdAt:when,updatedAt:when,revision:1});
+      for(const r of records){const row={...r,createdAt:when,updatedAt:when,revision:1};store.add(row);bankCatalogueWrite(tx,row);}
       meta.put({key:'legacyBackup',raw,hash:digest,createdAt:when});
       meta.put({key:'sequence',value:Math.max(high,Math.min(BANK_NUMBER_LIMIT,oldSeq))});
       const marker={key:'legacyMigration',state:'complete',count:records.length,hash:digest,createdAt:when};
@@ -434,7 +471,7 @@ class BankRepository{
         const current=req.result;
         if(!current||current.imageAsset||!current.task?.image)return;
         if(bankStableJSON(current)!==bankStableJSON(original))throw new BankAssetError('Задание изменилось во время переноса; повторите открытие банка','ASSET_CONFLICT');
-        store.put(packed.records[i]);
+        store.put(packed.records[i]);bankCatalogueWrite(tx,packed.records[i]);
        }catch(e){fail(e);}};
       });
      });
@@ -508,6 +545,7 @@ class BankRepository{
   const limit=Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30)));
   const offset=Math.max(0,Math.floor(Number(pagination.offset)||0));
   const descending=pagination.descending===true;
+  if(this.indexedInkCatalogue&&bankCatalogueState(filters))return this._indexedInkQuery(filters,{limit,offset,descending,includeImages:pagination.includeImages!==false});
   const key=!['all','none'].includes(filters.examYear)?'examYears':(BANK_FILTER_FIELDS.find(k=>k!=='type'&&k!=='grade'&&filters[k]&&filters[k]!=='__empty'&&filters[k]!=='all')||
    (filters.type&&filters.type!=='all'?'type':null));
   const data=await bankTransaction(this._db(),['tasks',BANK_ASSET_STORE],'readonly',(tx,set,fail)=>{
@@ -590,7 +628,120 @@ class BankRepository{
    }
   });
  }
+ // Take a consistent snapshot; known projection rows require no manuscript
+ // or raster reads. Unknown rows are checked outside IDB, then CAS-published.
+ async _catalogueSnapshot(id){
+  return bankTransaction(this._db(),['tasks','meta',BANK_ASSET_STORE,BANK_INK_CATALOGUE],'readonly',(tx,set,fail)=>{
+   const tasks=tx.objectStore('tasks'),meta=tx.objectStore('meta'),row=tasks.get(id),
+    projected=tx.objectStore(BANK_INK_CATALOGUE).get(id),bank=meta.get('inkBank');
+   row.onerror=projected.onerror=bank.onerror=()=>fail(row.error||projected.error||bank.error);
+   bank.onsuccess=()=>{try{
+    const entry=row.result,p=projected.result,bankId=bank.result?.value||null;
+    if(!entry){set({state:'missing'});return;}
+    if(bankCatalogueMatches(p,entry)&&['missing','ready','review'].includes(p.state)&&
+       (!entry.inkGeneration||p.bankId===bankId)){set({state:p.state});return;}
+    if(!entry.inkGeneration){set({entry,bankId,pin:null,assets:new Map()});return;}
+    const get=meta.get(bankInkKey(entry.inkGeneration,entry.inkRevision));
+    get.onerror=()=>fail(get.error);get.onsuccess=()=>{try{
+     const pin=get.result?.value||null;
+     if(!pin||!pin.ink?.pages?.some(p=>p.strokes?.length)){set({entry,bankId,pin,assets:new Map()});return;}
+     bankAssetCollect(tx,[entry],assets=>set({entry,bankId,pin,assets}),fail);
+    }catch(e){fail(e);}};
+   }catch(e){fail(e);}};
+  });
+ }
+ async _refreshCatalogueRow(id){
+  const snap=await this._catalogueSnapshot(id);
+  if(snap.state)return snap.state;
+  const {entry,pin,bankId,assets}=snap;
+  let state=entry.inkGeneration?'review':'missing',conditionHash=null,attachmentHash=null;
+  if(pin&&bankId&&pin.bankId===bankId&&pin.taskId===entry.id&&pin.born===entry.createdAt&&
+     pin.generation===entry.inkGeneration&&pin.revision===entry.inkRevision){
+   // A bad or incomplete historical attachment must never become ready.
+   let valid=false;try{await InkContract.verify(pin);valid=true;}catch{}
+   if(valid){
+    attachmentHash=pin.sha256;
+    if(!pin.ink.pages.some(p=>p.strokes.length))state='missing';
+    else{
+     const [hydrated]=await bankHydrateSet({records:[entry],assets});
+     conditionHash=await InkContract.digest(InkContract.condition(hydrated.task));
+     state=conditionHash===pin.sourceHash?'ready':'review';
+    }
+   }
+  }
+  return bankTransaction(this._db(),['tasks','meta',BANK_INK_CATALOGUE],'readwrite',(tx,set,fail)=>{
+   const tasks=tx.objectStore('tasks'),meta=tx.objectStore('meta'),row=tasks.get(id),bank=meta.get('inkBank');
+   row.onerror=bank.onerror=()=>fail(row.error||bank.error);
+   const finish=currentPin=>{try{
+    const current=row.result;
+    if(!current||bankStableJSON(current)!==bankStableJSON(entry)||(bank.result?.value||null)!==bankId||
+       bankStableJSON(currentPin)!==bankStableJSON(pin)){set('unknown');return;}
+    tx.objectStore(BANK_INK_CATALOGUE).put(bankCatalogueEntry(current,{state,bankId,conditionHash,attachmentHash}));set(state);
+   }catch(e){fail(e);}};
+   bank.onsuccess=()=>{try{
+    if(!entry.inkGeneration){finish(null);return;}
+    const get=meta.get(bankInkKey(entry.inkGeneration,entry.inkRevision));
+    get.onerror=()=>fail(get.error);get.onsuccess=()=>finish(get.result?.value||null);
+   }catch(e){fail(e);}};
+  });
+ }
+ async rebuildInkCatalogue(){
+  if(!this.indexedInkCatalogue)return;
+  for(;;){
+   const keys=await bankRequest(this._db().transaction(BANK_INK_CATALOGUE).objectStore(BANK_INK_CATALOGUE).index('stateNumber').getAllKeys(bankCatalogueRange('unknown'),32));
+   if(!keys.length)return;
+   for(const id of keys)if(await this._refreshCatalogueRow(id)==='unknown')throw new BankStorageError('Банк изменился во время проверки решений. Повторите поиск.','REVISION_CONFLICT');
+   await new Promise(resolve=>setTimeout(resolve,0));
+  }
+ }
+ async _indexedInkQuery(filters,{limit=30,offset=0,descending=false,includeImages=false,targets=false}={}){
+  const state=bankCatalogueState(filters);
+  await this.rebuildInkCatalogue();
+  const data=await bankTransaction(this._db(),['tasks',BANK_ASSET_STORE,BANK_INK_CATALOGUE],'readonly',(tx,set,fail)=>{
+   const store=tx.objectStore('tasks'),index=tx.objectStore(BANK_INK_CATALOGUE).index('stateNumber'),range=bankCatalogueRange(state);
+   const items=[];let total=0;
+   const blank=v=>v===undefined||v===null||v===''||v==='all';
+   const simple=BANK_FILTER_FIELDS.every(k=>blank(filters[k]))&&blank(filters.examYear)&&blank(filters.olympiad)&&!filters.tags?.length&&!String(filters.search||'').trim();
+   const read=(req,done)=>{req.onerror=()=>fail(req.error);req.onsuccess=()=>{try{done(req.result);}catch(e){fail(e);}};};
+   const finish=()=>{
+    if(targets){set(items);return;}
+    const result={total,offset,limit,hasMore:offset+items.length<total};
+    if(!includeImages){set({...result,items:items.map(bankAssetWithoutImage)});return;}
+    bankAssetCollect(tx,items,assets=>set({...result,records:items,assets}),fail);
+   };
+   const target=p=>({id:p.id,revision:p.revision,exam:p.exam,inkGeneration:p.generation});
+   const scan=()=>{
+    let skip=simple&&!targets?offset:0;
+    read(index.openCursor(range,descending?'prev':'next'),cursor=>{
+     if(!cursor){finish();return;}
+     if(skip){cursor.advance(skip);skip=0;return;}
+     const p=cursor.value;
+     if(simple&&targets){items.push(target(p));cursor.continue();return;}
+     read(store.get(p.id),row=>{
+      if(!row||!bankCatalogueMatches(p,row))throw new BankStorageError('Нарушена согласованность каталога','CATALOGUE_CONFLICT');
+      if(simple){items.push(row);if(items.length===limit)finish();else cursor.continue();return;}
+      if(bankSearchMatch(row,filters)){
+       if(targets)items.push(target(p));else if(total>=offset&&items.length<limit)items.push(row);
+       total++;
+      }
+      cursor.continue();
+     });
+    });
+   };
+   // A concurrent write may have invalidated a row after the rebuild. Never
+   // return an apparently complete filtered result from that mixed snapshot.
+   read(index.count(bankCatalogueRange('unknown')),unknown=>{
+    if(unknown)throw new BankStorageError('Банк изменился во время проверки решений. Повторите поиск.','REVISION_CONFLICT');
+    if(simple&&!targets)read(index.count(range),count=>{total=count;if(offset>=total)finish();else scan();});else scan();
+   });
+  });
+  if(targets||data.items)return data;
+  const {assets,records,...result}=data;return {...result,items:await bankHydrateSet({assets,records})};
+ }
  async inkReadiness(ids){
+  if(this.indexedInkCatalogue){
+   const states=Object.create(null);for(const id of ids)states[id]=await this._refreshCatalogueRow(id);return states;
+  }
   const result=Object.create(null);
   for(let offset=0;offset<ids.length;offset+=8){
    const keys=ids.slice(offset,offset+8);
@@ -654,7 +805,7 @@ class BankRepository{
     meta.add({key:bankInkKey(record.generation,record.revision),value:record});
     if(!bank.result)meta.add({key:'inkBank',value:record.bankId});
     old.inkGeneration=record.generation;old.inkRevision=record.revision;old.revision++;old.updatedAt=new Date().toISOString();
-    tasks.put(old);set(old.revision);
+    tasks.put(old);bankCatalogueWrite(tx,old);set(old.revision);
    }catch(error){fail(error);}};
   });
  }
@@ -756,7 +907,7 @@ class BankRepository{
     const exists=tasks.get(record.id);
     exists.onsuccess=()=>{
      if(exists.result){fail(new BankStorageError('Такой ID уже существует','DUPLICATE_ID'));return;}
-     bankAttachDraft(tx,record,inkDraft,()=>{tasks.add(record);meta.put({key:'sequence',value:number});set(record);},fail);
+     bankAttachDraft(tx,record,inkDraft,()=>{tasks.add(record);bankCatalogueWrite(tx,record,inkDraft);meta.put({key:'sequence',value:number});set(record);},fail);
     };
     exists.onerror=()=>fail(exists.error);
    };
@@ -784,7 +935,7 @@ class BankRepository{
     }
     const next={...candidate,...(old.inkGeneration?{inkGeneration:old.inkGeneration,inkRevision:old.inkRevision}:{}),id:old.id,bankNumber:old.bankNumber,revision:old.revision+1,
      createdAt:old.createdAt,updatedAt:new Date().toISOString()};
-    bankAttachDraft(tx,next,inkDraft,()=>{store.put(next);set(next);},fail);
+    bankAttachDraft(tx,next,inkDraft,()=>{store.put(next);bankCatalogueWrite(tx,next,inkDraft);set(next);},fail);
    };
    req.onerror=()=>fail(req.error);
   });
@@ -793,6 +944,7 @@ class BankRepository{
  // A single metadata-only snapshot for page/filter-wide selection.
  async listYearTargets(filters={}){
   filters={...filters,examYear:bankYearFilter(filters.examYear)};
+  if(this.indexedInkCatalogue&&bankCatalogueState(filters))return this._indexedInkQuery(filters,{targets:true});
   return bankTransaction(this._db(),'tasks','readonly',(tx,set,fail)=>{
    const list=[],specific=!['all','none'].includes(filters.examYear),req=tx.objectStore('tasks').index(specific?'examYears':'bankNumber').openCursor(specific?IDBKeyRange.only(Number(filters.examYear)):null);
    req.onerror=()=>fail(req.error);req.onsuccess=()=>{try{const c=req.result;if(!c){if(specific)list.sort((a,b)=>a.bankNumber-b.bankNumber);set(list.map(({bankNumber,...target})=>target));return;}
@@ -820,7 +972,7 @@ class BankRepository{
    for(const target of targets){const req=store.get(target.id);req.onerror=()=>fail(req.error);
     req.onsuccess=()=>{try{const old=req.result;if(!old||!Number.isInteger(target.revision)||old.revision!==target.revision)throw new BankStorageError('Банк изменился. Повторите выбор.','REVISION_CONFLICT');
      const next=change(old);
-     if(next!==old&&JSON.stringify(next)!==JSON.stringify(old)){store.put({...next,revision:old.revision+1,updatedAt:now});changed++;}
+     if(next!==old&&JSON.stringify(next)!==JSON.stringify(old)){const updated={...next,revision:old.revision+1,updatedAt:now};store.put(updated);bankCatalogueWrite(tx,updated);changed++;}
      if(!--remaining)set({changed});
     }catch(e){fail(e);}};
    }
@@ -833,7 +985,7 @@ class BankRepository{
     const old=req.result;
     if(!old){fail(new BankStorageError('Запись удалена из банка','NOT_FOUND'));return;}
     if(revision!==undefined&&revision!==old.revision){fail(new BankStorageError('Запись уже изменена в другом окне','REVISION_CONFLICT'));return;}
-    bankAssetCollect(tx,[old],assets=>{const portable=bankAssetUnpack(old,assets);store.delete(old.id);const meta=tx.objectStore('meta'),org=meta.get('organization');org.onsuccess=()=>{if(org.result){const v=org.result.value;for(const ids of [v.favorites,v.recent,...v.collections.map(c=>c.ids)]){const i=ids.indexOf(old.id);if(i>=0)ids.splice(i,1);}meta.put(org.result);}set(portable);};},fail);
+    bankAssetCollect(tx,[old],assets=>{const portable=bankAssetUnpack(old,assets);store.delete(old.id);if(tx.objectStoreNames.contains(BANK_INK_CATALOGUE))tx.objectStore(BANK_INK_CATALOGUE).delete(old.id);const meta=tx.objectStore('meta'),org=meta.get('organization');org.onsuccess=()=>{if(org.result){const v=org.result.value;for(const ids of [v.favorites,v.recent,...v.collections.map(c=>c.ids)]){const i=ids.indexOf(old.id);if(i>=0)ids.splice(i,1);}meta.put(org.result);}set(portable);};},fail);
    };
    req.onerror=()=>fail(req.error);
   });
@@ -885,7 +1037,7 @@ class BankRepository{
      if(ids.has(id)){do{id=bankIdentity();}while(ids.has(id));}
      ids.add(id);
      if(signal?.aborted){abort();return;}
-     try{store.add({...e,id,bankNumber,revision:1,createdAt:now,updatedAt:now});imported++;}catch(error){fail(error);return;}
+     try{const row={...e,id,bankNumber,revision:1,createdAt:now,updatedAt:now};store.add(row);bankCatalogueWrite(tx,row);imported++;}catch(error){fail(error);return;}
     }
     meta.put({key:'sequence',value:next});
     set({imported,skipped,...(yearConflicts?{yearConflicts}:{}),...(classificationConflicts?{classificationConflicts}:{})});
@@ -1034,7 +1186,7 @@ class BankRepository{
         fail(new BankStorageError('Метаданные банка изменились в другом окне','RESTORE_CONFLICT'));return;
        }
        const apply=()=>{try{
-        store.clear();
+        store.clear();if(tx.objectStoreNames.contains(BANK_INK_CATALOGUE))tx.objectStore(BANK_INK_CATALOGUE).clear();
         // Never clear resource stores with reference-only checkpoints.
         // Old unreferenced assets remain until explicit verified GC.
         if(!protectedDrafts){tx.objectStore(BANK_ASSET_STORE).clear();tx.objectStore(INK_VECTOR_STORE).clear();}
@@ -1056,7 +1208,7 @@ class BankRepository{
         let writes=0;
         for(const record of packed.records){
          if(signal?.aborted){cancelled();return;}
-         store.add(record);
+         store.add(record);bankCatalogueWrite(tx,record);
          writes++;
          if(Number.isInteger(_injectAfterWrites)&&writes===_injectAfterWrites){
           fail(new BankStorageError('Сбой во время восстановления (тест)','RESTORE_INJECTED'));return;

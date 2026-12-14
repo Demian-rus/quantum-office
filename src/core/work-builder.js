@@ -2820,10 +2820,10 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  }
  const summary=qwTaskSummary;
  let readiness=Object.create(null);
- const inkBadge=value=>'<span class="qw-ink-state" data-ink-state="'+(value||'missing')+'">'+({missing:'Нет решения',ready:'Решение готово',review:'Сверить решение'}[value]||'Нет решения')+'</span>';
+ const inkBadge=value=>'<span class="qw-ink-state" data-ink-state="'+(value==='unknown'?'review':value||'missing')+'">'+({missing:'Нет решения',ready:'Решение готово',review:'Сверить решение',unknown:'Сверить решение'}[value]||'Нет решения')+'</span>';
  async function matchingTargets(query){
   const targets=await qwBankRepository.listYearTargets(query);
-  if(!query.inkReady||query.inkReady==='all')return targets;
+  if(qwBankRepository.indexedInkCatalogue||!query.inkReady||query.inkReady==='all')return targets;
   const states=await qwBankRepository.inkReadiness(targets.filter(t=>t.inkGeneration).map(t=>t.id));
   return targets.filter(t=>(states[t.id]||'missing')===query.inkReady);
  }
@@ -2919,7 +2919,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   setQueryPending(true);
   let result;
   try{
-   if(scopeIds()||query.inkReady!=='all'){
+   if(scopeIds()||query.inkReady!=='all'&&!qwBankRepository.indexedInkCatalogue){
     const matches=await matchingTargets(query),valid=new Set(matches.map(x=>x.id)),ids=scopeIds()?(scopeIds()||[]).filter(id=>valid.has(id)):matches.map(x=>x.id);
     if(pick('sort')==='reverse')ids.reverse();
     result={items:await qwBankRepository.summariesById(ids.slice(pageOffset,pageOffset+pageSize)),total:ids.length,hasMore:ids.length>pageOffset+pageSize};
