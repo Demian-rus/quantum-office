@@ -2603,7 +2603,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  const zipTrial=!qoNativeDesktop&&qwBankRepository.experimentalCompactRecovery===true;
  const operations='<details class="qw-bank-operations"><summary>'+qoWorkIcon('folder')+' Файлы и данные</summary><div>'+
   qwButton('bank-import','Импорт QWBANK')+qwButton('bank-export','Экспорт заданий QWBANK','title="Обмен заданиями без рукописей и подборок. Для переноса всего банка используйте резервную копию QWBANK."')+
-  (zipTrial?qwButton('bank-zip-backup','Создать резервную копию банка')+qwButton('bank-zip-verify','Проверить резервную копию')+qwButton('bank-zip-restore','Восстановить банк')+qwButton('bank-zip-protections','Просмотреть защитные копии')+'<small>Испытательный банк ZIP64. Studio, работы и настройки в него не входят.</small>':'')+
+  (zipTrial?qwButton('bank-zip-backup','Создать резервную копию банка')+qwButton('bank-zip-verify','Проверить резервную копию')+qwButton('bank-zip-restore','Восстановить банк')+qwButton('bank-zip-protections','Просмотреть защитные копии')+qwButton('bank-zip-temporary','Временные архивы')+'<small>Испытательный банк ZIP64. Studio, работы и настройки в него не входят.</small>':'')+
   qwButton('bank-backup',zipTrial?'Создать копию старого формата QWBANK':'Создать резервную копию')+qwButton('bank-restore',zipTrial?'Восстановить старую копию QWBANK':'Восстановить из копии')+
   '<small>Копия QWBANK v3 содержит задания банка с вложениями, постоянные номера, избранное, подборки и справочник тем. Каталог Studio и работы сохраняются отдельно.</small>'+
   qwButton('bank-clean-assets','Очистить вложения')+(qoNativeDesktop?
@@ -3058,7 +3058,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
     if(actual.size!==archive.bytes||await hash(actual)!==await hash(archive.file))throw Error('Файл записан, но повторная проверка не прошла. Сохраните временную копию.');
     await archive.dispose();reportStatus('Резервная копия сохранена и повторно проверена.');
    }else{
-    bankGenerationCancel(signal);const url=URL.createObjectURL(archive.file),a=document.createElement('a');a.href=url;a.download='QuantumOffice-bank-'+Date.now()+'.qbank.zip';a.click();
+    bankGenerationCancel(signal);const url=await archive.downloadURL(),a=document.createElement('a');a.href=url;a.download='QuantumOffice-bank-'+Date.now()+'.qbank.zip';a.click();
     // Object URL and stage remain valid for the browser download. The user
     // must verify the downloaded file; do not claim filesystem durability.
     reportStatus('Архив проверен. Скачивание запрошено; проверьте файл на диске.');
@@ -3091,6 +3091,31 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
    await clear();panel.hidden=true;reportStatus('Банк восстановлен и проверен. Прежний банк сохранён в защитных копиях.');
   });
   const button=(text,action)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=action;return b;};
+  d.querySelector('[data-qw-action="bank-zip-temporary"]').onclick=()=>run(async signal=>{
+   await clear();panel.hidden=false;el('title').textContent='Временные архивы банка';
+   const files=await qwBankRepository.listArchiveTemporaryFiles(),list=el('protection-list');
+   el('detail').textContent='Временных файлов: '+files.length+' · '+bytes(files.reduce((n,x)=>n+x.bytes,0));
+   el('warning').textContent='Не удаляйте единственную проверенную копию. Скачивание само по себе не подтверждает сохранность файла на диске.';
+   const labels={writing:'Запись прервана или ещё выполняется',verified:'Проверен','download-pending':'Скачивание запрошено',unclassified:'Статус неизвестен'};
+   for(const file of files){
+    const row=document.createElement('div'),desc=document.createElement('p');desc.textContent=(labels[file.state]||file.state)+' · '+bytes(file.bytes)+' · '+(file.createdAt?new Date(file.createdAt).toLocaleString('ru-RU'):file.name);row.append(desc);
+    if(file.exists){
+     row.append(button('Проверить временный архив',()=>run(async signal=>{const f=await qwBankRepository.openArchiveTemporaryFile(file.name);await inspect(f,false,signal);})));
+     row.append(button('Скачать временный архив',()=>run(async signal=>{
+      const f=await qwBankRepository.openArchiveTemporaryFile(file.name);await qwBankRepository.verifyZip64(f,{signal,onProgress:progress});
+      const a=document.createElement('a'),url=URL.createObjectURL(f);a.href=url;a.download=file.name;a.click();
+      // Retain until this page is closed; the browser provides no download ACK.
+      reportStatus('Проверенный архив запрошен на скачивание. Проверьте файл на диске.');
+     })));
+    }
+    row.append(button('Удалить временный файл',()=>run(async()=>{
+     if(!confirm('Удалить эту временную копию? Убедитесь, что она не является единственной проверенной копией.'))return;
+     await qwBankRepository.removeArchiveTemporaryFile(file.name,{confirmed:true});row.remove();reportStatus('Временный файл удалён по подтверждению.');
+    })));list.append(row);
+   }
+   const detached=await qwBankRepository.listDetachedArchiveCandidates();
+   if(detached.length){const p=document.createElement('p');p.textContent='Неподключённых кандидатных баз: '+detached.length+'. Они могут принадлежать другой вкладке. Автоматическое удаление запрещено.';list.append(p);}
+  });
   d.querySelector('[data-qw-action="bank-zip-protections"]').onclick=()=>run(async signal=>{
    await clear();panel.hidden=false;el('title').textContent='Защитные копии банка';el('detail').textContent='Прежние банки не удаляются автоматически.';el('warning').textContent='Восстановление заменяет банк целиком. Черновики не объединяются автоматически.';
    const snapshots=await qwBankRepository.listProtectiveSnapshots(),list=el('protection-list');

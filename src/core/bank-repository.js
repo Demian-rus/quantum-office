@@ -1,4 +1,4 @@
-import {bankZipExport,bankZipInspect,bankZipRestore} from './bank-zip64.js';
+import {bankZipExport,bankZipInspect,bankZipRestore,bankZipTemporaryList,bankZipTemporaryRemove,bankZipTemporaryOpen} from './bank-zip64.js';
 import {qwClassified,qwClassChange,qwTagKey,qwComparableTask} from './work-classification.js';
 import {createBankBackupV3,verifyBankBackupV3,bankStableJSON,bankExamYears,bankValidateExamYears,bankChangeExamYears} from './bank-backup.js';
 import {bankOrganization,bankEmptyOrganization,bankOrganizationIds} from './bank-backup.js';
@@ -373,7 +373,7 @@ class BankRepository{
      const pointer=await bankRequest(db.transaction('meta').objectStore('meta').get(BANK_ARCHIVE_NEXT));
      if(!pointer)break;
      const name=pointer.value?.name;
-     if(!bankGenerationName(this.dbName,name)||visited.has(name)||visited.size>=1024)throw new BankStorageError('Повреждён указатель поколения банка','RESTORE_POINTER');
+     if(!bankGenerationName(this.dbName,name)||visited.has(name))throw new BankStorageError('Повреждён указатель поколения банка','RESTORE_POINTER');
      const old=db;db=await openOne(name,true);old.close();visited.add(name);
      const parent=await bankRequest(db.transaction('meta').objectStore('meta').get(BANK_ARCHIVE_PARENT));
      if(parent?.value?.name!==old.name||parent.value.token!==pointer.value.token)throw new BankStorageError('Не подтверждено поколение банка','RESTORE_POINTER');
@@ -421,7 +421,7 @@ class BankRepository{
  }
  // Called only after candidate verification by the archive reader. The
  // candidate is private to the operation, never pointed to before commit.
- async _archivePublish(candidate,expected,{signal}={}){
+ async _archivePublish(candidate,expected,{signal,onCheckpoint}={}){
   bankGenerationCancel(signal);
   if(!this.experimentalCompactRecovery||!bankGenerationCandidates.has(candidate)||candidate.factory!==this.factory||!bankGenerationName(this.dbName,candidate.dbName)||candidate.dbName!==candidate._db().name)throw new BankStorageError('Недопустимый кандидат','RESTORE_CANDIDATE');
   const old=this._db(),next=candidate._db();
@@ -434,6 +434,9 @@ class BankRepository{
     m.put({key:BANK_ARCHIVE_PARENT,value:{name:old.name,token,at:pointer.at}});
    }catch(e){fail(e);}
   });
+  await onCheckpoint?.('parent-written');
+  bankGenerationCancel(signal);
+  await onCheckpoint?.('before-pointer');
   bankGenerationCancel(signal);
   // A single durable transaction in the CURRENT database serializes against
   // every older tab. If interrupted before its commit, old stays authoritative;
@@ -458,6 +461,7 @@ class BankRepository{
   next.onversionchange=()=>{next.close();if(this.db===next)this.db=null;};
   const result={restored:true,verified:false,status:'committed-unverified',generation:next.name,protectiveSnapshot:old.name};
   try{
+   await onCheckpoint?.('pointer-committed');
    const opened=await this._archiveStamp();
    if(opened.name!==next.name||opened.count!==stamp.count)throw Error('Проверка поколения после переключения');
    result.verified=true;result.status='committed-verified';
@@ -1238,7 +1242,7 @@ class BankRepository{
   });
   const result=[],seen=new Set();let current=this.dbName,parent=null;
   for(;;){
-   if(seen.has(current)||seen.size>=1024)throw new BankStorageError('Цикл поколений','RESTORE_POINTER');
+   if(seen.has(current))throw new BankStorageError('Цикл поколений','RESTORE_POINTER');
    seen.add(current);const db=await open(current);bankGenerationReadOnly.add(db);
    let retained=false;
    try{
@@ -1269,6 +1273,17 @@ class BankRepository{
  async readProtectiveDraft(name,id){
   const {repo}=await this._archiveProtected(name);
   try{return await repo.readInkRecovery(id);}finally{await repo.close();}
+ }
+ async listArchiveTemporaryFiles(){return bankZipTemporaryList(this);}
+ async openArchiveTemporaryFile(name){return bankZipTemporaryOpen(this,name);}
+ async removeArchiveTemporaryFile(name,options={}){return bankZipTemporaryRemove(this,name,options);}
+ async listDetachedArchiveCandidates(){
+  await this.open();
+  if(!this.experimentalCompactRecovery||typeof this.factory.databases!=='function')throw new BankStorageError('Браузер не предоставляет перечень баз','ARCHIVE_UNSUPPORTED');
+  const reachable=new Set([this.dbName,this._db().name,...(await this._archiveProtected()).map(x=>x.name)]);
+  // Observation only: a concurrent operation could still own an unreachable
+  // candidate. Never delete on the basis of enumeration.
+  return (await this.factory.databases()).filter(x=>bankGenerationName(this.dbName,x.name)&&!reachable.has(x.name)).map(x=>({name:x.name,version:x.version,status:'unlinked-or-in-progress'}));
  }
  async exportZip64(options={}){return bankZipExport(this,options);}
  async verifyZip64(file,options={}){return bankZipInspect(this,file,options);}

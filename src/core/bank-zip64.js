@@ -262,13 +262,13 @@ async function bzValidateCandidate(repo,manifest,signal){
  }
  return {drafts,history};
 }
-async function bzCandidate(repo,file,{signal,onProgress}={}){
+async function bzCandidate(repo,file,{signal,onProgress,onCheckpoint}={}){
  bzScope(repo);bankGenerationCancel(signal);
  const {reader,entries}=await bzOpen(file,signal);let candidate;
  try{
   const manifest=await bzManifest(entries,signal);
   await bzSpace(manifest.payloadBytes*2);
-  candidate=await repo._archiveCandidate();let rasterCount=0,rasterBytes=0;
+  candidate=await repo._archiveCandidate();let rasterCount=0,rasterBytes=0,firstRow=true;
   for(const [i,t] of BZ_TABLES.entries()){
    bzProgress(onProgress,'verify-'+t,i,BZ_TABLES.length);
    const desc=manifest.tables[i],entry=entries.get(desc.name);
@@ -288,11 +288,12 @@ async function bzCandidate(repo,file,{signal,onProgress}={}){
     else{
      const e=await expected.next();bzCheck(!e.done&&row[0]===e.value[0]&&row[1]===e.value[1]&&bzEqual(JSON.parse(row[2]),JSON.parse(e.value[2])),'ZIP64: reference mismatch');
     }
+    if(firstRow){firstRow=false;await onCheckpoint?.('candidate-writing');}
    });
    if(expected)bzCheck((await expected.next()).done,'ZIP64: missing reference');
   }
   bzCheck(rasterCount===manifest.rasterCount&&rasterBytes===manifest.rasterBytes,'ZIP64: raster inventory');
-  const info=await bzValidateCandidate(candidate,manifest,signal);bankGenerationCancel(signal);
+  const info=await bzValidateCandidate(candidate,manifest,signal);await onCheckpoint?.('candidate-verified');bankGenerationCancel(signal);
   return {candidate,manifest,manifestSha256:await InkContract.digest(manifest),...info};
  }catch(e){if(candidate)try{await bzDropCandidate(candidate);}catch{}throw e;}finally{await reader.close();}
 }
@@ -314,15 +315,70 @@ async function bankZipRestore(repo,file,inspection,options={}){
   return {...r,manifest:verified.manifest,drafts:verified.drafts,history:verified.history};
  }finally{if(!committed)await bzDropCandidate(verified.candidate);}
 }
-async function bankZipExport(repo,{signal,onProgress}={}){
- bzScope(repo);const start=await repo._archiveStamp(),root=await bzOPFS(),name='qo-bank-'+crypto.randomUUID()+'.qbank.zip';
+const bzTempName=name=>typeof name==='string'&&/^qo-bank-[a-f0-9-]{36}\.qbank\.zip$/.test(name);
+const bzTempMarker=name=>name+'.state.json';
+const bzTempURLs=new Map();
+async function bzTempLock(name,work,{ifAvailable=false}={}){
+ bzCheck(bzTempName(name),'ZIP64: временный файл');
+ if(!navigator.locks?.request)throw bzError('Браузер не поддерживает блокировку временных архивов','ARCHIVE_UNSUPPORTED');
+ return navigator.locks.request('qo-archive:'+name,{mode:'exclusive',ifAvailable},lock=>{
+  if(!lock)throw bzError('Временный архив используется другой вкладкой','ARCHIVE_BUSY');return work();
+ });
+}
+async function bzTempState(root,name,record){
+ const h=await root.getFileHandle(bzTempMarker(name),{create:true}),w=await h.createWritable();
+ try{await w.write(JSON.stringify(record));await w.close();}catch(e){try{await w.abort();}catch{}throw e;}
+}
+async function bzTempRead(root,name){
+ try{const h=await root.getFileHandle(bzTempMarker(name)),f=await h.getFile();if(f.size>8192)return null;const v=JSON.parse(await f.text());return v?.name===name&&['writing','verified','download-pending'].includes(v.state)?v:null;}catch{return null;}
+}
+async function bankZipTemporaryList(repo){
+ bzScope(repo);const root=await bzOPFS(),names=new Set();
+ for await(const [name] of root.entries()){
+  const base=name.endsWith('.state.json')?name.slice(0,-11):name;
+  if(bzTempName(base))names.add(base);
+ }
+ const rows=[];
+ for(const name of names){
+  const state=await bzTempRead(root,name);if(state?.bankRoot&&state.bankRoot!==repo.dbName)continue;
+  let bytes=0,exists=false;try{const f=await (await root.getFileHandle(name)).getFile();bytes=f.size;exists=true;}catch{}
+  rows.push({name,bytes,exists,state:state?.state||'unclassified',createdAt:state?.createdAt||null,updatedAt:state?.updatedAt||null});
+ }
+ return rows.sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+async function bankZipTemporaryOpen(repo,name){
+ bzScope(repo);return bzTempLock(name,async()=>{
+  const root=await bzOPFS(),state=await bzTempRead(root,name);
+  bzCheck(!state?.bankRoot||state.bankRoot===repo.dbName,'ZIP64: другой банк');
+  return (await root.getFileHandle(name)).getFile();
+ },{ifAvailable:true});
+}
+async function bankZipTemporaryRemove(repo,name,{confirmed=false}={}){
+ bzScope(repo);bzCheck(confirmed===true,'Подтвердите удаление временной копии; сохраните независимый проверенный файл');
+ return bzTempLock(name,async()=>{
+  const root=await bzOPFS(),state=await bzTempRead(root,name);
+  bzCheck(!state?.bankRoot||state.bankRoot===repo.dbName,'ZIP64: другой банк');
+  // No inference from elapsed time or download click: deletion is explicit.
+  const url=bzTempURLs.get(name);if(url){URL.revokeObjectURL(url);bzTempURLs.delete(name);}
+  for(const entry of [name,bzTempMarker(name)])try{await root.removeEntry(entry);}catch(e){if(e.name!=='NotFoundError')throw e;}
+  return true;
+ },{ifAvailable:true});
+}
+async function bankZipExport(repo,options={}){
+ bzScope(repo);const name='qo-bank-'+crypto.randomUUID()+'.qbank.zip';
+ return bzTempLock(name,()=>bzExportLocked(repo,name,options));
+}
+async function bzExportLocked(repo,name,{signal,onProgress,onCheckpoint}={}){
+ const start=await repo._archiveStamp(),root=await bzOPFS();
+ const state={name,bankRoot:repo.dbName,state:'writing',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
  // Disk-backed OPFS staging. No BlobWriter fallback: unsupported environments
  // must explain the restriction instead of silently constructing a huge Blob.
  let estimate=0;
  for await(const a of bzRows(repo,BANK_ASSET_STORE,signal)){estimate+=a.size;bzCheck(estimate<=BZ_TOTAL,'ZIP64: resource limits');}
  await bzSpace(estimate*3);
- const handle=await root.getFileHandle(name,{create:true});let sink,closed=false;
- try{sink=await handle.createWritable({keepExistingData:false});}catch(e){try{await root.removeEntry(name);}catch{}throw e;}
+ await bzTempState(root,name,state);
+ const handle=await root.getFileHandle(name,{create:true});let sink,closed=false,confirmed=false;
+ try{sink=await handle.createWritable({keepExistingData:false});}catch(e){try{await root.removeEntry(name);await root.removeEntry(bzTempMarker(name));}catch{}throw e;}
  try{
   const z=bzZip(),writer=new z.ZipWriter(sink,{level:0,zip64:true,supportZip64SplitFile:false,useWebWorkers:false,bufferedWrite:false}),tables=[];let payloadBytes=0,rasterCount=0,rasterBytes=0;
   for(const [i,t] of BZ_TABLES.entries()){
@@ -330,6 +386,7 @@ async function bankZipExport(repo,{signal,onProgress}={}){
    const d={name:bzName(t),rows:0,bytes:0,sha256:null};
    await writer.add(d.name,bzRowStream(bzTable(repo,t,signal),t,signal,d),{level:0,zip64:true,signal,useWebWorkers:false});
    bzCheck(bzHashOK(d.sha256),'ZIP64: unfinished table');tables.push(d);payloadBytes+=d.bytes;bzCheck(payloadBytes<=BZ_TOTAL,'ZIP64: payload limit');
+   if(i===0)await onCheckpoint?.('zip-writing');
   }
   for await(const a of bzRows(repo,BANK_ASSET_STORE,signal)){
    const name=bzRasterName(a.key,a.mime,a.sha256,a.size);bzCheck(a.bytes instanceof ArrayBuffer&&a.bytes.byteLength===a.size&&await bankAssetSHA(new Uint8Array(a.bytes))===a.sha256,'ZIP64: source raster checksum');
@@ -343,8 +400,25 @@ async function bankZipExport(repo,{signal,onProgress}={}){
   await writer.close(undefined,{zip64:true,supportZip64SplitFile:false});closed=true;
   const file=await handle.getFile(),verified=await bzCandidate(repo,file,{signal,onProgress});
   try{bzCheck(bzEqual(manifest,verified.manifest),'ZIP64: self verification');}finally{await bzDropCandidate(verified.candidate);}
+  confirmed=true;state.state='verified';state.updatedAt=new Date().toISOString();
+  await bzTempState(root,name,state);
+  // Once verified, even cancellation must not erase the only completed file.
   bankGenerationCancel(signal);
-  return {verified:true,file,manifest,bytes:file.size,dispose:()=>root.removeEntry(name)};
- }catch(e){if(!closed)try{await sink.abort(e);}catch{}try{await root.removeEntry(name);}catch{}throw e;}
+  return {verified:true,name,file,manifest,bytes:file.size,
+   dispose:()=>bankZipTemporaryRemove(repo,name,{confirmed:true}),
+   async downloadURL(){
+    return bzTempLock(name,async()=>{
+     state.state='download-pending';state.updatedAt=new Date().toISOString();await bzTempState(root,name,state);
+     let url=bzTempURLs.get(name);if(!url){url=URL.createObjectURL(file);bzTempURLs.set(name,url);}return url;
+    });
+   }};
+ }catch(e){
+  if(!closed)try{await sink.abort(e);}catch{}
+  // Retain a closed file whose verification outcome is uncertain, including
+  // failure to persist the verified sidecar. Unfinished writes owned by this
+  // invocation can be discarded; crash leftovers are discovered explicitly.
+  if(!closed&&!confirmed)try{await root.removeEntry(name);await root.removeEntry(bzTempMarker(name));}catch{}
+  throw e;
+ }
 }
-export {bankZipExport,bankZipInspect,bankZipRestore};
+export {bankZipExport,bankZipInspect,bankZipRestore,bankZipTemporaryList,bankZipTemporaryRemove,bankZipTemporaryOpen};
