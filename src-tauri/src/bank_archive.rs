@@ -207,7 +207,7 @@ fn model_check(ink:&Value)->Result<()>{
     },
     "shape"=>{
      let kind=s(stroke,"shape")?;let closed=matches!(kind,"rectangle"|"ellipse"|"triangle"|"rightTriangle");
-     ensure!(version>=2&&(closed||matches!(kind,"line"|"arrow"|"doubleArrow"))&&ink_color(&stroke["color"])&&(stroke["fill"].is_null()||closed&&ink_color(&stroke["fill"]))&&bounded(&stroke["widthMm"],0.1,25.)&&points_ok(&stroke["points"],true),"ARCHIVE_INK: shape");
+     ensure!(version>=2&&(closed||matches!(kind,"line"|"arrow"|"doubleArrow"))&&ink_color(&stroke["color"])&&stroke.get("fill").is_some()&&(stroke["fill"].is_null()||closed&&ink_color(&stroke["fill"]))&&bounded(&stroke["widthMm"],0.1,25.)&&points_ok(&stroke["points"],true),"ARCHIVE_INK: shape");
      if let Some(l)=stroke.get("lineStyle"){ensure!(matches!(l.as_str(),Some("solid"|"dash"|"dot")),"ARCHIVE_INK: line style");}
     },
     "image"=>{
@@ -232,7 +232,7 @@ fn attachment_check(a:&Value)->Result<()>{
  for key in ["bankId","taskId","born","generation"]{let v=s(a,key)?;ensure!(!v.is_empty()&&v.len()<=100,"ARCHIVE_INK: identity");}
  let pages=a["ink"]["pages"].as_array().context("ARCHIVE_INK: pages")?;let layout=a["layout"].as_array().context("ARCHIVE_INK: layout")?;
  ensure!(!layout.is_empty()&&layout.len()<=pages.len()&&pages.len()<=100,"ARCHIVE_INK: layout count");
- model_check(&a["ink"])?;
+ model_check(&a["ink"])?;ensure!((a["ink"]["version"]==3)==(a["version"]==3),"ARCHIVE_INK: model version mismatch");
  for(i,p)in layout.iter().enumerate(){
   ensure!(p["pageId"]==pages[i]["id"]&&p["markup"].is_string()&&hash_ok(s(p,"cssHash")?),"ARCHIVE_INK: layout witness");
   ensure!(p["lines"].as_array().is_some_and(|lines|lines.iter().all(|v|v.as_array().is_some_and(|x|x.len()==4&&x.iter().all(|n|n.as_f64().is_some_and(f64::is_finite)))))&&p["boxes"].as_array().is_some_and(|boxes|boxes.iter().all(|v|v.as_array().is_some_and(|x|x.len()==5&&x[0].is_string()&&x[1..].iter().all(|n|n.as_f64().is_some_and(f64::is_finite))))),"ARCHIVE_INK: layout coordinates");
@@ -306,7 +306,63 @@ fn validate_bank(c:&Connection,f:&AtomicBool,portable:bool)->Result<()>{
  }
  Ok(())
 }
-struct Candidate{_dir:tempfile::TempDir,path:PathBuf,manifest:Value}
+// Exact whitelist of InkContract.condition, without normalizing history.
+fn catalogue_condition(task:&Value)->Result<Value>{
+ let mut out=serde_json::Map::new();
+ for k in ["id","type","prompt","choices","matching","figure","position","figureWidth","figureWidthMode","graph","diagram","image","publishing"]{
+  if let Some(v)=task.get(k){out.insert(k.into(),v.clone());}
+ }
+ if let Some(p)=out.get_mut("publishing").and_then(Value::as_object_mut){
+  if let Some(t)=p.get("tables").filter(|v|!v.is_null()&&*v!=false&&*v!=0&&*v!=""){
+   let prompt=t.get("prompt").filter(|v|!v.is_null()&&*v!=false&&*v!=0&&*v!="").cloned().unwrap_or(json!([]));
+   p.insert("tables".into(),json!({"prompt":prompt}));
+  }
+ }
+ if let Some(items)=task.get("illustrations").filter(|v|!v.is_null()&&*v!=false){
+  out.insert("illustrations".into(),json!(items.as_array().context("ARCHIVE_TASK: illustrations")?.iter().filter(|v|matches!(v["part"].as_str(),Some("prompt"|"matching"))).cloned().collect::<Vec<_>>()));
+ }
+ Ok(Value::Object(out))
+}
+// Candidate history and resource checks have already succeeded. Do not hash
+// each attachment again. For migration validate each pin independently.
+// Single cursor row and one enclosing transaction; no renderer round trips.
+pub(super) fn catalogue_build(c:&Connection,f:&AtomicBool,verified_candidate:bool)->Result<Value>{
+ let start=std::time::Instant::now();
+ let total:i64=c.query_row("SELECT count(*) FROM ink_catalogue WHERE state='unknown'",[],|r|r.get(0))?;
+ let bank=optional_meta(c,"inkBank")?;
+ let mut checked=0i64;let mut ready=0i64;let mut review=0i64;let mut missing=0i64;let mut after=0i64;
+ loop{
+  cancel(f)?;
+  let batch={let mut st=c.prepare("SELECT number,task_id FROM ink_catalogue WHERE state='unknown' AND number>?1 ORDER BY number LIMIT 64")?;
+   let rows=st.query_map([after],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;rows};
+  if batch.is_empty(){break;}
+  for (num,id) in batch{
+   cancel(f)?;after=num;let row=get(c,&id,false)?.context("CATALOGUE: task")?;
+   let mut attachment=None;let mut condition=None;
+   if let Some(g)=row["inkGeneration"].as_str(){
+    let a=optional_meta(c,&ink_key(g,n(&row,"inkRevision")?))?;
+    if !bank.is_null()&&a["bankId"]==bank&&a["taskId"]==row["id"]&&a["born"]==row["createdAt"]&&a["generation"]==row["inkGeneration"]&&a["revision"]==row["inkRevision"]&&(verified_candidate||attachment_check(&a).is_ok()){
+     attachment=a["sha256"].as_str().map(str::to_owned);
+     if a["ink"]["pages"].as_array().is_some_and(|p|p.iter().any(|v|v["strokes"].as_array().is_some_and(|s|!s.is_empty()))){
+      match hydrate(c,row.clone()).and_then(|v|catalogue_condition(&v["task"])).and_then(|v|js_digest(&v)){
+       Ok(hash)=>condition=Some(hash),
+       Err(e) if verified_candidate=>return Err(e),
+       Err(_)=>{}
+      }
+     }
+    }
+   }
+   match catalogue_resolve(c,&row,condition.as_deref(),attachment.as_deref())?.as_str(){
+    "ready"=>ready+=1,"missing"=>missing+=1,_=>review+=1
+   }
+   checked+=1;
+  }
+  progress("catalogue-rebuild",checked as u64,Some(total as u64));
+ }
+ ensure!(checked==total,"CATALOGUE: incomplete rebuild");
+ Ok(json!({"checked":checked,"ready":ready,"review":review,"missing":missing,"elapsedMs":start.elapsed().as_millis(),"reusedArchiveValidation":verified_candidate}))
+}
+struct Candidate{_dir:tempfile::TempDir,path:PathBuf,manifest:Value,projection:Value}
 fn candidate(file:fs::File,root:&Path,f:&AtomicBool)->Result<Candidate>{
  let mut z=open_archive(file)?;let m=read_manifest(&mut z)?;
  checked_space(root,size(&m,"payloadBytes")?.checked_mul(2).context("ARCHIVE_SPACE")?)?;
@@ -326,8 +382,8 @@ fn candidate(file:fs::File,root:&Path,f:&AtomicBool)->Result<Candidate>{
  // Re-serialize the candidate rows to detect coercion or unpreserved metadata.
  for(t,d)in TABLES.iter().zip(m["tables"].as_array().unwrap()){ensure!(sum_table(&tx,t,&mut std::io::sink(),f)?==*d,"ARCHIVE_VERIFY: row round trip");}
  ensure!(count(&tx)?==n(&m,"tasks")?&&meta(&tx,"sequence")?==m["sequence"],"ARCHIVE_VERIFY: totals");
- progress("verify-models",0,None);validate_bank(&tx,f,m["schema"]==6)?;cancel(f)?;tx.commit()?;drop(c);fs::OpenOptions::new().write(true).open(&path)?.sync_all()?;
- Ok(Candidate{_dir:dir,path,manifest:m})
+ progress("verify-models",0,None);validate_bank(&tx,f,m["schema"]==6)?;let projection=catalogue_build(&tx,f,true)?;cancel(f)?;tx.commit()?;drop(c);fs::OpenOptions::new().write(true).open(&path)?.sync_all()?;
+ Ok(Candidate{_dir:dir,path,manifest:m,projection})
 }
 // An archive inspection binds both the main generation and protected draft
 // envelopes (draft writes deliberately do not bump the main generation).
@@ -397,6 +453,12 @@ fn switch_candidate(c:&mut Connection,path:&Path,checked:&Candidate,p:&Value,f:&
     tx.execute("UPDATE tasks SET search_text=?2,signature=?3 WHERE id=?1",params![id,search_text(&task,num)?,signature(&task,&asset_identity(&tx,&id)?)])?;
    }
   }
+  // Derived locally from verified logical rows, never from ZIP input.
+  // Copy after every trigger that could invalidate a projection.
+  cancel(f)?;
+  tx.execute("DELETE FROM main.ink_catalogue",[])?;
+  tx.execute("INSERT INTO main.ink_catalogue(task_id,number,revision,born,pin_key,state,bank_id,condition_hash,attachment_hash) SELECT task_id,number,revision,born,pin_key,state,bank_id,condition_hash,attachment_hash FROM archive_candidate.ink_catalogue",[])?;
+  ensure!(tx.query_row("SELECT count(*) FROM main.ink_catalogue WHERE state='unknown'",[],|r|r.get::<_,i64>(0))?==0&&tx.query_row("SELECT count(*) FROM main.ink_catalogue",[],|r|r.get::<_,i64>(0))?==count(&tx)?,"CATALOGUE: copied projection");
   let epoch=uuid::Uuid::new_v4().to_string();
   let archived_gen=gen(&tx)?;let archived_seq=next_number(&tx)?;
   // Restoring the same bank must not allocate a number already issued after
@@ -432,7 +494,7 @@ fn switch_candidate(c:&mut Connection,path:&Path,checked:&Candidate,p:&Value,f:&
    ensure!(fresh.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?=="ok"&&count(&fresh)?==n(&checked.manifest,"tasks")?&&optional_meta(&fresh,"archiveEpoch")?==stamp["archiveEpoch"],"ARCHIVE_REOPEN: committed switch");
    Ok(())
   })();
-  let mut result=json!({"restored":true,"verified":reopened.is_ok(),"status":if reopened.is_ok(){"committed-verified"}else{"committed-unverified"},"manifest":checked.manifest,"sequence":sequence,"liveStamp":stamp,"protectiveSnapshot":protective});
+  let mut result=json!({"projection":checked.projection,"restored":true,"verified":reopened.is_ok(),"status":if reopened.is_ok(){"committed-verified"}else{"committed-unverified"},"manifest":checked.manifest,"sequence":sequence,"liveStamp":stamp,"protectiveSnapshot":protective});
   if let Err(e)=reopened{result["warning"]=json!(e.to_string());result["action"]=json!("reopen-and-verify");}
   Ok(result)
  })();
@@ -957,9 +1019,11 @@ mod tests{
   let t=std::time::Instant::now();let restored=call("zip_restore",restore_request(&plan,name))?;let restore_ms=t.elapsed().as_millis();
   assert_eq!(restored["status"],"committed-verified");
   let c=super::super::open(&path,false)?;assert_eq!(count(&c)?,100000);assert_eq!(meta(&c,"sequence")?,999999999);
-  let unknown:i64=c.query_row("SELECT count(*) FROM ink_catalogue WHERE state='unknown'",[],|r|r.get(0))?;assert_eq!(unknown,25000);
+  let unknown:i64=c.query_row("SELECT count(*) FROM ink_catalogue WHERE state='unknown'",[],|r|r.get(0))?;assert_eq!(unknown,0);
+  assert_eq!(c.query_row("SELECT count(*) FROM ink_catalogue WHERE state='ready'",[],|r|r.get::<_,i64>(0))?,20000);
+  assert_eq!(c.query_row("SELECT count(*) FROM ink_catalogue WHERE state='review'",[],|r|r.get::<_,i64>(0))?,5000);
   assert_eq!(get(&c,"s100000",false)?.unwrap()["bankNumber"],999999999);
-  println!("NATIVE_CATALOGUE_SEED {}",json!({"count":100000,"validWitnessClones":25000,"unknownAfterRestore":unknown,"seedMs":seed_ms,"archiveBytes":exported["bytes"],"exportMs":export_ms,"verifyMs":verify_ms,"restoreMs":restore_ms}));
+  println!("NATIVE_CATALOGUE_SEED {}",json!({"count":100000,"validWitnessClones":25000,"unknownAfterRestore":unknown,"projection":restored["projection"],"seedMs":seed_ms,"archiveBytes":exported["bytes"],"exportMs":export_ms,"verifyMs":verify_ms,"restoreMs":restore_ms}));
   Ok(())
  }
  #[test]

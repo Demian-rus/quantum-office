@@ -636,6 +636,8 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   let tx=conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
   ink_upgrade(&tx,4)?;
   recovery_validate_index(&tx,f,false)?;
+  #[cfg(feature="storage-scale-experiment")]
+  archive::catalogue_build(&tx,f,false)?;
   ensure!(tx.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?=="ok","MIGRATION_CHECK");
   ensure!(tx.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?==0,"MIGRATION_FK");
   cancel(f)?;
