@@ -11,18 +11,23 @@ async function qoNativeInvoke(command,args={}){
 }
 class SQLiteBankRepository{
  constructor({normalize=e=>e}={}){this.normalize=normalize;this.db=null;this._opening=null;this._restorePlan=null;this.legacyStorage=null;this.assetMigrationError=null;this.storage='SQLite';this.binaryInk=false;this.compactRecovery=false;this.indexedInkCatalogue=false;this.archiveEpoch=null;this.transportMetrics={written:0,read:0,frames:0,reused:0};}
- async _call(operation,payload={},signal){
+ async _call(operation,payload={},signal,onProgress){
   if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');
   const requestId=bankIdentity(),abort=()=>void qoNativeInvoke('bank_cancel',{requestId}).catch(()=>{});
   signal?.addEventListener('abort',abort,{once:true});
   if(this.compactRecovery&&operation!=='open')payload={...payload,archiveEpoch:this.archiveEpoch};
-  try{return await qoNativeInvoke('bank_command',{operation,payload,requestId});}finally{signal?.removeEventListener('abort',abort);}
+  let unlisten;
+  try{
+   if(onProgress&&operation.startsWith('zip_'))unlisten=await globalThis.__TAURI__.event.listen('qo-archive-progress',event=>{if(event.payload?.requestId===requestId)onProgress(event.payload);});
+   bankGenerationCancel(signal);
+   return await qoNativeInvoke('bank_command',{operation,payload,requestId});
+  }finally{unlisten?.();signal?.removeEventListener('abort',abort);}
  }
  async open(){if(this.db)return this;if(this._opening)return this._opening;
   this._opening=(async()=>{const info=await this._call('open');this.binaryInk=info.binaryInk===true;this.compactRecovery=info.compactRecovery===true;this.indexedInkCatalogue=info.indexedInkCatalogue===true;this.archiveEpoch=info.archiveEpoch??null;this.db=true;return this;})();
   try{return await this._opening;}finally{this._opening=null;}}
  async close(){if(this._opening)await this._opening;this.db=null;this._restorePlan=null;}
- async _run(operation,payload={},signal){await this.open();return this._call(operation,payload,signal);}
+ async _run(operation,payload={},signal,onProgress){await this.open();return this._call(operation,payload,signal,onProgress);}
  getLegacyRecovery(){return null;}
  async _clean(input,validateAssets=true){
   const normalized=this.normalize(structuredClone(input));
@@ -197,18 +202,27 @@ class SQLiteBankRepository{
  }
  async _captureBackupSnapshot(){const {records,meta}=await this._run('snapshot');return {records,meta};}
  // Explicit isolated native archive path; the legacy browser/file UI remains unchanged.
- async exportZip64(name,{signal}={}){if(!this.compactRecovery)await this.open();if(!this.compactRecovery)throw new BankStorageError("ZIP64 доступен только в испытательной схеме","ARCHIVE_DISABLED");return this._run("zip_export",{name},signal);}
- async verifyZip64(name,{signal}={}){await this.open();return this._run("zip_verify",{name},signal);}
- async restoreZip64(name,inspection,{signal}={}){
+ async pickZip64(purpose){return qoNativeInvoke('bank_archive_pick',{purpose,testName:null});}
+ async releaseZip64(file){if(file?.selection)await qoNativeInvoke('bank_archive_release',{selection:file.selection});}
+ _zipPath(file){return file?.selection?{archiveSelection:file.selection}:{name:typeof file==='string'?file:file?.name};}
+ async exportZip64(file,{signal,onProgress}={}){if(!this.compactRecovery)await this.open();if(!this.compactRecovery)throw new BankStorageError("ZIP64 доступен только в испытательной схеме","ARCHIVE_DISABLED");return this._run("zip_export",this._zipPath(file),signal,onProgress);}
+ async verifyZip64(file,{signal,onProgress}={}){await this.open();return this._run("zip_verify",this._zipPath(file),signal,onProgress);}
+ async restoreZip64(file,inspection,{signal,onProgress}={}){
   if(!inspection?.verified||!inspection.manifestSha256||!inspection.liveStamp)throw new BankStorageError("Сначала проверьте ZIP64","RESTORE_NOT_INSPECTED");
-  const result=await this._run("zip_restore",{name,manifestSha256:inspection.manifestSha256,liveStamp:inspection.liveStamp},signal);
+  const result=await this._run("zip_restore",{...this._zipPath(file),manifestSha256:inspection.manifestSha256,liveStamp:inspection.liveStamp},signal,onProgress);
   this._restorePlan=null;
   if(result.restored===true&&result.liveStamp)this.archiveEpoch=result.liveStamp.archiveEpoch;
   if(result.status==='commit-unknown'||result.status==='committed-unverified')await this.close();
   return result;
  }
- async listProtectiveSnapshots({signal}={}){return this._run('zip_protect_list',{},signal);}
- async exportProtectiveSnapshot(snapshot,name,{signal}={}){return this._run('zip_protect_export',{snapshot,name},signal);}
+ async listProtectiveSnapshots({signal}={}){return (await this._run('zip_protect_list',{},signal)).map(s=>({...s,protectedAt:new Date(s.modifiedUnix*1000).toISOString(),tasks:s.contents?.tasks??0,drafts:s.contents?.draftInfos||[],sequence:s.contents?.sequence??0}));}
+ async exportProtectiveSnapshot(snapshot,file,{signal,onProgress}={}){return this._run('zip_protect_export',{snapshot,...this._zipPath(file)},signal,onProgress);}
+ async readProtectiveDraft(snapshot,id,{signal}={}){
+  const value=await this._run('zip_protect_draft',{snapshot,id},signal);if(!value)return null;
+  if(value.envelope.format!=='refs-v1')return bankRecoveryDecode(id,value.envelope);
+  const data=await bankCompactRecovery(id,value.envelope);data.inkDraft.resources=value.resources;
+  await bankRecoveryValidate(id,data);return {...data,token:value.envelope.token};
+ }
  async createVerifiedBackup({signal,onProgress}={}){
   onProgress?.('Чтение согласованного снимка SQLite…');const {records,meta}=await this._run('snapshot',{},signal);
   onProgress?.('Проверка SHA-256…');return createBankBackupV3({records,meta},{signal});

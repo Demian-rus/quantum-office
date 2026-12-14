@@ -614,12 +614,17 @@ fn backup(c:&Connection,path:&Path,protect:bool)->Result<PathBuf>{
  // Never prune a recovery snapshot from another process. Explicit offline retention only.
  Ok(dest)
 }
+#[cfg(feature="storage-scale-experiment")]
+pub(crate) fn run_archive_selected(path:&Path,op:&str,p:&Value,f:&AtomicBool,selected:Option<&Path>,progress:impl Fn(&str,u64,Option<u64>)+'static)->Result<Value>{
+ cancel(f)?;ensure!(p.is_object(),"INVALID_REQUEST: payload");
+ archive::with_progress(progress,||{let mut conn=open(path,false)?;archive::command_selected(&mut conn,path,op,p,f,selected)})
+}
 pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{run_with_binary(path,op,p,f,None)}
 pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut binary:Option<&mut BinaryInputs>)->Result<Value>{
  cancel(f)?;ensure!(p.is_object(),"INVALID_REQUEST: payload");
  let mut conn=open(path,op=="open")?;
  #[cfg(feature="storage-scale-experiment")]
- if matches!(op,"zip_export"|"zip_verify"|"zip_restore"|"zip_protect_list"|"zip_protect_export"){return archive::command(&mut conn,path,op,p,f);}
+ if matches!(op,"zip_export"|"zip_verify"|"zip_restore"|"zip_protect_list"|"zip_protect_export"|"zip_protect_draft"){return archive::command(&mut conn,path,op,p,f);}
  if op=="open"{return Ok(json!({"storage":"SQLite","schema":ink_schema(&conn)?,"compactRecovery":ink_schema(&conn)?==4,"indexedInkCatalogue":catalogue_enabled(&conn)?,"archiveEpoch":optional_meta(&conn,"archiveEpoch")?}));}
  // Only the guarded test command in main.rs may invoke this on a desktop.
  if op=="migrate_v4"{

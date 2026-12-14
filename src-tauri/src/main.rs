@@ -17,11 +17,50 @@ use serde_json::Value;
 use tauri::{Manager,State,AppHandle,Emitter};
 use base64::{Engine,engine::general_purpose::STANDARD};
 #[derive(Default)]struct Requests(Mutex<HashMap<String,Arc<AtomicBool>>>);
+#[derive(Default)]struct ArchiveSelections(Mutex<HashMap<String,(PathBuf,String)>>);
+#[cfg(feature="storage-scale-experiment")]
+#[tauri::command]
+async fn bank_archive_pick(app:AppHandle,selections:State<'_,ArchiveSelections>,purpose:String,test_name:Option<String>)->Result<Value,String>{
+ storage_scale::isolated().map_err(|e|e.to_string())?;
+ if std::env::var("QO_BANK_SCHEMA_V4").as_deref()!=Ok("1")||!matches!(purpose.as_str(),"read"|"write"){return Err("ARCHIVE_DISABLED: synthetic v4 required".into());}
+ let mode=purpose.clone();let root=path(&app)?.parent().ok_or("ARCHIVE_PATH")?.to_owned();
+ let selected=tauri::async_runtime::spawn_blocking(move||->Result<Option<PathBuf>,String>{
+  // Test-only deterministic path selection; production renderer cannot
+  // authorize arbitrary filesystem paths. The actual picker is otherwise used.
+  if let Some(name)=test_name{
+   if std::env::var("QO_ARCHIVE_PICKER_TEST").as_deref()!=Ok("1")||name.is_empty()||name.len()>100||!name.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'-'|b'_'|b'.'))||!name.ends_with(".qbank.zip")||name.starts_with('.'){return Err("ARCHIVE_PATH: invalid test selection".into());}
+   let dir=root.join("archive-picker-test");std::fs::create_dir_all(&dir).map_err(|e|e.to_string())?;return Ok(Some(dir.join(name)));
+  }
+  let dialog=rfd::FileDialog::new().add_filter("Quantum Office ZIP64",&["zip"]);
+  Ok(if mode=="read"{dialog.set_title("Quantum Office — открыть резервную копию").pick_file()}else{dialog.set_title("Quantum Office — сохранить резервную копию").set_file_name("QuantumOffice-bank.qbank.zip").save_file()})
+ }).await.map_err(|e|e.to_string())??;
+ let Some(file)=selected else{return Ok(Value::Null)};
+ if !file.is_absolute()||!file.file_name().and_then(|x|x.to_str()).is_some_and(|x|x.to_ascii_lowercase().ends_with(".qbank.zip")){return Err("ARCHIVE_PATH: выберите файл .qbank.zip".into());}
+ let parent=file.parent().ok_or("ARCHIVE_PATH")?.canonicalize().map_err(|e|e.to_string())?;
+ let file=parent.join(file.file_name().ok_or("ARCHIVE_PATH")?);
+ let size=if purpose=="read"{let m=std::fs::symlink_metadata(&file).map_err(|e|e.to_string())?;if !m.file_type().is_file(){return Err("ARCHIVE_PATH: обычный файл обязателен".into());}m.len()}else{if file.try_exists().map_err(|e|e.to_string())?{return Err("ARCHIVE_EXISTS: выберите новое имя".into());}0};
+ let token=uuid::Uuid::new_v4().to_string();let name=file.file_name().unwrap().to_string_lossy().into_owned();
+ let mut map=selections.0.lock().map_err(|_|"ARCHIVE_LOCK")?;if map.len()>=64{return Err("ARCHIVE_BUSY: закройте прежние операции".into());}
+ map.insert(token.clone(),(file,purpose));Ok(serde_json::json!({"selection":token,"name":name,"size":size}))
+}
+#[cfg(feature="storage-scale-experiment")]
+#[tauri::command]
+fn bank_archive_release(selections:State<'_,ArchiveSelections>,selection:String)->Result<(),String>{storage_scale::isolated().map_err(|e|e.to_string())?;selections.0.lock().map_err(|_|"ARCHIVE_LOCK")?.remove(&selection);Ok(())}
 fn path(app:&AppHandle)->Result<PathBuf,String>{Ok(app.path().app_data_dir().map_err(|e|e.to_string())?.join("bank.sqlite3"))}
 #[tauri::command]
-async fn bank_command(app:AppHandle,requests:State<'_,Requests>,operation:String,payload:Value,request_id:String)->Result<Value,String>{
+async fn bank_command(app:AppHandle,requests:State<'_,Requests>,selections:State<'_,ArchiveSelections>,operation:String,payload:Value,request_id:String)->Result<Value,String>{
  if request_id.len()>100{return Err("INVALID_REQUEST: id".into());}
  let file=path(&app)?;let flag=Arc::new(AtomicBool::new(false));
+ let selected=if let Some(token)=payload.get("archiveSelection"){
+  let token=token.as_str().ok_or("ARCHIVE_PATH: selection")?;
+  let mut map=selections.0.lock().map_err(|_|"ARCHIVE_LOCK")?;
+  let (file,purpose)=map.get(token).cloned().ok_or("ARCHIVE_PATH: selection expired")?;
+  let expected=match operation.as_str(){"zip_export"|"zip_protect_export"=>"write","zip_verify"|"zip_restore"=>"read",_=>return Err("ARCHIVE_PATH: invalid operation".into())};
+  if purpose!=expected{return Err("ARCHIVE_PATH: selection purpose".into());}
+  if purpose=="write"{map.remove(token);}
+  Some(file)
+ }else{None};
+ let progress_app=app.clone();let progress_id=request_id.clone();
  {let mut map=requests.0.lock().map_err(|_|"SQLITE: lock")?;if map.len()>=128||map.contains_key(&request_id){return Err("BUSY: too many requests".into());}map.insert(request_id.clone(),flag.clone());}
  let result=tauri::async_runtime::spawn_blocking(move||{
   // No renderer can request a migration directly. Only the debug disposable
@@ -31,7 +70,9 @@ async fn bank_command(app:AppHandle,requests:State<'_,Requests>,operation:String
    #[cfg(not(feature="storage-scale-experiment"))]
    return Err("ARCHIVE_DISABLED: experimental only".into());
    #[cfg(feature="storage-scale-experiment")]
-   {storage_scale::isolated().map_err(|e|e.to_string())?;if std::env::var("QO_BANK_SCHEMA_V4").as_deref()!=Ok("1"){return Err("ARCHIVE_DISABLED: synthetic v4 required".into());}}
+   {storage_scale::isolated().map_err(|e|e.to_string())?;if std::env::var("QO_BANK_SCHEMA_V4").as_deref()!=Ok("1"){return Err("ARCHIVE_DISABLED: synthetic v4 required".into());}
+    return bank::run_archive_selected(&file,&operation,&payload,&flag,selected.as_deref(),move|stage,done,total|{let _=progress_app.emit("qo-archive-progress",serde_json::json!({"requestId":progress_id,"stage":stage,"done":done,"total":total}));}).map_err(|e|format!("{e:#}"));
+   }
   }
   #[cfg(feature="storage-scale-experiment")]
   if operation=="open"&&std::env::var("QO_BANK_SCHEMA_V4").as_deref()==Ok("1")&&storage_scale::isolated().is_ok(){
@@ -81,7 +122,7 @@ fn draft_path(app:&AppHandle)->Result<PathBuf,String>{Ok(app.path().app_data_dir
 #[tauri::command]async fn draft_close(window:tauri::WebviewWindow)->Result<(),String>{
  if window.label()!="main"{return Err("DRAFT_CLOSE: invalid window".into());}window.destroy().map_err(|e|e.to_string())
 }
-fn main(){let builder=tauri::Builder::default().manage(Requests::default());
+fn main(){let builder=tauri::Builder::default().manage(Requests::default()).manage(ArchiveSelections::default());
  #[cfg(feature="storage-scale-experiment")]
  let builder=builder.manage(storage_scale::ExperimentState::default()).manage(bank_binary::BinaryState::default());
  let builder=builder
@@ -90,5 +131,5 @@ fn main(){let builder=tauri::Builder::default().manage(Requests::default());
  #[cfg(not(feature="storage-scale-experiment"))]
  let builder=builder.invoke_handler(tauri::generate_handler![material_command,bank_command,bank_cancel,open_data_folder,save_export,draft_load,draft_write,draft_close]);
  #[cfg(feature="storage-scale-experiment")]
- let builder=builder.invoke_handler(tauri::generate_handler![material_command,bank_command,bank_cancel,open_data_folder,save_export,draft_load,draft_write,draft_close,storage_scale::scale_transport,storage_scale::scale_chunk,storage_scale::scale_read_chunk,bank_binary::bank_binary_stage,bank_binary::bank_binary_chunk,bank_binary::bank_binary_read,bank_binary_command]);
+ let builder=builder.invoke_handler(tauri::generate_handler![material_command,bank_command,bank_cancel,open_data_folder,save_export,draft_load,draft_write,draft_close,storage_scale::scale_transport,storage_scale::scale_chunk,storage_scale::scale_read_chunk,bank_binary::bank_binary_stage,bank_binary::bank_binary_chunk,bank_binary::bank_binary_read,bank_binary_command,bank_archive_pick,bank_archive_release]);
  builder.run(tauri::generate_context!()).expect("Quantum Office desktop startup failed");}

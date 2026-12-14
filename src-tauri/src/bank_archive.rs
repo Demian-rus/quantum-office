@@ -4,6 +4,15 @@ use super::*;
 use std::io::{BufRead,BufReader,Read,Seek,SeekFrom,Write};
 use rusqlite::types::{Value as SqlValue,ValueRef};
 use zip::{ZipArchive,ZipWriter,CompressionMethod,write::SimpleFileOptions};
+// Scoped per worker thread; normal unit/API calls have no observer.
+// An event delivery failure never changes the archive result.
+type Progress=Box<dyn Fn(&str,u64,Option<u64>)>;
+thread_local!{static PROGRESS:std::cell::RefCell<Option<Progress>>=std::cell::RefCell::new(None);}
+pub(super) fn with_progress<T>(progress:impl Fn(&str,u64,Option<u64>)+'static,work:impl FnOnce()->T)->T{
+ struct Reset;impl Drop for Reset{fn drop(&mut self){PROGRESS.with(|p|{p.borrow_mut().take();});}}
+ PROGRESS.with(|p|*p.borrow_mut()=Some(Box::new(progress)));let _reset=Reset;work()
+}
+fn progress(stage:&str,done:u64,total:Option<u64>){PROGRESS.with(|p|{if let Some(f)=p.borrow().as_ref(){f(stage,done,total);}});}
 const CHUNK:usize=1024*1024;
 const MAX_TOTAL:u64=128*1024*1024*1024;
 const MAX_ENTRIES:u64=1_000_000;
@@ -61,7 +70,7 @@ fn copy_hash<R:Read,W:Write>(input:&mut R,output:&mut W,expected:u64,f:&AtomicBo
 }
 fn write_archive(c:&Connection,file:&mut fs::File,f:&AtomicBool)->Result<Value>{
  let mut zip=ZipWriter::new(file);let mut tables=Vec::new();let(mut bytes,mut raster_count,mut raster_bytes)=(0u64,0u64,0u64);
- for t in TABLES{cancel(f)?;zip.start_file(table_name(t),opts())?;let d=sum_table(c,t,&mut zip,f)?;total_add(&mut bytes,size(&d,"bytes")?)?;tables.push(d);}
+ for (i,t) in TABLES.iter().enumerate(){cancel(f)?;progress(&format!("export-{}",t.name),i as u64,Some(TABLES.len() as u64));zip.start_file(table_name(t),opts())?;let d=sum_table(c,t,&mut zip,f)?;total_add(&mut bytes,size(&d,"bytes")?)?;tables.push(d);}
  let mut st=c.prepare("SELECT rowid,key,mime,sha256,size FROM assets ORDER BY key")?;
  let mut q=st.query([])?;
  while let Some(row)=q.next()?{
@@ -70,7 +79,7 @@ fn write_archive(c:&Connection,file:&mut fs::File,f:&AtomicBool)->Result<Value>{
   total_add(&mut bytes,len as u64)?;total_add(&mut raster_bytes,len as u64)?;
   zip.start_file(name,opts())?;
   let mut blob=c.blob_open("main","assets","bytes",id,true)?;
-  ensure!(copy_hash(&mut blob,&mut zip,len as u64,f)?==hash,"ARCHIVE_CHECKSUM: stored raster");
+  ensure!(copy_hash(&mut blob,&mut zip,len as u64,f)?==hash,"ARCHIVE_CHECKSUM: stored raster");progress("export-raster",raster_bytes,None);
  }
  let manifest=json!({"format":"quantum-office-bank-zip","version":1,"scope":"bank","schema":4,"tables":tables,
   "rasterCount":raster_count,"rasterBytes":raster_bytes,"payloadBytes":bytes,"tasks":count(c)?,"sequence":meta(c,"sequence")?});
@@ -255,19 +264,19 @@ fn candidate(file:fs::File,root:&Path,f:&AtomicBool)->Result<Candidate>{
  initialize(&path)?;let mut c=Connection::open(&path)?;
  c.pragma_update(None,"foreign_keys",false)?;c.pragma_update(None,"trusted_schema",true)?;c.pragma_update(None,"synchronous","FULL")?;
  let tx=c.transaction_with_behavior(TransactionBehavior::Immediate)?;ink_upgrade(&tx,4)?;tx.execute("DELETE FROM meta",[])?;
- for(t,d)in TABLES.iter().zip(m["tables"].as_array().unwrap()){read_table(&tx,&mut z,t,d,f)?;}
+ for(i,(t,d))in TABLES.iter().zip(m["tables"].as_array().unwrap()).enumerate(){progress(&format!("verify-{}",t.name),i as u64,Some(TABLES.len() as u64));read_table(&tx,&mut z,t,d,f)?;}
  {
   let mut st=tx.prepare("SELECT rowid,key,mime,sha256,size FROM assets ORDER BY key")?;let mut q=st.query([])?;let(mut count,mut bytes)=(0u64,0u64);
   while let Some(row)=q.next()?{cancel(f)?;let(id,key,mime,hash,len):(i64,String,String,String,i64)=(row.get(0)?,row.get(1)?,row.get(2)?,row.get(3)?,row.get(4)?);
    let name=raster_name(&key,&mime,&hash,len)?;let mut file=z.by_name(&name)?;ensure!(file.size()==len as u64,"ARCHIVE_SIZE: raster");let mut blob=tx.blob_open("main","assets","bytes",id,false)?;
-   ensure!(copy_hash(&mut file,&mut blob,len as u64,f)?==hash,"ARCHIVE_CHECKSUM: raster");count+=1;total_add(&mut bytes,len as u64)?;
+   ensure!(copy_hash(&mut file,&mut blob,len as u64,f)?==hash,"ARCHIVE_CHECKSUM: raster");count+=1;total_add(&mut bytes,len as u64)?;progress("verify-raster",bytes,None);
   }
   ensure!(count==size(&m,"rasterCount")?&&bytes==size(&m,"rasterBytes")?,"ARCHIVE_SIZE: raster totals");
  }
  // Re-serialize the candidate rows to detect coercion or unpreserved metadata.
  for(t,d)in TABLES.iter().zip(m["tables"].as_array().unwrap()){ensure!(sum_table(&tx,t,&mut std::io::sink(),f)?==*d,"ARCHIVE_VERIFY: row round trip");}
  ensure!(count(&tx)?==n(&m,"tasks")?&&meta(&tx,"sequence")?==m["sequence"],"ARCHIVE_VERIFY: totals");
- validate_bank(&tx,f,m["schema"]==6)?;cancel(f)?;tx.commit()?;drop(c);fs::OpenOptions::new().write(true).open(&path)?.sync_all()?;
+ progress("verify-models",0,None);validate_bank(&tx,f,m["schema"]==6)?;cancel(f)?;tx.commit()?;drop(c);fs::OpenOptions::new().write(true).open(&path)?.sync_all()?;
  Ok(Candidate{_dir:dir,path,manifest:m})
 }
 // An archive inspection binds both the main generation and protected draft
@@ -301,15 +310,15 @@ fn switch_candidate(c:&mut Connection,path:&Path,checked:&Candidate,p:&Value,f:&
   let old=Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_ONLY)?;
   old.busy_timeout(Duration::from_secs(10))?;
   ensure!(live_stamp(&old,f)?==before,"RESTORE_CONFLICT: protective snapshot generation");
-  let protective=backup(&old,path,true)?;drop(old);
+  progress("restore-protective",0,None);let protective=backup(&old,path,true)?;drop(old);
   #[cfg(test)]bank_crash_barrier(path,"zip_restore","protective-synced");
   cancel(f)?;
   // FK enforcement stays ON. Children before parents on removal; parents
   // before children on copy. Only main is written, never the attached database.
   for table in TABLES.iter().rev(){cancel(f)?;tx.execute(&format!("DELETE FROM main.{}",table.name),[])?;}
   tx.execute("DELETE FROM main.ink_catalogue",[])?;
-  for table in TABLES{
-   cancel(f)?;
+  for (i,table) in TABLES.iter().enumerate(){
+   cancel(f)?;progress(&format!("restore-{}",table.name),i as u64,Some(TABLES.len() as u64));
    if table.name=="assets"{
     let mut keys=tx.prepare("SELECT rowid FROM archive_candidate.assets ORDER BY rowid")?;let mut q=keys.query([])?;
     while let Some(row)=q.next()?{cancel(f)?;let id:i64=row.get(0)?;
@@ -355,7 +364,7 @@ fn switch_candidate(c:&mut Connection,path:&Path,checked:&Candidate,p:&Value,f:&
   let marker=json!({"epoch":epoch,"protectiveSnapshot":protective.file_name().and_then(|x|x.to_str()).context("ARCHIVE_PATH")?,"manifestSha256":js_digest(&checked.manifest)?});
   set(&tx,"archiveLastSwitch",&marker)?;
   cancel(f)?;
-  let commit=tx.commit();
+  progress("restore-commit",0,None);let commit=tx.commit();
   if let Err(e)=commit{
    let observed=super::open(path,false).and_then(|fresh|optional_meta(&fresh,"archiveLastSwitch"));
    match observed{
@@ -400,6 +409,21 @@ fn protection_open(path:&Path,name:&str)->Result<Connection>{
  ensure!(c.pragma_query_value(None,"user_version",|r|r.get::<_,i64>(0))?==4&&c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?=="ok","ARCHIVE_SNAPSHOT: integrity/schema");
  Ok(c)
 }
+fn draft_infos(c:&Connection)->Result<Vec<Value>>{
+ let mut st=c.prepare("SELECT value FROM meta WHERE key LIKE 'inkRecoveryInfo:%' ORDER BY key")?;
+ let rows=st.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;
+ Ok(rows.iter().map(|raw|serde_json::from_str::<Value>(raw)).collect::<serde_json::Result<Vec<_>>>()?)
+}
+fn protected_draft(path:&Path,p:&Value,f:&AtomicBool)->Result<Value>{
+ let c=protection_open(path,s(p,"snapshot")?)?;let id=s(p,"id")?;let key=format!("inkRecovery:{id}");let e=optional_meta(&c,&key)?;
+ if e.is_null(){return Ok(Value::Null);}
+ let d=recovery_body(id,&e)?;
+ ensure!(optional_meta(&c,&format!("inkRecoveryInfo:{id}"))?==e["info"],"DRAFT_INDEX: info");
+ if e["format"]!="refs-v1"{return Ok(json!({"envelope":e}));}
+ let refs=ink_refs(&d["inkDraft"]["record"])?;ensure!(recovery_index_for(&c,&key)?==refs,"DRAFT_INDEX: manifest mismatch");
+ let mut resources=Vec::new();for r in refs.values(){cancel(f)?;resources.push(ink_payload(&c,r)?);}
+ Ok(json!({"envelope":e,"resources":resources}))
+}
 fn protections(path:&Path,f:&AtomicBool)->Result<Value>{
  let dir=protection_dir(path)?;if !dir.exists(){return Ok(json!([]));}
  let mut list=Vec::new();
@@ -407,24 +431,34 @@ fn protections(path:&Path,f:&AtomicBool)->Result<Value>{
   cancel(f)?;let file=file?;let name=file.file_name().to_string_lossy().into_owned();if !protection_name(&name)||!file.file_type()?.is_file(){continue;}
   let md=file.metadata()?;let at=md.modified()?.duration_since(std::time::UNIX_EPOCH)?.as_secs();
   let mut row=json!({"name":name,"modifiedUnix":at,"bytes":md.len()});
-  match protection_open(path,&name).and_then(|c|Ok(json!({"tasks":count(&c)?,"sequence":meta(&c,"sequence")?,"bankId":optional_meta(&c,"inkBank")?,"drafts":c.query_row("SELECT count(*) FROM meta WHERE key LIKE 'inkRecovery:%'",[],|r|r.get::<_,i64>(0))?}))){
+  match protection_open(path,&name).and_then(|c|Ok(json!({"tasks":count(&c)?,"sequence":meta(&c,"sequence")?,"bankId":optional_meta(&c,"inkBank")?,"drafts":c.query_row("SELECT count(*) FROM meta WHERE key LIKE 'inkRecovery:%'",[],|r|r.get::<_,i64>(0))?,"draftInfos":draft_infos(&c)?}))){
    Ok(info)=>{row["available"]=json!(true);row["contents"]=info;},Err(e)=>{row["available"]=json!(false);row["warning"]=json!(e.to_string());}
   }
   list.push(row);
  }
  list.sort_by_key(|r|std::cmp::Reverse(r["modifiedUnix"].as_u64().unwrap_or(0)));Ok(json!(list))
 }
-pub(super) fn command(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
+pub(super) fn command(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{command_selected(c,path,op,p,f,None)}
+pub(super) fn command_selected(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&AtomicBool,selected:Option<&Path>)->Result<Value>{
  ensure!(catalogue_enabled(c)?,"ARCHIVE_DISABLED: synthetic v4 required");
  if op=="zip_protect_list"{return protections(path,f);}
- let(root,dest)=archive_path(path,p)?;
+ if op=="zip_protect_draft"{return protected_draft(path,p,f);}
+ let(root,dest)=if let Some(dest)=selected{
+  let root=path.parent().context("ARCHIVE_PATH")?.join("archive-test");fs::create_dir_all(&root)?;
+  ensure!(dest.is_absolute()&&dest.file_name().and_then(|x|x.to_str()).is_some_and(|x|x.to_ascii_lowercase().ends_with(".qbank.zip")),"ARCHIVE_PATH: select .qbank.zip");
+  if matches!(op,"zip_verify"|"zip_restore"){ensure!(fs::symlink_metadata(dest)?.file_type().is_file(),"ARCHIVE_PATH: not a regular file");}
+  else{ensure!(!dest.try_exists()?,"ARCHIVE_EXISTS: choose new name");}
+  (root,dest.to_owned())
+ }else{archive_path(path,p)?};
+ let output_dir=dest.parent().context("ARCHIVE_PATH")?;
  if op=="zip_protect_export"{
   let old=protection_open(path,s(p,"snapshot")?)?;
   ensure!(!dest.exists(),"ARCHIVE_EXISTS: choose new name");
   let pages=u64::try_from(old.pragma_query_value(None,"page_count",|r|r.get::<_,i64>(0))?)?;
   let ps=u64::try_from(old.pragma_query_value(None,"page_size",|r|r.get::<_,i64>(0))?)?;
   checked_space(&root,pages.checked_mul(ps).and_then(|b|b.checked_mul(3)).context("ARCHIVE_SPACE")?)?;
-  let mut temp=tempfile::Builder::new().prefix(".zip-").suffix(".partial").tempfile_in(&root)?;
+  checked_space(output_dir,pages.checked_mul(ps).context("ARCHIVE_SPACE")?)?;
+  let mut temp=tempfile::Builder::new().prefix(".zip-").suffix(".partial").tempfile_in(output_dir)?;
   let manifest=write_archive(&old,temp.as_file_mut(),f)?;
   let checked=candidate(temp.reopen()?,&root,f)?;ensure!(checked.manifest==manifest,"ARCHIVE_VERIFY: snapshot");drop(checked);
   cancel(f)?;let bytes=temp.as_file().metadata()?.len();temp.persist_noclobber(&dest)?;
@@ -436,7 +470,13 @@ pub(super) fn command(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&AtomicBoo
   if op=="zip_verify"{
    let tx=c.transaction_with_behavior(TransactionBehavior::Deferred)?;
    let stamp=live_stamp(&tx,f)?;if p.get("archiveEpoch").is_some(){ensure!(p["archiveEpoch"]==stamp["archiveEpoch"],"RESTORE_CONFLICT: reopen bank");}tx.commit()?;
-   return Ok(json!({"verified":true,"manifest":checked.manifest,"manifestSha256":manifest_hash,"liveStamp":stamp}));
+   let inspected=Connection::open_with_flags(&checked.path,OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+   let archived=draft_infos(&inspected)?;let omitted=draft_infos(c)?.into_iter().filter(|d|!archived.iter().any(|a|a["id"]==d["id"]&&a["token"]==d["token"])).collect::<Vec<_>>();
+   let history:i64=inspected.query_row("SELECT count(*) FROM meta WHERE key LIKE 'ink:%'",[],|r|r.get(0))?;
+   let pages:u64=u64::try_from(c.pragma_query_value(None,"page_count",|r|r.get::<_,i64>(0))?)?;
+   let page_size:u64=u64::try_from(c.pragma_query_value(None,"page_size",|r|r.get::<_,i64>(0))?)?;
+   let estimate=pages.checked_mul(page_size).and_then(|b|size(&checked.manifest,"payloadBytes").ok()?.checked_mul(3)?.checked_add(b)).context("ARCHIVE_SPACE")?;
+   return Ok(json!({"verified":true,"manifest":checked.manifest,"manifestSha256":manifest_hash,"liveStamp":stamp,"drafts":archived.len(),"history":history,"omittedDrafts":omitted,"estimatedAdditionalBytes":estimate}));
   }
   ensure!(s(p,"manifestSha256")?==manifest_hash,"ARCHIVE_CONFLICT: archive changed since verification");
   return switch_candidate(c,path,&checked,p,f);
@@ -444,7 +484,8 @@ pub(super) fn command(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&AtomicBoo
  ensure!(op=="zip_export"&&!dest.exists(),"ARCHIVE_EXISTS: choose new name");
  let pages=u64::try_from(c.pragma_query_value(None,"page_count",|r|r.get::<_,i64>(0))?)?;let page_size=u64::try_from(c.pragma_query_value(None,"page_size",|r|r.get::<_,i64>(0))?)?;
  checked_space(&root,pages.checked_mul(page_size).and_then(|b|b.checked_mul(3)).context("ARCHIVE_SPACE")?)?;
- let mut temp=tempfile::Builder::new().prefix(".zip-").suffix(".partial").tempfile_in(&root)?;
+ checked_space(output_dir,pages.checked_mul(page_size).context("ARCHIVE_SPACE")?)?;
+ let mut temp=tempfile::Builder::new().prefix(".zip-").suffix(".partial").tempfile_in(output_dir)?;
  let tx=c.transaction_with_behavior(TransactionBehavior::Deferred)?;
  if p.get("archiveEpoch").is_some(){ensure!(p["archiveEpoch"]==optional_meta(&tx,"archiveEpoch")?,"RESTORE_CONFLICT: reopen bank");}
  let manifest=write_archive(&tx,temp.as_file_mut(),f)?;tx.commit()?;
