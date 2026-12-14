@@ -29,7 +29,7 @@ function bankRequest(req){return new Promise((resolve,reject)=>{
 // Trial v6 generations: every repository transaction joins the same metadata
 // lock. The old generation's durable next pointer is a write/read fence.
 const BANK_ARCHIVE_NEXT='__qoArchiveNext',BANK_ARCHIVE_STAMP='__qoArchiveStamp',BANK_ARCHIVE_PARENT='__qoArchiveParent';
-const bankGenerationCandidates=new WeakSet();
+const bankGenerationCandidates=new WeakSet(),bankGenerationReadOnly=new WeakSet();
 function bankGenerationManaged(db){return db.version===6&&/^qo-scale-compact-[a-z0-9-]+$/.test(db.name);}
 function bankGenerationName(root,name){return typeof name==='string'&&name.startsWith(root+'-generation-')&&/^[a-f0-9-]{36}$/.test(name.slice((root+'-generation-').length));}
 function bankGenerationCancel(signal){if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');}
@@ -37,6 +37,7 @@ function bankTransaction(db,names,mode,work){
  return new Promise((resolve,reject)=>{
   let tx;try{
    const stores=typeof names==='string'?[names]:[...names];
+   if(mode==='readwrite'&&bankGenerationReadOnly.has(db))throw new BankStorageError('Защитная копия доступна только для чтения','ARCHIVE_READONLY');
    if(mode==='readwrite'&&stores.includes('tasks')&&db.objectStoreNames.contains(BANK_INK_CATALOGUE)&&!stores.includes(BANK_INK_CATALOGUE))stores.push(BANK_INK_CATALOGUE);
    if(bankGenerationManaged(db)&&!stores.includes('meta'))stores.push('meta');
    tx=bankGenerationManaged(db)&&mode==='readwrite'?db.transaction(stores,mode,{durability:'strict'}):db.transaction(stores,mode);
@@ -48,7 +49,7 @@ function bankTransaction(db,names,mode,work){
   const set=value=>{response=value;};
   const fail=error=>{if(!manualError)manualError=error;try{tx.abort();}catch{}};
   const start=()=>{try{work(tx,set,fail);}catch(error){fail(error);}};
-  if(bankGenerationManaged(db)){
+  if(bankGenerationManaged(db)&&!bankGenerationReadOnly.has(db)){
    const meta=tx.objectStore('meta'),gate=meta.get(BANK_ARCHIVE_NEXT);
    gate.onerror=()=>fail(gate.error);gate.onsuccess=()=>{try{
     if(gate.result)throw new BankStorageError('Банк восстановлен в другом окне. Откройте его заново.','RESTORE_CONFLICT');
@@ -1225,6 +1226,49 @@ class BankRepository{
   if(snapshot.meta.ink?.resources)await inkVerifyResourceSet(snapshot.meta.ink.versions,snapshot.meta.ink.resources);
   return {records:await bankHydrateSet(snapshot),meta:snapshot.meta};
  }
+ // A protective generation is discovered only through the durable chain.
+ // Do not open user-supplied DB names, create missing files, or mutate it.
+ async _archiveProtected(name=null){
+  if(!this.experimentalCompactRecovery)throw new BankStorageError('Только испытательная база','ARCHIVE_DISABLED');
+  const open=name=>new Promise((resolve,reject)=>{
+   const q=this.factory.open(name,6);
+   q.onupgradeneeded=()=>q.transaction.abort();
+   q.onerror=()=>reject(q.error);q.onsuccess=()=>resolve(q.result);
+  });
+  const result=[],seen=new Set();let current=this.dbName,parent=null;
+  for(;;){
+   if(seen.has(current)||seen.size>=1024)throw new BankStorageError('Цикл поколений','RESTORE_POINTER');
+   seen.add(current);const db=await open(current);bankGenerationReadOnly.add(db);
+   let retained=false;
+   try{
+    const read=key=>bankRequest(db.transaction('meta').objectStore('meta').get(key));
+    if(parent){const p=(await read(BANK_ARCHIVE_PARENT))?.value;if(p?.name!==parent.name||p.token!==parent.token)throw new BankStorageError('Повреждён указатель поколения','RESTORE_POINTER');}
+    const next=(await read(BANK_ARCHIVE_NEXT))?.value;if(!next)break;
+    if(!bankGenerationName(this.dbName,next.name))throw new BankStorageError('Повреждён указатель поколения','RESTORE_POINTER');
+    const info=await bankTransaction(db,['meta','tasks'],'readonly',(tx,set,fail)=>{
+     const m=tx.objectStore('meta'),count=tx.objectStore('tasks').count(),draft=m.getAll(IDBKeyRange.bound('inkRecoveryInfo:','inkRecoveryInfo;')),seq=m.get('sequence'),bank=m.get('inkBank');
+     for(const q of [count,draft,seq,bank])q.onerror=()=>fail(q.error);
+     bank.onsuccess=()=>set({name:current,protectedAt:next.at,tasks:count.result,drafts:draft.result.map(r=>r.value),sequence:seq.result?.value??0,bankId:bank.result?.value??null});
+    });
+    if(name===current){
+     const readOnly=new BankRepository({indexedDB:this.factory,dbName:this.dbName,experimentalCompactRecovery:true,normalize:this.normalize,legacyStorage:{getItem(){return null;}}});
+     readOnly.db=db;retained=true;return {repo:readOnly,info};
+    }
+    result.push(info);parent={name:current,token:next.token};current=next.name;
+   }finally{if(!retained)db.close();}
+  }
+  if(name!==null)throw new BankStorageError('Защитная копия не найдена','ARCHIVE_NOT_FOUND');
+  return result.reverse();
+ }
+ async listProtectiveSnapshots(){await this.open();return this._archiveProtected();}
+ async exportProtectiveSnapshot(name,options={}){
+  const {repo}=await this._archiveProtected(name);
+  try{return await bankZipExport(repo,options);}finally{await repo.close();}
+ }
+ async readProtectiveDraft(name,id){
+  const {repo}=await this._archiveProtected(name);
+  try{return await repo.readInkRecovery(id);}finally{await repo.close();}
+ }
  async exportZip64(options={}){return bankZipExport(this,options);}
  async verifyZip64(file,options={}){return bankZipInspect(this,file,options);}
  async restoreZip64(file,inspection,options={}){return bankZipRestore(this,file,inspection,options);}
@@ -1496,4 +1540,4 @@ class BankRepository{
 }
 function createBankRepository(options){return new BankRepository(options);}
 export {BANK_DB_NAME,BANK_DB_VERSION,BANK_LEGACY_KEY,BANK_PAGE_LIMIT,
- BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch,bankExactNumber,bankSearchInput,bankRecoveryEnvelope,bankRecoveryDecode,bankCompactEnvelope,bankCompactRecovery,bankRecoveryValidate,bankRequest,bankTransaction,bankCatalogueWrite,bankInkKey,bankGenerationCancel,bankRecoveryInfoKey};
+ BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch,bankExactNumber,bankSearchInput,bankRecoveryEnvelope,bankRecoveryDecode,bankCompactEnvelope,bankCompactRecovery,bankRecoveryValidate,bankRequest,bankTransaction,bankCatalogueWrite,bankInkKey,bankGenerationCancel,bankRecoveryInfoKey,bankHash};

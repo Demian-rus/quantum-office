@@ -1,7 +1,7 @@
 /* BANK-ZIP64 v1, logical profile 6. Only disposable experimental IDB.
  * Same entry names and column order as native profile 4; derived SQL fields
  * are empty placeholders. Never extract filenames or load the whole ZIP. */
-import {bankRequest,bankTransaction,bankCatalogueWrite,bankInkKey,bankGenerationCancel,bankCompactRecovery,bankRecoveryDecode,BankStorageError} from './bank-repository.js';
+import {bankRequest,bankTransaction,bankCatalogueWrite,bankInkKey,bankGenerationCancel,bankCompactRecovery,bankRecoveryDecode,bankHash,BankStorageError} from './bank-repository.js';
 import {bankAssetSHA,bankAssetUnpack,bankAssetValidate,bankAssetValidateRaster,bankExtraRefs,BANK_ASSET_STORE} from './bank-assets.js';
 import {INK_VECTOR_STORE,inkVerifyResource,inkArchiveRefs,inkResourceEqual} from './ink/image-resources.js';
 import {bankValidateExamYears,bankOrganization,bankOrganizationIds} from './bank-backup.js';
@@ -235,7 +235,7 @@ async function bzValidateCandidate(repo,manifest,signal){
  }
  bzCheck(max<=stamp.sequence,'ZIP64: number high-water');
  const legacy=await bzGet(repo,'meta','legacyMigration');
- if(legacy?.state==='complete'){const backup=await bzGet(repo,'meta','legacyBackup');bzCheck(backup?.hash===legacy.hash&&typeof backup.raw==='string','ZIP64: legacy migration');}
+ if(legacy?.state==='complete'){const backup=await bzGet(repo,'meta','legacyBackup');bzCheck(backup?.hash===legacy.hash&&typeof backup.raw==='string'&&bankHash(backup.raw)===legacy.hash,'ZIP64: legacy migration');}
  const org=(await bzGet(repo,'meta','organization'))?.value;
  if(org){bankOrganization(org);for(const id of bankOrganizationIds(org))bzCheck(await bzGet(repo,'tasks',id),'ZIP64: organization link');}
  let drafts=0,history=0;
@@ -318,9 +318,13 @@ async function bankZipExport(repo,{signal,onProgress}={}){
  bzScope(repo);const start=await repo._archiveStamp(),root=await bzOPFS(),name='qo-bank-'+crypto.randomUUID()+'.qbank.zip';
  // Disk-backed OPFS staging. No BlobWriter fallback: unsupported environments
  // must explain the restriction instead of silently constructing a huge Blob.
- const handle=await root.getFileHandle(name,{create:true}),sink=await handle.createWritable({keepExistingData:false});let closed=false;
+ let estimate=0;
+ for await(const a of bzRows(repo,BANK_ASSET_STORE,signal)){estimate+=a.size;bzCheck(estimate<=BZ_TOTAL,'ZIP64: resource limits');}
+ await bzSpace(estimate*3);
+ const handle=await root.getFileHandle(name,{create:true});let sink,closed=false;
+ try{sink=await handle.createWritable({keepExistingData:false});}catch(e){try{await root.removeEntry(name);}catch{}throw e;}
  try{
-  const z=bzZip(),writer=new z.ZipWriter(sink,{level:0,zip64:true,useWebWorkers:false,bufferedWrite:false}),tables=[];let payloadBytes=0,rasterCount=0,rasterBytes=0;
+  const z=bzZip(),writer=new z.ZipWriter(sink,{level:0,zip64:true,supportZip64SplitFile:false,useWebWorkers:false,bufferedWrite:false}),tables=[];let payloadBytes=0,rasterCount=0,rasterBytes=0;
   for(const [i,t] of BZ_TABLES.entries()){
    bankGenerationCancel(signal);bzProgress(onProgress,'export-'+t,i,BZ_TABLES.length);
    const d={name:bzName(t),rows:0,bytes:0,sha256:null};
@@ -336,7 +340,7 @@ async function bankZipExport(repo,{signal,onProgress}={}){
   const end=await repo._archiveStamp();bzCheck(bzEqual(start,end),'Банк изменился во время экспорта. Копия не создана.');
   const manifest={format:'quantum-office-bank-zip',version:1,scope:'bank',schema:6,tables,rasterCount,rasterBytes,payloadBytes,tasks:start.count,sequence:start.sequence};
   await writer.add('manifest.json',new z.TextReader(bzJSON(manifest)),{level:0,zip64:true,signal,useWebWorkers:false});
-  await writer.close();closed=true;
+  await writer.close(undefined,{zip64:true,supportZip64SplitFile:false});closed=true;
   const file=await handle.getFile(),verified=await bzCandidate(repo,file,{signal,onProgress});
   try{bzCheck(bzEqual(manifest,verified.manifest),'ZIP64: self verification');}finally{await bzDropCandidate(verified.candidate);}
   bankGenerationCancel(signal);

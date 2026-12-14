@@ -22,6 +22,17 @@ jobs:
       - run: node scripts/native-icon.mjs
       - run: cargo test --locked --features storage-scale-experiment zip_bank_ -- --nocapture
         working-directory: src-tauri
+      - run: npx playwright install chromium
+      - run: node tests/storage_scale01b_zip64.cjs
+        env:
+          QO_ZIP_EXCHANGE_ROOT: ${{ runner.temp }}/qo-zip-exchange
+      - run: cargo test --locked --features storage-scale-experiment zip_bank_exchange_browser_profile -- --nocapture
+        working-directory: src-tauri
+        env:
+          QO_ZIP_EXCHANGE_ROOT: ${{ runner.temp }}/qo-zip-exchange
+      - run: node tests/storage_scale01b_zip64.cjs --consume
+        env:
+          QO_ZIP_EXCHANGE_ROOT: ${{ runner.temp }}/qo-zip-exchange
 
   archive-large:
     runs-on: windows-2025

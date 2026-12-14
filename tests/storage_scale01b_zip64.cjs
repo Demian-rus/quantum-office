@@ -1,29 +1,69 @@
-/* Actual IDB repositories, OPFS staging and ZIP64 reader. */
-const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=require('node:http'),{chromium}=require('playwright');
+/* Actual IDB repositories, OPFS staging, real Ink witness and native exchange. */
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=require('node:http'),path=require('node:path'),{chromium}=require('playwright');
 (async()=>{
  const html=await fs.readFile('Quantum-Office.html'),server=http.createServer((q,s)=>{s.setHeader('Content-Type','text/html; charset=utf-8');s.end(html);});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch();
  try{
-  const page=await browser.newPage();await page.goto('http://127.0.0.1:'+server.address().port);
+  const page=await browser.newPage({viewport:{width:1450,height:1000}});await page.goto('http://127.0.0.1:'+server.address().port);
+  const root=process.env.QO_ZIP_EXCHANGE_ROOT,consume=process.argv.includes('--consume');
+  if(consume){
+   assert.ok(root);await page.evaluate(()=>{const input=document.createElement('input');input.type='file';input.id='exchange-file';document.body.append(input);});
+   await page.locator('#exchange-file').setInputFiles(path.join(root,'native.qbank.zip'));
+   const r=await page.evaluate(async()=>{
+    const repo=new BankRepository({dbName:'qo-scale-compact-'+crypto.randomUUID(),experimentalCompactRecovery:true,normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});await repo.open();
+    const file=document.querySelector('#exchange-file').files[0],inspect=await repo.verifyZip64(file),restored=await repo.restoreZip64(file,inspect);
+    const task=await repo.getTask('archive'),ink=await repo.readInk('archive'),draft=await repo.readInkRecovery('archive');
+    if(!restored.verified||inspect.manifest.schema!==4||task.task.prompt!=='Synthetic ZIP archive'||ink.ink.revision!==2||ink.resources.length!==2||!draft||draft.inkDraft.record.revision!==3)throw Error('native to browser mismatch');
+    await repo.close();return {restored:true,profile:inspect.manifest.schema,history:inspect.history,drafts:inspect.drafts,resources:ink.resources.map(e=>e.ref.sha256)};
+   });
+   console.log('PASS native ZIP64 -> IndexedDB',JSON.stringify(r));return;
+  }
+  // Existing real workspace repository, isolated synthetic name. Save the
+  // first witness using the current publisher/editor, not a mock witness.
+  await page.evaluate(async()=>{
+   const r=qwBankRepository;await r.close();r.dbName='qo-scale-compact-'+crypto.randomUUID();r.experimentalCompactRecovery=true;r.indexedInkCatalogue=true;r.legacyStorage={getItem(){return null;}};await r.open();
+   const task=qwTask('graph');task.prompt='Synthetic ZIP archive';
+   const canvas=document.createElement('canvas');canvas.width=80;canvas.height=40;const c=canvas.getContext('2d');c.fillStyle='#336699';c.fillRect(0,0,80,40);c.fillStyle='#fff';c.fillRect(4,8,30,10);
+   task.illustrations=[{id:'condition-image',kind:'image',part:'prompt',layout:'below',align:'center',width:45,caption:'Synthetic',numbered:false,data:canvas.toDataURL('image/png')}];
+   await r.createTask({id:'archive',subject:'physics',task});await qwOpenInk({id:'archive'});
+  });
+  const frame=page.frameLocator('dialog.qw-ink-dialog iframe');await frame.frameLocator('#publication').locator('.ink-layer').first().waitFor();
+  await frame.locator('#save').click();await frame.getByText('Сохранена редакция 1',{exact:true}).waitFor();await page.evaluate(()=>QuantumOfficeInkHost.close());
   const result=await page.evaluate(async()=>{
-   const make=()=>new BankRepository({dbName:'qo-scale-compact-'+crypto.randomUUID(),experimentalCompactRecovery:true,normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});
-   const source=make(),target=make();await source.open();await target.open();
+   const source=qwBankRepository,target=new BankRepository({dbName:'qo-scale-compact-'+crypto.randomUUID(),experimentalCompactRecovery:true,normalize:qwBankNormalize,legacyStorage:{getItem(){return null;}}});
+   await target.open();const row=await source.getTask('archive'),session=await source.readInk(row.id);
+   const v=await inkStageVector('graph',row.task.graph),canvas=document.createElement('canvas');canvas.width=100;canvas.height=50;const c=canvas.getContext('2d');c.fillStyle='#aa4433';c.fillRect(0,0,100,50);
+   const raster=await inkStageRasterResource(await new Promise(r=>canvas.toBlob(r,'image/png')));
+   const resources=[v,raster],model={version:3,pages:[{id:session.ink.ink.pages[0].id,grid:true,strokes:resources.map((e,i)=>({id:'img-'+i,tool:'image',resource:e.ref,x:10,y:15+i*60,width:90,height:90*e.ref.height/e.ref.width,rotation:0,crop:{left:0,top:0,right:1,bottom:1}}))}]};
+   const identity={bankId:session.bank,taskId:row.id,born:session.task.born,generation:session.task.generation};
+   const a=await InkContract.attachment(identity,2,InkContract.condition(session.task.task),session.ink.layout,model);
+   await source.saveInk(a,row.revision,session.ink.sha256,resources);
+   const current=await source.getTask(row.id),draft=await InkContract.attachment(identity,3,a.source,a.layout,a.ink);
+   const token=await source.writeInkRecovery(row.id,{version:1,candidate:current,baseRevision:current.revision,baseHash:await bankRecoveryBase(current),baseBank:session.bank,updatedAt:new Date().toISOString(),inkDraft:{record:draft,resources,previousHash:a.sha256}},null);
    const add=async(repo,id)=>{const task=qwTask('short');task.prompt='Synthetic ZIP '+id;return repo.createTask({id,subject:'physics',task});};
-   await add(source,'archive');await add(target,'live');const archive=await source.exportZip64();
+   await add(target,'live');const archive=await source.exportZip64();
    try{
     const inspection=await target.verifyZip64(archive.file);
-    if(inspection.manifest.tasks!==1)throw Error('wrong manifest');
+    if(inspection.manifest.tasks!==1||inspection.history!==2||inspection.drafts!==1)throw Error('wrong manifest');
     await add(target,'conflict');
     if(await target.restoreZip64(archive.file,inspection).then(()=>true,()=>false))throw Error('stale restore accepted');
     if((await target.getStatistics()).count!==2)throw Error('lost live tasks');
     const fresh=await target.verifyZip64(archive.file),r=await target.restoreZip64(archive.file,fresh);
     if(!r.verified||!(await target.getTask('archive'))||await target.getTask('live'))throw Error('restore mismatch');
-    await target.close();await target.open();if(!(await target.getTask('archive')))throw Error('reopen mismatch');
+    await target.close();await target.open();
+    const loaded=await target.readInk(row.id),recovery=await target.readInkRecovery(row.id);
+    if(loaded.ink.sha256!==a.sha256||recovery.token!==token||recovery.inkDraft.record.sha256!==draft.sha256)throw Error('Ink restore mismatch');
+    const protections=await target.listProtectiveSnapshots();if(protections.length!==1||protections[0].tasks!==2)throw Error('missing protective generation');
+    const preserved=await target.exportProtectiveSnapshot(protections[0].name);try{if(preserved.manifest.tasks!==2)throw Error('protective export mismatch');}finally{await preserved.dispose();}
     const damaged=archive.file.slice(0,archive.file.size-1);
     if(await target.verifyZip64(damaged).then(()=>true,()=>false))throw Error('truncated archive accepted');
-    return {bytes:archive.bytes,profile:archive.manifest.schema,restored:true,status:r.status};
-   }finally{await archive.dispose();await source.close();await target.close();}
+    // Small exchange fixture only. Production export never returns all bytes.
+    globalThis.exchangeFile=archive.file;globalThis.exchangeDispose=archive.dispose;
+    return {bytes:archive.bytes,profile:archive.manifest.schema,restored:true,status:r.status,history:inspection.history,drafts:inspection.drafts,resources:loaded.resources.map(e=>e.ref.sha256)};
+   }catch(e){await archive.dispose();throw e;}finally{await target.close();}
   });
   assert.equal(result.restored,true);console.log('PASS browser ZIP64 OPFS roundtrip',JSON.stringify(result));
+  if(root){await fs.mkdir(root,{recursive:true});const bytes=await page.evaluate(async()=>Array.from(new Uint8Array(await exchangeFile.arrayBuffer())));await fs.writeFile(path.join(root,'browser.qbank.zip'),Buffer.from(bytes));}
+  await page.evaluate(()=>exchangeDispose());
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

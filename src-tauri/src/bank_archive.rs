@@ -188,6 +188,10 @@ fn validate_bank(c:&Connection,f:&AtomicBool,portable:bool)->Result<()>{
  let seq=meta(c,"sequence")?.as_i64().context("ARCHIVE_SEQUENCE")?;
  ensure!((0..=999_999_999).contains(&seq)&&next(c)?==seq&&gen(c)?>=0,"ARCHIVE_SEQUENCE");
  let bank=optional_meta(c,"inkBank")?;
+ let legacy=optional_meta(c,"legacyMigration")?;let backup=optional_meta(c,"legacyBackup")?;
+ if legacy["state"]=="complete"{
+  let raw=s(&backup,"raw")?;ensure!(backup["hash"]==legacy["hash"]&&s(&backup,"hash")?==format!("{:08x}",raw.encode_utf16().fold(2166136261u32,|h,x|(h^u32::from(x)).wrapping_mul(16777619))),"ARCHIVE_LEGACY: migration checksum");
+ }
  let org=organization(c)?;if !org.is_null(){for id in organization_ids(&org)?{ensure!(get(c,id,false)?.is_some(),"ARCHIVE_ORGANIZATION: missing task");}}
  let mut st=c.prepare("SELECT id,number,revision,created_at,updated_at,body,search_text,signature FROM tasks ORDER BY id")?;
  let mut rows=st.query([])?;
@@ -665,6 +669,35 @@ mod tests{
   assert_eq!(restored["manifest"]["tasks"],2);
   let result=call("zip_restore",restore_request(&restored,"protect.qbank.zip"))?;assert_eq!(result["status"],"committed-verified");
   assert!(call("get",json!({"id":"later"}))?.is_object());assert!(call("zip_protect_list",json!({}))?.as_array().unwrap().len()>=2);
+  Ok(())
+ }
+ #[test]
+ fn zip_bank_exchange_browser_profile()->Result<()>{
+  let Some(root)=std::env::var_os("QO_ZIP_EXCHANGE_ROOT") else{return Ok(())};
+  ensure!(std::env::var("GITHUB_ACTIONS").as_deref()==Ok("true")&&std::env::var("RUNNER_ENVIRONMENT").as_deref()==Ok("github-hosted"),"disposable runner only");
+  let root=PathBuf::from(root);let dir=tempfile::Builder::new().prefix("exchange-").tempdir_in(&root)?;
+  let path=dir.path().join("bank.sqlite3");let f=AtomicBool::new(false);
+  let call=|op:&str,p:Value|super::super::run(&path,op,&p,&f);
+  call("open",json!({}))?;call("migrate_v4",json!({}))?;
+  fs::create_dir_all(dir.path().join("archive-test"))?;
+  fs::copy(root.join("browser.qbank.zip"),dir.path().join("archive-test/browser.qbank.zip"))?;
+  let inspection=call("zip_verify",json!({"name":"browser.qbank.zip"}))?;
+  assert_eq!(inspection["manifest"]["schema"],6);
+  assert_eq!(inspection["manifest"]["tasks"],1);
+  let restored=call("zip_restore",restore_request(&inspection,"browser.qbank.zip"))?;
+  assert_eq!(restored["status"],"committed-verified");
+  let c=super::super::open(&path,false)?;
+  assert_eq!(count(&c)?,1);
+  assert_eq!(get(&c,"archive",true)?.context("restored task")?["task"]["prompt"],"Synthetic ZIP archive");
+  assert_eq!(c.query_row("SELECT count(*) FROM ink_vectors",[],|r|r.get::<_,i64>(0))?,1);
+  assert_eq!(c.query_row("SELECT count(*) FROM meta WHERE key LIKE 'ink:%'",[],|r|r.get::<_,i64>(0))?,2);
+  assert!(optional_meta(&c,"inkRecovery:archive")?.is_object());
+  let matches=call("list",json!({"filters":{"search":"synthetic zip"},"limit":30,"offset":0,"includeImages":false}))?;
+  assert_eq!(matches["total"],1,"rebuilt native derived search");
+  drop(c);
+  let exported=call("zip_export",json!({"name":"native.qbank.zip"}))?;
+  assert_eq!(exported["manifest"]["schema"],4);
+  fs::copy(dir.path().join("archive-test/native.qbank.zip"),root.join("native.qbank.zip"))?;
   Ok(())
  }
  #[test]
