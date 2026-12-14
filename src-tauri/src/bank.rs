@@ -947,7 +947,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   _=>bail!("INVALID_REQUEST: unknown operation")
  };
  if let Some(inputs)=binary{ensure!(inputs.is_empty(),"INK_RESOURCE: unused staged payload");}
- cancel(f)?;if writable&&!matches!(op,"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard"|"ink_catalogue_publish")&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}
+ cancel(f)?;if writable&&!matches!(op,"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard"|"ink_catalogue_publish"|"ink_catalogue_publish_batch")&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}
  #[cfg(test)]bank_crash_barrier(path,op,"before-commit");
  tx.commit()?;
  #[cfg(test)]bank_crash_barrier(path,op,"after-commit");
@@ -995,19 +995,21 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   call("ink_save",json!({"canonical":canonical,"sha256":hash,"revision":1,"now":"2026-12-14"}))?;
   call("migrate_v4",json!({}))?;
   assert_eq!(call("open",json!({}))?["indexedInkCatalogue"],true);
+  assert_eq!(call("ink_catalogue_unknown",json!({}))?,json!([]));
+  {let c=open(&path,false)?;assert_eq!(c.query_row("SELECT state FROM ink_catalogue WHERE task_id='pinned'",[],|r|r.get::<_,String>(0))?,"review");c.execute("UPDATE ink_catalogue SET state='unknown' WHERE task_id='pinned'",[])?;}
   assert_eq!(call("ink_catalogue_unknown",json!({}))?,json!(["pinned"]));
   let probe=call("ink_catalogue_probe",json!({"ids":["pinned","empty"]}))?;
   assert_eq!(probe[1]["state"],"missing");
   let mut checked=json!({"id":"pinned","stamp":probe[0]["stamp"],"revision":probe[0]["entry"]["revision"],"born":probe[0]["entry"]["createdAt"],
     "inkGeneration":"g","inkRevision":1,"attachmentHash":hash,"conditionHash":source});
-  assert_eq!(call("ink_catalogue_publish",checked.clone())?,"ready");
+  assert_eq!(call("ink_catalogue_publish_batch",json!({"entries":[checked.clone()]}))?["pinned"],"ready");
   let list=|state:&str|call("list",json!({"filters":{"inkReady":state},"offset":0,"limit":30,"includeImages":false}));
   assert_eq!(list("ready")?["items"][0]["id"],"pinned");
   assert_eq!(list("missing")?["total"],1);
   let mut edited=record("pinned");edited["task"]["prompt"]=json!("Изменённое условие");
   let row=call("update",json!({"record":edited,"revision":2,"now":"2026-12-14"}))?;
   assert_eq!(row["revision"],3);
-  assert_eq!(call("ink_catalogue_publish",checked.clone())?,"unknown");
+  assert_eq!(call("ink_catalogue_publish_batch",json!({"entries":[checked.clone()]}))?["pinned"],"unknown");
   assert!(list("ready").is_err());
   let probe=call("ink_catalogue_probe",json!({"ids":["pinned"]}))?;
   checked["stamp"]=probe[0]["stamp"].clone();checked["revision"]=json!(3);checked["conditionHash"]=json!("b".repeat(64));

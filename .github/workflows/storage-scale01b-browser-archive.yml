@@ -2,7 +2,7 @@ name: Storage scale 01B browser ZIP64
 on:
   push:
     branches: ['codex/ink-quality-02-integration']
-    paths: ['src/core/bank-repository.js','src/core/bank-zip64.js','src/vendor/zip64.min.js','src/vendor/js-sha256.min.js','tests/storage_scale01b_generation.cjs','tests/storage_scale01b_zip64.cjs','tests/storage_scale01b_zip64_ui.cjs','tests/task164_bank_browser.cjs','tests/storage_scale01b_crash.cjs','tests/storage_scale01b_archive_load.cjs','src/core/work-builder.js','src/core/sqlite-bank-repository.js','scripts/build.mjs','.github/workflows/storage-scale01b-browser-archive.yml']
+    paths: ['src/core/bank-repository.js','src/core/bank-zip64.js','src/vendor/zip64.min.js','src/vendor/js-sha256.min.js','tests/storage_scale01b_generation.cjs','tests/storage_scale01b_zip64.cjs','tests/storage_scale01b_zip64_ui.cjs','tests/task164_bank_browser.cjs','tests/storage_scale01b_crash.cjs','tests/storage_scale01b_archive_load.cjs','tests/storage_scale01b_retention.cjs','src/core/work-builder.js','src/core/sqlite-bank-repository.js','scripts/build.mjs','.github/workflows/storage-scale01b-browser-archive.yml']
   workflow_dispatch:
 concurrency:
   group: storage-scale01b-browser-archive-${{ github.ref }}
@@ -28,9 +28,27 @@ jobs:
       - run: node tests/task164_bank_browser.cjs
       - run: node tests/storage_scale01b_crash.cjs
       - run: node tests/storage_scale01b_archive_load.cjs
-      - run: node tests/storage_scale01b_archive_load.cjs --quota-export
-      - run: node tests/storage_scale01b_archive_load.cjs --quota-restore
+      - run: node tests/storage_scale01b_retention.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: Quantum-Office-Archive-Trial
           path: Quantum-Office-Archive-Trial.html
+
+  archive-quota:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ['export','restore']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+        env:
+          QO_ARCHIVE_TRIAL_BUILD: '1'
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/storage_scale01b_archive_load.cjs --quota-${{ matrix.mode }}

@@ -320,7 +320,12 @@ async function bankZipRestore(repo,file,inspection,options={}){
   return {...r,manifest:verified.manifest,drafts:verified.drafts,history:verified.history};
  }finally{if(!committed)await bzDropCandidate(verified.candidate);}
 }
-const bzTempName=name=>typeof name==='string'&&/^qo-bank-[a-f0-9-]{36}\.qbank\.zip$/.test(name);
+const bzTempName=name=>typeof name==='string'&&/^qo-bank-(?:[a-f0-9]{64}-)?[a-f0-9-]{36}\.qbank\.zip$/.test(name);
+const bzTempPrefix=async repo=>'qo-bank-'+await bankAssetSHA(new TextEncoder().encode(repo.dbName))+'-';
+async function bzTempOwned(repo,name,state){
+ const modern=/^qo-bank-[a-f0-9]{64}-/.test(name);
+ return modern?name.startsWith(await bzTempPrefix(repo))&&(!state?.bankRoot||state.bankRoot===repo.dbName):state?.bankRoot===repo.dbName;
+}
 const bzTempMarker=name=>name+'.state.json';
 const bzTempURLs=new Map();
 async function bzTempLock(name,work,{ifAvailable=false}={}){
@@ -345,7 +350,7 @@ async function bankZipTemporaryList(repo){
  }
  const rows=[];
  for(const name of names){
-  const state=await bzTempRead(root,name);if(state?.bankRoot&&state.bankRoot!==repo.dbName)continue;
+  const state=await bzTempRead(root,name);if(!await bzTempOwned(repo,name,state))continue;
   let bytes=0,exists=false;try{const f=await (await root.getFileHandle(name)).getFile();bytes=f.size;exists=true;}catch{}
   rows.push({name,bytes,exists,state:state?.state||'unclassified',createdAt:state?.createdAt||null,updatedAt:state?.updatedAt||null});
  }
@@ -354,7 +359,7 @@ async function bankZipTemporaryList(repo){
 async function bankZipTemporaryOpen(repo,name){
  bzScope(repo);return bzTempLock(name,async()=>{
   const root=await bzOPFS(),state=await bzTempRead(root,name);
-  bzCheck(!state?.bankRoot||state.bankRoot===repo.dbName,'ZIP64: другой банк');
+  bzCheck(await bzTempOwned(repo,name,state),'ZIP64: другой банк или неизвестный владелец');
   return (await root.getFileHandle(name)).getFile();
  },{ifAvailable:true});
 }
@@ -364,7 +369,7 @@ async function bankZipTemporaryDownload(repo,name,options={}){
  bankGenerationCancel(options.signal);
  return bzTempLock(name,async()=>{
   const root=await bzOPFS(),state=await bzTempRead(root,name);
-  bzCheck(!state?.bankRoot||state.bankRoot===repo.dbName,'ZIP64: другой банк');
+  bzCheck(await bzTempOwned(repo,name,state),'ZIP64: другой банк или неизвестный владелец');
   const current=await (await root.getFileHandle(name)).getFile();
   bzCheck(current.size===file.size&&current.lastModified===file.lastModified,'ZIP64: временный файл изменился');
   await bzTempState(root,name,{name,bankRoot:repo.dbName,state:'download-pending',createdAt:state?.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()});
@@ -375,7 +380,7 @@ async function bankZipTemporaryRemove(repo,name,{confirmed=false}={}){
  bzScope(repo);bzCheck(confirmed===true,'Подтвердите удаление временной копии; сохраните независимый проверенный файл');
  return bzTempLock(name,async()=>{
   const root=await bzOPFS(),state=await bzTempRead(root,name);
-  bzCheck(!state?.bankRoot||state.bankRoot===repo.dbName,'ZIP64: другой банк');
+  bzCheck(await bzTempOwned(repo,name,state),'ZIP64: другой банк или неизвестный владелец');
   // No inference from elapsed time or download click: deletion is explicit.
   const url=bzTempURLs.get(name);if(url){URL.revokeObjectURL(url);bzTempURLs.delete(name);}
   for(const entry of [name,bzTempMarker(name)])try{await root.removeEntry(entry);}catch(e){if(e.name!=='NotFoundError')throw e;}
@@ -383,7 +388,7 @@ async function bankZipTemporaryRemove(repo,name,{confirmed=false}={}){
  },{ifAvailable:true});
 }
 async function bankZipExport(repo,options={}){
- bzScope(repo);const name='qo-bank-'+crypto.randomUUID()+'.qbank.zip';
+ bzScope(repo);const name=await bzTempPrefix(repo)+crypto.randomUUID()+'.qbank.zip';
  return bzTempLock(name,()=>bzExportLocked(repo,name,options));
 }
 async function bzExportLocked(repo,name,{signal,onProgress,onCheckpoint}={}){
@@ -421,7 +426,7 @@ async function bzExportLocked(repo,name,{signal,onProgress,onCheckpoint}={}){
   }
   const end=await repo._archiveStamp();bzCheck(bzEqual(start,end),'Банк изменился во время экспорта. Копия не создана.');
   const manifest={format:'quantum-office-bank-zip',version:1,scope:'bank',schema:6,tables,rasterCount,rasterBytes,payloadBytes,tasks:start.count,sequence:start.sequence};
-  await writer.add('manifest.json',new z.TextReader(bzJSON(manifest)),{level:0,zip64:true,signal,useWebWorkers:false});
+  try{await writer.add('manifest.json',new z.TextReader(bzJSON(manifest)),{level:0,zip64:true,signal,useWebWorkers:false});}catch(e){e.archiveWriteStage='opfs-manifest';throw e;}
   try{await writer.close(undefined,{zip64:true,supportZip64SplitFile:false});closed=true;}catch(e){e.archiveWriteStage='opfs-close';throw e;}
   const file=await handle.getFile(),verified=await bzCandidate(repo,file,{signal,onProgress});
   try{bzCheck(bzEqual(manifest,verified.manifest),'ZIP64: self verification');}finally{await bzDropCandidate(verified.candidate);}
