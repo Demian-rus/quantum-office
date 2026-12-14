@@ -284,7 +284,9 @@ async function bzCandidate(repo,file,{signal,onProgress,onCheckpoint}={}){
     }else if(t==='assets'){
      const [key,mime,sha256,size]=row,name=bzRasterName(key,mime,sha256,size),data=await bzBytes(entries.get(name),BZ_RESOURCE,signal);
      bzCheck(data.length===size&&await bankAssetSHA(data)===sha256,'ZIP64: raster checksum');rasterCount++;rasterBytes+=size;
-     await bzPut(candidate,BANK_ASSET_STORE,{key,mime,sha256,size,bytes:data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength)},true);
+     await onCheckpoint?.('candidate-raster-write',{index:rasterCount,bytes:size});
+     try{await bzPut(candidate,BANK_ASSET_STORE,{key,mime,sha256,size,bytes:data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength)},true);}
+     catch(e){e.archiveWriteStage='idb-raster';throw e;}
     }else if(t==='ink_vectors'){
      const [key,raw,data]=row,ref=JSON.parse(raw);bzCheck(key===ref.key,'ZIP64: vector key');await inkVerifyResource({ref,data});await bzPut(candidate,INK_VECTOR_STORE,{key,ref,data},true);
     }else if(t==='task_assets')await bzLink(candidate,row);
@@ -298,7 +300,7 @@ async function bzCandidate(repo,file,{signal,onProgress,onCheckpoint}={}){
   bzCheck(rasterCount===manifest.rasterCount&&rasterBytes===manifest.rasterBytes,'ZIP64: raster inventory');
   const info=await bzValidateCandidate(candidate,manifest,signal);await onCheckpoint?.('candidate-verified');bankGenerationCancel(signal);
   return {candidate,manifest,manifestSha256:await InkContract.digest(manifest),...info};
- }catch(e){if(candidate)try{await bzDropCandidate(candidate);}catch{}throw e;}finally{await reader.close();}
+ }catch(e){if(candidate)try{await bzDropCandidate(candidate);}catch(cleanup){e.archiveCleanupError=cleanup.message;}throw e;}finally{await reader.close();}
 }
 async function bankZipInspect(repo,file,options={}){
  const stamp=await repo._archiveStamp(),verified=await bzCandidate(repo,file,options);
@@ -410,13 +412,17 @@ async function bzExportLocked(repo,name,{signal,onProgress,onCheckpoint}={}){
    await bzSpace(a.size);
    const name=bzRasterName(a.key,a.mime,a.sha256,a.size);bzCheck(a.bytes instanceof ArrayBuffer&&a.bytes.byteLength===a.size&&await bankAssetSHA(new Uint8Array(a.bytes))===a.sha256,'ZIP64: source raster checksum');
    rasterCount++;rasterBytes+=a.size;payloadBytes+=a.size;bzCheck(rasterCount+BZ_TABLES.length+1<=BZ_MAX_ENTRIES&&payloadBytes<=BZ_TOTAL,'ZIP64: resource limits');
-   await writer.add(name,new z.BlobReader(new Blob([a.bytes])),{level:0,zip64:true,signal,useWebWorkers:false});
+   await onCheckpoint?.('zip-raster-write',{index:rasterCount,bytes:a.size});
+   // The estimate cannot reserve space. Propagate actual writer errors
+   // (including quota changes between the guard and this write).
+   try{await writer.add(name,new z.BlobReader(new Blob([a.bytes])),{level:0,zip64:true,signal,useWebWorkers:false});}
+   catch(e){e.archiveWriteStage='opfs-raster';throw e;}
    bzProgress(onProgress,'export-raster',rasterBytes,null);
   }
   const end=await repo._archiveStamp();bzCheck(bzEqual(start,end),'Банк изменился во время экспорта. Копия не создана.');
   const manifest={format:'quantum-office-bank-zip',version:1,scope:'bank',schema:6,tables,rasterCount,rasterBytes,payloadBytes,tasks:start.count,sequence:start.sequence};
   await writer.add('manifest.json',new z.TextReader(bzJSON(manifest)),{level:0,zip64:true,signal,useWebWorkers:false});
-  await writer.close(undefined,{zip64:true,supportZip64SplitFile:false});closed=true;
+  try{await writer.close(undefined,{zip64:true,supportZip64SplitFile:false});closed=true;}catch(e){e.archiveWriteStage='opfs-close';throw e;}
   const file=await handle.getFile(),verified=await bzCandidate(repo,file,{signal,onProgress});
   try{bzCheck(bzEqual(manifest,verified.manifest),'ZIP64: self verification');}finally{await bzDropCandidate(verified.candidate);}
   confirmed=true;state.state='verified';state.updatedAt=new Date().toISOString();

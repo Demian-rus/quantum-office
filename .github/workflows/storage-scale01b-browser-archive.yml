@@ -28,7 +28,8 @@ jobs:
       - run: node tests/task164_bank_browser.cjs
       - run: node tests/storage_scale01b_crash.cjs
       - run: node tests/storage_scale01b_archive_load.cjs
-      - run: node tests/storage_scale01b_archive_load.cjs --quota
+      - run: node tests/storage_scale01b_archive_load.cjs --quota-export
+      - run: node tests/storage_scale01b_archive_load.cjs --quota-restore
       - uses: actions/upload-artifact@v4
         with:
           name: Quantum-Office-Archive-Trial
