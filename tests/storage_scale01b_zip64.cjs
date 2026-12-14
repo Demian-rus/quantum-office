@@ -115,12 +115,13 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
      delete model.sha256;model.sha256=await InkContract.digest(model);record[1]=bzJSON(model);
      const modified=new TextEncoder().encode(lines.map(bzJSON).join('\n')+'\n'),desc=manifest.tables.find(x=>x.name===metaName);
      manifest.payloadBytes+=modified.length-desc.bytes;desc.bytes=modified.length;desc.sha256=await bankAssetSHA(modified);
-     const writer=new z.ZipWriter(new z.BlobWriter('application/zip'),{level:0,zip64:true,useWebWorkers:false});
+     const writer=new z.ZipWriter(new z.BlobWriter('application/zip'),{level:0,zip64:true,supportZip64SplitFile:false,useWebWorkers:false,bufferedWrite:false});
      for(const [name,entry] of parsed.entries){
       const bytes=name===metaName?modified:name==='manifest.json'?new TextEncoder().encode(bzJSON(manifest)):await bzBytes(entry,32*1024*1024);
       await writer.add(name,new z.BlobReader(new Blob([bytes])),{level:0,zip64:true,useWebWorkers:false});
      }
-     invalid=await writer.close(undefined,{zip64:true});
+     invalid=await writer.close(undefined,{zip64:true,supportZip64SplitFile:false});
+     await bzDirectory(invalid); // The negative fixture must have valid ZIP structure.
     }finally{await parsed.reader.close();}
     const bad=await target.verifyZip64(invalid).then(()=>null,e=>e.message);
     if(!bad||!(/Ink|изображени/i.test(bad)))throw Error('invalid model with recomputed hashes not rejected: '+bad);
