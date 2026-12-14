@@ -612,8 +612,8 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
  cancel(f)?;ensure!(p.is_object(),"INVALID_REQUEST: payload");
  let mut conn=open(path,op=="open")?;
  #[cfg(feature="storage-scale-experiment")]
- if matches!(op,"zip_export"|"zip_verify"){return archive::command(&mut conn,path,op,p,f);}
- if op=="open"{return Ok(json!({"storage":"SQLite","schema":ink_schema(&conn)?,"compactRecovery":ink_schema(&conn)?==4,"indexedInkCatalogue":catalogue_enabled(&conn)?}));}
+ if matches!(op,"zip_export"|"zip_verify"|"zip_restore"){return archive::command(&mut conn,path,op,p,f);}
+ if op=="open"{return Ok(json!({"storage":"SQLite","schema":ink_schema(&conn)?,"compactRecovery":ink_schema(&conn)?==4,"indexedInkCatalogue":catalogue_enabled(&conn)?,"archiveEpoch":optional_meta(&conn,"archiveEpoch")?}));}
  // Only the guarded test command in main.rs may invoke this on a desktop.
  if op=="migrate_v4"{
   if ink_schema(&conn)?==4{ensure!(catalogue_enabled(&conn)?,"EXPERIMENTAL_SCHEMA: intermediate v4; use a new synthetic database");return Ok(json!({"schema":4,"changed":false}));}
@@ -637,6 +637,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
  let protective=if op=="restore"&&p["mode"]=="replace"{ensure!(gen(&conn)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");Some(backup(&conn,path,true)?)}else{None};
  let writable=matches!(op,"create"|"update"|"delete"|"import"|"ink_save"|"restore"|"year_update"|"class_update"|"save_organization"|"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard"|"ink_catalogue_publish")||(op=="diagnostics"&&p["clean"]==true);
  let tx=conn.transaction_with_behavior(if writable{TransactionBehavior::Immediate}else{TransactionBehavior::Deferred})?;let c=&*tx;
+ if p.get("archiveEpoch").is_some(){ensure!(p["archiveEpoch"]==optional_meta(c,"archiveEpoch")?,"RESTORE_CONFLICT: reopen bank after restore");}
  let result=match op{
   "state"=>json!({"generation":gen(c)?,"count":count(c)?,"hasInk":!optional_meta(c,"inkBank")?.is_null()}),
   "statistics"=>{let pages:i64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let free:i64=c.pragma_query_value(None,"freelist_count",|r|r.get(0))?;let page_size:i64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;let bytes=fs::metadata(path)?.len()+fs::metadata(format!("{}-wal",path.display())).map(|m|m.len()).unwrap_or(0);json!({"count":count(c)?,"storage":"SQLite","path":path,"estimatedBytes":bytes,"usedPageBytes":(pages-free)*page_size,"freePageBytes":free*page_size,"migration":"none","assetMigrationError":null,"lastBackupAt":null})},

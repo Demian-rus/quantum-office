@@ -1,0 +1,24 @@
+name: Storage scale 01B ZIP64 archive
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration']
+    paths: ['src-tauri/src/bank_archive.rs','src-tauri/src/bank.rs','src-tauri/src/main.rs','src-tauri/Cargo.toml','src-tauri/Cargo.lock','src/core/sqlite-bank-repository.js','.github/workflows/storage-scale01b-archive.yml']
+  workflow_dispatch:
+concurrency:
+  group: storage-scale01b-archive-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  archive-native:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/native-icon.mjs
+      - run: cargo test --locked --features storage-scale-experiment zip_bank_ -- --nocapture
+        working-directory: src-tauri

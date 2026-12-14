@@ -10,15 +10,16 @@ async function qoNativeInvoke(command,args={}){
  try{return await invoke(command,args);}catch(e){const message=typeof e==='string'?e:e?.message||String(e);throw new BankStorageError(message,message.split(':')[0]||'SQLITE_ERROR');}
 }
 class SQLiteBankRepository{
- constructor({normalize=e=>e}={}){this.normalize=normalize;this.db=null;this._opening=null;this._restorePlan=null;this.legacyStorage=null;this.assetMigrationError=null;this.storage='SQLite';this.binaryInk=false;this.compactRecovery=false;this.indexedInkCatalogue=false;this.transportMetrics={written:0,read:0,frames:0,reused:0};}
+ constructor({normalize=e=>e}={}){this.normalize=normalize;this.db=null;this._opening=null;this._restorePlan=null;this.legacyStorage=null;this.assetMigrationError=null;this.storage='SQLite';this.binaryInk=false;this.compactRecovery=false;this.indexedInkCatalogue=false;this.archiveEpoch=null;this.transportMetrics={written:0,read:0,frames:0,reused:0};}
  async _call(operation,payload={},signal){
   if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');
   const requestId=bankIdentity(),abort=()=>void qoNativeInvoke('bank_cancel',{requestId}).catch(()=>{});
   signal?.addEventListener('abort',abort,{once:true});
+  if(this.compactRecovery&&operation!=='open')payload={...payload,archiveEpoch:this.archiveEpoch};
   try{return await qoNativeInvoke('bank_command',{operation,payload,requestId});}finally{signal?.removeEventListener('abort',abort);}
  }
  async open(){if(this.db)return this;if(this._opening)return this._opening;
-  this._opening=(async()=>{const info=await this._call('open');this.binaryInk=info.binaryInk===true;this.compactRecovery=info.compactRecovery===true;this.indexedInkCatalogue=info.indexedInkCatalogue===true;this.db=true;return this;})();
+  this._opening=(async()=>{const info=await this._call('open');this.binaryInk=info.binaryInk===true;this.compactRecovery=info.compactRecovery===true;this.indexedInkCatalogue=info.indexedInkCatalogue===true;this.archiveEpoch=info.archiveEpoch??null;this.db=true;return this;})();
   try{return await this._opening;}finally{this._opening=null;}}
  async close(){if(this._opening)await this._opening;this.db=null;this._restorePlan=null;}
  async _run(operation,payload={},signal){await this.open();return this._call(operation,payload,signal);}
@@ -71,6 +72,7 @@ class SQLiteBankRepository{
   if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');
   const requestId=bankIdentity(),abort=()=>void qoNativeInvoke('bank_cancel',{requestId}).catch(()=>{});
   signal?.addEventListener('abort',abort,{once:true});
+  if(this.compactRecovery)payload={...payload,archiveEpoch:this.archiveEpoch};
   try{return await qoNativeInvoke('bank_binary_command',{operation,payload,tokens,requestId});}
   finally{signal?.removeEventListener('abort',abort);}
  }
@@ -191,6 +193,11 @@ class SQLiteBankRepository{
  // Explicit isolated native archive path; the legacy browser/file UI remains unchanged.
  async exportZip64(name,{signal}={}){if(!this.compactRecovery)await this.open();if(!this.compactRecovery)throw new BankStorageError("ZIP64 доступен только в испытательной схеме","ARCHIVE_DISABLED");return this._run("zip_export",{name},signal);}
  async verifyZip64(name,{signal}={}){await this.open();return this._run("zip_verify",{name},signal);}
+ async restoreZip64(name,inspection,{signal}={}){
+  if(!inspection?.verified||!inspection.manifestSha256||!inspection.liveStamp)throw new BankStorageError("Сначала проверьте ZIP64","RESTORE_NOT_INSPECTED");
+  const result=await this._run("zip_restore",{name,manifestSha256:inspection.manifestSha256,liveStamp:inspection.liveStamp},signal);
+  this.archiveEpoch=result.liveStamp.archiveEpoch;this._restorePlan=null;return result;
+ }
  async createVerifiedBackup({signal,onProgress}={}){
   onProgress?.('Чтение согласованного снимка SQLite…');const {records,meta}=await this._run('snapshot',{},signal);
   onProgress?.('Проверка SHA-256…');return createBankBackupV3({records,meta},{signal});

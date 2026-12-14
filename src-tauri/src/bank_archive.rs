@@ -119,7 +119,7 @@ fn open_archive(mut file:fs::File)->Result<ZipArchive<fs::File>>{
  for i in 0..z.len(){
   let e=z.by_index(i)?;let name=e.name();
   let allowed=name=="manifest.json"||TABLES.iter().any(|t|table_name(t)==name)||
-   ["raster/png/","raster/jpeg/","raster/webp/"].iter().any(|p|name.strip_prefix(p).is_some_and(hash_ok));
+   ["raster/png/","raster/jpeg/","raster/webp/"].iter().any(|p|name.strip_prefix(*p).is_some_and(hash_ok));
   ensure!(allowed&&e.is_file()&&!e.encrypted()&&e.compression()==CompressionMethod::Stored&&e.compressed_size()==e.size(),"ARCHIVE_ZIP: entry not allowed");
   total_add(&mut total,e.size())?;
   let start=e.header_start();let data=e.data_start();let end=data.checked_add(e.size()).context("ARCHIVE_ZIP: overflow")?;
@@ -130,7 +130,7 @@ fn open_archive(mut file:fs::File)->Result<ZipArchive<fs::File>>{
 fn read_manifest(z:&mut ZipArchive<fs::File>)->Result<Value>{
  let mut entry=z.by_name("manifest.json")?;ensure!(entry.size()<=64*1024,"ARCHIVE_MANIFEST: size");
  let mut raw=Vec::new();entry.read_to_end(&mut raw)?;let m:Value=serde_json::from_slice(&raw)?;
- ensure!(m.as_object().map(|o|o.len())==Some(9)&&m["format"]=="quantum-office-bank-zip"&&m["version"]==1&&m["scope"]=="bank"&&m["schema"]==4,"ARCHIVE_MANIFEST: version");
+ ensure!(m.as_object().map(|o|o.len())==Some(10)&&m["format"]=="quantum-office-bank-zip"&&m["version"]==1&&m["scope"]=="bank"&&m["schema"]==4,"ARCHIVE_MANIFEST: version");
  let list=m["tables"].as_array().context("ARCHIVE_MANIFEST: tables")?;
  ensure!(list.len()==TABLES.len(),"ARCHIVE_MANIFEST: tables");
  let mut bytes=size(&m,"rasterBytes")?;ensure!(bytes<=MAX_TOTAL,"ARCHIVE_LIMIT");
@@ -184,7 +184,7 @@ fn attachment_check(a:&Value)->Result<()>{
 fn validate_bank(c:&Connection,f:&AtomicBool)->Result<()>{
  ensure!(catalogue_enabled(c)?&&c.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0))?=="ok","ARCHIVE_SQLITE: integrity");
  ensure!(c.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?==0,"ARCHIVE_SQLITE: foreign keys");
- let seq=n(&json!({"n":meta(c,"sequence")?}),"n")?;
+ let seq=meta(c,"sequence")?.as_i64().context("ARCHIVE_SEQUENCE")?;
  ensure!((0..=999_999_999).contains(&seq)&&next(c)?==seq&&gen(c)?>=0,"ARCHIVE_SEQUENCE");
  let bank=optional_meta(c,"inkBank")?;
  let org=organization(c)?;if !org.is_null(){for id in organization_ids(&org)?{ensure!(get(c,id,false)?.is_some(),"ARCHIVE_ORGANIZATION: missing task");}}
@@ -265,6 +265,89 @@ fn candidate(file:fs::File,root:&Path,f:&AtomicBool)->Result<Candidate>{
  validate_bank(&tx,f)?;cancel(f)?;tx.commit()?;drop(c);fs::OpenOptions::new().write(true).open(&path)?.sync_all()?;
  Ok(Candidate{_dir:dir,path,manifest:m})
 }
+// An archive inspection binds both the main generation and protected draft
+// envelopes (draft writes deliberately do not bump the main generation).
+fn live_stamp(c:&Connection,f:&AtomicBool)->Result<Value>{
+ let mut st=c.prepare("SELECT key,value FROM meta WHERE key LIKE 'inkRecovery:%' OR key LIKE 'inkRecoveryInfo:%' ORDER BY key")?;
+ let mut q=st.query([])?;let mut h=Sha256::new();
+ while let Some(row)=q.next()?{cancel(f)?;for i in 0..2{let value:String=row.get(i)?;h.update((value.len() as u64).to_le_bytes());h.update(value.as_bytes());}}
+ Ok(json!({"generation":gen(c)?,"draftSha256":format!("{:x}",h.finalize()),"archiveEpoch":optional_meta(c,"archiveEpoch")?}))
+}
+// SQLite itself is the durable switch journal. Do not rename live files or
+// detach/replace an active WAL. Copy from a verified, trusted-schema candidate
+// into the current database in one immediate transaction. A concurrent reader
+// sees the old snapshot until COMMIT, never the candidate's half-written rows.
+fn switch_candidate(c:&mut Connection,path:&Path,checked:&Candidate,p:&Value,f:&AtomicBool)->Result<Value>{
+ cancel(f)?;
+ #[cfg(test)]bank_crash_barrier(path,"zip_restore","candidate-verified");
+ let root=path.parent().context("ARCHIVE_PATH")?;
+ let pages:u64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let ps:u64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;
+ let prior=pages.checked_mul(ps).context("ARCHIVE_SPACE")?;let next=fs::metadata(&checked.path)?.len();
+ checked_space(root,prior.checked_add(next.checked_mul(2).context("ARCHIVE_SPACE")?).context("ARCHIVE_SPACE")?)?;
+ c.execute("ATTACH DATABASE ? AS archive_candidate",[checked.path.to_str().context("ARCHIVE_PATH")?])?;
+ let applied=(||->Result<Value>{
+  let tx=c.transaction_with_behavior(TransactionBehavior::Immediate)?;
+  let before=live_stamp(&tx,f)?;
+  ensure!(before==p["liveStamp"],"RESTORE_CONFLICT: банк или защищённые черновики изменились после проверки");
+  let old_gen=gen(&tx)?;let old_bank=optional_meta(&tx,"inkBank")?;let old_seq=next_number(&tx)?;
+  // A separate readonly connection can snapshot the exact old WAL generation
+  // while this transaction holds the writer reservation. No last-snapshot race.
+  let old=Connection::open_with_flags(path,OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+  old.busy_timeout(Duration::from_secs(10))?;
+  ensure!(live_stamp(&old,f)?==before,"RESTORE_CONFLICT: protective snapshot generation");
+  let protective=backup(&old,path,true)?;drop(old);
+  #[cfg(test)]bank_crash_barrier(path,"zip_restore","protective-synced");
+  cancel(f)?;
+  // FK enforcement stays ON. Children before parents on removal; parents
+  // before children on copy. Only main is written, never the attached database.
+  for table in TABLES.iter().rev(){cancel(f)?;tx.execute(&format!("DELETE FROM main.{}",table.name),[])?;}
+  tx.execute("DELETE FROM main.ink_catalogue",[])?;
+  for table in TABLES{
+   cancel(f)?;
+   if table.name=="assets"{
+    let mut keys=tx.prepare("SELECT rowid FROM archive_candidate.assets ORDER BY rowid")?;let mut q=keys.query([])?;
+    while let Some(row)=q.next()?{cancel(f)?;let id:i64=row.get(0)?;
+     tx.execute("INSERT INTO main.assets(key,mime,sha256,size,bytes) SELECT key,mime,sha256,size,bytes FROM archive_candidate.assets WHERE rowid=?",[id])?;
+    }
+   }else{tx.execute(&format!("INSERT INTO main.{0}({1}) SELECT {1} FROM archive_candidate.{0}",table.name,table.columns),[])?;}
+  }
+  // Check copied logical rows against the actual manifest before altering the
+  // runtime generation/sequence. SHA checks over the bytes are independent
+  // of SQLite's page checks and foreign-key validation.
+  for(t,d)in TABLES.iter().zip(checked.manifest["tables"].as_array().unwrap()){
+   ensure!(sum_table(&tx,t,&mut std::io::sink(),f)?==*d,"ARCHIVE_VERIFY: live row copy");
+  }
+  {
+   let mut st=tx.prepare("SELECT rowid,sha256,size FROM main.assets ORDER BY rowid")?;let mut q=st.query([])?;
+   while let Some(row)=q.next()?{cancel(f)?;let id:i64=row.get(0)?;let hash:String=row.get(1)?;let len:i64=row.get(2)?;
+    let mut blob=tx.blob_open(DatabaseName::Main,"assets","bytes",id,true)?;
+    ensure!(copy_hash(&mut blob,&mut std::io::sink(),len as u64,f)?==hash,"ARCHIVE_VERIFY: live raster copy");
+   }
+  }
+  let epoch=uuid::Uuid::new_v4().to_string();
+  let archived_gen=gen(&tx)?;let archived_seq=next_number(&tx)?;
+  // Restoring the same bank must not allocate a number already issued after
+  // the archived snapshot. In a different bank namespace use its own sequence.
+  if !old_bank.is_null()&&old_bank==optional_meta(&tx,"inkBank")?&&old_seq>archived_seq{set(&tx,"sequence",&json!(old_seq))?;}
+  set(&tx,"generation",&json!(old_gen.max(archived_gen).checked_add(1).context("generation overflow")?))?;
+  set(&tx,"archiveEpoch",&json!(epoch))?;
+  ensure!(tx.query_row("PRAGMA main.quick_check",[],|r|r.get::<_,String>(0))?=="ok"&&tx.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?==0,"ARCHIVE_SQLITE: copied integrity");
+  ensure!(count(&tx)?==n(&checked.manifest,"tasks")?,"ARCHIVE_VERIFY: live count");
+  let stamp=live_stamp(&tx,f)?;let sequence=meta(&tx,"sequence")?;
+  #[cfg(test)]if p["_injectBeforeCommit"]==true{bail!("ARCHIVE_TEST: injected before commit");}
+  #[cfg(test)]bank_crash_barrier(path,"zip_restore","before-commit");
+  cancel(f)?;tx.commit()?;
+  #[cfg(test)]bank_crash_barrier(path,"zip_restore","after-commit");
+  // Cancellation is no longer actionable after COMMIT; report the durable
+  // result, not a false cancellation. A fresh reader must open the new bank.
+  let fresh=super::open(path,false)?;
+  ensure!(fresh.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?=="ok"&&count(&fresh)?==n(&checked.manifest,"tasks")?&&optional_meta(&fresh,"archiveEpoch")?==stamp["archiveEpoch"],"ARCHIVE_REOPEN: committed switch; previous snapshot retained at {}",protective.display());
+  Ok(json!({"restored":true,"verified":true,"manifest":checked.manifest,"sequence":sequence,"liveStamp":stamp,"protectiveSnapshot":protective}))
+ })();
+ let detach=c.execute("DETACH DATABASE archive_candidate",[]);
+ match applied{Err(e)=>Err(e),Ok(v)=>{detach?;Ok(v)}}
+}
+fn next_number(c:&Connection)->Result<i64>{super::next(c)}
 fn archive_path(path:&Path,p:&Value)->Result<(PathBuf,PathBuf)>{
  let name=s(p,"name")?;ensure!((1..=100).contains(&name.len())&&name.ends_with(".qbank.zip")&&name.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'-'|b'_'|b'.'))&&!name.starts_with('.'),"ARCHIVE_PATH: invalid name");
  let root=path.parent().context("ARCHIVE_PATH")?.join("archive-test");fs::create_dir_all(&root)?;Ok((root.clone(),root.join(name)))
@@ -272,7 +355,17 @@ fn archive_path(path:&Path,p:&Value)->Result<(PathBuf,PathBuf)>{
 pub(super) fn command(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  ensure!(catalogue_enabled(c)?,"ARCHIVE_DISABLED: synthetic v4 required");
  let(root,dest)=archive_path(path,p)?;
- if op=="zip_verify"{let checked=candidate(fs::File::open(dest)?,&root,f)?;return Ok(json!({"verified":true,"manifest":checked.manifest}));}
+ if matches!(op,"zip_verify"|"zip_restore"){
+  let checked=candidate(fs::File::open(dest)?,&root,f)?;
+  let manifest_hash=js_digest(&checked.manifest)?;
+  if op=="zip_verify"{
+   let tx=c.transaction_with_behavior(TransactionBehavior::Deferred)?;
+   let stamp=live_stamp(&tx,f)?;tx.commit()?;
+   return Ok(json!({"verified":true,"manifest":checked.manifest,"manifestSha256":manifest_hash,"liveStamp":stamp}));
+  }
+  ensure!(s(p,"manifestSha256")?==manifest_hash,"ARCHIVE_CONFLICT: archive changed since verification");
+  return switch_candidate(c,path,&checked,p,f);
+ }
  ensure!(op=="zip_export"&&!dest.exists(),"ARCHIVE_EXISTS: choose new name");
  let pages:u64=c.pragma_query_value(None,"page_count",|r|r.get(0))?;let page_size:u64=c.pragma_query_value(None,"page_size",|r|r.get(0))?;
  checked_space(&root,pages.checked_mul(page_size).and_then(|b|b.checked_mul(3)).context("ARCHIVE_SPACE")?)?;
@@ -302,6 +395,27 @@ mod tests{
   let mut damaged=fs::OpenOptions::new().write(true).open(root.join("first.qbank.zip"))?;let len=damaged.metadata()?.len();damaged.set_len(len-1)?;damaged.flush()?;drop(damaged);
   assert!(call("zip_verify",name).is_err());assert_eq!(call("get",json!({"id":"one"}))?["id"],"one");
   assert!(call("zip_export",json!({"name":"../escape.qbank.zip"})).is_err());
+  Ok(())
+ }
+ #[test]
+ fn zip_bank_switch_and_rollback()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let f=AtomicBool::new(false);
+  let call=|op:&str,p:Value|super::super::run(&path,op,&p,&f);
+  call("open",json!({}))?;call("migrate_v4",json!({}))?;
+  call("create",json!({"record":task("archived"),"now":"2026-12-14"}))?;
+  let name=json!({"name":"switch.qbank.zip"});call("zip_export",name.clone())?;
+  call("create",json!({"record":task("live-only"),"now":"2026-12-14"}))?;
+  let inspect=call("zip_verify",name.clone())?;
+  let mut restore=json!({"name":name["name"],"manifestSha256":inspect["manifestSha256"],"liveStamp":inspect["liveStamp"],"_injectBeforeCommit":true});
+  assert!(call("zip_restore",restore.clone()).is_err());
+  assert_eq!(call("state",json!({}))?["count"],2);
+  restore["_injectBeforeCommit"]=json!(false);
+  let result=call("zip_restore",restore.clone())?;assert_eq!(result["restored"],true);
+  assert_eq!(call("state",json!({}))?["count"],1);assert!(call("get",json!({"id":"live-only"}))?.is_null());
+  let old=PathBuf::from(result["protectiveSnapshot"].as_str().unwrap());assert!(old.exists());
+  assert_eq!(super::super::run(&old,"state",&json!({}),&f)?["count"],2);
+  assert!(call("zip_restore",restore).is_err(),"stale inspection must not restore again");
+  assert!(call("update",json!({"record":task("archived"),"revision":1,"now":"2026-12-14","archiveEpoch":null})).is_err(),"pre-restore editor epoch must not write");
   Ok(())
  }
  #[test]
