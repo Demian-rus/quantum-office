@@ -2613,7 +2613,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  d.classList.add('qw-bank-assemble-dialog');
  const toolbar=document.createElement('div');
  toolbar.className='qw-bank-toolbar';
- toolbar.innerHTML='<input id="qw-bank-search" type="search" aria-label="Поиск по банку" placeholder="Номер, условие, ответ или тема">'+
+ toolbar.innerHTML='<input id="qw-bank-search" type="search" aria-label="Поиск по банку" placeholder="Номер, условие, ответ или тема" title="Точный номер: № 815 или 00815. Для обычного поиска цифр: текст:00815">'+
   qwButton('bank-new',qoWorkIcon('plus')+'<span>Задание</span>','class="qw-primary" aria-label="Новое задание" title="Новое задание"')+
   '<div class="qw-bank-primary-actions">'+qwButton('bank-solve-selection','Решить выбранные','disabled')+qwButton('bank-assemble','Собрать → PDF','disabled')+qwButton('bank-add-selection','В работу','disabled')+'</div>'+
   '<details class="qw-bank-operations qw-bank-selection-menu"><summary>С выбранными</summary><div>'+
@@ -2829,7 +2829,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  }
  const filterTags=qwBindTags(get('filters').querySelector('[data-tag-control]'),previousFilters.tags||[],()=>facets.tags,()=>filterChanged());
  get('tag-mode').value=previousFilters.tagMode==='any'?'any':'all';
- const readFilters=()=>({...Object.fromEntries(filterKeys.map(key=>[key,pick(key)])),tags:filterTags.values,tagMode:pick('tag-mode')});
+ const readFilters=()=>({...Object.fromEntries(filterKeys.map(key=>[key,pick(key)])),tags:filterTags.values,tagMode:pick('tag-mode'),...bankSearchInput(pick('search'))});
  const viewState=()=>({...readFilters(),search:pick('search'),__scope:scope,__view:activeId,__offset:pageOffset,__sort:pick('sort'),
   __scroll:list.scrollTop,__navScroll:get('filters').scrollTop,__selected:[...selected.keys()],__zoom:previewZoom.percent,__fit:previewZoom.fit,__previewTop:previewPane.scrollTop,
   __advanced:d.querySelector('.qw-bank-extra-filters').open});
@@ -2915,7 +2915,6 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   if(!d.isConnected||!sameWorkspace())return;
   const token=++requestSequence;
   const query=readFilters();
-  query.search=pick('search').toLocaleLowerCase('ru-RU').trim();
   setQueryPending(true);
   let result;
   try{
@@ -2957,7 +2956,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   previousPage.disabled=pageOffset===0;
   nextPage.disabled=!result.hasMore;
   const advanced=advancedKeys.filter(key=>query[key]!=='all');
-  d.querySelector('[data-bank-reset]').setAttribute('aria-pressed',String(!query.search&&!query.tags.length&&filterKeys.every(key=>query[key]==='all')));
+  d.querySelector('[data-bank-reset]').setAttribute('aria-pressed',String(!query.search&&!query.exactNumber&&!query.tags.length&&filterKeys.every(key=>query[key]==='all')));
   for(const key of filterKeys)get(key).classList.toggle('is-filtered',query[key]!=='all');
   d.querySelector('.qw-bank-extra-filters summary').textContent='Дополнительные фильтры'+(advanced.length?' · применено: '+advanced.length:'');
   const scroll=list.scrollTop;
@@ -2974,7 +2973,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   const applicable=['subject','grade','topic','type'];
   const diagnosticExtra=['exam','year','examYear','part','slot','difficulty','subtopic','origin'];
   const diag=(scopeIds()?[]:diagnostic).filter(x=>{
-   if(query.inkReady!=='all'||query.tags.length||query.olympiad!=='all'||diagnosticExtra.some(key=>query[key]!=='all'))return false;
+   if(query.exactNumber||query.inkReady!=='all'||query.tags.length||query.olympiad!=='all'||diagnosticExtra.some(key=>query[key]!=='all'))return false;
    const taskType=x.question?.type==='practice'?'extended':'short';
    const values={...x,type:taskType};
    return applicable.every(key=>query[key]==='all'||values[key]===query[key])&&
@@ -3308,7 +3307,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  const syncSelection=()=>{for(const box of list.querySelectorAll('[data-bank-select]'))box.checked=selected.has(box.dataset.bankSelect);markSelection();};
  async function selectAllResults(){
   if(addPending||bulkBusy)return;
-  const query={...readFilters(),search:pick('search')},token=requestSequence;
+  const query=readFilters(),token=requestSequence;
   try{
    let targets=await matchingTargets(query);if(scopeIds()){const allowed=new Set(scopeIds());targets=targets.filter(t=>allowed.has(t.id));}
    if(!canAdd()||token!==requestSequence)return;

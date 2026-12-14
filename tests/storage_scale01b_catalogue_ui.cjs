@@ -45,7 +45,20 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   assert.equal(seed.count,100000);assert.equal(seed.schema,6);
   const l=s=>p.locator(s),view=i=>l('[data-bank-view="s'+i+'"]');
   const ready=async(i,total)=>{await view(i).waitFor();await l('.qw-bank-catalogue-results[aria-busy=false]').waitFor();assert.equal(await l('#qw-bank-count').innerText(),'Найдено: '+total+' / 100000');assert.ok(await l('#qw-bank-list [data-bank-entry]').count()<=30);};
-  const measures={};async function measure(name,action,i,total,first=true){
+  const measures={};
+  // Separate repository and rendered UI measurements (the latter includes
+  // the existing 180 ms input debounce and Playwright observation latency).
+  const exact=await p.evaluate(async()=>{
+   const r=qwBankRepository,ms=[];
+   for(let i=0;i<5;i++){const start=performance.now(),x=await r.listTasks({exactNumber:999999999},{limit:30,includeImages:false});if(x.total!==1||x.items[0].id!=='s100000')throw Error('exact index');ms.push(performance.now()-start);}
+   const miss=await r.listTasks({exactNumber:999999998},{limit:30,includeImages:false});if(miss.total!==0)throw Error('exact miss');
+   const targets=await r.listYearTargets({exactNumber:999999999,inkReady:'missing'});if(targets.length!==1||targets[0].id!=='s100000')throw Error('exact selected');
+   const review=await r.listTasks({exactNumber:11,inkReady:'review'},{limit:30,includeImages:false});if(review.total!==1)throw Error('exact readiness');
+   const text=await r.listTasks({search:'Synthetic velocity 000031'},{limit:30,includeImages:false});if(text.total!==1||text.items[0].id!=='s31')throw Error('ordinary text');
+   return ms;
+  });
+  measures.exactRepository=exact;
+  async function measure(name,action,i,total,first=true){
    const start=performance.now();await action();await ready(i,total);
    if(first)assert.equal(await l('[data-bank-view]').first().getAttribute('data-bank-view'),'s'+i);
    (measures[name]??=[]).push(Math.round(performance.now()-start));
@@ -56,6 +69,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    await measure('sortDescending',()=>l('#qw-bank-sort').selectOption('reverse'),100000,100000);
    assert.match(await view(100000).innerText(),/999999999/);
    await measure('searchPermanentNumber',()=>l('#qw-bank-search').fill('999999999'),100000,1);
+   await measure('searchExplicitNumber',()=>l('#qw-bank-search').fill('№ 999999999'),100000,1);
    await measure('clearSearch',()=>l('#qw-bank-search').fill(''),100000,100000);
    await measure('readyFilter',()=>l('#qw-bank-inkReady').selectOption('ready'),10,10);
    await measure('reviewFilter',()=>l('#qw-bank-inkReady').selectOption('review'),20,10);

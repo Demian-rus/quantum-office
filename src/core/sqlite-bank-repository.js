@@ -33,6 +33,12 @@ class SQLiteBankRepository{
   if(validateAssets)await bankAssetPrepareMany([record]);return record;
  }
  async getTask(id){return (await this._run('get',{id:String(id)}))??undefined;}
+ async _prepareCatalogueFilter(filters){
+  if(!this.indexedInkCatalogue||!filters.inkReady||filters.inkReady==='all')return;
+  const number=bankExactNumber(filters);
+  if(number===null){await this.rebuildInkCatalogue();return;}
+  const id=await this._run('number_target',{number});if(id!==null)await this.inkReadiness([id]);
+ }
  async rebuildInkCatalogue(){
   await this.open();if(!this.indexedInkCatalogue)return;
   for(;;){
@@ -144,7 +150,7 @@ class SQLiteBankRepository{
  async saveOrganization(before,value){bankOrganization(value);return this._run('save_organization',{before,value});}
  async summariesById(ids){return this._run('summaries',{ids});}
  async snapshotMetadata(){return this._run('metadata');}
- async listTasks(filters={},pagination={}){await this.open();if(this.indexedInkCatalogue&&filters.inkReady&&filters.inkReady!=='all')await this.rebuildInkCatalogue();return this._run('list',{filters:{...filters,examYear:bankYearFilter(filters.examYear)},offset:Math.max(0,Math.floor(Number(pagination.offset)||0)),limit:Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30))),includeImages:pagination.includeImages!==false,...(pagination.descending===true?{descending:true}:{})});}
+ async listTasks(filters={},pagination={}){await this.open();await this._prepareCatalogueFilter(filters);return this._run('list',{filters:{...filters,examYear:bankYearFilter(filters.examYear)},offset:Math.max(0,Math.floor(Number(pagination.offset)||0)),limit:Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30))),includeImages:pagination.includeImages!==false,...(pagination.descending===true?{descending:true}:{})});}
  async listFacets(fields=['topic','subtopic','year']){return this._run('facets',{fields});}
  async currentInkIdentity(){return await this._run('ink_identity')||null;}
  async draftInkIdentity(){return await this.currentInkIdentity()||bankIdentity();}
@@ -175,7 +181,7 @@ class SQLiteBankRepository{
  async _inkDraft(record,draft){const v=await bankPrepareInkDraft(record,draft);if(!v)return null;const {sha256,...body}=v.record;return {canonical:InkContract.canonical(body),sha256,conditionHash:v.record.sourceHash,previousHash:v.previousHash,resources:v.resources};}
  async createTask(input,{inkDraft=null,signal}={}){const record=await this._clean({...input,id:input.id||bankIdentity()});await this.open();const payload={record,inkDraft:await this._inkDraft(record,inkDraft),now:new Date().toISOString()};return this.binaryInk&&payload.inkDraft?this._binaryWrite('create',payload,payload.inkDraft,signal):this._run('create',payload,signal);}
  async updateTask(id,input,revision,{confirmExamReset=false,inkDraft=null,signal}={}){if(!Number.isInteger(revision))throw new BankStorageError('Требуется revision','REVISION_CONFLICT');const record=await this._clean({...input,id});await this.open();const payload={record,inkDraft:await this._inkDraft(record,inkDraft),revision,confirmExamReset,now:new Date().toISOString()};return this.binaryInk&&payload.inkDraft?this._binaryWrite('update',payload,payload.inkDraft,signal):this._run('update',payload,signal);}
- async listYearTargets(filters={}){await this.open();if(this.indexedInkCatalogue&&filters.inkReady&&filters.inkReady!=='all')await this.rebuildInkCatalogue();return this._run('year_targets',{filters:{...filters,examYear:bankYearFilter(filters.examYear)}});}
+ async listYearTargets(filters={}){await this.open();await this._prepareCatalogueFilter(filters);return this._run('year_targets',{filters:{...filters,examYear:bankYearFilter(filters.examYear)}});}
  async updateExamYears(targets,mode,values){if(!Array.isArray(values))throw new BankStorageError('Требуется массив годов','INVALID_EXAM_YEARS');return this._run('year_update',{targets,mode,years:bankExamYears(values),now:new Date().toISOString()});}
  async updateClassification(targets,mode,values){return this._run('class_update',{targets,mode,values,now:new Date().toISOString()});}
  async deleteTask(id,revision){return this._run('delete',{id:String(id),revision:revision??null});}

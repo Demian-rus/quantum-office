@@ -34,6 +34,9 @@ fn clean_tags(a:&Value)->Result<Vec<String>>{
  }
  ensure!(out.len()<=32,"INVALID_TAGS: до 32 тегов");Ok(out)
 }
+fn exact_number(filters:&serde_json::Map<String,Value>)->Result<Option<i64>>{
+ match filters.get("exactNumber"){None|Some(Value::Null)=>Ok(None),Some(v)=>Ok(Some(v.as_i64().filter(|n|(1..=999_999_999).contains(n)).context("INVALID_BANK_NUMBER: exact search")?))}
+}
 fn filter_sql(filters:&serde_json::Map<String,Value>)->Result<(String,Vec<rusqlite::types::Value>)>{
  let mut clauses=vec!["1=1".to_owned()];let mut args=Vec::new();
  for k in FILTERS{if let Some(v)=filters.get(k).and_then(Value::as_str){if !v.is_empty()&&v!="all"{if v=="__empty"&&matches!(k,"topic"|"subtopic"){clauses.push(format!("coalesce(json_extract(body,'$.{}'),'')=''",k));continue;}if k=="grade"{clauses.push("qo_has_grade(json_extract(body,'$.grade'),?)".into());}else{clauses.push(format!("json_extract(body,'$.{}')=?",k));}args.push(v.to_owned().into());}}}
@@ -50,7 +53,8 @@ fn filter_sql(filters:&serde_json::Map<String,Value>)->Result<(String,Vec<rusqli
   _=>{let year=value.parse::<i64>().ok().filter(|y|(1900..=2099).contains(y)).context("INVALID_EXAM_YEARS: Фильтр")?;
    clauses.push("EXISTS(SELECT 1 FROM json_each(tasks.body,'$.examYears') WHERE value=?)".into());args.push(year.into());}
  }}
- if let Some(term)=filters.get("search").and_then(Value::as_str){if !term.trim().is_empty(){clauses.push("instr(search_text,?)>0".into());args.push(term.trim().to_lowercase().into());}}
+ if let Some(number)=exact_number(filters)?{clauses.push("tasks.number=?".into());args.push(number.into());}
+ else if let Some(term)=filters.get("search").and_then(Value::as_str){if !term.trim().is_empty(){clauses.push("instr(search_text,?)>0".into());args.push(term.trim().to_lowercase().into());}}
  Ok((clauses.join(" AND "),args))
 }
 #[cfg(test)]
@@ -279,7 +283,10 @@ fn catalogue_filter(c:&Connection,filters:&serde_json::Map<String,Value>)->Resul
  if catalogue_enabled(c)?{
   if let Some(state)=filters.get("inkReady").and_then(Value::as_str).filter(|s|!s.is_empty()&&*s!="all"){
    ensure!(matches!(state,"missing"|"ready"|"review"),"INVALID_INK_STATE: filter");
-   ensure!(!c.query_row("SELECT EXISTS(SELECT 1 FROM ink_catalogue WHERE state='unknown')",[],|r|r.get::<_,bool>(0))?,"REVISION_CONFLICT: rebuild catalogue");
+   let unknown=if let Some(number)=exact_number(filters)?{
+    c.query_row("SELECT EXISTS(SELECT 1 FROM ink_catalogue WHERE number=? AND state='unknown')",[number],|r|r.get::<_,bool>(0))?
+   }else{c.query_row("SELECT EXISTS(SELECT 1 FROM ink_catalogue WHERE state='unknown')",[],|r|r.get::<_,bool>(0))?};
+   ensure!(!unknown,"REVISION_CONFLICT: rebuild catalogue");
    cond.push_str(" AND q.state=?");args.push(state.to_owned().into());
    return Ok(("ink_catalogue q JOIN tasks ON tasks.id=q.task_id".into(),cond,args,"q.number".into()));
   }
@@ -647,6 +654,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
    let mut exists=c.prepare("SELECT EXISTS(SELECT 1 FROM tasks WHERE id=?)")?;
    for id in organization_ids(&p["value"])?.difference(&previous){ensure!(exists.query_row([*id],|r|r.get::<_,bool>(0))?,"Задание уже удалено. Обновите список.");}
    set(c,"organization",&p["value"])?;p["value"].clone()},
+  "number_target"=>{let number=n(p,"number")?;ensure!((1..=999_999_999).contains(&number),"INVALID_BANK_NUMBER");json!(c.query_row("SELECT id FROM tasks WHERE number=?",[number],|r|r.get::<_,String>(0)).optional()?)},
   "summaries"=>{let ids=p["ids"].as_array().context("INVALID_REQUEST: ids")?;ensure!(ids.len()<=80,"LIMIT: ids");let mut out=Vec::new();for id in ids{if let Some(row)=get(c,id.as_str().context("INVALID_REQUEST: id")?,false)?{out.push(row);}}json!(out)},
   "snapshot"=>snapshot(c,f)?,
   "metadata"=>{ensure!(count(c)?<=500,"LIMIT: metadata");json!(rows(c,"SELECT body FROM tasks ORDER BY number",&[],false,f)?)},

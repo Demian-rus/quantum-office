@@ -260,6 +260,23 @@ function bankYearMatch(e,filter){
  const years=bankValidateExamYears(e);
  return filter==='none'?!years.length:years.includes(Number(filter));
 }
+// An explicit numeric mode is separate from the historical substring API.
+function bankExactNumber(filters){
+ if(filters.exactNumber===undefined||filters.exactNumber===null)return null;
+ const n=filters.exactNumber;
+ if(!Number.isSafeInteger(n)||n<1||n>999999999)throw new BankStorageError('Некорректный постоянный номер','INVALID_BANK_NUMBER');
+ return n;
+}
+function bankSearchInput(value){
+ const search=String(value||'').trim();
+ // A displayed number (5–9 digits) or an explicit № prefix denotes exact
+ // lookup. Short bare numbers continue to be ordinary text. "текст:" forces
+ // substring search even for an all-digit query.
+ if(/^текст:/i.test(search))return {search:search.slice(6).trim().toLocaleLowerCase('ru-RU')};
+ const m=search.match(/^(?:№\s*(\d{1,9})|(\d{5,9}))$/);
+ if(m&&Number(m[1]||m[2])>0)return {search:'',exactNumber:Number(m[1]||m[2])};
+ return {search:search.toLocaleLowerCase('ru-RU')};
+}
 function bankSearchMatch(e,filters={}){
  if(!bankYearMatch(e,filters.examYear)||!qwClassified(e,filters))return false;
  for(const k of BANK_FILTER_FIELDS){
@@ -267,6 +284,7 @@ function bankSearchMatch(e,filters={}){
   const v=filters[k];if(v==='__empty'&&['topic','subtopic'].includes(k)){if(e[k])return false;continue;}if(v===undefined||v===null||v===''||v==='all')continue;
   if(String(k==='type'?e.task?.type:e[k]||'')!==String(v))return false;
  }
+ const exact=bankExactNumber(filters);if(exact!==null)return e.bankNumber===exact;
  const term=String(filters.search||'').trim().toLocaleLowerCase('ru-RU');
  if(term&&!([String(e.bankNumber),String(e.bankNumber).padStart(5,'0'),
   e.task?.title,e.task?.tags?.join(' '),e.task?.prompt,e.task?.answer,e.task?.comment,e.task?.criteria,
@@ -547,6 +565,7 @@ class BankRepository{
   const limit=Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30)));
   const offset=Math.max(0,Math.floor(Number(pagination.offset)||0));
   const descending=pagination.descending===true;
+  if(bankExactNumber(filters)!==null)return this._exactNumberQuery(filters,{limit,offset,includeImages:pagination.includeImages!==false});
   if(this.indexedInkCatalogue&&bankCatalogueState(filters))return this._indexedInkQuery(filters,{limit,offset,descending,includeImages:pagination.includeImages!==false});
   const key=!['all','none'].includes(filters.examYear)?'examYears':(BANK_FILTER_FIELDS.find(k=>k!=='type'&&k!=='grade'&&filters[k]&&filters[k]!=='__empty'&&filters[k]!=='all')||
    (filters.type&&filters.type!=='all'?'type':null));
@@ -603,6 +622,38 @@ class BankRepository{
   if(data.items)return data;
   const {assets,records,...result}=data;
   return {...result,items:await bankHydrateSet({assets,records})};
+ }
+ async _exactNumberQuery(filters,{limit=30,offset=0,includeImages=false,targets=false}={}){
+  const number=bankExactNumber(filters),state=this.indexedInkCatalogue?bankCatalogueState(filters):null;
+  if(state){
+   const id=await bankRequest(this._db().transaction('tasks').objectStore('tasks').index('bankNumber').getKey(number));
+   if(id!==undefined)await this._refreshCatalogueRow(id);
+  }
+  const names=['tasks',BANK_ASSET_STORE,...(state?[BANK_INK_CATALOGUE,'meta']:[])];
+  const data=await bankTransaction(this._db(),names,'readonly',(tx,set,fail)=>{
+   const read=(req,done)=>{req.onerror=()=>fail(req.error);req.onsuccess=()=>{try{done(req.result);}catch(e){fail(e);}};};
+   const finish=row=>{
+    if(targets){set(row?[{id:row.id,revision:row.revision,exam:row.exam,inkGeneration:row.inkGeneration||null}]:[]);return;}
+    const result={total:row?1:0,offset,limit,hasMore:false};
+    if(!row||offset){set({...result,items:[]});return;}
+    if(!includeImages){set({...result,items:[bankAssetWithoutImage(row)]});return;}
+    bankAssetCollect(tx,[row],assets=>set({...result,records:[row],assets}),fail);
+   };
+   read(tx.objectStore('tasks').index('bankNumber').get(number),row=>{
+    if(!row||!bankSearchMatch(row,filters)){finish(null);return;}
+    if(!state){finish(row);return;}
+    read(tx.objectStore(BANK_INK_CATALOGUE).get(row.id),p=>{
+     if(!bankCatalogueMatches(p,row)||p.state==='unknown')throw new BankStorageError('Банк изменился во время проверки решения','REVISION_CONFLICT');
+     if(!row.inkGeneration){finish(p.state===state?row:null);return;}
+     read(tx.objectStore('meta').get('inkBank'),bank=>{
+      if(p.bankId!==(bank?.value||null))throw new BankStorageError('Банк изменился во время проверки решения','REVISION_CONFLICT');
+      finish(p.state===state?row:null);
+     });
+    });
+   });
+  });
+  if(targets||data.items)return data;
+  const {assets,records,...result}=data;return {...result,items:await bankHydrateSet({assets,records})};
  }
  async listFacets(fields=['topic','subtopic','year']){
   const keys=fields.filter(k=>(BANK_INDEX_FIELDS.includes(k)&&k!=='bankNumber')||k==='examYear'||k==='tags');
@@ -946,6 +997,7 @@ class BankRepository{
  // A single metadata-only snapshot for page/filter-wide selection.
  async listYearTargets(filters={}){
   filters={...filters,examYear:bankYearFilter(filters.examYear)};
+  if(bankExactNumber(filters)!==null)return this._exactNumberQuery(filters,{targets:true});
   if(this.indexedInkCatalogue&&bankCatalogueState(filters))return this._indexedInkQuery(filters,{targets:true});
   return bankTransaction(this._db(),'tasks','readonly',(tx,set,fail)=>{
    const list=[],specific=!['all','none'].includes(filters.examYear),req=tx.objectStore('tasks').index(specific?'examYears':'bankNumber').openCursor(specific?IDBKeyRange.only(Number(filters.examYear)):null);
@@ -1345,4 +1397,4 @@ class BankRepository{
 }
 function createBankRepository(options){return new BankRepository(options);}
 export {BANK_DB_NAME,BANK_DB_VERSION,BANK_LEGACY_KEY,BANK_PAGE_LIMIT,
- BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch,bankRecoveryEnvelope,bankRecoveryDecode,bankCompactEnvelope,bankCompactRecovery,bankRecoveryValidate};
+ BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch,bankExactNumber,bankSearchInput,bankRecoveryEnvelope,bankRecoveryDecode,bankCompactEnvelope,bankCompactRecovery,bankRecoveryValidate};
