@@ -26,10 +26,6 @@ jobs:
   archive-large:
     runs-on: windows-2025
     timeout-minutes: 75
-    env:
-      QO_ZIP64_LARGE: '1'
-      QO_ZIP64_TEST_ROOT: ${{ runner.temp }}
-      QO_ZIP64_EVIDENCE: ${{ github.workspace }}/evidence/storage-scale01b/zip64-large.json
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,6 +39,10 @@ jobs:
         shell: pwsh
       - run: cargo test --release --locked --features storage-scale-experiment zip_bank_large_roundtrip -- --ignored --nocapture
         working-directory: src-tauri
+        env:
+          QO_ZIP64_LARGE: '1'
+          QO_ZIP64_TEST_ROOT: ${{ runner.temp }}
+          QO_ZIP64_EVIDENCE: ${{ github.workspace }}/evidence/storage-scale01b/zip64-large.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
