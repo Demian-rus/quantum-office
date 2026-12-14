@@ -10,7 +10,7 @@ async function qoNativeInvoke(command,args={}){
  try{return await invoke(command,args);}catch(e){const message=typeof e==='string'?e:e?.message||String(e);throw new BankStorageError(message,message.split(':')[0]||'SQLITE_ERROR');}
 }
 class SQLiteBankRepository{
- constructor({normalize=e=>e}={}){this.normalize=normalize;this.db=null;this._opening=null;this._restorePlan=null;this.legacyStorage=null;this.assetMigrationError=null;this.storage='SQLite';this.binaryInk=false;this.compactRecovery=false;this.transportMetrics={written:0,read:0,frames:0,reused:0};}
+ constructor({normalize=e=>e}={}){this.normalize=normalize;this.db=null;this._opening=null;this._restorePlan=null;this.legacyStorage=null;this.assetMigrationError=null;this.storage='SQLite';this.binaryInk=false;this.compactRecovery=false;this.indexedInkCatalogue=false;this.transportMetrics={written:0,read:0,frames:0,reused:0};}
  async _call(operation,payload={},signal){
   if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');
   const requestId=bankIdentity(),abort=()=>void qoNativeInvoke('bank_cancel',{requestId}).catch(()=>{});
@@ -18,7 +18,7 @@ class SQLiteBankRepository{
   try{return await qoNativeInvoke('bank_command',{operation,payload,requestId});}finally{signal?.removeEventListener('abort',abort);}
  }
  async open(){if(this.db)return this;if(this._opening)return this._opening;
-  this._opening=(async()=>{const info=await this._call('open');this.binaryInk=info.binaryInk===true;this.compactRecovery=info.compactRecovery===true;this.db=true;return this;})();
+  this._opening=(async()=>{const info=await this._call('open');this.binaryInk=info.binaryInk===true;this.compactRecovery=info.compactRecovery===true;this.indexedInkCatalogue=info.indexedInkCatalogue===true;this.db=true;return this;})();
   try{return await this._opening;}finally{this._opening=null;}}
  async close(){if(this._opening)await this._opening;this.db=null;this._restorePlan=null;}
  async _run(operation,payload={},signal){await this.open();return this._call(operation,payload,signal);}
@@ -32,7 +32,36 @@ class SQLiteBankRepository{
   if(validateAssets)await bankAssetPrepareMany([record]);return record;
  }
  async getTask(id){return (await this._run('get',{id:String(id)}))??undefined;}
+ async rebuildInkCatalogue(){
+  await this.open();if(!this.indexedInkCatalogue)return;
+  for(;;){
+   const ids=await this._run('ink_catalogue_unknown');if(!ids.length)return;
+   const states=await this.inkReadiness(ids);
+   if(ids.some(id=>states[id]==='unknown'))throw new BankStorageError('Банк изменился во время проверки решений. Повторите поиск.','REVISION_CONFLICT');
+  }
+ }
  async inkReadiness(ids){
+  await this.open();
+  if(this.indexedInkCatalogue){
+   const result=Object.create(null);
+   for(let offset=0;offset<ids.length;offset+=8){
+    const rows=await this._run('ink_catalogue_probe',{ids:ids.slice(offset,offset+8)});
+    for(const row of rows){
+     if(row.state){result[row.id]=row.state;continue;}
+     const {entry,pin,bankId,stamp}=row;
+     let attachmentHash=null,conditionHash=null;
+     if(pin&&bankId&&pin.bankId===bankId&&pin.taskId===entry.id&&pin.born===entry.createdAt&&pin.generation===entry.inkGeneration&&pin.revision===entry.inkRevision){
+      let valid=false;try{await InkContract.verify(pin);valid=true;}catch{}
+      if(valid){
+       attachmentHash=pin.sha256;
+       if(pin.ink.pages.some(p=>p.strokes.length))conditionHash=await InkContract.digest(InkContract.condition(entry.task));
+      }
+     }
+     result[row.id]=await this._run('ink_catalogue_publish',{id:row.id,stamp,revision:entry.revision,born:entry.createdAt,
+      inkGeneration:entry.inkGeneration||null,inkRevision:entry.inkRevision||null,attachmentHash,conditionHash});
+    }
+   }return result;
+  }
   const result=Object.create(null);for(let offset=0;offset<ids.length;offset+=8){
    const rows=await this._run('ink_readiness',{ids:ids.slice(offset,offset+8)});
    for(const {id,entry,ink} of rows)result[id]=await bankInkReadiness(entry,ink);
@@ -113,7 +142,7 @@ class SQLiteBankRepository{
  async saveOrganization(before,value){bankOrganization(value);return this._run('save_organization',{before,value});}
  async summariesById(ids){return this._run('summaries',{ids});}
  async snapshotMetadata(){return this._run('metadata');}
- async listTasks(filters={},pagination={}){return this._run('list',{filters:{...filters,examYear:bankYearFilter(filters.examYear)},offset:Math.max(0,Math.floor(Number(pagination.offset)||0)),limit:Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30))),includeImages:pagination.includeImages!==false,...(pagination.descending===true?{descending:true}:{})});}
+ async listTasks(filters={},pagination={}){await this.open();if(this.indexedInkCatalogue&&filters.inkReady&&filters.inkReady!=='all')await this.rebuildInkCatalogue();return this._run('list',{filters:{...filters,examYear:bankYearFilter(filters.examYear)},offset:Math.max(0,Math.floor(Number(pagination.offset)||0)),limit:Math.min(BANK_PAGE_LIMIT,Math.max(1,Math.floor(Number(pagination.limit)||30))),includeImages:pagination.includeImages!==false,...(pagination.descending===true?{descending:true}:{})});}
  async listFacets(fields=['topic','subtopic','year']){return this._run('facets',{fields});}
  async currentInkIdentity(){return await this._run('ink_identity')||null;}
  async draftInkIdentity(){return await this.currentInkIdentity()||bankIdentity();}
@@ -141,10 +170,10 @@ class SQLiteBankRepository{
   return this.binaryInk?this._binaryWrite('ink_recovery_write_compact',payload,payload):this._run('ink_recovery_write_compact',payload);
  }
  async discardInkRecovery(id,expected){return this._run('ink_recovery_discard',{id,expected});}
- async _inkDraft(record,draft){const v=await bankPrepareInkDraft(record,draft);if(!v)return null;const {sha256,...body}=v.record;return {canonical:InkContract.canonical(body),sha256,previousHash:v.previousHash,resources:v.resources};}
+ async _inkDraft(record,draft){const v=await bankPrepareInkDraft(record,draft);if(!v)return null;const {sha256,...body}=v.record;return {canonical:InkContract.canonical(body),sha256,conditionHash:v.record.sourceHash,previousHash:v.previousHash,resources:v.resources};}
  async createTask(input,{inkDraft=null,signal}={}){const record=await this._clean({...input,id:input.id||bankIdentity()});await this.open();const payload={record,inkDraft:await this._inkDraft(record,inkDraft),now:new Date().toISOString()};return this.binaryInk&&payload.inkDraft?this._binaryWrite('create',payload,payload.inkDraft,signal):this._run('create',payload,signal);}
  async updateTask(id,input,revision,{confirmExamReset=false,inkDraft=null,signal}={}){if(!Number.isInteger(revision))throw new BankStorageError('Требуется revision','REVISION_CONFLICT');const record=await this._clean({...input,id});await this.open();const payload={record,inkDraft:await this._inkDraft(record,inkDraft),revision,confirmExamReset,now:new Date().toISOString()};return this.binaryInk&&payload.inkDraft?this._binaryWrite('update',payload,payload.inkDraft,signal):this._run('update',payload,signal);}
- async listYearTargets(filters={}){return this._run('year_targets',{filters:{...filters,examYear:bankYearFilter(filters.examYear)}});}
+ async listYearTargets(filters={}){await this.open();if(this.indexedInkCatalogue&&filters.inkReady&&filters.inkReady!=='all')await this.rebuildInkCatalogue();return this._run('year_targets',{filters:{...filters,examYear:bankYearFilter(filters.examYear)}});}
  async updateExamYears(targets,mode,values){if(!Array.isArray(values))throw new BankStorageError('Требуется массив годов','INVALID_EXAM_YEARS');return this._run('year_update',{targets,mode,years:bankExamYears(values),now:new Date().toISOString()});}
  async updateClassification(targets,mode,values){return this._run('class_update',{targets,mode,values,now:new Date().toISOString()});}
  async deleteTask(id,revision){return this._run('delete',{id:String(id),revision:revision??null});}

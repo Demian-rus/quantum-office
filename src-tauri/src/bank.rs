@@ -245,6 +245,44 @@ fn organization_ids(value:&Value)->Result<std::collections::HashSet<&str>>{
 // Migration is lazy: legacy DBs remain readable by the accepted reader until
 // their first v3 commit. All schema DDL shares the writer's transaction.
 fn ink_schema(c:&Connection)->Result<i64>{Ok(c.pragma_query_value(None,"user_version",|r|r.get(0))?)}
+fn catalogue_enabled(c:&Connection)->Result<bool>{
+ Ok(ink_schema(c)?==4&&c.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='ink_catalogue')",[],|r|r.get::<_,bool>(0))?)
+}
+fn catalogue_resolve(c:&Connection,row:&Value,condition_hash:Option<&str>,attachment_hash:Option<&str>)->Result<String>{
+ let id=s(row,"id")?;let mut state="missing";let mut checked_attachment=None;let mut checked_condition=None;
+ let bank=optional_meta(c,"inkBank")?;
+ if let Some(g)=row["inkGeneration"].as_str(){
+  state="review";
+  let a=optional_meta(c,&ink_key(g,n(row,"inkRevision")?))?;
+  // The trusted JS adapter independently verifies the exact canonical attachment
+  // and hydrated condition. The stored pin/bank and CAS are checked again here.
+  if attachment_hash.is_some()&&a["sha256"].as_str()==attachment_hash&&!bank.is_null()&&a["bankId"]==bank&&
+     a["taskId"]==row["id"]&&a["born"]==row["createdAt"]&&a["generation"]==row["inkGeneration"]&&a["revision"]==row["inkRevision"]{
+   if let Some(pages)=a["ink"]["pages"].as_array(){
+    if pages.iter().all(|p|p["strokes"].is_array()){
+     checked_attachment=attachment_hash;checked_condition=condition_hash;
+     if !pages.iter().any(|p|p["strokes"].as_array().is_some_and(|s|!s.is_empty())){state="missing";}
+     else if condition_hash.is_some()&&a["sourceHash"].as_str()==condition_hash{state="ready";}
+    }
+   }
+  }
+ }
+ ensure!(c.execute("UPDATE ink_catalogue SET state=?1,bank_id=?2,condition_hash=?3,attachment_hash=?4 WHERE task_id=?5 AND revision=?6 AND born=?7",
+  params![state,bank.as_str(),checked_condition,checked_attachment,id,n(row,"revision")?,s(row,"createdAt")?])?==1,"CATALOGUE_CONFLICT: projection missing");
+ Ok(state.to_owned())
+}
+fn catalogue_filter(c:&Connection,filters:&serde_json::Map<String,Value>)->Result<(String,String,Vec<rusqlite::types::Value>,String)>{
+ let (mut cond,mut args)=filter_sql(filters)?;
+ if catalogue_enabled(c)?{
+  if let Some(state)=filters.get("inkReady").and_then(Value::as_str).filter(|s|!s.is_empty()&&*s!="all"){
+   ensure!(matches!(state,"missing"|"ready"|"review"),"INVALID_INK_STATE: filter");
+   ensure!(!c.query_row("SELECT EXISTS(SELECT 1 FROM ink_catalogue WHERE state='unknown')",[],|r|r.get::<_,bool>(0))?,"REVISION_CONFLICT: rebuild catalogue");
+   cond.push_str(" AND q.state=?");args.push(state.to_owned().into());
+   return Ok(("ink_catalogue q JOIN tasks ON tasks.id=q.task_id".into(),cond,args,"q.number".into()));
+  }
+ }
+ Ok(("tasks".into(),cond,args,"tasks.number".into()))
+}
 fn ink_upgrade(c:&Connection,version:i64)->Result<()>{
  let old=ink_schema(c)?;
  if version>=3&&old<3{
@@ -259,6 +297,7 @@ fn ink_upgrade(c:&Connection,version:i64)->Result<()>{
   CREATE TABLE ink_recovery_vector_refs(draft_key TEXT NOT NULL REFERENCES meta(key) ON DELETE CASCADE, asset_key TEXT NOT NULL REFERENCES ink_vectors(key) ON DELETE RESTRICT, ref TEXT NOT NULL CHECK(json_valid(ref)), PRIMARY KEY(draft_key,asset_key));
   CREATE INDEX ink_recovery_raster_by_asset ON ink_recovery_raster_refs(asset_key);
   CREATE INDEX ink_recovery_vector_by_asset ON ink_recovery_vector_refs(asset_key);")?;
+  c.execute_batch(include_str!("schema-v4-catalogue.sql"))?;
  }
  if version>old{c.pragma_update(None,"user_version",version)?;}
  Ok(())
@@ -567,10 +606,10 @@ pub fn run(path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{run_with_bi
 pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut binary:Option<&mut BinaryInputs>)->Result<Value>{
  cancel(f)?;ensure!(p.is_object(),"INVALID_REQUEST: payload");
  let mut conn=open(path,op=="open")?;
- if op=="open"{return Ok(json!({"storage":"SQLite","schema":ink_schema(&conn)?,"compactRecovery":ink_schema(&conn)?==4}));}
+ if op=="open"{return Ok(json!({"storage":"SQLite","schema":ink_schema(&conn)?,"compactRecovery":ink_schema(&conn)?==4,"indexedInkCatalogue":catalogue_enabled(&conn)?}));}
  // Only the guarded test command in main.rs may invoke this on a desktop.
  if op=="migrate_v4"{
-  if ink_schema(&conn)?==4{return Ok(json!({"schema":4,"changed":false}));}
+  if ink_schema(&conn)?==4{ensure!(catalogue_enabled(&conn)?,"EXPERIMENTAL_SCHEMA: intermediate v4; use a new synthetic database");return Ok(json!({"schema":4,"changed":false}));}
   let protective=backup(&conn,path,true)?;
   let tx=conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
   ink_upgrade(&tx,4)?;
@@ -585,7 +624,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
  }
  if op=="native_backup"{return Ok(json!({"path":backup(&conn,path,false)?}));}
  let protective=if op=="restore"&&p["mode"]=="replace"{ensure!(gen(&conn)?==n(p,"generation")?,"RESTORE_CONFLICT: Банк изменился");Some(backup(&conn,path,true)?)}else{None};
- let writable=matches!(op,"create"|"update"|"delete"|"import"|"ink_save"|"restore"|"year_update"|"class_update"|"save_organization"|"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard")||(op=="diagnostics"&&p["clean"]==true);
+ let writable=matches!(op,"create"|"update"|"delete"|"import"|"ink_save"|"restore"|"year_update"|"class_update"|"save_organization"|"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard"|"ink_catalogue_publish")||(op=="diagnostics"&&p["clean"]==true);
  let tx=conn.transaction_with_behavior(if writable{TransactionBehavior::Immediate}else{TransactionBehavior::Deferred})?;let c=&*tx;
  let result=match op{
   "state"=>json!({"generation":gen(c)?,"count":count(c)?,"hasInk":!optional_meta(c,"inkBank")?.is_null()}),
@@ -606,16 +645,16 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
     let mut seen=std::collections::HashSet::new();result.insert(k.into(),json!(names.into_iter().filter(|v|seen.insert(tag_key(v))).collect::<Vec<_>>()));continue;
    }if k=="examYear"{let mut st=c.prepare("SELECT DISTINCT value FROM tasks,json_each(tasks.body,'$.examYears') ORDER BY value")?;let vals=st.query_map([],|r|r.get::<_,i64>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;result.insert(k.into(),json!(vals.iter().map(|v|v.to_string()).collect::<Vec<_>>()));continue;}if !FILTERS.contains(&k){continue;}let sql=format!("SELECT DISTINCT json_extract(body,'$.{}') AS val FROM tasks WHERE val IS NOT NULL AND val!='' ORDER BY val",k);let mut st=c.prepare(&sql)?;let vals=st.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;result.insert(k.into(),json!(vals));}Value::Object(result)},
   "list"=>{
-   let (cond,mut args)=filter_sql(p["filters"].as_object().context("INVALID_REQUEST: filters")?)?;
-   let total:i64=c.query_row(&format!("SELECT count(*) FROM tasks WHERE {cond}"),params_from_iter(args.iter()),|r|r.get(0))?;
+   let (from,cond,mut args,order)=catalogue_filter(c,p["filters"].as_object().context("INVALID_REQUEST: filters")?)?;
+   let total:i64=c.query_row(&format!("SELECT count(*) FROM {from} WHERE {cond}"),params_from_iter(args.iter()),|r|r.get(0))?;
    let offset=n(p,"offset")?.clamp(0,100000);let limit=n(p,"limit")?.clamp(1,80);args.push(limit.into());args.push(offset.into());
    let direction=if p["descending"]==true{"DESC"}else{"ASC"};
-   let items=rows(c,&format!("SELECT body FROM tasks WHERE {cond} ORDER BY number {direction} LIMIT ? OFFSET ?"),&args,p["includeImages"]!=false,f)?;
+   let items=rows(c,&format!("SELECT body FROM {from} WHERE {cond} ORDER BY {order} {direction} LIMIT ? OFFSET ?"),&args,p["includeImages"]!=false,f)?;
    json!({"total":total,"offset":offset,"limit":limit,"hasMore":offset+(items.len() as i64)<total,"items":items})
   },
   "year_targets"=>{
-   let (cond,args)=filter_sql(p["filters"].as_object().context("INVALID_REQUEST: filters")?)?;
-   let mut st=c.prepare(&format!("SELECT id,revision,json_extract(body,'$.exam'),json_extract(body,'$.inkGeneration') FROM tasks WHERE {cond} ORDER BY number"))?;
+   let (from,cond,args,order)=catalogue_filter(c,p["filters"].as_object().context("INVALID_REQUEST: filters")?)?;
+   let mut st=c.prepare(&format!("SELECT tasks.id,tasks.revision,json_extract(body,'$.exam'),json_extract(body,'$.inkGeneration') FROM {from} WHERE {cond} ORDER BY {order}"))?;
    let items=st.query_map(params_from_iter(args.iter()),|r|Ok(json!({"id":r.get::<_,String>(0)?,"revision":r.get::<_,i64>(1)?,"exam":r.get::<_,String>(2)?,"inkGeneration":r.get::<_,Option<String>>(3)?})))?.collect::<rusqlite::Result<Vec<_>>>()?;
    json!(items)
   },
@@ -660,6 +699,35 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
     c.execute("UPDATE tasks SET revision=?2,updated_at=?3,body=?4 WHERE id=?1",params![id,rev,now,r.to_string()])?;changed+=1;
    }
    json!({"changed":changed})
+  },
+  "ink_catalogue_unknown"=>{
+   ensure!(catalogue_enabled(c)?,"CATALOGUE: v4 required");
+   let mut st=c.prepare("SELECT task_id FROM ink_catalogue WHERE state='unknown' ORDER BY number LIMIT 32")?;
+   let ids=st.query_map([],|r|r.get::<_,String>(0))?.collect::<rusqlite::Result<Vec<_>>>()?;json!(ids)
+  },
+  "ink_catalogue_probe"=>{
+   ensure!(catalogue_enabled(c)?,"CATALOGUE: v4 required");
+   let ids=p["ids"].as_array().context("INVALID_REQUEST: ids")?;ensure!(ids.len()<=8,"LIMIT: catalogue probe");
+   let stamp=gen(c)?;let bank=optional_meta(c,"inkBank")?;let mut out=Vec::new();
+   for value in ids{cancel(f)?;let id=value.as_str().context("INVALID_REQUEST: id")?;
+    let state:Option<String>=c.query_row("SELECT state FROM ink_catalogue WHERE task_id=?",[id],|r|r.get(0)).optional()?;
+    match state.as_deref(){
+     None=>{ensure!(get(c,id,false)?.is_none(),"CATALOGUE_CONFLICT: projection missing");out.push(json!({"id":id,"state":"missing"}));},
+     Some("unknown")=>{
+      let mut entry=get(c,id,false)?.context("CATALOGUE_CONFLICT: task missing")?;
+      let pin=if let Some(g)=entry["inkGeneration"].as_str(){optional_meta(c,&ink_key(g,n(&entry,"inkRevision")?))?}else{Value::Null};
+      if pin["ink"]["pages"].as_array().is_some_and(|pages|pages.iter().any(|p|p["strokes"].as_array().is_some_and(|s|!s.is_empty()))){entry=hydrate(c,entry)?;}
+      out.push(json!({"id":id,"entry":entry,"pin":pin,"bankId":bank,"stamp":stamp}));
+     },
+     Some(state)=>out.push(json!({"id":id,"state":state}))
+    }
+   }json!(out)
+  },
+  "ink_catalogue_publish"=>{
+   ensure!(catalogue_enabled(c)?,"CATALOGUE: v4 required");
+   let row=get(c,s(p,"id")?,false)?;
+   if gen(c)?!=n(p,"stamp")?||row.as_ref().is_none_or(|r|r["revision"]!=p["revision"]||r["createdAt"]!=p["born"]||r["inkGeneration"]!=p["inkGeneration"]||r["inkRevision"]!=p["inkRevision"]){json!("unknown")}
+   else{json!(catalogue_resolve(c,&row.unwrap(),p["conditionHash"].as_str(),p["attachmentHash"].as_str())?)}
   },
   "ink_readiness"=>{
    let ids=p["ids"].as_array().context("INVALID_REQUEST: ids")?;ensure!(ids.len()<=8,"LIMIT: readiness");let mut out=Vec::new();
@@ -757,7 +825,9 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
    if !old["inkGeneration"].is_null(){r["inkGeneration"]=old["inkGeneration"].clone();r["inkRevision"]=old["inkRevision"].clone();}
    ensure!(old["exam"]==r["exam"]||record_years(&old)?.is_empty()||p["confirmExamReset"]==true,"EXAM_RESET_REQUIRED: Подтвердите сброс годов");alloc(&mut r,n(&old,"bankNumber")?,n(&old,"revision")?.checked_add(1).context("revision overflow")?,s(&old,"createdAt")?,now);}
    attach_draft(c,&mut r,&p["inkDraft"],binary.as_deref_mut(),f)?;
-   write(c,&r,a.as_ref(),op=="update")?;hydrate(c,r)?
+   write(c,&r,a.as_ref(),op=="update")?;
+   if catalogue_enabled(c)?&&!p["inkDraft"].is_null()&&p["inkDraft"]["conditionHash"].is_string(){catalogue_resolve(c,&r,p["inkDraft"]["conditionHash"].as_str(),p["inkDraft"]["sha256"].as_str())?;}
+   hydrate(c,r)?
   },
   "delete"=>{let id=s(p,"id")?;let old=get(c,id,true)?.context("NOT_FOUND: Запись удалена")?;ensure!(p["revision"].is_null()||n(p,"revision")?==n(&old,"revision")?,"REVISION_CONFLICT: Запись изменена");c.execute("DELETE FROM tasks WHERE id=?1",[id])?;let mut org=organization(c)?;if !org.is_null(){for key in ["favorites","recent"]{if let Some(ids)=org[key].as_array_mut(){ids.retain(|v|v!=id);}}if let Some(groups)=org["collections"].as_array_mut(){for group in groups{if let Some(ids)=group["ids"].as_array_mut(){ids.retain(|v|v!=id);}}}set(c,"organization",&org)?;}old},
   "import"=>{
@@ -839,7 +909,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   _=>bail!("INVALID_REQUEST: unknown operation")
  };
  if let Some(inputs)=binary{ensure!(inputs.is_empty(),"INK_RESOURCE: unused staged payload");}
- cancel(f)?;if writable&&!matches!(op,"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard")&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}
+ cancel(f)?;if writable&&!matches!(op,"ink_recovery_write"|"ink_recovery_write_compact"|"ink_recovery_discard"|"ink_catalogue_publish")&&(!matches!(op,"year_update"|"class_update")||result["changed"]!=0){set(c,"generation",&json!(gen(c)?.checked_add(1).context("generation overflow")?))?;}
  #[cfg(test)]bank_crash_barrier(path,op,"before-commit");
  tx.commit()?;
  #[cfg(test)]bank_crash_barrier(path,op,"after-commit");
@@ -851,6 +921,43 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
 
  // Migration tests are real bank databases in tempdir, not the isolated
  // experimental storage schema. Pin historical hashes across v1/v2/v3.
+ #[test]
+ fn compact_v4_catalogue_transactions()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.db");let flag=AtomicBool::new(false);
+  let call=|op:&str,p:Value|run(&path,op,&p,&flag);
+  call("open",json!({}))?;
+  call("create",json!({"record":record("pinned"),"now":"2026-12-14"}))?;
+  call("create",json!({"record":record("empty"),"now":"2026-12-14"}))?;
+  let source="a".repeat(64);
+  let canonical=json!({"kind":"quantum-ink-attachment","version":2,"taskId":"pinned","bankId":"bank","born":"2026-12-14","generation":"g","revision":1,"sourceHash":source,"ink":{"version":1,"pages":[{"strokes":[{"tool":"pen"}]}]}}).to_string();
+  let hash=sha(canonical.as_bytes());
+  call("ink_save",json!({"canonical":canonical,"sha256":hash,"revision":1,"now":"2026-12-14"}))?;
+  call("migrate_v4",json!({}))?;
+  assert_eq!(call("open",json!({}))?["indexedInkCatalogue"],true);
+  assert_eq!(call("ink_catalogue_unknown",json!({}))?,json!(["pinned"]));
+  let probe=call("ink_catalogue_probe",json!({"ids":["pinned","empty"]}))?;
+  assert_eq!(probe[1]["state"],"missing");
+  let mut checked=json!({"id":"pinned","stamp":probe[0]["stamp"],"revision":probe[0]["entry"]["revision"],"born":probe[0]["entry"]["createdAt"],
+    "inkGeneration":"g","inkRevision":1,"attachmentHash":hash,"conditionHash":source});
+  assert_eq!(call("ink_catalogue_publish",checked.clone())?,"ready");
+  let list=|state:&str|call("list",json!({"filters":{"inkReady":state},"offset":0,"limit":30,"includeImages":false}));
+  assert_eq!(list("ready")?["items"][0]["id"],"pinned");
+  assert_eq!(list("missing")?["total"],1);
+  let mut edited=record("pinned");edited["task"]["prompt"]=json!("Изменённое условие");
+  let row=call("update",json!({"record":edited,"revision":2,"now":"2026-12-14"}))?;
+  assert_eq!(row["revision"],3);
+  assert_eq!(call("ink_catalogue_publish",checked.clone())?,"unknown");
+  assert!(list("ready").is_err());
+  let probe=call("ink_catalogue_probe",json!({"ids":["pinned"]}))?;
+  checked["stamp"]=probe[0]["stamp"].clone();checked["revision"]=json!(3);checked["conditionHash"]=json!("b".repeat(64));
+  assert_eq!(call("ink_catalogue_publish",checked)?,"review");
+  assert_eq!(list("ready")?["total"],0);assert_eq!(list("review")?["total"],1);
+  call("delete",json!({"id":"pinned","revision":3}))?;
+  assert_eq!(list("review")?["total"],0);
+  let c=open(&path,false)?;assert_eq!(c.query_row("SELECT count(*) FROM ink_catalogue",[],|r|r.get::<_,i64>(0))?,1);
+  assert_eq!(c.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?,0);
+  Ok(())
+ }
  #[test]
  fn compact_v4_prior_schemas()->Result<()>{
   for version in [1,2,3]{
