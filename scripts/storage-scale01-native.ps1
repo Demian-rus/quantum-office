@@ -25,7 +25,26 @@ try {
  if ($p.HasExited -or $p.MainWindowHandle -eq 0) { throw "Native window unavailable; exited=$($p.HasExited)" }
  $ports = @(Get-NetTCPConnection -LocalPort 9222 -State Listen -ErrorAction SilentlyContinue)
  if (@($ports | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count -gt 0) { throw 'Non-loopback debug listener' }
- if ($null -ne $env:QO_BANK_BINARY_EXPECT) {
+ if ($env:QO_NATIVE_CATALOGUE_TEST -eq '1') {
+  node tests/storage_scale01b_native_catalogue.cjs --template
+  if ($LASTEXITCODE -ne 0) { throw 'Real witness fixture failed' }
+  $env:QO_PRIOR_NATIVE_PID = [string]$p.Id
+  Stop-Process -Id $p.Id -Force; $p.WaitForExit()
+  $restartDeadline = (Get-Date).AddSeconds(30)
+  while (Get-NetTCPConnection -LocalPort 9222 -State Listen -ErrorAction SilentlyContinue) {
+   if ((Get-Date) -gt $restartDeadline) { throw 'Prior WebView2 listener did not exit' }
+   Start-Sleep -Milliseconds 250
+  }
+  $env:QO_NATIVE_CATALOGUE_DB = $data
+  Push-Location src-tauri
+  try {
+   cargo test --locked --features storage-scale-experiment zip_bank_seed_native_catalogue -- --ignored --nocapture
+   if ($LASTEXITCODE -ne 0) { throw 'Native catalogue seed/restore failed' }
+  } finally { Pop-Location }
+  $p = Start-Process -FilePath $exe -PassThru
+  $env:QO_NATIVE_PID = [string]$p.Id
+  node tests/storage_scale01b_native_catalogue.cjs
+ } elseif ($null -ne $env:QO_BANK_BINARY_EXPECT) {
   $env:QO_NATIVE_TEST = '1'
   node tests/ink_quality02_load.cjs
   if ($LASTEXITCODE -ne 0) { throw 'Real WebView2 load test failed' }

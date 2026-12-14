@@ -920,6 +920,49 @@ mod tests{
   Ok(())
  }
  #[test]
+ #[ignore="isolated native WebView2 catalogue fixture"]
+ fn zip_bank_seed_native_catalogue()->Result<()>{
+  ensure!(std::env::var("GITHUB_ACTIONS").as_deref()==Ok("true")&&std::env::var("RUNNER_ENVIRONMENT").as_deref()==Ok("github-hosted")&&std::env::var("QO_NATIVE_CATALOGUE_TEST").as_deref()==Ok("1"),"disposable runner only");
+  let path=PathBuf::from(std::env::var_os("QO_NATIVE_CATALOGUE_DB").context("fixture path")?);
+  let expected=PathBuf::from(std::env::var_os("APPDATA").context("APPDATA")?).join("com.quantumoffice.desktop").join("bank.sqlite3");
+  ensure!(path==expected,"unexpected fixture path");
+  let mut c=super::super::open(&path,false)?;ensure!(count(&c)?==1&&catalogue_enabled(&c)?,"fresh v4 fixture required");
+  let row=get(&c,"s1",false)?.context("real witness template")?;
+  ensure!(n(&row,"bankNumber")?==1,"template number");
+  let pin=meta(&c,&ink_key(s(&row,"inkGeneration")?,n(&row,"inkRevision")?))?;
+  attachment_check(&pin)?;
+  ensure!(pin["ink"]["pages"].as_array().unwrap().iter().any(|p|p["strokes"].as_array().is_some_and(|s|!s.is_empty()))&&pin["layout"][0]["markup"].as_str().is_some_and(|s|!s.is_empty()),"real nonempty Ink witness required");
+  ensure!(ink_refs(&pin)?.is_empty(),"stroke-only fixture");
+  let start=std::time::Instant::now();
+  let tx=c.transaction_with_behavior(TransactionBehavior::Immediate)?;
+  for i in 2..=100000i64{
+   let mut x=row.clone();let id=format!("s{i}");x["id"]=json!(id);x["bankNumber"]=json!(if i==100000{999999999}else{i});
+   if i<=25000{
+    let mut a=pin.clone();let g=format!("catalogue-generation-{i}");a["taskId"]=json!(id);a["generation"]=json!(g);a.as_object_mut().unwrap().remove("sha256");a["sha256"]=json!(js_digest(&a)?);
+    x["inkGeneration"]=json!(g);x["inkRevision"]=a["revision"].clone();
+    set(&tx,&ink_key(&g,n(&a,"revision")?),&a)?;
+    if i>20000{x["task"]["prompt"]=json!("Synthetic catalogue fixture changed");}
+   }else{
+    x.as_object_mut().unwrap().remove("inkGeneration");x.as_object_mut().unwrap().remove("inkRevision");
+    x["task"]["id"]=json!(format!("catalogue-task-{i}"));x["task"]["prompt"]=json!(format!("Synthetic velocity {i:06}"));
+   }
+   write(&tx,&x,None,false)?;
+  }
+  set(&tx,"sequence",&json!(999999999))?;set(&tx,"generation",&json!(gen(&tx)?+1))?;
+  set(&tx,"organization",&json!({"favorites":[],"recent":[],"collections":[{"id":"scale","name":"Synthetic collection","ids":["s25001","s100000"]}]}))?;
+  tx.commit()?;drop(c);let seed_ms=start.elapsed().as_millis();
+  let f=AtomicBool::new(false);let call=|op:&str,p:Value|super::super::run(&path,op,&p,&f);
+  let name="catalogue-100k.qbank.zip";let t=std::time::Instant::now();let exported=call("zip_export",json!({"name":name}))?;let export_ms=t.elapsed().as_millis();
+  let t=std::time::Instant::now();let plan=call("zip_verify",json!({"name":name}))?;let verify_ms=t.elapsed().as_millis();
+  let t=std::time::Instant::now();let restored=call("zip_restore",restore_request(&plan,name))?;let restore_ms=t.elapsed().as_millis();
+  assert_eq!(restored["status"],"committed-verified");
+  let c=super::super::open(&path,false)?;assert_eq!(count(&c)?,100000);assert_eq!(meta(&c,"sequence")?,999999999);
+  let unknown:i64=c.query_row("SELECT count(*) FROM ink_catalogue WHERE state='unknown'",[],|r|r.get(0))?;assert_eq!(unknown,25000);
+  assert_eq!(get(&c,"s100000",false)?.unwrap()["bankNumber"],999999999);
+  println!("NATIVE_CATALOGUE_SEED {}",json!({"count":100000,"validWitnessClones":25000,"unknownAfterRestore":unknown,"seedMs":seed_ms,"archiveBytes":exported["bytes"],"exportMs":export_ms,"verifyMs":verify_ms,"restoreMs":restore_ms}));
+  Ok(())
+ }
+ #[test]
  fn zip_bank_canonical_numbers()->Result<()>{
   assert_eq!(js_digest(&json!({"z":1.0,"a":-0.0,"b":1e-7,"c":1e21}))?,sha(br#"{"a":0,"b":1e-7,"c":1e+21,"z":1}"#));Ok(())
  }
