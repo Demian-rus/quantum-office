@@ -2,7 +2,7 @@ name: Storage scale 01A bank comparison
 on:
   push:
     branches: ['codex/ink-quality-02-integration']
-    paths: ['src-tauri/src/bank*.rs','src-tauri/src/main.rs','src/core/sqlite-bank-repository.js','src/core/bank-repository.js','tests/storage_scale01a_compact.cjs','tests/storage_scale01b_catalogue.cjs','tests/storage_scale01b_catalogue_ui.cjs','tests/ink_quality02_load.cjs','scripts/storage-scale01-native.ps1','.github/workflows/storage-scale01a.yml']
+    paths: ['src-tauri/src/bank*.rs','src-tauri/src/main.rs','src/core/sqlite-bank-repository.js','src/core/bank-repository.js','tests/storage_scale01a_compact.cjs','tests/storage_scale01b_catalogue.cjs','tests/storage_scale01b_catalogue_ui.cjs','tests/ink_quality02_load.cjs','tests/storage_scale01b_memory.cjs','scripts/storage-scale01-native.ps1','.github/workflows/storage-scale01a.yml']
   workflow_dispatch:
 concurrency:
   group: storage-scale01a-${{ github.ref }}
@@ -42,6 +42,9 @@ jobs:
             evidence/ink-quality02/native-load.json
             evidence/native/*storage-scale01*.json
             evidence/native/cdp-ink-quality023.json
+            evidence/native/cdp-storage-scale01b-memory*.json
+            evidence/storage-scale01b/native-memory.json
+            evidence/storage-scale01b/memory-fixture.json
           if-no-files-found: warn
   compact-checkpoint:
     runs-on: ubuntu-24.04

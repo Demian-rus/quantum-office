@@ -28,6 +28,21 @@ try {
  if ($null -ne $env:QO_BANK_BINARY_EXPECT) {
   $env:QO_NATIVE_TEST = '1'
   node tests/ink_quality02_load.cjs
+  if ($LASTEXITCODE -ne 0) { throw 'Real WebView2 load test failed' }
+  node tests/storage_scale01b_memory.cjs --prepare
+  if ($LASTEXITCODE -ne 0) { throw 'Native memory fixture preparation failed' }
+  # The same runner and same persisted synthetic bank, but a new application
+  # process. Do not mix the preparation/backup allocations with the opening run.
+  $env:QO_PRIOR_NATIVE_PID = [string]$p.Id
+  if (!$p.HasExited) { Stop-Process -Id $p.Id -Force; $p.WaitForExit() }
+  $restartDeadline = (Get-Date).AddSeconds(30)
+  while (Get-NetTCPConnection -LocalPort 9222 -State Listen -ErrorAction SilentlyContinue) {
+   if ((Get-Date) -gt $restartDeadline) { throw 'Prior WebView2 listener did not exit' }
+   Start-Sleep -Milliseconds 250
+  }
+  $p = Start-Process -FilePath $exe -PassThru
+  $env:QO_NATIVE_PID = [string]$p.Id
+  node tests/storage_scale01b_memory.cjs
  } else { node tests/storage_scale01_native.cjs }
  if ($LASTEXITCODE -ne 0) { throw 'Real WebView2 test failed' }
 } finally {
