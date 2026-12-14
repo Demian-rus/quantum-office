@@ -2,7 +2,7 @@ name: Storage scale 01B ZIP64 archive
 on:
   push:
     branches: ['codex/ink-quality-02-integration']
-    paths: ['src-tauri/src/bank_archive.rs','src-tauri/src/bank.rs','src-tauri/src/main.rs','src-tauri/Cargo.toml','src-tauri/Cargo.lock','src/core/sqlite-bank-repository.js','.github/workflows/storage-scale01b-archive.yml']
+    paths: ['src-tauri/src/bank_archive.rs','src-tauri/src/bank.rs','src-tauri/src/main.rs','src-tauri/Cargo.toml','src-tauri/Cargo.lock','scripts/storage-scale01b-disk-full.ps1','src/core/sqlite-bank-repository.js','.github/workflows/storage-scale01b-archive.yml']
   workflow_dispatch:
 concurrency:
   group: storage-scale01b-archive-${{ github.ref }}
@@ -22,6 +22,8 @@ jobs:
       - run: node scripts/native-icon.mjs
       - run: cargo test --locked --features storage-scale-experiment zip_bank_ -- --nocapture
         working-directory: src-tauri
+      - run: ./scripts/storage-scale01b-disk-full.ps1
+        shell: pwsh
       - run: npx playwright install chromium
       - run: node tests/storage_scale01b_zip64.cjs
         env:

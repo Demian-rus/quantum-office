@@ -751,6 +751,67 @@ mod tests{
   Ok(())
  }
  #[test]
+ fn zip_bank_cancel_during_export_and_restore()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let f=std::sync::Arc::new(AtomicBool::new(false));
+  let call=|op:&str,p:Value|super::super::run(&path,op,&p,&f);
+  call("open",json!({}))?;call("migrate_v4",json!({}))?;
+  seed_image(&path,"a",80,40,1234,&f)?;seed_image(&path,"b",80,40,4321,&f)?;
+  let reached=std::sync::Arc::new(AtomicBool::new(false));let hit=reached.clone();let flag=f.clone();
+  let err=super::super::run_archive_selected(&path,"zip_export",&json!({"name":"cancel-mid.qbank.zip"}),&f,None,move|stage,_,_|{if stage=="export-raster"{hit.store(true,Ordering::SeqCst);flag.store(true,Ordering::SeqCst);}}).unwrap_err();
+  assert!(reached.load(Ordering::SeqCst));assert!(format!("{err:#}").contains("CANCEL"));assert!(!dir.path().join("archive-test/cancel-mid.qbank.zip").exists());
+  f.store(false,Ordering::SeqCst);call("zip_export",json!({"name":"saved.qbank.zip"}))?;
+  call("create",json!({"record":task("live-only"),"now":"2026-12-14"}))?;
+  let plan=call("zip_verify",json!({"name":"saved.qbank.zip"}))?;
+  let hit=reached.clone();let flag=f.clone();reached.store(false,Ordering::SeqCst);
+  let err=super::super::run_archive_selected(&path,"zip_restore",&restore_request(&plan,"saved.qbank.zip"),&f,None,move|stage,_,_|{if stage=="restore-tasks"{hit.store(true,Ordering::SeqCst);flag.store(true,Ordering::SeqCst);}}).unwrap_err();
+  assert!(reached.load(Ordering::SeqCst));assert!(format!("{err:#}").contains("CANCEL"));
+  f.store(false,Ordering::SeqCst);assert_eq!(call("state",json!({}))?["count"],3);assert!(call("get",json!({"id":"live-only"}))?.is_object());
+  let c=super::super::open(&path,false)?;assert_eq!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?,"ok");
+  assert!(call("zip_protect_list",json!({}))?.as_array().unwrap().iter().any(|s|s["contents"]["tasks"]==3));
+  Ok(())
+ }
+ #[test]
+ #[ignore="requires isolated bounded filesystem provided by CI"]
+ fn zip_bank_real_disk_full()->Result<()>{
+  ensure!(std::env::var("GITHUB_ACTIONS").as_deref()==Ok("true")&&std::env::var("RUNNER_ENVIRONMENT").as_deref()==Ok("github-hosted"),"disposable runner only");
+  let volume=PathBuf::from(std::env::var_os("QO_ZIP_DISK_FULL_ROOT").context("bounded filesystem")?);
+  let constrained=tempfile::Builder::new().prefix("qo-archive-full-").tempdir_in(&volume)?;
+  let free=fs2::available_space(constrained.path())?;ensure!(free>=96*1024*1024&&free<=256*1024*1024,"bounded filesystem required");
+  let src=tempfile::tempdir()?;let path=src.path().join("bank.sqlite3");let f=AtomicBool::new(false);
+  let call=|p:&Path,op:&str,v:Value|super::super::run(p,op,&v,&f);
+  call(&path,"open",json!({}))?;call(&path,"migrate_v4",json!({}))?;
+  for (i,id) in ["a","b"].iter().enumerate(){seed_image(&path,id,1200,1000,1234+i as u32*1733,&f)?;}
+  fn fill(path:&Path)->Result<i32>{
+   let mut file=fs::File::create(path)?;let mut block=vec![0u8;1024*1024];let mut seed=1234567u32;
+   for b in &mut block{seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;*b=(seed>>24) as u8;}
+   loop{if let Err(e)=file.write_all(&block).and_then(|_|file.sync_data()){let code=e.raw_os_error().unwrap_or(-1);ensure!(matches!(code,28|39|112),"unexpected disk write error {e}");return Ok(code);}}
+  }
+  let filler=constrained.path().join("fill.bin");let result=std::sync::Arc::new(std::sync::Mutex::new(None));let observed=result.clone();let fill_path=filler.clone();
+  let dest=constrained.path().join("full.qbank.zip");
+  let exported=super::super::run_archive_selected(&path,"zip_export",&json!({}),&f,Some(&dest),move|stage,_,_|{
+   if stage=="export-raster"{let mut v=observed.lock().unwrap();if v.is_none(){*v=Some(fill(&fill_path).map_err(|e|e.to_string()));}}
+  });
+  let code=result.lock().unwrap().take().context("export write checkpoint")?.map_err(|e|anyhow::anyhow!(e))?;fs::remove_file(&filler)?;
+  ensure!(exported.is_err()&&!dest.exists(),"disk full must not publish incomplete output");
+  assert_eq!(call(&path,"state",json!({}))?["count"],2);
+  println!("ZIP64_REAL_DISK_FULL export os_error={code} error={:#}",exported.unwrap_err());
+  call(&path,"zip_export",json!({"name":"source.qbank.zip"}))?;
+  let archive=src.path().join("archive-test/source.qbank.zip");let target=constrained.path().join("target.sqlite3");
+  call(&target,"open",json!({}))?;call(&target,"migrate_v4",json!({}))?;call(&target,"create",json!({"record":task("live"),"now":"2026-12-14"}))?;
+  let plan=super::super::run_archive_selected(&target,"zip_verify",&json!({}),&f,Some(&archive),|_,_,_|{})?;
+  let request=json!({"manifestSha256":plan["manifestSha256"],"liveStamp":plan["liveStamp"]});
+  let observed=result.clone();let fill_path=filler.clone();
+  let restored=super::super::run_archive_selected(&target,"zip_restore",&request,&f,Some(&archive),move|stage,_,_|{
+   if stage=="verify-tasks"{let mut v=observed.lock().unwrap();if v.is_none(){*v=Some(fill(&fill_path).map_err(|e|e.to_string()));}}
+  });
+  let code=result.lock().unwrap().take().context("restore candidate write checkpoint")?.map_err(|e|anyhow::anyhow!(e))?;fs::remove_file(&filler)?;
+  ensure!(restored.is_err(),"disk full must not switch bank");
+  assert_eq!(call(&target,"state",json!({}))?["count"],1);assert!(call(&target,"get",json!({"id":"live"}))?.is_object());
+  let c=super::super::open(&target,false)?;assert_eq!(c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?,"ok");
+  println!("ZIP64_REAL_DISK_FULL restore os_error={code} error={:#}",restored.unwrap_err());
+  Ok(())
+ }
+ #[test]
  fn zip_bank_cancel_and_bad_paths()->Result<()>{
   let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let f=AtomicBool::new(false);
   let call=|op:&str,p:Value|super::super::run(&path,op,&p,&f);
