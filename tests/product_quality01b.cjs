@@ -41,7 +41,7 @@ async function run({p,ctx,out}){
   const old=document.querySelector('#qw-dialog[open]');if(old)old.close();
   route('work');await qwBankRepository.open();
   for(const [i,f] of fixtures.entries()){
-   const t=qwTask(f.type);t.prompt=f.prompt;t.answer='НЕ ПЕЧАТАТЬ ОТВЕТ';t.comment='НЕ ПЕЧАТАТЬ ТЕКСТОВОЕ РЕШЕНИЕ';
+   const t=qwTask(f.type);t.prompt=f.prompt;t.answer='НЕ ПЕЧАТАТЬ ОТВЕТ';t.comment='НЕ ПЕЧАТАТЬ ТЕКСТОВОЕ РЕШЕНИЕ';t.criteria='НЕ ПЕЧАТАТЬ КРИТЕРИИ';
    if(f.graph)t.graph={...t.graph,...f.graph};
    if(f.diagram)t.diagram=f.diagram.map(({points,...shape})=>({...shape,...(points?{kind:'line'}:{})}));
    // Right-angle mark as two real orthogonal segments.
