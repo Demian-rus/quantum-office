@@ -2526,8 +2526,10 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
    inkHost?.close();inkHost=null;
    stored=saved;transaction.initialDraft=JSON.stringify(draft);
    if(!active()||!d.isConnected)return;
-   d.close();
-   try{await qwBankSnapshotSmall();if(!active())return;if(nextInk){await qwBankEdit(nextInk,null,{...returnFilters,__inkIndex:queueIndex+1},null,'comment');if(!document.querySelector('.qw-bank-edit-dialog[open]'))await qwBank(returnView);}else await qwBank(queue.length?returnView:{...returnView,__view:saved.id,__editedNumber:saved.bankNumber});}
+   // The transaction has committed, but the compatibility snapshot is
+   // asynchronous. Do not close/announce a completed editor transition
+   // until the catalogue snapshot has been refreshed.
+   try{await qwBankSnapshotSmall();if(!active()||!d.isConnected)return;d.close();if(nextInk){await qwBankEdit(nextInk,null,{...returnFilters,__inkIndex:queueIndex+1},null,'comment');if(!document.querySelector('.qw-bank-edit-dialog[open]'))await qwBank(returnView);}else await qwBank(queue.length?returnView:{...returnView,__view:saved.id,__editedNumber:saved.bankNumber});}
    catch(e){status('Задание сохранено. Не удалось обновить список: '+e.message,true);return;}
    status((creating?'Задание добавлено в банк':'Изменения сохранены в банке')+cleanupWarning,!!cleanupWarning);
   }catch(e){showError('Не удалось сохранить: '+e.message);recoveryPaused=false;if(inkHost?.dirty?.())scheduleRecovery(true);}

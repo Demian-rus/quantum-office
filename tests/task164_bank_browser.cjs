@@ -2,10 +2,13 @@ const { toolbarControl } = require('./work_editor_controls.cjs');
 /* TASK164: browser acceptance for readable EGE solution editing and enlarged preview. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
+const os=require('node:os');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task164-bank');
 (async()=>{
  fs.mkdirSync(out,{recursive:true});
- const browser=await chromium.launch({headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
+ const profile=fs.mkdtempSync(path.join(os.tmpdir(),'qo-task164-'));
+ const launch=()=>chromium.launchPersistentContext(profile,{headless:true,args:['--no-sandbox','--disable-dev-shm-usage'],viewport:{width:1560,height:970}});
+ let browser=await launch();
  try{
   const p=await browser.newPage({viewport:{width:1560,height:970}}),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
@@ -46,12 +49,35 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task164-ban
   await editor.locator('[data-bank-preview-toggle="criteria"]').click();
   await print.locator('.qw-print-page .qw-teacher-notes table').waitFor();
   await editor.locator('[data-bank-preview-toggle="criteria"]').click();
+  // Hold the asynchronous compatibility-cache refresh AFTER the real
+  // unified commit. No sleep and no mocked persistence: this reproduces
+  // the exact interval in which the old test read qwBankRead().
+  await p.evaluate(()=>{
+   const original=qwBankSnapshotSmall;let release;
+   const barrier=new Promise(r=>{release=r;});
+   window.__task164Release=release;window.__task164RefreshEntered=false;
+   qwBankSnapshotSmall=async function(...args){
+    window.__task164RefreshEntered=true;await barrier;return original(...args);
+   };
+  });
   await editor.locator('[data-qw-action="bank-edit-save"]').click();
-  assert.equal(await p.evaluate(()=>qwBankRead().length),1,'existing bank record is updated, not duplicated');
-  await p.waitForFunction(async()=>!!(await qwBankRepository.readInk('task164')).ink);
+  await p.waitForFunction(()=>window.__task164RefreshEntered===true);
+  const committed=await p.evaluate(async()=>{
+   const r=await qwBankRepository.getTask('task164'),ink=await qwBankRepository.readInk('task164');
+   return {r,ink:ink.ink,cached:qwBankRead()[0],count:(await qwBankRepository.getStatistics()).count};
+  });
+  assert.equal(committed.count,1);assert.equal(committed.r.revision,2);
+  assert.equal(committed.r.bankNumber,1901);assert.match(committed.r.task.comment,/### Обоснование/);assert.match(committed.r.task.criteria,/Элемент решения/);
+  assert.match(committed.r.task.prompt,/Дано:/);assert.equal(committed.ink.ink.pages[0].strokes.length,1);
+  assert.equal(committed.cached.task.criteria,'Записан закон Ньютона.','reproduce stale compatibility snapshot after real commit');
+  assert.equal(await editor.isVisible(),true,'editor transition must not complete with stale catalogue');
+  await p.evaluate(()=>window.__task164Release());
+  await editor.waitFor({state:'detached'});
+  await p.locator('#qw-dialog [data-bank-view="task164"]').waitFor();
   const saved=await p.evaluate(()=>qwBankRead()[0]);
-  assert.equal(saved.bankNumber,1901);assert.match(saved.task.comment,/### Обоснование/);assert.match(saved.task.criteria,/Элемент решения/);
-  assert.equal((await p.evaluate(()=>qwBankRepository.readInk('task164'))).ink.ink.pages[0].strokes.length,1);
+  assert.match(saved.task.criteria,/Элемент решения/);assert.equal(saved.bankNumber,1901);
+  assert.equal(await p.evaluate(()=>qwBankRead().length),1,'existing bank record is updated, not duplicated');
+  console.log('PASS TASK164 real repository commit precedes compatibility cache refresh; no lost criteria or Ink');
   const catalog=p.locator('#qw-dialog');
   await catalog.locator('[data-bank-view="task164"]').click();
   assert.equal(await catalog.locator('.qw-bank-video-canvas strong').count()>0,true,'formatted prompt');
@@ -71,6 +97,18 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task164-ban
   assert.equal(await catalog.evaluate(e=>e.classList.contains('qw-bank-expanded')),false);
   assert.deepEqual(errors,[]);
   console.log('PASS TASK164 Markdown editors, legacy rich text, MathML, criteria table and inline Ink');
-  await p.close();
- }finally{await browser.close();}
+  // Reopen the actual editor after the save, then restart Chromium with
+  // the same disposable persistent profile and check authoritative storage.
+  await catalog.locator('[data-bank-edit="task164"]').last().click();
+  await p.locator('.qw-bank-edit-dialog [data-bank-tab="criteria"]').click();
+  assert.match(await p.locator('.qw-bank-edit-dialog [data-bank-task-field="criteria"]').inputValue(),/Элемент решения/);
+  await browser.close();browser=await launch();
+  const restarted=await browser.newPage();
+  await restarted.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);
+  const after=await restarted.evaluate(async()=>{await qwBankRepository.open();return {row:await qwBankRepository.getTask('task164'),ink:(await qwBankRepository.readInk('task164')).ink,count:(await qwBankRepository.getStatistics()).count};});
+  assert.equal(after.count,1);assert.equal(after.row.revision,2);assert.equal(after.row.bankNumber,1901);
+  assert.equal(after.row.task.criteria,committed.r.task.criteria);assert.equal(after.row.task.prompt,committed.r.task.prompt);assert.equal(after.row.task.comment,committed.r.task.comment);
+  assert.equal(after.ink.sha256,committed.ink.sha256);
+  console.log('PASS TASK164 reopened editor and persistent Chromium restart preserve criteria, prompt and Ink');
+ }finally{await browser.close();fs.rmSync(profile,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});
