@@ -181,12 +181,62 @@ fn js_digest(v:&Value)->Result<String>{
  }
  let mut h=Sha256::new();emit(v,&mut h)?;Ok(format!("{:x}",h.finalize()))
 }
+fn bounded(v:&Value,min:f64,max:f64)->bool{v.as_f64().is_some_and(|x|x.is_finite()&&x>=min&&x<=max)}
+fn ink_id(v:&Value,ids:&mut std::collections::BTreeSet<String>)->Result<()>{
+ let id=v.as_str().context("ARCHIVE_INK: id")?;
+ ensure!(!id.is_empty()&&id.len()<=100&&id.bytes().all(|b|b.is_ascii_alphanumeric()||b==b'_'||b==b'-')&&ids.insert(id.to_owned()),"ARCHIVE_INK: id");
+ Ok(())
+}
+fn points_ok(points:&Value,shape:bool)->bool{
+ points.as_array().is_some_and(|p|!p.is_empty()&&(!shape||p.len()==2)&&p.iter().all(|v|v.as_array().is_some_and(|xy|xy.len()==2&&bounded(&xy[0],0.,210.)&&bounded(&xy[1],0.,297.))))
+}
+fn ink_color(v:&Value)->bool{v.as_str().is_some_and(|s|s.len()==7&&s.starts_with('#')&&s.as_bytes()[1..].iter().all(|b|b.is_ascii_hexdigit()))}
+fn model_check(ink:&Value)->Result<()>{
+ let version=n(ink,"version")?;ensure!((1..=3).contains(&version),"ARCHIVE_INK: model version");
+ let pages=ink["pages"].as_array().context("ARCHIVE_INK: pages")?;ensure!(!pages.is_empty()&&pages.len()<=100,"ARCHIVE_INK: pages");
+ let mut ids=std::collections::BTreeSet::new();
+ for page in pages{
+  ink_id(&page["id"],&mut ids)?;ensure!(page["grid"].is_boolean(),"ARCHIVE_INK: grid");
+  for stroke in page["strokes"].as_array().context("ARCHIVE_INK: strokes")?{
+   ink_id(&stroke["id"],&mut ids)?;
+   match s(stroke,"tool")?{
+    "pen"|"marker"=>{
+     let marker=stroke["tool"]=="marker";let profile=if marker{"shared-smooth-centerline-v1"}else{"adaptive-pen-v1"};
+     ensure!(stroke["profile"]==profile&&ink_color(&stroke["color"])&&bounded(&stroke["widthMm"],0.1,25.)&&bounded(&stroke["captureScale"],0.01,100.)&&points_ok(&stroke["points"],false),"ARCHIVE_INK: stroke");
+     if let Some(o)=stroke.get("opacity"){ensure!(marker&&bounded(o,0.05,1.),"ARCHIVE_INK: opacity");}
+    },
+    "shape"=>{
+     let kind=s(stroke,"shape")?;let closed=matches!(kind,"rectangle"|"ellipse"|"triangle"|"rightTriangle");
+     ensure!(version>=2&&(closed||matches!(kind,"line"|"arrow"|"doubleArrow"))&&ink_color(&stroke["color"])&&(stroke["fill"].is_null()||closed&&ink_color(&stroke["fill"]))&&bounded(&stroke["widthMm"],0.1,25.)&&points_ok(&stroke["points"],true),"ARCHIVE_INK: shape");
+     if let Some(l)=stroke.get("lineStyle"){ensure!(matches!(l.as_str(),Some("solid"|"dash"|"dot")),"ARCHIVE_INK: line style");}
+    },
+    "image"=>{
+     ensure!(version==3&&stroke.as_object().map(|o|o.len())==Some(9),"ARCHIVE_INK: image fields");let r=&stroke["resource"];ink_ref(r)?;
+     let crop=&stroke["crop"];ensure!(crop.as_object().map(|o|o.len())==Some(4)&&["left","right","top","bottom"].iter().all(|k|bounded(&crop[*k],0.,1.)),"ARCHIVE_INK: crop");
+     let cw=crop["right"].as_f64().unwrap()-crop["left"].as_f64().unwrap();let ch=crop["bottom"].as_f64().unwrap()-crop["top"].as_f64().unwrap();
+     ensure!(cw>=0.001&&ch>=0.001&&bounded(&stroke["x"],-1200.,1200.)&&bounded(&stroke["y"],-1200.,1200.)&&bounded(&stroke["width"],0.01,1200.)&&bounded(&stroke["height"],0.01,1200.)&&bounded(&stroke["rotation"],0.,360.)&&stroke["rotation"].as_f64()!=Some(360.),"ARCHIVE_INK: image geometry");
+     let w=stroke["width"].as_f64().unwrap();let h=stroke["height"].as_f64().unwrap();
+     let expected=r["width"].as_f64().unwrap()*cw/(r["height"].as_f64().unwrap()*ch);
+     ensure!(((w/h)/expected).ln().abs()<=1e-7,"ARCHIVE_INK: image aspect");
+     let angle=stroke["rotation"].as_f64().unwrap().to_radians();let (sin,cos)=angle.sin_cos();let dx=stroke["x"].as_f64().unwrap()+w/2.-105.;let dy=stroke["y"].as_f64().unwrap()+h/2.-148.5;
+     ensure!(dx.abs()<105.+w/2.*cos.abs()+h/2.*sin.abs()&&dy.abs()<148.5+w/2.*sin.abs()+h/2.*cos.abs()&&(dx*cos+dy*sin).abs()<w/2.+105.*cos.abs()+148.5*sin.abs()&&(-dx*sin+dy*cos).abs()<h/2.+105.*sin.abs()+148.5*cos.abs(),"ARCHIVE_INK: image outside sheet");
+    },
+    _=>bail!("ARCHIVE_INK: unknown tool")
+   }
+  }
+ }
+ Ok(())
+}
 fn attachment_check(a:&Value)->Result<()>{
  ensure!(a["kind"]=="quantum-ink-attachment"&&matches!(a["version"].as_i64(),Some(2|3))&&a["unit"]=="mm"&&a["paper"]=="A4-portrait"&&n(a,"revision")?>0,"ARCHIVE_INK: shape");
  for key in ["bankId","taskId","born","generation"]{let v=s(a,key)?;ensure!(!v.is_empty()&&v.len()<=100,"ARCHIVE_INK: identity");}
  let pages=a["ink"]["pages"].as_array().context("ARCHIVE_INK: pages")?;let layout=a["layout"].as_array().context("ARCHIVE_INK: layout")?;
  ensure!(!layout.is_empty()&&layout.len()<=pages.len()&&pages.len()<=100,"ARCHIVE_INK: layout count");
- for(i,p)in layout.iter().enumerate(){ensure!(p["pageId"]==pages[i]["id"]&&p["markup"].is_string()&&p["boxes"].is_array()&&p["lines"].is_array()&&hash_ok(s(p,"cssHash")?),"ARCHIVE_INK: layout witness");}
+ model_check(&a["ink"])?;
+ for(i,p)in layout.iter().enumerate(){
+  ensure!(p["pageId"]==pages[i]["id"]&&p["markup"].is_string()&&hash_ok(s(p,"cssHash")?),"ARCHIVE_INK: layout witness");
+  ensure!(p["lines"].as_array().is_some_and(|lines|lines.iter().all(|v|v.as_array().is_some_and(|x|x.len()==4&&x.iter().all(|n|n.as_f64().is_some_and(f64::is_finite)))))&&p["boxes"].as_array().is_some_and(|boxes|boxes.iter().all(|v|v.as_array().is_some_and(|x|x.len()==5&&x[0].is_string()&&x[1..].iter().all(|n|n.as_f64().is_some_and(f64::is_finite))))),"ARCHIVE_INK: layout coordinates");
+ }
  let mut body=a.clone();body.as_object_mut().context("ARCHIVE_INK")?.remove("sha256");
  ensure!(js_digest(&body)?==s(a,"sha256")?&&js_digest(&a["source"])?==s(a,"sourceHash")?,"ARCHIVE_CHECKSUM: Ink attachment");
  ink_refs(a)?;Ok(())
@@ -393,6 +443,41 @@ fn switch_candidate(c:&mut Connection,path:&Path,checked:&Candidate,p:&Value,f:&
  }Ok(v)}}
 }
 fn next_number(c:&Connection)->Result<i64>{super::next(c)}
+fn semantic_path(path:&Path,p:&Value)->Result<PathBuf>{
+ let id=s(p,"semanticToken")?;ensure!(id.len()==36&&uuid::Uuid::parse_str(id).is_ok(),"ARCHIVE_PATH: semantic token");
+ let dir=path.parent().context("ARCHIVE_PATH")?.join("archive-test").join(format!(".semantic-{id}"));
+ ensure!(fs::symlink_metadata(&dir)?.file_type().is_dir()&&fs::symlink_metadata(dir.join("bank.sqlite3"))?.file_type().is_file(),"ARCHIVE_PATH: semantic candidate");
+ Ok(dir)
+}
+fn semantic_stage(root:&Path,checked:Candidate)->Result<String>{
+ let id=uuid::Uuid::new_v4().to_string();let target=root.join(format!(".semantic-{id}"));
+ ensure!(!target.exists(),"ARCHIVE_PATH: semantic collision");
+ fs::rename(checked._dir.path(),&target)?;Ok(id)
+}
+fn semantic_page(path:&Path,p:&Value,f:&AtomicBool)->Result<Value>{
+ let dir=semantic_path(path,p)?;let c=Connection::open_with_flags(dir.join("bank.sqlite3"),OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+ let kind=s(p,"kind")?;let after=s(p,"after")?;ensure!(after.len()<=400,"ARCHIVE_SEMANTIC: cursor");
+ let sql=match kind{
+  "tasks"=>"SELECT id,body FROM tasks WHERE id>?1 ORDER BY id LIMIT 16",
+  "ink"=>"SELECT key,value FROM meta WHERE key LIKE 'ink:%' AND key>?1 ORDER BY key LIMIT 16",
+  "drafts"=>"SELECT key,value FROM meta WHERE key LIKE 'inkRecovery:%' AND key>?1 ORDER BY key LIMIT 1",
+  "vectors"=>"SELECT key,ref,data FROM ink_vectors WHERE key>?1 ORDER BY key LIMIT 8",
+  _=>bail!("ARCHIVE_SEMANTIC: kind")
+ };
+ let mut st=c.prepare(sql)?;let mut q=st.query([after])?;let mut items=Vec::new();let mut bytes=0usize;let mut last=None;
+ while let Some(row)=q.next()?{
+  cancel(f)?;let key:String=row.get(0)?;let raw:String=row.get(1)?;let value:Value=serde_json::from_str(&raw)?;
+  let item=match kind{
+   "tasks"=>hydrate(&c,value)?,
+   "vectors"=>json!({"ref":value,"data":row.get::<_,String>(2)?}),
+   "drafts"=>json!({"id":key.strip_prefix("inkRecovery:").context("ARCHIVE_SEMANTIC")?,"envelope":value}),
+   _=>value
+  };
+  let n=item.to_string().len();if !items.is_empty()&&bytes.saturating_add(n)>8*1024*1024{break;}
+  bytes=bytes.saturating_add(n);items.push(item);last=Some(key);
+ }
+ Ok(json!({"items":items,"next":last}))
+}
 fn archive_path(path:&Path,p:&Value)->Result<(PathBuf,PathBuf)>{
  let name=s(p,"name")?;ensure!((1..=100).contains(&name.len())&&name.ends_with(".qbank.zip")&&name.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'-'|b'_'|b'.'))&&!name.starts_with('.'),"ARCHIVE_PATH: invalid name");
  let root=path.parent().context("ARCHIVE_PATH")?.join("archive-test");fs::create_dir_all(&root)?;Ok((root.clone(),root.join(name)))
@@ -443,6 +528,8 @@ pub(super) fn command_selected(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&
  ensure!(catalogue_enabled(c)?,"ARCHIVE_DISABLED: synthetic v4 required");
  if op=="zip_protect_list"{return protections(path,f);}
  if op=="zip_protect_draft"{return protected_draft(path,p,f);}
+ if op=="zip_semantic_next"{return semantic_page(path,p,f);}
+ if op=="zip_semantic_close"{let dir=semantic_path(path,p)?;fs::remove_dir_all(dir)?;return Ok(json!(true));}
  let(root,dest)=if let Some(dest)=selected{
   let root=path.parent().context("ARCHIVE_PATH")?.join("archive-test");fs::create_dir_all(&root)?;
   ensure!(dest.is_absolute()&&dest.file_name().and_then(|x|x.to_str()).is_some_and(|x|x.to_ascii_lowercase().ends_with(".qbank.zip")),"ARCHIVE_PATH: select .qbank.zip");
@@ -460,9 +547,11 @@ pub(super) fn command_selected(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&
   checked_space(output_dir,pages.checked_mul(ps).context("ARCHIVE_SPACE")?)?;
   let mut temp=tempfile::Builder::new().prefix(".zip-").suffix(".partial").tempfile_in(output_dir)?;
   let manifest=write_archive(&old,temp.as_file_mut(),f)?;
-  let checked=candidate(temp.reopen()?,&root,f)?;ensure!(checked.manifest==manifest,"ARCHIVE_VERIFY: snapshot");drop(checked);
+  let checked=candidate(temp.reopen()?,&root,f)?;ensure!(checked.manifest==manifest,"ARCHIVE_VERIFY: snapshot");
   cancel(f)?;let bytes=temp.as_file().metadata()?.len();temp.persist_noclobber(&dest)?;
-  return Ok(json!({"verified":true,"path":dest,"bytes":bytes,"manifest":manifest}));
+  let mut result=json!({"verified":true,"path":dest,"bytes":bytes,"manifest":manifest});
+  if p["semantic"]==true{result["semanticToken"]=json!(semantic_stage(&root,checked)?);}
+  return Ok(result);
  }
  if matches!(op,"zip_verify"|"zip_restore"){
   let checked=candidate(fs::File::open(dest)?,&root,f)?;
@@ -476,7 +565,10 @@ pub(super) fn command_selected(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&
    let pages:u64=u64::try_from(c.pragma_query_value(None,"page_count",|r|r.get::<_,i64>(0))?)?;
    let page_size:u64=u64::try_from(c.pragma_query_value(None,"page_size",|r|r.get::<_,i64>(0))?)?;
    let estimate=pages.checked_mul(page_size).and_then(|b|size(&checked.manifest,"payloadBytes").ok()?.checked_mul(3)?.checked_add(b)).context("ARCHIVE_SPACE")?;
-   return Ok(json!({"verified":true,"manifest":checked.manifest,"manifestSha256":manifest_hash,"liveStamp":stamp,"drafts":archived.len(),"history":history,"omittedDrafts":omitted,"estimatedAdditionalBytes":estimate}));
+   drop(inspected);
+   let mut result=json!({"verified":true,"manifest":checked.manifest,"manifestSha256":manifest_hash,"liveStamp":stamp,"drafts":archived.len(),"history":history,"omittedDrafts":omitted,"estimatedAdditionalBytes":estimate});
+   if p["semantic"]==true{result["semanticToken"]=json!(semantic_stage(&root,checked)?);}
+   return Ok(result);
   }
   ensure!(s(p,"manifestSha256")?==manifest_hash,"ARCHIVE_CONFLICT: archive changed since verification");
   return switch_candidate(c,path,&checked,p,f);
@@ -489,9 +581,11 @@ pub(super) fn command_selected(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&
  let tx=c.transaction_with_behavior(TransactionBehavior::Deferred)?;
  if p.get("archiveEpoch").is_some(){ensure!(p["archiveEpoch"]==optional_meta(&tx,"archiveEpoch")?,"RESTORE_CONFLICT: reopen bank");}
  let manifest=write_archive(&tx,temp.as_file_mut(),f)?;tx.commit()?;
- let verified=candidate(temp.reopen()?,&root,f)?;ensure!(verified.manifest==manifest,"ARCHIVE_VERIFY: manifest mismatch");drop(verified);
+ let verified=candidate(temp.reopen()?,&root,f)?;ensure!(verified.manifest==manifest,"ARCHIVE_VERIFY: manifest mismatch");
  cancel(f)?;let bytes=temp.as_file().metadata()?.len();temp.persist_noclobber(&dest)?;
- Ok(json!({"verified":true,"path":dest,"bytes":bytes,"manifest":manifest}))
+ let mut result=json!({"verified":true,"path":dest,"bytes":bytes,"manifest":manifest});
+ if p["semantic"]==true{result["semanticToken"]=json!(semantic_stage(&root,verified)?);}
+ Ok(result)
 }
 #[cfg(test)]
 mod tests{
@@ -548,7 +642,7 @@ mod tests{
  }
  fn attachment(row:&Value,g:&str,rev:i64,refs:&[Value])->Result<Value>{
   let source=json!({"id":row["task"]["id"],"type":"short","figure":"none","image":"","prompt":row["task"]["prompt"]});
-  let strokes=refs.iter().enumerate().map(|(i,r)|json!({"id":format!("img-{i}"),"tool":"image","resource":r,"x":10,"y":15+i*60,"width":100,"height":50,"rotation":0,"crop":{"left":0,"top":0,"right":1,"bottom":1}})).collect::<Vec<_>>();
+  let strokes=refs.iter().enumerate().map(|(i,r)|{let h=100.*r["height"].as_f64().unwrap()/r["width"].as_f64().unwrap();let height=if h.fract()==0.{json!(h as i64)}else{json!(h)};json!({"id":format!("img-{i}"),"tool":"image","resource":r,"x":10,"y":15+i*60,"width":100,"height":height,"rotation":0,"crop":{"left":0,"top":0,"right":1,"bottom":1}})}).collect::<Vec<_>>();
   let mut a=json!({"kind":"quantum-ink-attachment","version":3,"unit":"mm","paper":"A4-portrait","bankId":"zip-fixture-bank","taskId":row["id"],"born":row["createdAt"],"generation":g,"revision":rev,"source":source,"sourceHash":js_digest(&source)?,"layout":[{"pageId":"p","markup":"synthetic layout","cssHash":"0".repeat(64),"boxes":[],"lines":[]}],"ink":{"version":3,"pages":[{"id":"p","grid":true,"strokes":strokes}]}});
   a["sha256"]=json!(js_digest(&a)?);Ok(a)
  }
@@ -630,6 +724,29 @@ mod tests{
    assert_eq!(call("state",json!({}))?["count"],if phase=="after-commit"{1}else{2});
    let live=super::super::open(&path,false)?;assert_eq!(live.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?,"ok");
    assert_eq!(live.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?,0);
+  }
+  Ok(())
+ }
+ #[test]
+ fn zip_bank_semantic_corruption_with_valid_hashes()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let f=AtomicBool::new(false);
+  let call=|op:&str,p:Value|super::super::run(&path,op,&p,&f);
+  call("open",json!({}))?;call("migrate_v4",json!({}))?;
+  let(a,_)=seed_image(&path,"model",80,40,1234,&f)?;
+  let root=dir.path().join("archive-test");fs::create_dir_all(&root)?;
+  for (i,kind) in ["stroke-tool","layout-lines","image-ratio"].iter().enumerate(){
+   let c=super::super::open(&path,false)?;let mut corrupt=a.clone();
+   match *kind{
+    "stroke-tool"=>corrupt["ink"]["pages"][0]["strokes"][0]["tool"]=json!("invalid"),
+    "layout-lines"=>corrupt["layout"][0]["lines"]=json!([[1,2,"bad",4]]),
+    _=>corrupt["ink"]["pages"][0]["strokes"][0]["height"]=json!(1)
+   }
+   corrupt.as_object_mut().unwrap().remove("sha256");corrupt["sha256"]=json!(js_digest(&corrupt)?);
+   set(&c,&ink_key(s(&a,"generation")?,1),&corrupt)?;
+   let name=format!("bad-{i}.qbank.zip");let mut out=fs::File::create(root.join(&name))?;
+   write_archive(&c,&mut out,&f)?;drop(out);drop(c);
+   let err=call("zip_verify",json!({"name":name})).unwrap_err();
+   ensure!(format!("{err:#}").contains("ARCHIVE_INK"),"expected semantic rejection, got {err:#}");
   }
   Ok(())
  }

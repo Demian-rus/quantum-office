@@ -205,10 +205,41 @@ class SQLiteBankRepository{
  async pickZip64(purpose){return qoNativeInvoke('bank_archive_pick',{purpose,testName:null});}
  async releaseZip64(file){if(file?.selection)await qoNativeInvoke('bank_archive_release',{selection:file.selection});}
  _zipPath(file){return file?.selection?{archiveSelection:file.selection}:{name:typeof file==='string'?file:file?.name};}
- async exportZip64(file,{signal,onProgress}={}){if(!this.compactRecovery)await this.open();if(!this.compactRecovery)throw new BankStorageError("ZIP64 доступен только в испытательной схеме","ARCHIVE_DISABLED");return this._run("zip_export",this._zipPath(file),signal,onProgress);}
- async verifyZip64(file,{signal,onProgress}={}){await this.open();return this._run("zip_verify",this._zipPath(file),signal,onProgress);}
+ async _verifyZipModels(result,{signal,onProgress}={}){
+  const token=result.semanticToken;if(!token)throw new BankStorageError('Нет кандидата семантической проверки','ARCHIVE_SEMANTIC');
+  try{
+   for(const kind of ['tasks','ink','vectors','drafts']){
+    let after='',done=0;
+    for(;;){
+     bankGenerationCancel(signal);
+     const page=await this._run('zip_semantic_next',{semanticToken:token,kind,after},signal);
+     if(!page.items.length)break;
+     for(const value of page.items){
+      bankGenerationCancel(signal);
+      if(kind==='tasks'){
+       const clean=this.normalize(structuredClone(value));
+       if(bankStableJSON(clean.task)!==bankStableJSON(qwComparableTask(value.task)))throw Error('Нормализация меняет содержание задания '+value.id);
+       await bankAssetPrepareMany([value]);
+      }else if(kind==='ink')await InkContract.verify(value);
+      else if(kind==='vectors')await inkVerifyResource(value);
+      else if(value.envelope.format==='refs-v1')await bankCompactRecovery(value.id,value.envelope);
+      else await bankRecoveryDecode(value.id,value.envelope);
+      done++;
+     }
+     if(!page.next||page.next===after)throw Error('Некорректный курсор семантической проверки');after=page.next;
+     onProgress?.({stage:'semantic-'+kind,done,total:null});
+    }
+   }
+   const {semanticToken,...verified}=result;return {...verified,semanticVerified:true};
+  }finally{await this._run('zip_semantic_close',{semanticToken:token}).catch(()=>{});}
+ }
+ async exportZip64(file,options={}){if(!this.compactRecovery)await this.open();if(!this.compactRecovery)throw new BankStorageError("ZIP64 доступен только в испытательной схеме","ARCHIVE_DISABLED");
+  const result=await this._run("zip_export",{...this._zipPath(file),semantic:true},options.signal,options.onProgress);
+  try{return await this._verifyZipModels(result,options);}catch(e){throw new BankStorageError('Файл записан, но семантическая проверка не подтверждена: '+e.message,'ARCHIVE_SEMANTIC');}
+ }
+ async verifyZip64(file,options={}){await this.open();const r=await this._run("zip_verify",{...this._zipPath(file),semantic:true},options.signal,options.onProgress);return this._verifyZipModels(r,options);}
  async restoreZip64(file,inspection,{signal,onProgress}={}){
-  if(!inspection?.verified||!inspection.manifestSha256||!inspection.liveStamp)throw new BankStorageError("Сначала проверьте ZIP64","RESTORE_NOT_INSPECTED");
+  if(!inspection?.verified||!inspection.semanticVerified||!inspection.manifestSha256||!inspection.liveStamp)throw new BankStorageError("Сначала проверьте ZIP64 и модели","RESTORE_NOT_INSPECTED");
   const result=await this._run("zip_restore",{...this._zipPath(file),manifestSha256:inspection.manifestSha256,liveStamp:inspection.liveStamp},signal,onProgress);
   this._restorePlan=null;
   if(result.restored===true&&result.liveStamp)this.archiveEpoch=result.liveStamp.archiveEpoch;
@@ -216,7 +247,7 @@ class SQLiteBankRepository{
   return result;
  }
  async listProtectiveSnapshots({signal}={}){return (await this._run('zip_protect_list',{},signal)).map(s=>({...s,protectedAt:new Date(s.modifiedUnix*1000).toISOString(),tasks:s.contents?.tasks??0,drafts:s.contents?.draftInfos||[],sequence:s.contents?.sequence??0}));}
- async exportProtectiveSnapshot(snapshot,file,{signal,onProgress}={}){return this._run('zip_protect_export',{snapshot,...this._zipPath(file)},signal,onProgress);}
+ async exportProtectiveSnapshot(snapshot,file,options={}){const r=await this._run('zip_protect_export',{snapshot,...this._zipPath(file),semantic:true},options.signal,options.onProgress);try{return await this._verifyZipModels(r,options);}catch(e){throw new BankStorageError('Файл записан, но семантическая проверка не подтверждена: '+e.message,'ARCHIVE_SEMANTIC');}}
  async readProtectiveDraft(snapshot,id,{signal}={}){
   const value=await this._run('zip_protect_draft',{snapshot,id},signal);if(!value)return null;
   if(value.envelope.format!=='refs-v1')return bankRecoveryDecode(id,value.envelope);
