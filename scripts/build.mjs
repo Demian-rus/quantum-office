@@ -35,6 +35,11 @@ const js=bundle(false);
 const html=`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#111b31"><meta name="quantum-office-version" content="${releaseVersion}"><meta name="quantum-office-build" content="TASK144"><title>Quantum Office ${releaseVersion} — Таблицы</title><style>${styles}</style></head><body><div id="app"></div><script>${js.replace(/<\/script/gi,'<\\/script')}</script></body></html>`;
 mkdirSync(resolve(root,'dist'),{recursive:true});writeFileSync(resolve(root,'dist/index.html'),html);writeFileSync(resolve(root,'Quantum-Office.html'),html);const zip=new globalThis.JSZip();zip.file('Quantum-Office.html',html,{date:new Date(Date.UTC(1980,0,1))});const zipped=await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:6}});writeFileSync(resolve(root,'Quantum-Office.zip'),zipped);const verified=await globalThis.JSZip.loadAsync(zipped,{checkCRC32:true});if(await verified.file('Quantum-Office.html').async('string')!==html)throw Error('Offline ZIP roundtrip failed');console.log(`Built offline HTML: ${(Buffer.byteLength(html)/1024).toFixed(1)} KB`);
 
+// A separately named experimental artifact, never the default HTML or native app.
+if(process.env.QO_ARCHIVE_TRIAL_BUILD==='1'){
+ const trial=html.replace('<meta name="quantum-office-build"','<meta name="quantum-office-archive-trial" content="true"><meta name="quantum-office-build"').replace('<title>Quantum Office ','<title>Испытательный банк ZIP64 — Quantum Office ');
+ writeFileSync(resolve(root,'Quantum-Office-Archive-Trial.html'),trial);
+}
 // The catalog is bundled from the same production CSS, with no external requests.
 const catalog=read('docs/components.html').replace('<link rel="stylesheet" href="../src/styles.css">', '<style>'+styles+'</style>');
 writeFileSync(resolve(root,'dist/components.html'),catalog);

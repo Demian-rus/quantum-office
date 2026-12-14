@@ -242,6 +242,12 @@ class SQLiteBankRepository{
  async openDataFolder(){return qoNativeInvoke('open_data_folder');}
  async nativeSnapshot(){return this._run('native_backup');}
 }
-function createOfficeBankRepository(options){return qoNativeDesktop?new SQLiteBankRepository(options):createBankRepository(options);}
+function createOfficeBankRepository(options){
+ if(qoNativeDesktop)return new SQLiteBankRepository(options);
+ // Only a separately generated trial HTML opts in. No production DB open,
+ // no legacy localStorage migration, no version change.
+ if(typeof document!=='undefined'&&document.querySelector('meta[name="quantum-office-archive-trial"]'))return createBankRepository({...options,dbName:'qo-scale-compact-archive-trial-v6',experimentalCompactRecovery:true,legacyStorage:{getItem(){return null;}}});
+ return createBankRepository(options);
+}
 async function qoNativeSave(name,blob){const bytes=new Uint8Array(await blob.arrayBuffer());return qoNativeInvoke('save_export',{name,data:bankAssetB64(bytes)});}
 export {SQLiteBankRepository,createOfficeBankRepository,qoNativeDesktop,qoNativeSave};
