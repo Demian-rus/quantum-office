@@ -202,8 +202,13 @@ class SQLiteBankRepository{
  async restoreZip64(name,inspection,{signal}={}){
   if(!inspection?.verified||!inspection.manifestSha256||!inspection.liveStamp)throw new BankStorageError("Сначала проверьте ZIP64","RESTORE_NOT_INSPECTED");
   const result=await this._run("zip_restore",{name,manifestSha256:inspection.manifestSha256,liveStamp:inspection.liveStamp},signal);
-  this.archiveEpoch=result.liveStamp.archiveEpoch;this._restorePlan=null;return result;
+  this._restorePlan=null;
+  if(result.restored===true&&result.liveStamp)this.archiveEpoch=result.liveStamp.archiveEpoch;
+  if(result.status==='commit-unknown'||result.status==='committed-unverified')await this.close();
+  return result;
  }
+ async listProtectiveSnapshots({signal}={}){return this._run('zip_protect_list',{},signal);}
+ async exportProtectiveSnapshot(snapshot,name,{signal}={}){return this._run('zip_protect_export',{snapshot,name},signal);}
  async createVerifiedBackup({signal,onProgress}={}){
   onProgress?.('Чтение согласованного снимка SQLite…');const {records,meta}=await this._run('snapshot',{},signal);
   onProgress?.('Проверка SHA-256…');return createBankBackupV3({records,meta},{signal});

@@ -619,7 +619,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
  cancel(f)?;ensure!(p.is_object(),"INVALID_REQUEST: payload");
  let mut conn=open(path,op=="open")?;
  #[cfg(feature="storage-scale-experiment")]
- if matches!(op,"zip_export"|"zip_verify"|"zip_restore"){return archive::command(&mut conn,path,op,p,f);}
+ if matches!(op,"zip_export"|"zip_verify"|"zip_restore"|"zip_protect_list"|"zip_protect_export"){return archive::command(&mut conn,path,op,p,f);}
  if op=="open"{return Ok(json!({"storage":"SQLite","schema":ink_schema(&conn)?,"compactRecovery":ink_schema(&conn)?==4,"indexedInkCatalogue":catalogue_enabled(&conn)?,"archiveEpoch":optional_meta(&conn,"archiveEpoch")?}));}
  // Only the guarded test command in main.rs may invoke this on a desktop.
  if op=="migrate_v4"{

@@ -338,25 +338,86 @@ fn switch_candidate(c:&mut Connection,path:&Path,checked:&Candidate,p:&Value,f:&
   let stamp=live_stamp(&tx,f)?;let sequence=meta(&tx,"sequence")?;
   #[cfg(test)]if p["_injectBeforeCommit"]==true{bail!("ARCHIVE_TEST: injected before commit");}
   #[cfg(test)]bank_crash_barrier(path,"zip_restore","before-commit");
-  cancel(f)?;tx.commit()?;
+  // Persist the outcome locator with the same commit as the switched bank.
+  // Never rely on a response delivered by IPC to prove whether it committed.
+  let marker=json!({"epoch":epoch,"protectiveSnapshot":protective.file_name().and_then(|x|x.to_str()).context("ARCHIVE_PATH")?,"manifestSha256":js_digest(&checked.manifest)?});
+  set(&tx,"archiveLastSwitch",&marker)?;
+  cancel(f)?;
+  let commit=tx.commit();
+  if let Err(e)=commit{
+   let observed=super::open(path,false).and_then(|fresh|optional_meta(&fresh,"archiveLastSwitch"));
+   match observed{
+    Ok(v) if v==marker=>return Ok(json!({"restored":true,"verified":false,"status":"committed-unverified","liveStamp":stamp,"sequence":sequence,"manifest":checked.manifest,"protectiveSnapshot":protective,"warning":e.to_string(),"action":"reopen-and-verify"})),
+    Ok(_)=>return Err(e.into()),
+    Err(check)=>return Ok(json!({"restored":null,"verified":false,"status":"commit-unknown","protectiveSnapshot":protective,"warning":format!("{e}; {check}"),"action":"reopen-and-inspect-protective-snapshots"}))
+   }
+  }
   #[cfg(test)]bank_crash_barrier(path,"zip_restore","after-commit");
   // Cancellation is no longer actionable after COMMIT; report the durable
   // result, not a false cancellation. A fresh reader must open the new bank.
-  let fresh=super::open(path,false)?;
-  ensure!(fresh.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?=="ok"&&count(&fresh)?==n(&checked.manifest,"tasks")?&&optional_meta(&fresh,"archiveEpoch")?==stamp["archiveEpoch"],"ARCHIVE_REOPEN: committed switch; previous snapshot retained at {}",protective.display());
-  Ok(json!({"restored":true,"verified":true,"manifest":checked.manifest,"sequence":sequence,"liveStamp":stamp,"protectiveSnapshot":protective}))
+  let reopened=(||->Result<()>{
+   #[cfg(test)]if p["_injectAfterCommit"]==true{bail!("ARCHIVE_TEST: injected reopen error");}
+   let fresh=super::open(path,false)?;
+   ensure!(fresh.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?=="ok"&&count(&fresh)?==n(&checked.manifest,"tasks")?&&optional_meta(&fresh,"archiveEpoch")?==stamp["archiveEpoch"],"ARCHIVE_REOPEN: committed switch");
+   Ok(())
+  })();
+  let mut result=json!({"restored":true,"verified":reopened.is_ok(),"status":if reopened.is_ok(){"committed-verified"}else{"committed-unverified"},"manifest":checked.manifest,"sequence":sequence,"liveStamp":stamp,"protectiveSnapshot":protective});
+  if let Err(e)=reopened{result["warning"]=json!(e.to_string());result["action"]=json!("reopen-and-verify");}
+  Ok(result)
  })();
  let detach=c.execute("DETACH DATABASE archive_candidate",[]);
- match applied{Err(e)=>Err(e),Ok(v)=>{detach?;Ok(v)}}
+ match applied{Err(e)=>Err(e),Ok(mut v)=>{if let Err(e)=detach{
+  v["verified"]=json!(false);if v["restored"]==true{v["status"]=json!("committed-unverified");}
+  v["warning"]=json!(e.to_string());v["action"]=json!("reopen-and-verify");
+ }Ok(v)}}
 }
 fn next_number(c:&Connection)->Result<i64>{super::next(c)}
 fn archive_path(path:&Path,p:&Value)->Result<(PathBuf,PathBuf)>{
  let name=s(p,"name")?;ensure!((1..=100).contains(&name.len())&&name.ends_with(".qbank.zip")&&name.bytes().all(|b|b.is_ascii_alphanumeric()||matches!(b,b'-'|b'_'|b'.'))&&!name.starts_with('.'),"ARCHIVE_PATH: invalid name");
  let root=path.parent().context("ARCHIVE_PATH")?.join("archive-test");fs::create_dir_all(&root)?;Ok((root.clone(),root.join(name)))
 }
+fn protection_name(name:&str)->bool{
+ name.strip_prefix("protect-").and_then(|x|x.strip_suffix(".sqlite3")).is_some_and(|x|uuid::Uuid::parse_str(x).is_ok()&&x.len()==36)
+}
+fn protection_dir(path:&Path)->Result<PathBuf>{Ok(path.parent().context("ARCHIVE_PATH")?.join("snapshots"))}
+fn protection_open(path:&Path,name:&str)->Result<Connection>{
+ ensure!(protection_name(name),"ARCHIVE_PATH: invalid protective snapshot");
+ let dir=protection_dir(path)?;let file=dir.join(name);
+ ensure!(fs::symlink_metadata(&file)?.file_type().is_file(),"ARCHIVE_PATH: snapshot is not a regular file");
+ let c=Connection::open_with_flags(file,OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+ ensure!(c.pragma_query_value(None,"user_version",|r|r.get::<_,i64>(0))?==4&&c.query_row("PRAGMA quick_check",[],|r|r.get::<_,String>(0))?=="ok","ARCHIVE_SNAPSHOT: integrity/schema");
+ Ok(c)
+}
+fn protections(path:&Path,f:&AtomicBool)->Result<Value>{
+ let dir=protection_dir(path)?;if !dir.exists(){return Ok(json!([]));}
+ let mut list=Vec::new();
+ for file in fs::read_dir(dir)?{
+  cancel(f)?;let file=file?;let name=file.file_name().to_string_lossy().into_owned();if !protection_name(&name)||!file.file_type()?.is_file(){continue;}
+  let md=file.metadata()?;let at=md.modified()?.duration_since(std::time::UNIX_EPOCH)?.as_secs();
+  let mut row=json!({"name":name,"modifiedUnix":at,"bytes":md.len()});
+  match protection_open(path,&name).and_then(|c|Ok(json!({"tasks":count(&c)?,"sequence":meta(&c,"sequence")?,"bankId":optional_meta(&c,"inkBank")?,"drafts":c.query_row("SELECT count(*) FROM meta WHERE key LIKE 'inkRecovery:%'",[],|r|r.get::<_,i64>(0))?}))){
+   Ok(info)=>{row["available"]=json!(true);row["contents"]=info;},Err(e)=>{row["available"]=json!(false);row["warning"]=json!(e.to_string());}
+  }
+  list.push(row);
+ }
+ list.sort_by_key(|r|std::cmp::Reverse(r["modifiedUnix"].as_u64().unwrap_or(0)));Ok(json!(list))
+}
 pub(super) fn command(c:&mut Connection,path:&Path,op:&str,p:&Value,f:&AtomicBool)->Result<Value>{
  ensure!(catalogue_enabled(c)?,"ARCHIVE_DISABLED: synthetic v4 required");
+ if op=="zip_protect_list"{return protections(path,f);}
  let(root,dest)=archive_path(path,p)?;
+ if op=="zip_protect_export"{
+  let old=protection_open(path,s(p,"snapshot")?)?;
+  ensure!(!dest.exists(),"ARCHIVE_EXISTS: choose new name");
+  let pages=u64::try_from(old.pragma_query_value(None,"page_count",|r|r.get::<_,i64>(0))?)?;
+  let ps=u64::try_from(old.pragma_query_value(None,"page_size",|r|r.get::<_,i64>(0))?)?;
+  checked_space(&root,pages.checked_mul(ps).and_then(|b|b.checked_mul(3)).context("ARCHIVE_SPACE")?)?;
+  let mut temp=tempfile::Builder::new().prefix(".zip-").suffix(".partial").tempfile_in(&root)?;
+  let manifest=write_archive(&old,temp.as_file_mut(),f)?;
+  let checked=candidate(temp.reopen()?,&root,f)?;ensure!(checked.manifest==manifest,"ARCHIVE_VERIFY: snapshot");drop(checked);
+  cancel(f)?;let bytes=temp.as_file().metadata()?.len();temp.persist_noclobber(&dest)?;
+  return Ok(json!({"verified":true,"path":dest,"bytes":bytes,"manifest":manifest}));
+ }
  if matches!(op,"zip_verify"|"zip_restore"){
   let checked=candidate(fs::File::open(dest)?,&root,f)?;
   let manifest_hash=js_digest(&checked.manifest)?;
@@ -574,6 +635,28 @@ mod tests{
   stop.store(true,Ordering::Relaxed);let _=sampler.join();let mut report=result?;report["peakAdditionalDiskBytes"]=json!(initial.saturating_sub(minimum.load(Ordering::Relaxed)));
   println!("ZIP64_LARGE_RESULT {}",report);
   if let Some(p)=std::env::var_os("QO_ZIP64_EVIDENCE"){let p=PathBuf::from(p);fs::create_dir_all(p.parent().context("evidence")?)?;fs::write(p,serde_json::to_vec_pretty(&report)?)?;}
+  Ok(())
+ }
+ #[test]
+ fn zip_bank_committed_outcome_and_protection()->Result<()>{
+  let dir=tempfile::tempdir()?;let path=dir.path().join("bank.sqlite3");let f=AtomicBool::new(false);
+  let call=|op:&str,p:Value|super::super::run(&path,op,&p,&f);
+  call("open",json!({}))?;call("migrate_v4",json!({}))?;
+  call("create",json!({"record":task("archived"),"now":"2026-12-14"}))?;
+  call("zip_export",json!({"name":"prior.qbank.zip"}))?;
+  let issued=call("create",json!({"record":task("later"),"now":"2026-12-14"}))?["bankNumber"].as_i64().unwrap();
+  let inspect=call("zip_verify",json!({"name":"prior.qbank.zip"}))?;
+  let mut request=restore_request(&inspect,"prior.qbank.zip");request["_injectAfterCommit"]=json!(true);
+  let result=call("zip_restore",request)?;assert_eq!(result["status"],"committed-unverified");assert_eq!(result["restored"],true);assert_eq!(result["verified"],false);
+  assert_eq!(call("state",json!({}))?["count"],1);
+  let names=call("zip_protect_list",json!({}))?;let first=&names.as_array().unwrap()[0];assert_eq!(first["contents"]["tasks"],2);
+  let next=call("create",json!({"record":task("new"),"now":"2026-12-14"}))?;assert!(next["bankNumber"].as_i64().unwrap()>issued);
+  assert!(call("zip_protect_export",json!({"snapshot":"../bank.sqlite3","name":"bad.qbank.zip"})).is_err());
+  call("zip_protect_export",json!({"snapshot":first["name"],"name":"protect.qbank.zip"}))?;
+  let restored=call("zip_verify",json!({"name":"protect.qbank.zip"}))?;
+  assert_eq!(restored["manifest"]["tasks"],2);
+  let result=call("zip_restore",restore_request(&restored,"protect.qbank.zip"))?;assert_eq!(result["status"],"committed-verified");
+  assert!(call("get",json!({"id":"later"}))?.is_object());assert!(call("zip_protect_list",json!({}))?.as_array().unwrap().len()>=2);
   Ok(())
  }
  #[test]
