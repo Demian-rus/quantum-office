@@ -46,8 +46,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
    let now=performance.now();await r.open();const openMs=performance.now()-now;
    now=performance.now();const previous=await r.listProtectiveSnapshots(),listMs=performance.now()-now;
    if(previous.length!==1025||!(await r.getTask('final'))||await r.getTask('old'))throw Error('chain');
-   const earliest=await r._archiveProtected(previous[0].name);
-   try{if(!(await earliest.repo.getTask('old')))throw Error('root lost');}finally{await earliest.repo.close();}
+   const earliest=await r._archiveProtected(r.dbName);
+   try{if(!(await earliest.repo.getTask('old')))throw Error('root lost');if(!await earliest.repo.createTask({id:'forbidden',subject:'physics',task:qwTask('short')}).then(()=>false,e=>e.code==='ARCHIVE_READONLY'))throw Error('protective bank writable');}finally{await earliest.repo.close();}
    return {generations:previous.length+1,seedMs,openMs,listMs,final:last.generation};
   });
   assert.equal(chain.generations,1026);console.log('PASS long generation chain',JSON.stringify(chain));
