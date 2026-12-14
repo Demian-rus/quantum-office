@@ -654,7 +654,7 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   "list"=>{
    let (from,cond,mut args,order)=catalogue_filter(c,p["filters"].as_object().context("INVALID_REQUEST: filters")?)?;
    let total:i64=c.query_row(&format!("SELECT count(*) FROM {from} WHERE {cond}"),params_from_iter(args.iter()),|r|r.get(0))?;
-   let offset=n(p,"offset")?.clamp(0,100000);let limit=n(p,"limit")?.clamp(1,80);args.push(limit.into());args.push(offset.into());
+   let offset=n(p,"offset")?.clamp(0,if ink_schema(c)?==4{999_999_999}else{100_000});let limit=n(p,"limit")?.clamp(1,80);args.push(limit.into());args.push(offset.into());
    let direction=if p["descending"]==true{"DESC"}else{"ASC"};
    let items=rows(c,&format!("SELECT body FROM {from} WHERE {cond} ORDER BY {order} {direction} LIMIT ? OFFSET ?"),&args,p["includeImages"]!=false,f)?;
    json!({"total":total,"offset":offset,"limit":limit,"hasMore":offset+(items.len() as i64)<total,"items":items})

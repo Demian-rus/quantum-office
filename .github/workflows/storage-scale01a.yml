@@ -2,7 +2,7 @@ name: Storage scale 01A bank comparison
 on:
   push:
     branches: ['codex/ink-quality-02-integration']
-    paths: ['src-tauri/src/bank*.rs','src-tauri/src/main.rs','src/core/sqlite-bank-repository.js','src/core/bank-repository.js','tests/storage_scale01a_compact.cjs','tests/storage_scale01b_catalogue.cjs','tests/ink_quality02_load.cjs','scripts/storage-scale01-native.ps1','.github/workflows/storage-scale01a.yml']
+    paths: ['src-tauri/src/bank*.rs','src-tauri/src/main.rs','src/core/sqlite-bank-repository.js','src/core/bank-repository.js','tests/storage_scale01a_compact.cjs','tests/storage_scale01b_catalogue.cjs','tests/storage_scale01b_catalogue_ui.cjs','tests/ink_quality02_load.cjs','scripts/storage-scale01-native.ps1','.github/workflows/storage-scale01a.yml']
   workflow_dispatch:
 concurrency:
   group: storage-scale01a-${{ github.ref }}
@@ -61,4 +61,23 @@ jobs:
         with:
           name: compact-bank-checkpoint
           path: evidence/storage-scale01a/
+          if-no-files-found: warn
+
+  catalogue-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/storage_scale01b_catalogue_ui.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalogue-ui-100k
+          path: evidence/storage-scale01b/
           if-no-files-found: warn

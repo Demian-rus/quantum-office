@@ -4,7 +4,8 @@ import {qwProject,qwTask,qwValidate,qwPrintSettings,qwExamPublication,qwExamVari
 
 test('EXAM-01 number text uses only valid permanent numbers',()=>{
  assert.equal(qwExamNumberText(0,815),'1. (00815)');
- for(const invalid of [undefined,null,0,-1,100000,'815','uuid'])assert.equal(qwExamNumberText(0,invalid),'1.');
+ assert.equal(qwExamNumberText(0,100000),'1. (100000)');assert.equal(qwExamNumberText(0,999999999),'1. (999999999)');
+ for(const invalid of [undefined,null,0,-1,1000000000,1.5,'815','uuid'])assert.equal(qwExamNumberText(0,invalid),'1.');
  assert.equal(qwExamVariant('015'),'15');assert.equal(qwExamVariant('old'),'1');
 });
 test('EXAM-01 legacy QWORK and explicit section settings round trip without changing data',()=>{

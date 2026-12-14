@@ -15,3 +15,4 @@ CREATE INDEX task_type ON tasks(json_extract(body,'$.type'));
 CREATE INDEX task_topic ON tasks(json_extract(body,'$.topic'));
 CREATE INDEX task_subtopic ON tasks(json_extract(body,'$.subtopic'));
 CREATE INDEX task_origin ON tasks(json_extract(body,'$.origin'));
+CREATE INDEX idx_tasks_content_id ON tasks(json_extract(body,'$.task.id'));
