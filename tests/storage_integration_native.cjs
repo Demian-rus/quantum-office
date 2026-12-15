@@ -6,7 +6,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{seed,
   await p.waitForFunction(()=>typeof qwBankRepository!=='undefined'&&qoNativeDesktop);
   if(phase==='seed'){const before=await seed(p);await fs.writeFile(out+'/native-before.json',JSON.stringify(before,null,2));console.log('PASS actual previous 0.4.16 writer, history/resources/draft');return;}
   const before=JSON.parse(await fs.readFile(out+'/native-before.json','utf8'));
-  if(phase==='old-after'){const refused=await p.evaluate(async()=>{try{const r=qwBankRepository;await r.open();const t=qwTask('short');t.prompt='Forbidden obsolete writer';await r.createTask({id:'obsolete-write',subject:'physics',task:t});return false;}catch(e){return true;}});assert.equal(refused,true,'old binary must not write v4');console.log('PASS actual obsolete executable refused to write migrated database');return;}
+  if(phase==='old-after'){const refused=await p.evaluate(async()=>{const r=qwBankRepository;await r.open();const t=qwTask('short');t.prompt='Forbidden obsolete writer';try{await r.createTask({id:'obsolete-write',subject:'physics',task:t});return {error:null};}catch(e){return {error:String(e.message||e),absent:!(await r.getTask('obsolete-write'))};}});assert.match(refused.error||'',/qo_storage_v4_writer/);assert.equal(refused.absent,true);console.log('PASS actual obsolete executable refused by persistent writer fence',JSON.stringify(refused));return;}
   const actual=await snapshot(p);
   const expected=phase==='final-reopen'?JSON.parse(await fs.readFile(out+'/native-edited.json','utf8')):before;
   assert.deepEqual(actual,expected);
@@ -60,6 +60,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{seed,
   if(phase==='reopen'){
    // Ordinary accepted editor after a real process restart.
    await p.evaluate(()=>qwBankEdit('migration-b'));
+   await p.locator('[data-bank-source]').click();
    const input=p.locator('[data-bank-task-field=prompt]');await input.fill('Сохранено после восстановления: новый вариант');
    await p.locator('[data-qw-action=bank-edit-save]').click();
    await p.locator('#qw-bank-list [data-bank-entry="migration-b"]').waitFor();
