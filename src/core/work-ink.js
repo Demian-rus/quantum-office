@@ -42,7 +42,7 @@ async function qwOpenInk({id,work,mount=null,onSaved=null,onClose=null,publicati
  // A preview request may have been cancelled while awaiting the bank.
  if(globalThis.QuantumOfficeInkHost)throw Error('Другой редактор решения уже открыт');
  const host={id,work,rows,store,embedded:!!mount,draftMode:!!draftSession,requestSave,onDirtyChanged,publicationModes,publicationPreview,printGrid,warnings,onPublicationReady,onPublicationError,images:{stageRaster:blob=>inkStageRasterResource(blob,{binary:!!binaryEditor}),stageVector:inkStageVector,renderVector:inkRenderVector,figures:inkConditionFigures},theme:document.documentElement.dataset.qoTheme||'',
-  office:{qwPrintDocumentHTML,qwPrintStyles,qwProject,qwPrintPreparedFrame,qwInkStudentWork},close:()=>mount?dispose():dialog.close()};
+  office:{qwPrintDocumentHTML,qwPrintStyles,qwLongTextStyles,qwProject,qwTask,qwPrintPreparedFrame,qwInkStudentWork},close:()=>mount?dispose():dialog.close()};
  dialog.oncancel=e=>{if(host.busy?.()||host.dirty?.()&&!confirm('Закрыть без сохранения рукописи?'))e.preventDefault();};
  let disposed=false;function dispose(){if(disposed)return;disposed=true;host.release?.();theme.disconnect();detached.disconnect();dialog.remove();if(globalThis.QuantumOfficeInkHost===host)delete globalThis.QuantumOfficeInkHost;onClose?.();}
  dialog.onclose=dispose;

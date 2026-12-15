@@ -19,6 +19,7 @@ jobs:
           QO_ARCHIVE_TRIAL_BUILD: '1'
       - run: npx playwright install --with-deps chromium
       - run: node tests/storage_trial_practical.cjs
+      - run: node tests/product_quality_numbering.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

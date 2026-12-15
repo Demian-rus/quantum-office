@@ -296,6 +296,7 @@ function qwBindIllustrations(host,task,options){
  };
  function select(event){
   const frame=event.target.closest('[data-edit-figure]');if(!frame||event.target.dataset.resizeFigure)return;
+  if(selected===frame.dataset.editFigure&&frame.classList.contains('is-selected'))return;
   const offset=scroll.scrollTop;selected=frame.dataset.editFigure;render();scroll.scrollTop=offset;
   root.querySelector('[data-bank-rich]:not([hidden]) [data-edit-figure].is-selected')?.focus({preventScroll:true});
  }

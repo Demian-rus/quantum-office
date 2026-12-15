@@ -1809,7 +1809,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const offset=lines.slice(0,line).reduce((sum,s)=>sum+s.length+1,0),pos=lines[line]?.indexOf(token);
   if(pos>=0){choiceField.setSelectionRange(offset+pos,offset+pos+token.length);matchEquation(choiceField);}
  };
- function showError(message){error.hidden=!message;error.textContent=message||'';const state=d.querySelector('[data-bank-edit-state]');if(state&&message){state.textContent='Изменения не сохранены';state.classList.add('qw-error');}else if(state){state.classList.remove('qw-error');if(!work&&transaction)updateEditState();}}
+ function showError(message){error.hidden=!message;error.textContent=message||'';if(!work&&transaction)updateEditState();}
  function renderExamYears(){
   const root=d.querySelector('.qw-exam-years-editor');if(!root)return;
   const years=bankExamYears(draft.examYears),enabled=['ege','oge'].includes(draft.exam);

@@ -63,11 +63,12 @@ const InkPublisher=(()=>{
     if(savedLayout){
       // Try the previous renderer first. Never substitute new geometry for
       // an existing witness without explicit review by the editor.
-      try{return await prepareProfile(source,savedLayout,1);}
-      catch(e){if(e.code!=='INK_LAYOUT_CHANGED')throw e;}
-      try{return await prepareProfile(source,savedLayout,2);}
-      catch(e){if(e.code!=='INK_LAYOUT_CHANGED')throw e;}
-      return prepareProfile(source,savedLayout,3);
+      const failures=[];
+      for(const profile of [1,2,3]){
+        try{return await prepareProfile(source,savedLayout,profile);}
+        catch(e){failures.push({profile,message:e.message});}
+      }
+      throw Object.assign(Error('Закреплённая раскладка не воспроизведена. Исходная рукопись сохранена. Требуется сверка.'),{code:'INK_LAYOUT_CHANGED',failures});
     }
     return prepareProfile(source,null,[1,2,3].includes(preferred)?preferred:3);
   }
@@ -105,7 +106,7 @@ const InkPublisher=(()=>{
   }
   function bottom(layout) {return Math.max(6,...(layout?.boxes||[]).map(b=>b[2]+b[4]));}
   async function shell(source) {
-    const doc=await render(frame(),project([publicTask(source)]),false,{format:'booklet',singleTaskPreview:true},true,3);
+    const doc=await render(frame(),project([publicTask({...office().qwTask('short'),prompt:'Лист решения'})]),false,{format:'booklet',singleTaskPreview:true},true,3);
     doc.querySelector('main').replaceChildren();delete doc.body.dataset.inkSheetProfile;const styles=doc.createElement('style');styles.textContent=professionalCSS;doc.head.append(styles);return doc;
   }
   function selectedWork(rows,layout){

@@ -80,3 +80,5 @@ Standalone trial [49534628423](https://github.com/Demian-rus/quantum-office/acti
 ## Practical acceptance follow-up
 
 Owner reported long unbroken condition text overflow, crowded backup operations, contradictory save status and science editor ergonomics. Fresh publishing/Ink layouts use versioned wrapping (profile 3); pinned profiles 1/2 retain previous CSS bytes and tokenization. Archive engine/SQLite/Trial isolation unchanged. Dedicated backup dialog, automatic verification before restore, clear status, scientific model double-click and compact angle-arc preview/handles. Regression and manual acceptance required. Trial data identity stays unchanged.
+
+Initial practical CI 49543216238 produced both publication PDFs/screenshots and the new backup dialog before failing to start Ink. The missing qwLongTextStyles function on the restricted Ink host facade was identified and added; profile 1/2 matching remains hash + boxes + lines, profile 3 is tried explicitly. Added historical-profile and science editor regression; no change to SQLite or archive engine.

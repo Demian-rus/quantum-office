@@ -63,6 +63,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   await p.locator('[data-bank-task-field=prompt]').fill(long);
   // Saving on the condition tab leads to the actionable review, not a dead end.
   await p.locator('[data-qw-action=bank-edit-save]').click();await ink().locator('#update-condition').waitFor();
+  await p.locator('#qw-bank-edit-error:not([hidden])').waitFor();assert.equal(await p.locator('[data-bank-edit-state]').innerText(),'Изменения не сохранены');
   await ink().locator('#update-condition').click();await ink().locator('#confirm-condition').waitFor();
   const changed=await capture();assert.equal(changed.record.source.illustrations?.length||0,0);assert.equal(changed.reviewRequired,true);assert.equal(changed.record.source.prompt,long);console.log('Expanded condition',JSON.stringify({chars:long.length,pages:changed.record.layout.length,boxes:changed.record.layout.map(l=>l.boxes.length)}));assert.ok(changed.record.layout.length>=2);
   assert.deepEqual(changed.record.ink.pages.slice(0,initial.ink.ink.pages.length),initial.ink.ink.pages);
