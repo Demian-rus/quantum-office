@@ -15,6 +15,18 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises');
    const reject=async fn=>fn().then(()=>false,()=>true);
    if(!await reject(()=>qoNativeInvoke('bank_archive_pick',{purpose:'write',testName:'../escape.qbank.zip'})))throw Error('path escape accepted');
    if(!await reject(()=>qoNativeInvoke('bank_command',{operation:'zip_export',payload:{archiveSelection:'forged'},requestId:crypto.randomUUID()})))throw Error('forged capability accepted');
+   // Actual renderer adapter, not only raw Rust restore. Distinct prompts avoid deduplication masking import.
+   const importedVersions=[];
+   for(const version of [1,2,4]){
+    const id='native-legacy-qwbank-'+version,task=qwTask('short');task.prompt='Synthetic native QWBANK version '+version;
+    const item=qwBankNormalize({id,subject:'physics',task});const items=[item];
+    const file={format:'quantum-work-bank',version,items,...(version===1?{}:{schema:1,count:1,checksum:bankHash(JSON.stringify(items))})};
+    const imported=await r.importBank(file),loaded=await r.getTask(id);
+    if(imported.imported!==1||!loaded||bankStableJSON(loaded.task)!==bankStableJSON(item.task))throw Error('native legacy QWBANK import '+version);
+    const repeated=await r.importBank(file);if(repeated.imported!==0||repeated.skipped!==1)throw Error('native legacy QWBANK repeat '+version);
+    importedVersions.push(version);
+   }
+   globalThis.__nativeLegacyImports=importedVersions;
    const t=qwTask('short');t.prompt='Synthetic native archive UI';
    await r.createTask({id:'native-zip-ui',subject:'physics',task:t});return (await r.getStatistics()).count;
   });
@@ -45,8 +57,10 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises');
   },draft);
   assert.equal(recovered.token,draft.token);assert.equal(recovered.hash,draft.hash);assert.equal(recovered.tasks,initial+1);
   assert.ok(recovered.progress.includes('export-meta')&&recovered.progress.includes('verify-models')&&recovered.progress.includes('restore-commit'),'real native progress events');
+  const legacyImports=await p.evaluate(()=>__nativeLegacyImports);assert.deepEqual(legacyImports,[1,2,4]);
+  console.log('PASS native WebView2 QWBANK v1/v2/v4 import and repeat',JSON.stringify(legacyImports));
   assert.deepEqual(errors,[]);
-  await fs.mkdir('evidence/storage-scale01b',{recursive:true});await fs.writeFile('evidence/storage-scale01b/native-zip-ui.json',JSON.stringify({initial,recovered,picker:'guarded deterministic native capability selection; OS dialog manual test pending'},null,2));
+  await fs.mkdir('evidence/storage-scale01b',{recursive:true});await fs.writeFile('evidence/storage-scale01b/native-zip-ui.json',JSON.stringify({initial,recovered,legacyImports,picker:'guarded deterministic native capability selection; OS dialog manual test pending'},null,2));
   console.log('PASS real WebView2 ZIP UI, selected path capability, verification, restore, protected draft and progress',JSON.stringify({initial,progress:[...new Set(recovered.progress)]}));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

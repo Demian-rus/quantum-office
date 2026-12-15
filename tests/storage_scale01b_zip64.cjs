@@ -107,12 +107,17 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
     // Rewrite a SMALL fixture with a semantically invalid Ink image and
     // valid attachment, table and manifest hashes. CRC comes from zip.js.
     const z=bzZip(),parsed=await bzOpen(archive.file),metaName='tables/meta.jsonl';
-    let invalid;
+    let invalid,expectedSemanticError;
     try{
      const manifest=structuredClone(archive.manifest),raw=await bzBytes(parsed.entries.get(metaName),8*1024*1024),lines=new TextDecoder().decode(raw).trimEnd().split('\n').map(JSON.parse);
      const record=lines.find(x=>x[0]===bankInkKey(a.generation,2));if(!record)throw Error('missing test pin');
      const model=JSON.parse(record[1]);model.ink.pages[0].strokes[0].width=1;
-     delete model.sha256;model.sha256=await InkContract.digest(model);record[1]=bzJSON(model);
+     delete model.sha256;model.sha256=await InkContract.digest(model);
+     const {sha256,...body}=model;
+     if(await InkContract.digest(body)!==sha256||await InkContract.digest(body.source)!==body.sourceHash)throw Error('negative fixture digest mismatch');
+     expectedSemanticError=await InkContract.verify(model).then(()=>null,e=>e.message);
+     if(expectedSemanticError!=='Некорректное изображение Ink')throw Error('wrong direct model rejection: '+expectedSemanticError);
+     record[1]=bzJSON(model);
      const modified=new TextEncoder().encode(lines.map(bzJSON).join('\n')+'\n'),desc=manifest.tables.find(x=>x.name===metaName);
      manifest.payloadBytes+=modified.length-desc.bytes;desc.bytes=modified.length;desc.sha256=await bankAssetSHA(modified);
      const writer=new z.ZipWriter(new z.BlobWriter('application/zip'),{level:0,zip64:true,supportZip64SplitFile:false,useWebWorkers:false,bufferedWrite:false});
@@ -124,12 +129,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
      await bzDirectory(invalid); // The negative fixture must have valid ZIP structure.
     }finally{await parsed.reader.close();}
     const bad=await target.verifyZip64(invalid).then(()=>null,e=>e.message);
-    if(!bad||!(/Ink|изображени/i.test(bad)))throw Error('invalid model with recomputed hashes not rejected: '+bad);
+    if(bad!==expectedSemanticError)throw Error('archive must reject at the same image model validation, got: '+bad);
     if((await target.readInk(row.id)).ink.sha256!==a.sha256)throw Error('semantic reject modified bank');
     console.log('PASS browser ZIP64 rejects rehashed semantic corruption');
     // Small exchange fixture only. Production export never returns all bytes.
     globalThis.exchangeFile=archive.file;globalThis.exchangeDispose=archive.dispose;
-    return {bytes:archive.bytes,profile:archive.manifest.schema,restored:true,status:r.status,history:inspection.history,drafts:inspection.drafts,resources:loaded.resources.map(e=>e.ref.sha256)};
+    return {bytes:archive.bytes,profile:archive.manifest.schema,restored:true,status:r.status,history:inspection.history,drafts:inspection.drafts,semanticRejection:bad,legacyImports:[1,2,4],legacyBackupSchemas:[1,2,3,4],resources:loaded.resources.map(e=>e.ref.sha256)};
    }catch(e){await archive.dispose();throw e;}finally{await target.close();}
   });
   assert.equal(result.restored,true);console.log('PASS browser ZIP64 OPFS roundtrip',JSON.stringify(result));

@@ -60,15 +60,19 @@ Local browser trial only: `file://` returned ARCHIVE_UNSUPPORTED in 49385665170/
 
 | Container / version | Supported operation | Evidence at last recorded checkpoint |
 |---|---|---|
-| QWBANK exchange v1, v2, v4/schema 1 | Import tasks, no claim of bank history or drafts | Browser matrix PASS 49396193749/152034365561; full native legacy task-import matrix not independently confirmed |
-| Bank backup v3 / schemas 1, 2 | SHA-256 restore without Ink / with extended illustrations | Browser PASS 49396193749/152034365561; expanded native fixture pending |
-| Bank backup v3 / schema 3 | v2 historical Ink with original witnesses | Browser PASS 49396193749/152034365561; expanded native fixture pending |
-| Bank backup v3 / schema 4 | v2/v3 history and raster/vector resources | Browser expanded fixture PASS; native baseline PASS; expanded native fixture pending |
+| QWBANK exchange v1, v2, v4/schema 1 | Import tasks, no claim of bank history or drafts | Browser matrix PASS 49396193749/152034365561; native per-version adapter test added; fresh result pending |
+| Bank backup v3 / schemas 1, 2 | SHA-256 restore without Ink / with extended illustrations | Browser PASS 49396193749/152034365561; native PASS 49396044229/152039323821 |
+| Bank backup v3 / schema 3 | v2 historical Ink with original witnesses | Browser PASS 49396193749/152034365561; native PASS 49396044229/152039323821 |
+| Bank backup v3 / schema 4 | v2/v3 history and raster/vector resources | Browser expanded fixture PASS; native expanded PASS 49396044229/152039323821 |
 | Office QBACKUP v1, v2, v3 | v1 workbook; v2 four editors; v3 bank plus editors as separate recovery operations | Existing TASK134 and TASK166.2 / stability tests; not a new all-workspace ZIP64 product |
-| QWORK v1 | Preserve bank source id/number/createdAt across restore | Browser expanded fixture PASS 49396193749/152034365561; expanded native fixture pending |
-| ZIP64 v1 profiles 4/6 | Logical bank, all history, both draft envelope forms, editable originals | Bidirectional baseline PASS; expanded browser history/original/inline PASS; expanded native exchange pending |
+| QWORK v1 | Preserve bank source id/number/createdAt across restore | Browser expanded fixture PASS 49396193749/152034365561; native source identity PASS 49396044229/152039323821 |
+| ZIP64 v1 profiles 4/6 | Logical bank, all history, both draft envelope forms, editable originals | Expanded bidirectional PASS 49396044229/152039323821 |
 | Ink transfer envelope v1 | Lab transfer QWORK/QWBANK/QBACKUP | Existing ink_bank_browser test, not a production replacement format |
 
 Unsupported versions fail closed; QWBANK task import deliberately lacks the semantics of a full bank backup. Legacy backup v3 does not acquire a new draft-export promise. Historical inline recovery is preserved unchanged by ZIP64. Raw model corruption with valid recomputed checksums has a native regression test and now a browser ZIP reader fixture. No destructive normalization or new container format.
 
 Closing browser CI 49396193749 (31a6c79) passed all three jobs: 152034365396 OPFS actual quota failure/retry, 152034364714 IDB candidate actual quota failure/retry, 152034365561 browser roundtrip/legacy matrix/retention/1026 generations. The latest additional rehashed semantic corruption test initially failed at ZIP footer validation (50a8b09); the test writer is aligned with the single-disk settings, and must reach semantic rejection before acceptance. The production reader constraints are unchanged.
+
+### Technical closing update — 2026-12-15
+
+All seven workflows on `430cf1714a288f8cb09271acaefd4cf0fb0912c0` passed (see STORAGE-SCALE-01B.md for exact IDs). The expanded native run [49396044229](https://github.com/Demian-rus/quantum-office/actions/runs/49396044229) on 648e1439 confirmed schemas 1–4, profile 6 to 4 to 6 exchange, historical witnesses, originals, drafts and source identity; large archive 4,369,242,381 bytes. Browser [49397552705](https://github.com/Demian-rus/quantum-office/actions/runs/49397552705) confirmed structural negative-fixture validation, rejection matching Ink/image, explicit crash orphan cleanup, actual OPFS/IDB quota errors and retries. The exact model error assertion and per-version native QWBANK adapter regression are tightened/added in this test-only patch; fresh CI is pending. No new reader restrictions or product source changes. The native OS picker manual trial remains blocked by the current hosted-CI-only gate; browser isolated trial available via start-archive-trial.ps1. These are experimental bank results, not full Office backup or 50–100 GB production guarantees.
