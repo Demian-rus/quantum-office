@@ -90,17 +90,32 @@ async function draw(p,frame){
    await p.locator('#qw-dialog [data-qw-close]').click();
    // Only the OS file chooser is replaced by the existing isolated runner capability.
    await p.evaluate(async()=>{await qwBank();const r=await qwBankOpen();r.pickZip64=purpose=>qoNativeInvoke('bank_archive_pick',{purpose,testName:'release-stabilization.qbank.zip'});});
-   await p.locator('[data-qw-action=bank-copies]').click();await p.locator('[data-qw-action=bank-zip-backup]').click();await p.locator('[data-copies-status]').filter({hasText:'Копия сохранена.'}).waitFor({timeout:60000});
+   const menu=p.locator('.qw-bank-operations').filter({hasText:'Файлы и данные'});
+   await menu.waitFor();
+   if(!await menu.evaluate(e=>e.open))await menu.locator('summary').first().click();
+   await menu.locator('[data-qw-action=bank-copies]').click();
+   const copies=p.locator('.qw-bank-copies-dialog');
+   await copies.waitFor({state:'visible'});
+   await copies.locator('[data-qw-action=bank-zip-backup]').click();
+   await copies.locator('[data-copies-status]').filter({hasText:'Копия сохранена.'}).waitFor({timeout:60000});
+   await copies.locator('[data-qw-action=bank-copies-cancel]').waitFor({state:'hidden'});
    const archive=await p.evaluate(async()=>{const r=await qwBankOpen(),h=await r.pickZip64('read');try{return await r.verifyZip64(h);}finally{await r.releaseZip64(h);}});assert.ok(archive.semanticVerified);await fs.writeFile(out+'/archive.json',JSON.stringify(archive,null,2));
-   await p.locator('[data-copies-done]').click();await qoFlush(p);
+   await copies.locator('[data-copies-done]').click();await copies.waitFor({state:'hidden'});await qoFlush(p);
    const now=await snapshot(p);assertSavedInk(now.rows.find(row=>row.id==='release-edit'),now.editInk);same(now.ink,before.ink);same(now.studio,before.studio);same(now.directory,before.directory);
    for(const k of keys.filter(k=>k!=='quantum-office.work-builder.v1'&&Object.hasOwn(before.drafts,k)))same(now.drafts[k],before.drafts[k]);
    await fs.writeFile(out+'/after.json',JSON.stringify(now,null,2));assert.deepEqual(errors,[]);console.log('PASS native bank edit + scientific graph + Ink + paired print handoff + verified ZIP64');return;
   }
   if(phase==='restart'){
    const after=JSON.parse(await fs.readFile(out+'/after.json','utf8'));const reopened=await snapshot(p);assertSavedInk(reopened.rows.find(row=>row.id==='release-edit'),reopened.editInk);sameSnapshot(reopened,after);
-   await p.evaluate(()=>route('bank'));await p.evaluate(()=>qwBankEdit('release-edit',null,{},null,'comment'));
-   await p.frameLocator('.qw-ink-embedded iframe').frameLocator('#publication').locator('[data-stroke]').first().waitFor();await p.locator('[data-qw-action=bank-edit-back]').click();
+   await p.evaluate(()=>route('bank'));await p.locator('#qw-bank-list').waitFor();
+   await p.evaluate(()=>qwBankEdit('release-edit',null,{},null,'comment'));
+   const editor=p.frameLocator('.qw-ink-embedded iframe');
+   await editor.frameLocator('#publication').locator('[data-stroke]').first().waitFor();
+   await editor.locator('body:not([inert])').waitFor();
+   await p.waitForFunction(()=>{const d=document.querySelector('.qw-bank-edit-dialog');return !!d&&typeof d.qwBusy==='function'&&!d.qwBusy();});
+   await p.locator('[data-qw-action=bank-edit-back]').click();
+   await p.locator('.qw-bank-edit-dialog').waitFor({state:'detached'});
+   await p.locator('#qw-bank-list').waitFor();
    assert.deepEqual(errors,[]);console.log('PASS candidate restart: exact saved profile and reopened new Ink');return;
   }
   throw Error('Unknown phase');
