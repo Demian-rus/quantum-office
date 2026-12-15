@@ -22,6 +22,10 @@ function Stop-App {
   Start-Sleep -Milliseconds 250
  }
 }
+function Check-Guards($phase) {
+ python -c "import sqlite3,sys,json; c=sqlite3.connect(sys.argv[1]); rows=dict(c.execute('select name,sql from sqlite_schema where type=\'trigger\' and name like \'qo_prod_guard_%\'')); expected={f'qo_prod_guard_{t}_{op.lower()}':f'CREATE TRIGGER qo_prod_guard_{t}_{op.lower()} BEFORE {op} ON {t} BEGIN SELECT qo_storage_v4_writer(); END' for t in ['meta','tasks','assets','task_assets','ink_vectors','ink_raster_refs','ink_vector_refs','ink_recovery_raster_refs','ink_recovery_vector_refs','ink_catalogue'] for op in ['INSERT','UPDATE','DELETE']}; assert rows==expected,(len(rows),set(expected)-set(rows)); print(json.dumps({'count':len(rows),'definitions':rows}))" (Join-Path $root 'bank.sqlite3') | Set-Content "evidence/storage-integration/guards-$phase.json"
+ if ($LASTEXITCODE -ne 0) { throw "Guard check $phase failed" }
+}
 function Start-App($exe,$phase) {
  $script:p=Start-Process -FilePath $exe -PassThru
  $env:QO_NATIVE_PID=[string]$script:p.Id
@@ -51,10 +55,18 @@ try {
  if (!$blocked.WaitForExit(15000)) { Stop-Process -Id $blocked.Id -Force; throw 'Second production instance not refused' }
  if ($blocked.ExitCode -eq 0) { throw 'Second instance returned success' }
  Stop-App
+ Check-Guards restored
  Start-App $old old-after
  Stop-App
+ Check-Guards obsolete-refused
  Start-App $new reopen
  Stop-App
+ Check-Guards edited
+ Start-App $old old-after
+ Stop-App
+ Start-App $new final-reopen
+ Stop-App
+ Check-Guards final-reopen
  # Independent evidence from original production paths on this disposable runner.
  python -c "import sqlite3,sys,json,os; c=sqlite3.connect(sys.argv[1]); j=sqlite3.connect(os.path.join(os.path.dirname(sys.argv[1]),'migration-v4','journal.sqlite3')); print(json.dumps({'schema':c.execute('pragma user_version').fetchone()[0],'journal':j.execute('select source_schema,state,digest,file_hash from attempts').fetchall()})); assert c.execute('pragma user_version').fetchone()[0]==4; assert j.execute('select count(*) from attempts where state=\'complete\'').fetchone()[0]==1" (Join-Path $root 'bank.sqlite3') | Set-Content evidence/storage-integration/native-journal.json
  if ($LASTEXITCODE -ne 0) { throw 'Journal verification failed' }
