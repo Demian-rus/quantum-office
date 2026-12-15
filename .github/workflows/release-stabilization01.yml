@@ -1,0 +1,45 @@
+name: Release stabilization 01
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration']
+    paths: ['tests/release_stabilization01.cjs','scripts/release-stabilization01.ps1','.github/workflows/release-stabilization01.yml']
+  workflow_dispatch:
+jobs:
+  native-candidate:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 6364f9fc3029cc53d959e3cdc2465296e9571303
+          path: released
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm ci
+        working-directory: released
+      - run: npm run build
+        working-directory: released
+      - run: node scripts/native-icon.mjs
+        working-directory: released
+      - run: cargo build --locked --target-dir ../target-stabilization --features tauri/custom-protocol
+        working-directory: released/src-tauri
+      - run: npm run build
+        env:
+          QO_STORAGE_INTEGRATION_BUILD: '1'
+      - run: node scripts/native-icon.mjs
+      - run: cargo build --locked --target-dir ../target-stabilization --features tauri/custom-protocol,storage-integration
+        working-directory: src-tauri
+      - run: ./scripts/release-stabilization01.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-stabilization-evidence
+          path: |
+            evidence/release-stabilization/
+            evidence/native/cdp-release-stabilization*.json
+          if-no-files-found: warn
