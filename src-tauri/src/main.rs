@@ -105,8 +105,9 @@ async fn bank_command(app:AppHandle,requests:State<'_,Requests>,selections:State
  let progress_app=app.clone();let progress_id=request_id.clone();
  {let mut map=requests.0.lock().map_err(|_|"SQLITE: lock")?;if map.len()>=128||map.contains_key(&request_id){return Err("BUSY: too many requests".into());}map.insert(request_id.clone(),flag.clone());}
  let result=tauri::async_runtime::spawn_blocking(move||{
-  // No renderer can request a migration directly. Only the debug disposable
-  // CI process opts in before opening its synthetic bank.
+  // No renderer can request a migration directly. Hosted CI retains its
+  // original gate; the standalone trial initializes only fresh marked stores
+  // before the window is created.
   if operation=="migrate_v4"{return Err("MIGRATION: direct request forbidden".into());}
   if operation.starts_with("zip_"){
    #[cfg(not(feature="storage-scale-experiment"))]
@@ -116,7 +117,7 @@ async fn bank_command(app:AppHandle,requests:State<'_,Requests>,selections:State
     return bank::run_archive_selected(&file,&operation,&payload,&flag,selected.as_deref(),move|stage,done,total|{let _=progress_app.emit("qo-archive-progress",serde_json::json!({"requestId":progress_id,"stage":stage,"done":done,"total":total}));}).map_err(|e|format!("{e:#}"));
    }
   }
-  #[cfg(feature="storage-scale-experiment")]
+  #[cfg(all(feature="storage-scale-experiment",not(feature="storage-trial")))]
   if operation=="open"&&bank_v4_enabled(){
    bank::run(&file,"open",&payload,&flag).map_err(|e|format!("{e:#}"))?;
    bank::run(&file,"migrate_v4",&serde_json::json!({}),&flag).map_err(|e|format!("{e:#}"))?;

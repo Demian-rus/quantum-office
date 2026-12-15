@@ -1,12 +1,15 @@
 //! Separate, explicitly compiled Windows trial. Not a general experiment bypass.
 use anyhow::{bail,ensure,Context,Result};
-use std::{fs,io::Write,path::{Path,PathBuf},sync::OnceLock};
+use std::{fs,io::{Read,Write},path::{Path,PathBuf},sync::{OnceLock,atomic::AtomicBool}};
 use std::os::windows::{fs::MetadataExt,io::AsRawHandle};
 use tauri::{AppHandle,Manager};
 
 pub const ID:&str="com.quantumoffice.storage-trial";
 const MARKER:&str="Quantum Office Storage Trial\nformat=1\n";
 const REPARSE:u32=0x400;
+// SQLite header application_id, private to the three trial live stores.
+const APPLICATION_ID:i32=0x51585452; // QXTR
+const DATABASES:[&str;3]=["bank.sqlite3","materials.sqlite3","drafts.sqlite3"];
 struct Trial{root:PathBuf,_lock:fs::File}
 static ACTIVE:OnceLock<Trial>=OnceLock::new();
 
@@ -71,6 +74,54 @@ fn reject_policy()->Result<()>{
  }
  Ok(())
 }
+// Check provenance without opening an existing SQLite connection. The marker
+// is written only on fresh trial databases; copied production databases fail
+// closed even if copied under the otherwise valid trial root.
+fn marked_database(path:&Path)->Result<()>{
+ let m=existing(path)?.context("TRIAL_ISOLATION: missing marked database")?;
+ plain(path,&m)?;ensure!(m.is_file(),"TRIAL_ISOLATION: database path");
+ let mut header=[0u8;72];
+ fs::File::open(path)?.read_exact(&mut header)?;
+ ensure!(&header[..16]==b"SQLite format 3\0"&&i32::from_be_bytes(header[68..72].try_into().unwrap())==APPLICATION_ID,
+  "TRIAL_ISOLATION: unmarked SQLite database {}",path.display());
+ Ok(())
+}
+fn mark_fresh_database(path:&Path)->Result<()>{
+ let c=rusqlite::Connection::open_with_flags(path,rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+ c.pragma_update(None,"application_id",APPLICATION_ID)?;
+ let busy:i64=c.query_row("PRAGMA wal_checkpoint(TRUNCATE)",[],|r|r.get(0))?;
+ ensure!(busy==0,"TRIAL_ISOLATION: marker checkpoint blocked");
+ drop(c);marked_database(path)
+}
+fn prepare_databases(data:&Path)->Result<()>{
+ // Validate every existing database before initializing any missing database.
+ // The three paths are fixed and have passed the full tree/link check.
+ for name in DATABASES{
+  let path=data.join(name);
+  if existing(&path)?.is_some(){marked_database(&path)?;}
+  else {
+   for suffix in ["-wal","-shm","-journal"]{
+    ensure!(existing(&data.join(format!("{name}{suffix}")))?.is_none(),"TRIAL_ISOLATION: orphan SQLite sidecar");
+   }
+  }
+ }
+ for name in DATABASES{
+  let path=data.join(name);
+  if existing(&path)?.is_some(){continue;}
+  match name{
+   "bank.sqlite3"=>{
+    let flag=AtomicBool::new(false);let empty=serde_json::json!({});
+    crate::bank::run(&path,"open",&empty,&flag)?;
+    crate::bank::run(&path,"migrate_v4",&empty,&flag)?;
+   },
+   "materials.sqlite3"=>{crate::materials::command(&path,"list",&serde_json::json!({}))?;},
+   "drafts.sqlite3"=>{crate::drafts::load(&path)?;},
+   _=>unreachable!(),
+  }
+  mark_fresh_database(&path)?;
+ }
+ Ok(())
+}
 pub fn check_config(config:&tauri::Config)->Result<()>{
  ensure!(config.identifier==ID&&config.app.windows.len()==1&&!config.app.windows[0].create&&config.app.windows[0].label=="main"&&!config.bundle.active,
  "TRIAL_ISOLATION: wrong embedded app configuration");
@@ -88,7 +139,7 @@ pub fn prepare(app:&mut tauri::App)->Result<()>{
  }
  reject_policy()?;
  let root=app.path().app_data_dir()?;
- ensure!(root.file_name().and_then(|x|x.to_str())==Some(ID),"TRIAL_ISOLATION: unexpected app data directory");
+ ensure!(root==app.path().data_dir()?.join(ID)&&app.path().app_local_data_dir()?==app.path().local_data_dir()?.join(ID),"TRIAL_ISOLATION: unexpected app data directory");
  directory(&root)?;
  let marker=root.join("storage-trial.marker");
  if existing(&marker)?.is_none(){
@@ -107,6 +158,7 @@ pub fn prepare(app:&mut tauri::App)->Result<()>{
  let temp=root.join("temp");
  std::env::set_var("TEMP",&temp);std::env::set_var("TMP",&temp);
  ensure!(same(&std::env::temp_dir(),&temp)?,"TRIAL_ISOLATION: temporary directory redirect");
+ prepare_databases(&root.join("data"))?;
  ACTIVE.set(Trial{root:root.clone(),_lock:lock}).map_err(|_|anyhow::anyhow!("TRIAL_ISOLATION: duplicate startup"))?;
  // create=false in embedded config prevents the automatic window path.
  let window=tauri::WebviewWindowBuilder::from_config(app.handle(),&app.config().app.windows[0])?
@@ -125,8 +177,9 @@ pub fn data_root(app:&AppHandle)->Result<PathBuf>{
  let data=root(app)?.join("data");ancestors(&data)?;
  // Recheck stable managed paths at each IPC boundary; on restart inspect
  // the complete tree. No user/renderer supplied storage path.
- for name in ["bank.sqlite3","materials.sqlite3","drafts.sqlite3"]{
-  for suffix in ["","-wal","-shm","-journal"]{
+ for name in DATABASES{
+  marked_database(&data.join(name))?;
+  for suffix in ["-wal","-shm","-journal"]{
    let p=data.join(format!("{name}{suffix}"));if let Some(m)=existing(&p)?{plain(&p,&m)?;ensure!(m.is_file(),"TRIAL_ISOLATION: database path");}
   }
  }
@@ -157,5 +210,15 @@ mod tests{
   let alias=exports.join("alias.qbank.zip");fs::hard_link(&live,&alias)?;
   assert!(check_export(&exports,&alias).is_err());assert!(tree(&exports).is_err());
   assert_eq!(fs::read(&live)?,b"synthetic production sentinel");Ok(())
+ }
+ #[test]fn rejects_unmarked_existing_sqlite_without_migrating()->Result<()>{
+  let d=tempfile::tempdir()?;let data=d.path().join("data");fs::create_dir(&data)?;
+  let live=data.join("bank.sqlite3");
+  let c=rusqlite::Connection::open(&live)?;
+  c.execute_batch("CREATE TABLE sentinel(x TEXT);INSERT INTO sentinel VALUES('production');PRAGMA user_version=3;")?;
+  drop(c);let before=fs::read(&live)?;
+  assert!(prepare_databases(&data).is_err());
+  assert_eq!(fs::read(&live)?,before);
+  assert!(!data.join("materials.sqlite3").exists()&&!data.join("drafts.sqlite3").exists());Ok(())
  }
 }
