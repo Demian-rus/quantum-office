@@ -1,8 +1,8 @@
-name: PDF scale 01 baseline
+name: PDF scale 01 acceptance
 on:
   push:
     branches: ['codex/ink-quality-02-integration']
-    paths: ['tests/pdf_scale01*','scripts/pdf-scale-diagnostic.mjs','.github/workflows/pdf-scale01.yml']
+    paths: ['tests/pdf_scale01*','src/core/work-layout.js','src/core/work-builder.js','src/core/work-ink.js','src/core/work-model.js','demos/ink-bank/publisher.js','demos/ink-bank/app.js','.github/workflows/pdf-scale01.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,14 +31,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pages: [100, 500, 1000]
+        pages: [100, 500]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm ci
-      - run: node scripts/pdf-scale-diagnostic.mjs
+      - run: npm run build
+        env:
+          QO_STORAGE_INTEGRATION_BUILD: '1'
       - run: npx playwright install --with-deps chromium
       - run: python -m pip install pymupdf
       - run: node tests/pdf_scale01_baseline.cjs ${{ matrix.pages }}

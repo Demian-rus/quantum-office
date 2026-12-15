@@ -29,13 +29,14 @@ const InkPublisher=(()=>{
     return {...office().qwProject(),layout:'booklet',tasks,title:'Работа',
       printSettings:{orientation:'portrait',showTitle:false,showMeta:false,showVariant:false,showPageNumbers:false,partHeadings:false}};
   }
-  async function render(target,work,teacher,options,minimal,profile=1) {
+  async function render(target,work,teacher,options,minimal,profile=1,preparation=null) {
+    preparation?.signal?.throwIfAborted();target.__qwPreparation=preparation;
     let html=office().qwPrintDocumentHTML(work,teacher,minimal?{...options,inkPinnedLayout:true}:options);
     if(minimal)html=html.replace('</head>','<style>'+cleanCSS+'</style>'+(profile===2?'<style>'+professionalCSS+'</style>':profile===3?'<style>'+professionalCSS.replaceAll('"2"','"3"')+'</style><style>'+office().qwLongTextStyles()+'</style>':'')+'</head>');
     if(minimal&&profile>=2)html=html.replace('<body ','<body data-ink-sheet-profile="'+profile+'" ');
     await new Promise(resolve=>{target.onload=resolve;target.srcdoc=html;});
     target.onload=null;
-    const win=target.contentWindow;await win.qwPrintReady;
+    const win=target.contentWindow;await win.qwPrintReady;preparation?.signal?.throwIfAborted();
     if(win.__qwPrintError||!win.document.body.dataset.qwLayoutReady)throw Error(win.__qwPrintError||'Ошибка пагинации');
     await win.document.fonts.ready;
     if(minimal)win.document.querySelectorAll('.qw-print-header,.qw-print-brand,.qw-page-footer').forEach(el=>el.remove());
@@ -59,12 +60,25 @@ const InkPublisher=(()=>{
     }
     return {boxes,lines,markup:page.outerHTML};
   }
+  // Match the exact CSS fingerprint before rendering. The historical witness
+  // is still regenerated and verified (CSS, boxes, text lines); never load
+  // saved markup into a live document. Unknown witnesses retain the old fallback.
+  let profileCache;
+  function profileStyles(profile){
+    return [office().qwPrintStyles('portrait','spread',undefined,true),cleanCSS,
+      ...(profile===2?[professionalCSS]:profile===3?[professionalCSS.replaceAll('"2"','"3"'),office().qwLongTextStyles()]:[])];
+  }
+  function profiles(){
+    return profileCache??=Promise.all([1,2,3].map(async profile=>{
+      const styles=profileStyles(profile);return {profile,styles,hash:await InkContract.digest(styles)};
+    }));
+  }
   async function prepared(source,savedLayout,preferred=3) {
     if(savedLayout){
       // Try the previous renderer first. Never substitute new geometry for
       // an existing witness without explicit review by the editor.
-      const failures=[];
-      for(const profile of [1,2,3]){
+      const failures=[],known=(await profiles()).filter(p=>savedLayout.every(sheet=>sheet.cssHash===p.hash));
+      for(const profile of known.length?known.map(p=>p.profile):[1,2,3]){
         try{return await prepareProfile(source,savedLayout,profile);}
         catch(e){failures.push({profile,message:e.message});}
       }
@@ -78,7 +92,9 @@ const InkPublisher=(()=>{
     const host=document.querySelector('#measure');
     const doc=await render(host,project([publicTask(source)]),false,{format:'booklet',singleTaskPreview:true},true,profile);
     const sheets=pages(doc),layout=sheets.map(measured);
-    const cssHash=await InkContract.digest([...doc.querySelectorAll('head style,head link[rel="stylesheet"]')].map(e=>e.tagName==='LINK'?office().qwPrintStyles('portrait','spread',undefined,true):e.textContent));
+    const styles=[...doc.querySelectorAll('head style,head link[rel="stylesheet"]')].map(e=>e.tagName==='LINK'?office().qwPrintStyles('portrait','spread',undefined,true):e.textContent);
+    const known=(await profiles()).find(p=>p.profile===profile&&p.styles.length===styles.length&&p.styles.every((s,i)=>s===styles[i]));
+    const cssHash=known?.hash??await InkContract.digest(styles);
     layout.forEach(p=>{p.cssHash=cssHash;});
     const witness=p=>[p.cssHash,p.boxes,p.lines];
     if(savedLayout && await InkContract.digest(savedLayout.map(witness))!==await InkContract.digest(layout.map(witness)))
@@ -122,7 +138,7 @@ const InkPublisher=(()=>{
     return studentWork(selectedWork(tasks,layout));
   }
   function publicWork(work){return office().qwInkStudentWork(work);}
-  async function studentWork(work){return render(frame(),publicWork(work),false,{format:work.layout},false);}
+  async function studentWork(work,target=frame(),preparation=null){return render(target,publicWork(work),false,{format:work.layout},false,1,preparation);}
   // Decoration is applied only to the published clone, never to the layout witness.
   // Reserve the existing 8 mm margin, but never cover author ink in that margin.
   function inkClear(sheet,target){
@@ -175,9 +191,11 @@ const InkPublisher=(()=>{
     }
     return skipped;
   }
-  async function teacher(rows,printGrid,format,emitSheet,sourceWork) {
+  async function teacher(rows,printGrid,format,emitSheet,sourceWork,preparation=null) {
+    const checkpoint=async (done,total)=>{preparation?.signal?.throwIfAborted();preparation?.report?.('Рукописные решения',done,total);if(preparation){await new Promise(r=>setTimeout(r,0));preparation.signal?.throwIfAborted();}};
+    preparation?.signal?.throwIfAborted();
     const work=publicWork(sourceWork||selectedWork(rows.map(row=>row.task),format));
-    const numbered=await render(document.querySelector('#measure'),work,false,{format},false);
+    const numbered=await render(document.querySelector('#measure'),work,false,{format},false,1,preparation);
     const showNumbers=numbered.querySelector('main')?.dataset.qwNumbering!=='none';
     const labels=rows.map((_,i)=>numbered.querySelector('[data-task="'+(i+1)+'"] .qw-task-number, [data-task="'+(i+1)+'"] .qw-print-number')?.textContent);
     if(showNumbers&&labels.some(label=>!label))throw Error('Издатель не вернул номер задания');
@@ -189,12 +207,13 @@ const InkPublisher=(()=>{
     doc.head.append(screen);
     let outputCount=0,skipped=0,skippedIdentity=0;const collisions=[];
     async function finish(sheet){
-      if(++outputCount>100)throw Error('Максимальный размер одного PDF — 100 страниц');
+      preparation?.signal?.throwIfAborted();if(++outputCount>500)throw Error('Максимальный размер одного PDF — 500 страниц. Разделите документ на несколько частей.');
       if(decoratePage(sheet,outputCount,meta))skipped++;
       doc.body.dataset.inkSkippedHeaders=String(skipped);
       if(emitSheet){await emitSheet(sheet,outputCount,doc);sheet.remove();}
     }
     for(const [index,{task,ink,resources=[]}] of rows.entries()) {
+      await checkpoint(index,rows.length);
       const imageResources=new Map(resources.map(entry=>[entry.ref.key,QuantumInkImageView.prepare(entry,window.parent.QuantumOfficeInkHost?.images?.renderVector,{portable:true})]));
       const current=InkContract.condition(task.task);
       if(ink && ink.sourceHash!==await InkContract.digest(current))throw Error('Изменилось условие задания '+task.number+'. Сверьте рукопись перед публикацией.');
@@ -259,22 +278,23 @@ const InkPublisher=(()=>{
       }
       for(const sheet of taskSheets)await finish(sheet);
     }
+    await checkpoint(rows.length,rows.length);
     doc.body.dataset.inkTextCollisions=JSON.stringify(collisions);
     return doc;
   }
-  async function print(){
-    const preview=frame(), doc=preview.contentDocument;
+  async function print(preview=frame()){
+    const doc=preview.contentDocument;
     // Pagination already ran. Print the prepared vector DOM directly and retain
     // it for returning from or cancelling the print dialog.
     doc.querySelectorAll('script').forEach(el=>el.remove());
     await doc.fonts.ready;await Promise.all([...doc.images].map(img=>img.decode()));
     office().qwPrintPreparedFrame(preview,true);
   }
-  async function printAndWait(){
-    const win=frame().contentWindow;
-    const done=new Promise(resolve=>win.addEventListener('afterprint',resolve,{once:true}));
-    await print();await done;
+  async function printAndWait(target=frame()){
+    const win=target.contentWindow;
+    let complete;const done=new Promise(resolve=>{complete=resolve;win.addEventListener('afterprint',complete,{once:true});});
+    try{await print(target);await done;}finally{win.removeEventListener('afterprint',complete);}
   }
-  function setPrintTitle(title){frame().contentDocument.title=title;}
+  function setPrintTitle(title,target=frame()){target.contentDocument.title=title;}
   return {prepared,shell,emptySheet,overlay,bottom,student,studentWork,teacher,print,printAndWait,setPrintTitle};
 })();

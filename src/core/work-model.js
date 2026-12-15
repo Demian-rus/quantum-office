@@ -7,7 +7,7 @@ const QW_TYPES={short:'Краткий ответ',extended:'Развёрнуты
 const QW_SUBJECTS={math:'Математика',geometry:'Геометрия',algebra:'Алгебра',physics:'Физика',mixed:'Математика и физика',other:'Авторская подборка'};
 const QW_PLOT={left:82,right:451,top:46,bottom:262};
 function qwPlotXY(g,p){return {x:QW_PLOT.left+(p.x-g.xmin)/(g.xmax-g.xmin)*(QW_PLOT.right-QW_PLOT.left),y:QW_PLOT.bottom-(p.y-g.ymin)/(g.ymax-g.ymin)*(QW_PLOT.bottom-QW_PLOT.top)};}
-const QW_LIMITS={text:16000,points:40,objects:60,pages:100,bytes:18000000};
+const QW_LIMITS={text:16000,points:40,objects:60,pages:500,bytes:18000000};
 function qwId(){return 'w'+Date.now().toString(36)+Math.random().toString(36).slice(2,9);}
 function qwText(v,max=16000){return typeof v==='string'?v.slice(0,max):'';}
 function qwLabelPosition(raw){

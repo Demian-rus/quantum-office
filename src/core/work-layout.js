@@ -411,6 +411,9 @@ body[data-qw-exam-standard=true] .qw-exam-brief-item>.qw-print-number{text-align
 async function qwPreparePrintDocument(){
  // A blocked stylesheet must never produce a seemingly successful unstyled PDF.
  const printBody=document.body;
+ const preparation=window.frameElement?.__qwPreparation;
+ const checkpoint=async(stage,done,total)=>{if(!preparation)return;preparation.signal?.throwIfAborted();preparation.report?.(stage,done,total);await new Promise(r=>setTimeout(r,0));preparation.signal?.throwIfAborted();};
+ preparation?.signal?.throwIfAborted();
  const wrapLongText=printBody.dataset.qwInkPinned!=='true'||printBody.dataset.inkSheetProfile==='3';
  if(!getComputedStyle(printBody).getPropertyValue('--qw-print-family').trim())throw Error('Не загружены стили печатного макета');
  await document.fonts.ready;
@@ -418,11 +421,11 @@ async function qwPreparePrintDocument(){
  if(existing){window.__qwPrintLayout=JSON.parse(existing.textContent);return window.__qwPrintLayout;}
  // Include task identity in image failures; never silently drop a bad asset.
  const images=[...document.images];
- for(let i=0;i<images.length;i+=12)await Promise.all(images.slice(i,i+12).map(async(img,j)=>{
+ for(let i=0;i<images.length;i+=12){if(preparation)await checkpoint('Иллюстрации',i,images.length);await Promise.all(images.slice(i,i+12).map(async(img,j)=>{
   const index=i+j;
   try{await img.decode();if(!img.naturalWidth||!img.naturalHeight)throw Error('zero dimensions');}
   catch(error){const task=img.closest('[data-task]')?.dataset.task||'?';throw Error('Иллюстрация задания '+task+' (#'+(index+1)+', '+(img.getAttribute('src')||'').slice(0,40)+'): '+error.message);}
- }));
+ }));}
  const host=document.querySelector('.qw-print-document'),source=host.querySelector('.qw-print-source');
  const header=source.querySelector('.qw-print-header'),originals=[...source.querySelectorAll(':scope>.qw-print-section')];
  const hasObjectStyles=!!source.querySelector('figure[data-publish-width],table[data-publish-header]');
@@ -432,7 +435,9 @@ async function qwPreparePrintDocument(){
  const mathInkWidth=math=>((math.getAttribute('display')==='block'?math.firstElementChild:null)||math).getBoundingClientRect().width;
  // Figure geometry follows the actual A4 printable width, not a portrait-only ruler.
  source.style.width=spread?(format==='booklet'?'136.5mm':'130.5mm'):landscape?(format==='booklet'?'271mm':'267mm'):(format==='booklet'?'192mm':modern?'186mm':'180mm');const contentWidth=source.getBoundingClientRect().width;
+ let measuredCount=0;
  for(const section of originals){
+  if(preparation&&measuredCount%12===0)await checkpoint('Подготовка условий',measuredCount,originals.length);measuredCount++;
   // Attribute colours keep monochrome diagrams vector; CSS filters rasterise in Chromium.
   if(document.body.dataset.qwMonochrome==='true')for(const e of section.querySelectorAll('svg [stroke],svg [fill]'))for(const key of ['stroke','fill']){
    const value=e.getAttribute(key);if(!/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(value||''))continue;
@@ -571,6 +576,7 @@ async function qwPreparePrintDocument(){
  }
  const brand=header.querySelector('.qw-print-brand');brand?.remove();
  function newPage(){
+  if(pages.length>=(spread?1000:500))throw Error('Максимальный размер одного PDF — 500 страниц. Разделите документ на несколько частей.');
   const page=document.createElement('section');page.className='qw-print-page';
   const content=document.createElement('div');content.className='qw-page-content';page.append(content);
   if(spread){
@@ -760,9 +766,10 @@ async function qwPreparePrintDocument(){
   }
   for(const tail of tails)last=appendTail(original,last,tail.cloneNode(true));
  }
- function practicePages(){
+ async function practicePages(){
   const perPage=Number(document.body.dataset.practiceCount)||2,grid=document.body.dataset.practiceGrid||'fine';let index=0;
   while(index<originals.length){
+   if(preparation)await checkpoint('Раскладка страниц',index,originals.length);
    const available=current.content.getBoundingClientRect().height-used(current);let count=Math.min(perPage,originals.length-index);
    for(let n=1;n<count;n++)if(originals[index+n].dataset.explicitBreak==='true'){count=n;break;}
    let group,slot;
@@ -785,7 +792,9 @@ async function qwPreparePrintDocument(){
    index+=count;if(index<originals.length)current=newPage();
   }
  }
- if(format==='practice')practicePages();else for(const section of originals){
+ let placedCount=0;
+ if(format==='practice')await practicePages();else for(const section of originals){
+  if(preparation&&placedCount%12===0)await checkpoint('Раскладка страниц',placedCount,originals.length);placedCount++;
   section.remove();if(section.dataset.explicitBreak==='true'&&current.content.querySelector('.qw-print-section'))current=newPage();
   current.content.append(section);
   if(fits(current)){fragments.push(section);continue;}
@@ -823,7 +832,8 @@ async function qwPreparePrintDocument(){
  const physical=spread?[...host.querySelectorAll(':scope>.qw-print-sheet')]:pages.map(p=>p.page);
  // Count physical A4 sheets after splitting and balancing the final columns.
  // This function is also serialized into the standalone print frame.
- if(physical.length>100)throw Error('Документ содержит '+physical.length+' стр. Максимальный размер одного PDF — 100 страниц. Разделите документ на несколько частей.');
+ if(physical.length>500)throw Error('Документ содержит '+physical.length+' стр. Максимальный размер одного PDF — 500 страниц. Разделите документ на несколько частей.');
+ if(preparation)await checkpoint('Раскладка страниц',originals.length,originals.length);
  for(const [i,sheet] of physical.entries()){
   const footer=document.createElement('footer');footer.className='qw-page-footer';
   footer.textContent=format==='booklet'?String(i+1):(i+1)+' / '+physical.length;
@@ -831,7 +841,9 @@ async function qwPreparePrintDocument(){
  }
  // Recenter manually placed text and axis titles in their actual final print
  // viewport, after figure sizing, column moves, and font activation.
- for(const svg of host.querySelectorAll('.qw-print-section figure svg'))qwAlignSVGText(svg);
+ let aligned=0;const figures=[...host.querySelectorAll('.qw-print-section figure svg')];
+ for(const svg of figures){if(preparation&&aligned%12===0)await checkpoint('Проверка рисунков',aligned,figures.length);qwAlignSVGText(svg);aligned++;}
+ preparation?.signal?.throwIfAborted();
  const report={layout:spread?'spread':landscape?'wide':'portrait',sheets:physical.length,
  pages:pages.map(({page,content},i)=>{
   const sections=[...content.querySelectorAll(':scope>.qw-print-section')];

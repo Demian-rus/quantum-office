@@ -767,7 +767,7 @@ async function qwPreview(output='tasks',restored=null){
   '<div class="qw-publication-center"><aside class="qw-preview-rail" aria-label="Миниатюры страниц"><iframe id="qw-preview-thumbs" title="Миниатюры страниц"></iframe></aside><div id="qw-pages"><iframe id="qw-print-preview-frame" title="Макет PDF" loading="eager"></iframe></div></div></div>'+
   '<p id="qw-publication-notice" role="status" hidden></p>'+
   '<details id="qw-label-warnings" hidden></details>',
-  '<output id="qw-page-count" role="status">Расчёт страниц…</output>'+
+  '<output id="qw-page-count" role="status">Расчёт страниц…</output>'+qwButton('preview-cancel','Отменить подготовку','hidden')+
   (key?qwButton('preview-tasks','К макету'):qwButton('preview-answers','Скачать ответы PDF',hasAnswers?'':'disabled'))+
   (!key?'<label class="qw-check"><input type="checkbox" data-ink-export="student" checked>Только задания</label><label class="qw-check"><input type="checkbox" data-ink-export="teacher">С рукописными решениями</label>':'')+
   qwButton('preview-pdf',key?'Скачать ответы PDF':'Скачать PDF','class="qw-primary"'),'pdf');
@@ -821,7 +821,13 @@ async function qwPreview(output='tasks',restored=null){
   return sheet?{view:teacherDoc.documentElement,width:sheet.offsetWidth+26,height:sheet.offsetHeight}:null;
  },scale=>{if(publicationMode==='teacher'){if(teacherDoc)teacherDoc.body.style.zoom=scale;}else preview.style.zoom=scale;});
  d.qwView=()=>({output,percent:zoom.percent,fit:zoom.fit,top:pages.scrollTop,printGrid:!!gridControl?.checked});
- let renderRevision=0,typingTimer=0,returnAnchor=null,editedTask=false;
+ let renderRevision=0,typingTimer=0,returnAnchor=null,editedTask=false,preparationController=null;
+ const cancelPreparation=d.querySelector('[data-qw-action="preview-cancel"]');
+ function beginPreparation(){preparationController?.abort();const controller=new AbortController();preparationController=controller;cancelPreparation.hidden=false;cancelPreparation.textContent='Отменить подготовку';
+  return {signal:controller.signal,report:(stage,done,total)=>{if(preparationController===controller&&!controller.signal.aborted&&d.isConnected)d.querySelector('#qw-page-count').textContent=stage+' — '+done+' из '+total;}};
+ }
+ function endPreparation(preparation){if(preparationController?.signal!==preparation?.signal)return;preparationController=null;cancelPreparation.hidden=true;}
+ cancelPreparation.onclick=()=>{if(!preparationController){refresh();return;}const wasExport=exporting;preparationController.abort();preparationController=null;renderRevision++;stopTeacher();resetNavigation();preview.__qwPreparation=null;preview.srcdoc='<!doctype html><html><body></body></html>';printButton.disabled=true;pages.setAttribute('aria-busy','false');d.querySelector('#qw-page-count').textContent='Подготовка отменена. Работа не изменена.';cancelPreparation.hidden=false;cancelPreparation.textContent='Повторить подготовку';if(wasExport){exporting=false;d.querySelector('.qw-ink-export-mount')?.remove();}};
  function resetNavigation(){
   navigation?.cleanup?.();navigation=null;pager.replaceChildren();pager.disabled=true;pageSteps.forEach(b=>b.disabled=true);
   thumbFrame.onload=null;thumbFrame.srcdoc='<!doctype html><html><body></body></html>';
@@ -880,15 +886,15 @@ async function qwPreview(output='tasks',restored=null){
   pageSelection(nav,0);sync();
  }
  pager.onchange=()=>goPage(Number(pager.value));pageSteps.forEach(b=>b.onclick=()=>goPage((navigation?.index||0)+Number(b.dataset.previewStep)));
- function showTeacher(revision){
+ function showTeacher(revision,preparation){
   const current=()=>d.isConnected&&!exporting&&publicationMode==='teacher'&&revision===renderRevision;
   teacherOpening=teacherOpening.catch(()=>{}).then(async()=>{
    if(!current())return;
    const mount=document.createElement('section');mount.className='qw-ink-preview-mount';teacherMount=mount;pages.append(mount);pages.scrollTop=0;
-   const failed=error=>{if(!current())return;printButton.disabled=true;pages.setAttribute('aria-busy','false');d.querySelector('#qw-page-count').textContent='Ошибка: '+error.message;};
+   const failed=error=>{if(!current())return;endPreparation(preparation);printButton.disabled=true;pages.setAttribute('aria-busy','false');d.querySelector('#qw-page-count').textContent='Ошибка: '+error.message;};
    try{
-    const host=await qwOpenInk({work:structuredClone(qwDoc),mount,publicationPreview:true,printGrid:!!gridControl?.checked,
-     onPublicationReady:(doc,warnings)=>{if(!current()||mount!==teacherMount)return;teacherDoc=doc;rezoom();setupNavigation(doc,true);pages.setAttribute('aria-busy','false');d.querySelector('#qw-page-count').textContent='Страниц: '+sheetsOf(doc).length;notice.textContent=['Расположение условия и рукописи закреплено. Ориентация и размеры текста относятся к ученическому макету.',...warnings,...(JSON.parse(doc.body.dataset.inkTextCollisions||'[]').length?['Возможное пересечение текста и рукописи: '+JSON.parse(doc.body.dataset.inkTextCollisions).map(p=>'задание '+p.task+', лист '+p.sheet).join('; ')+'. Проверьте расположение перед печатью.']:[]),Number(doc.body.dataset.inkSkippedHeaders)?'На '+doc.body.dataset.inkSkippedHeaders+' листах колонтитулы пропущены, чтобы не перекрыть рукопись.':'',Number(doc.body.dataset.inkSkippedIdentity)?'На '+doc.body.dataset.inkSkippedIdentity+' листах дополнительная метка банка скрыта для сохранения рукописи.':''].filter(Boolean).join(' ');notice.hidden=false;printButton.disabled=false;},
+    const host=await qwOpenInk({work:structuredClone(qwDoc),mount,publicationPreview:true,printGrid:!!gridControl?.checked,preparation,
+     onPublicationReady:(doc,warnings)=>{if(!current()||mount!==teacherMount)return;endPreparation(preparation);teacherDoc=doc;rezoom();setupNavigation(doc,true);pages.setAttribute('aria-busy','false');d.querySelector('#qw-page-count').textContent='Страниц: '+sheetsOf(doc).length;notice.textContent=['Расположение условия и рукописи закреплено. Ориентация и размеры текста относятся к ученическому макету.',...warnings,...(JSON.parse(doc.body.dataset.inkTextCollisions||'[]').length?['Возможное пересечение текста и рукописи: '+JSON.parse(doc.body.dataset.inkTextCollisions).map(p=>'задание '+p.task+', лист '+p.sheet).join('; ')+'. Проверьте расположение перед печатью.']:[]),Number(doc.body.dataset.inkSkippedHeaders)?'На '+doc.body.dataset.inkSkippedHeaders+' листах колонтитулы пропущены, чтобы не перекрыть рукопись.':'',Number(doc.body.dataset.inkSkippedIdentity)?'На '+doc.body.dataset.inkSkippedIdentity+' листах дополнительная метка банка скрыта для сохранения рукописи.':''].filter(Boolean).join(' ');notice.hidden=false;printButton.disabled=false;},
      onPublicationError:failed});
     if(!current()||mount!==teacherMount){host?.close();mount.remove();return;}
     teacherHost=host;if(!host)failed(Error('Предпросмотр не открыт'));
@@ -896,7 +902,7 @@ async function qwPreview(output='tasks',restored=null){
   });
  }
  d.addEventListener('close',()=>{
-  renderRevision++;resetNavigation();stopTeacher();
+  preparationController?.abort();preparationController=null;renderRevision++;resetNavigation();stopTeacher();
   if(editedTask&&qwActive())document.querySelector('.qw-nav-task[aria-current="true"]')?.scrollIntoView({block:'nearest'});
  });
  function openCorrection(task,w,part){
@@ -909,7 +915,7 @@ async function qwPreview(output='tasks',restored=null){
  }
  const refresh=()=>{
   if(exporting)return;
-  const revision=++renderRevision;
+  const revision=++renderRevision;const preparation=beginPreparation();
   resetNavigation();stopTeacher();notice.hidden=true;
   delete preview.dataset.ready;d.querySelector('#qw-label-warnings').hidden=true;
   printButton.disabled=true;d.querySelector('#qw-pages').setAttribute('aria-busy','true');const effective=d.querySelector('#qw-layout-figure-effective');if(effective)effective.textContent='';
@@ -936,14 +942,14 @@ async function qwPreview(output='tasks',restored=null){
    const control=d.querySelector('[data-print-setting="'+name+'"]');if(control){const label=control.closest('label');if(pinned)label.dataset.pinnedHidden='true';else delete label.dataset.pinnedHidden;}
   }
   const practiceGroup=d.querySelector('[data-practice-controls]');if(practiceGroup&&pinned)practiceGroup.hidden=true;
-  if(pinned){preview.hidden=true;showTeacher(revision);return;}
+  if(pinned){preview.hidden=true;showTeacher(revision,preparation);return;}
   preview.hidden=false;
   preview.onload=async()=>{
    const win=preview.contentWindow,atLoad=win.document;
    if(atLoad.documentElement.dataset.qwRender!==String(revision)||!win.qwPrintReady)return;
    await win.qwPrintReady;
    if(revision!==renderRevision||preview.contentDocument!==atLoad)return;
-   preview.dataset.ready=String(revision);d.querySelector('#qw-pages').setAttribute('aria-busy','false');rezoom();
+   endPreparation(preparation);preview.dataset.ready=String(revision);d.querySelector('#qw-pages').setAttribute('aria-busy','false');rezoom();
    if(!win.__qwPrintError)setupNavigation(atLoad);
    if(restored){preview.parentElement.scrollTop=Number(restored.top)||0;restored=null;}
    printButton.disabled=!!win.__qwPrintError;
@@ -967,8 +973,8 @@ async function qwPreview(output='tasks',restored=null){
     (list.hidden?view:list.querySelector('summary')).focus({preventScroll:true});
    }
   };
-  try{preview.srcdoc=qwPrintDocumentHTML(key?qwDoc:qwInkStudentWork(qwDoc),false,options()).replace('<html lang="ru">','<html lang="ru" data-qw-render="'+revision+'">');}
-  catch(error){preview.srcdoc='<p role="alert">'+qwEsc(error.message)+'</p>';d.querySelector('#qw-page-count').textContent=error.message;d.querySelector('#qw-pages').setAttribute('aria-busy','false');}
+  try{preview.__qwPreparation=preparation;preview.srcdoc=qwPrintDocumentHTML(key?qwDoc:qwInkStudentWork(qwDoc),false,options()).replace('<html lang="ru">','<html lang="ru" data-qw-render="'+revision+'">');}
+  catch(error){endPreparation(preparation);preview.srcdoc='<p role="alert">'+qwEsc(error.message)+'</p>';d.querySelector('#qw-page-count').textContent=error.message;d.querySelector('#qw-pages').setAttribute('aria-busy','false');}
  };
  function commit(e){
   const layout=d.querySelector('select[name="qw-pdf-layout"]');
@@ -1039,16 +1045,16 @@ async function qwPreview(output='tasks',restored=null){
   if(key){qwPrintTextPDF(false,options());return;}
   const modes=[...d.querySelectorAll('[data-ink-export]:checked')].map(e=>e.dataset.inkExport);
   if(!modes.length){status('Выберите хотя бы один вариант PDF',true);return;}
-  if(exporting)return;exporting=true;printButton.disabled=true;
+  if(exporting)return;exporting=true;printButton.disabled=true;const preparation=beginPreparation();
   const mount=document.createElement('section');mount.className='qw-ink-export-mount';mount.style.cssText='height:100%;min-height:60vh;width:100%;';
-  const restore=()=>{mount.remove();exporting=false;if(!d.isConnected)return;if(publicationMode==='teacher')refresh();else{preview.hidden=false;printButton.disabled=false;}};
+  const restore=()=>{mount.remove();endPreparation(preparation);exporting=false;if(!d.isConnected||preparation.signal.aborted)return;if(publicationMode==='teacher')refresh();else{preview.hidden=false;printButton.disabled=false;d.querySelector('#qw-page-count').textContent='Подготовка завершена';}};
   try{
    const work=structuredClone(qwDoc);renderRevision++;stopTeacher();await teacherOpening;
-   if(!d.isConnected){exporting=false;return;}
+   if(!d.isConnected||preparation.signal.aborted){restore();return;}
    preview.hidden=true;pages.append(mount);
-   const host=await qwOpenInk({work,publicationModes:modes,mount,printGrid:!!gridControl?.checked,onClose:restore});
+   const host=await qwOpenInk({work,publicationModes:modes,mount,printGrid:!!gridControl?.checked,preparation,onPublicationPrepared:()=>{endPreparation(preparation);d.querySelector('#qw-page-count').textContent='Сохранение PDF…';},onPublicationError:error=>{if(!preparation.signal.aborted)status('PDF: '+error.message,true);},onClose:restore});
    if(!host)restore();
-  }catch(e){restore();status(e.message,true);}
+  }catch(e){restore();if(!preparation.signal.aborted)status(e.message,true);}
  };
  keyOptionsChanged();
 }

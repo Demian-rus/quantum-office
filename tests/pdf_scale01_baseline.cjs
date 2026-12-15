@@ -1,7 +1,7 @@
 /* Actual Office preview + exact prepared vector DOM + Chromium PDF; no PDF merging. */
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=require('node:http'),path=require('node:path'),{execFileSync}=require('node:child_process'),{chromium}=require('playwright'),{seed,setWork}=require('./pdf_scale01_fixture.cjs');
 const n=Number(process.argv[2]),paired=n*4/5,out='evidence/pdf-scale/'+n;
-if(![100,500,1000].includes(n))throw Error('Unexpected workload');
+if(![100,500].includes(n))throw Error('Unexpected workload');
 function rss(){
  const rows=execFileSync('ps',['-eo','pid=,ppid=,rss='],{encoding:'utf8'}).trim().split('\n').map(l=>l.trim().split(/\s+/).map(Number));
  const ids=new Set([process.pid]);for(let k=0;k<rows.length;k++){let changed=false;for(const [pid,parent] of rows)if(ids.has(parent)&&!ids.has(pid)){ids.add(pid);changed=true;}if(!changed)break;}
@@ -16,20 +16,14 @@ async function pulse(p){await p.evaluate(()=>{window.__scalePulse={max:0,last:pe
 async function stopPulse(p){return p.evaluate(()=>{clearInterval(window.__scaleTimer);const q=window.__scalePulse;q.max=Math.max(q.max,performance.now()-q.last);return {maxTimerGapMs:q.max,ticks:q.ticks};});}
 (async()=>{
  await fs.mkdir(out,{recursive:true});
- const stock=await fs.readFile('Quantum-Office-Storage-Integration.html'),diagnostic=await fs.readFile('pdf-scale-diagnostic.html');
- const server=http.createServer((q,s)=>{s.setHeader('Content-Type','text/html; charset=utf-8');s.end(q.url==='/stock'?stock:diagnostic);});
+ const stock=await fs.readFile('Quantum-Office-Storage-Integration.html');
+ const server=http.createServer((q,s)=>{s.setHeader('Content-Type','text/html; charset=utf-8');s.end(stock);});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});const context=await browser.newContext({viewport:{width:1450,height:1000}}),p=await context.newPage();p.setDefaultTimeout(600000);
  const result={targetPages:n,pairedTasks:paired,runner:process.env.RUNNER_OS||process.platform,rssScope:'test Node process and descendants, sum RSS includes shared mappings',measurements:[]};
  const save=()=>fs.writeFile(out+'/report.json',JSON.stringify(result,null,2));
  try{
   await p.goto(origin+'/stock');const seeded=await measure(()=>seed(p,n));result.fixture={...seeded.value,seconds:seeded.seconds,peakRssBytes:seeded.peakRssBytes};await save();
-  if(n>100){
-   const source=await setWork(p,n);await pulse(p);
-   const stockRun=await measure(async()=>{await p.evaluate(()=>qwPreview());await p.locator('#qw-pages[aria-busy=false]').waitFor();return p.locator('#qw-page-count').innerText();});
-   assert.match(stockRun.value,/100 страниц/);result.stock={message:stockRun.value,seconds:stockRun.seconds,peakRssBytes:stockRun.peakRssBytes,...await stopPulse(p)};
-   await sourceProof(p,source);await p.locator('#qw-dialog [data-qw-close]').click();await save();await p.goto(origin+'/diagnostic');
-  }
   async function one(label,count,teacher,expectedPages){
    const source=await setWork(p,count);await pulse(p);const startRss=rss();
    const layout=await measure(async()=>{
@@ -64,9 +58,16 @@ async function stopPulse(p){return p.evaluate(()=>{clearInterval(window.__scaleT
    result.measurements.push(row);await save();console.log('PDF_SCALE_RESULT',JSON.stringify(row));
   }
   await one('student-full',n,false,n);await one('student-paired',paired,false,paired);await one('teacher-paired',paired,true,n);
-  const source=await setWork(p,n);await p.evaluate(()=>qwPreview());
-  const cancel=await measure(async()=>{await p.locator('#qw-dialog [data-qw-close]').click();await p.locator('#qw-dialog[open]').waitFor({state:'detached'});});
-  await sourceProof(p,source);result.cancel={closeSeconds:cancel.seconds,sourceUnchanged:true,cooperativeCancellation:false,scope:'preview close only, not OS print dialog'};
+  const source=await setWork(p,paired);await p.evaluate(()=>qwPreview());await p.locator('#qw-print-preview-frame[data-ready]').waitFor();await p.locator('[data-publication-mode=teacher]').click();
+  await p.locator('#qw-page-count').filter({hasText:'Рукописные решения'}).waitFor();
+  const cancel=await measure(async()=>{await p.locator('[data-qw-action=preview-cancel]').click();await p.locator('#qw-page-count').filter({hasText:'Подготовка отменена'}).waitFor();});
+  await sourceProof(p,source);assert.equal(await p.locator('[data-qw-action=preview-pdf]').isDisabled(),true);await p.locator('#qw-dialog [data-qw-close]').click();
+  result.cancel={seconds:cancel.seconds,sourceUnchanged:true,cooperativeCancellation:true,scope:'actual teacher preparation'};
+  if(n===500){
+   await setWork(p,n);const over=await p.evaluate(async()=>{const q=structuredClone(qwDoc.tasks.at(-1));q.id=crypto.randomUUID();q.prompt='Дополнительная страница';q.source=null;q.pageBreak=true;qwDoc.tasks.push(q);return InkContract.digest(qwDoc);});
+   await p.evaluate(()=>qwPreview());await p.locator('#qw-pages[aria-busy=false]').waitFor();assert.match(await p.locator('#qw-page-count').innerText(),/500 страниц/);assert.equal(await p.locator('[data-qw-action=preview-pdf]').isDisabled(),true);await sourceProof(p,{digest:over});await p.locator('#qw-dialog [data-qw-close]').click();
+   result.boundary={student501Refused:true};
+  }
   await save();
  }catch(e){result.failure=String(e.stack||e);await save();throw e;}finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

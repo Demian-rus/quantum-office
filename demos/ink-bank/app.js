@@ -13,7 +13,7 @@
       if(!session && !$('library').hidden && !$('publication').hidden) $('publication').hidden=true;
       if(!host && !session && $('library').hidden) leave();
       if(host?.id&&e.code==='INK_LAYOUT_CHANGED')$('recover-current').hidden=false;
-      message(e.message);if(host?.publicationPreview)host.onPublicationError?.(e);if(propagate)throw e;
+      message(e.message);if(host?.work){host.onPublicationError?.(e);if(host.publicationModes)host.close();}if(propagate)throw e;
     }finally{busy=false;document.body.inert=false;}
   }
   function cancelBindings(){visibility?.disconnect();visibility=null;mountPage=null;bindings.forEach(b=>b.destroy());bindings=[];}
@@ -424,28 +424,30 @@
     view(false);message(teacher?'Предпросмотр с ответами и решениями':'Предпросмотр ученической работы');
   }
   async function exportPair(){
-    const modes=host.publicationModes;view(false);$('print').hidden=true;
-    // Preflight before either document is printed. Avoid half of a pair
-    // being emitted when the teacher cancels a collision warning.
+    const modes=host.publicationModes,preparation=host.preparation;view(false);$('print').hidden=true;
+    const teacherFrame=$('publication'),studentFrame=modes.includes('teacher')?$('measure'):teacherFrame;
+    // Prepare each document exactly once. Keep the verified teacher DOM intact
+    // while preparing the student DOM in the existing measurement frame.
     if(modes.includes('teacher')){
-      const proof=await publisher.teacher(host.rows,host.printGrid,host.work.layout,undefined,host.work);
+      const proof=await publisher.teacher(host.rows,host.printGrid,host.work.layout,undefined,host.work,preparation);
       const collisions=JSON.parse(proof.body.dataset.inkTextCollisions||'[]');
+      preparation?.signal?.throwIfAborted();
       if(collisions.length&&!window.parent.confirm('Возможное пересечение текста условия с рукописью: '+collisions.map(p=>'задание '+p.task+', лист '+p.sheet).join('; ')+'. Проверьте расположение объектов. Продолжить печать без перемещения рукописи?')){host.close();return;}
     }
+    if(modes.includes('student'))await publisher.studentWork(host.work,studentFrame,preparation);
+    preparation?.signal?.throwIfAborted();host.onPublicationPrepared?.();
     for(const mode of modes){
-      message(mode==='teacher'?'Подготовка PDF с рукописными решениями…':'Подготовка PDF с заданиями…');
-      if(mode==='teacher')await publisher.teacher(host.rows,host.printGrid,host.work.layout,undefined,host.work);
-      else await publisher.studentWork(host.work);
+      preparation?.signal?.throwIfAborted();const target=mode==='teacher'?teacherFrame:studentFrame;
       message(mode==='teacher'?'Сохраните PDF с решениями':'Сохраните PDF с заданиями');
-      publisher.setPrintTitle((host.work.title||'Работа')+(mode==='teacher'?' — решения':' — задания'));
-      await publisher.printAndWait();
+      publisher.setPrintTitle((host.work.title||'Работа')+(mode==='teacher'?' — решения':' — задания'),target);
+      await publisher.printAndWait(target);
     }
     host.close();
   }
   async function hostPublication(){
     view(false);$('print').hidden=true;
     if(host.publicationPreview){document.body.classList.add('publication-preview');$('print-grid').checked=host.printGrid;}
-    const doc=await publisher.teacher(host.rows,$('print-grid').checked,host.work.layout,undefined,host.work);
+    const doc=await publisher.teacher(host.rows,$('print-grid').checked,host.work.layout,undefined,host.work,host.preparation);
     view(false);message('Предпросмотр с рукописными решениями');
     if(host.publicationPreview)host.onPublicationReady?.(doc,host.warnings);
   }
