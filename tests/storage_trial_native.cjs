@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {connectNative}=require('./task1664_cdp.cjs');
 (async()=>{
  if(process.platform!=='win32'||process.env.GITHUB_ACTIONS!=='true'||process.env.RUNNER_ENVIRONMENT!=='github-hosted')throw Error('Hosted CI only');
- const {browser,page}=await connectNative('storage-trial');
+ const {browser,page}=await connectNative(process.argv.includes('--reopen')?'storage-trial-reopen':'storage-trial');
  try{
   await page.waitForFunction(()=>typeof qwBankRepository!=='undefined'&&qoNativeDesktop);
   const reopened=process.argv.includes('--reopen');

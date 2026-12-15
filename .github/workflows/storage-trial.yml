@@ -31,5 +31,5 @@ jobs:
           name: storage-trial-isolation-evidence
           path: |
             evidence/storage-trial/
-            evidence/native/cdp-storage-trial.json
+            evidence/native/cdp-storage-trial*.json
           if-no-files-found: warn

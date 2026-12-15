@@ -17,6 +17,73 @@ function Inventory {
  @(Get-ChildItem -LiteralPath $prod,$prodLocal -Recurse -Force -File | Sort-Object FullName | ForEach-Object { "$($_.FullName):$((Get-FileHash -LiteralPath $_.FullName).Hash)" }) -join "|"
 }
 $before=Inventory
+$evidence=Join-Path (Get-Location) 'evidence/storage-trial'
+New-Item -ItemType Directory -Force $evidence | Out-Null
+function CanonicalPath([string]$value) {
+ if ($value.StartsWith('\\?\UNC\', [StringComparison]::OrdinalIgnoreCase)) { $value='\\'+$value.Substring(8) }
+ elseif ($value.StartsWith('\\?\', [StringComparison]::OrdinalIgnoreCase)) { $value=$value.Substring(4) }
+ return [IO.Path]::GetFullPath($value).TrimEnd('\')
+}
+function ProfileArgument([string]$commandLine) {
+ $m=[regex]::Match($commandLine,'(?:^|\s)--user-data-dir=(?:"([^"]+)"|([^\s"]+))(?=\s|$)')
+ if (!$m.Success) { return $null }
+ if ($m.Groups[1].Success) { return $m.Groups[1].Value }
+ return $m.Groups[2].Value
+}
+function ObserveTrial($p,[string]$phase) {
+ $p.Refresh()
+ $all=@(Get-CimInstance Win32_Process)
+ $owned=@([uint32]$p.Id)
+ # Walk all generations, not just immediate children. No unrelated process
+ # with a matching path may satisfy the assertion.
+ do {
+  $old=$owned.Count
+  $owned+=@($all | Where-Object { $_.ParentProcessId -in $owned -and $_.ProcessId -notin $owned } | ForEach-Object { [uint32]$_.ProcessId })
+ } while ($owned.Count -gt $old)
+ $webviews=@($all | Where-Object { $_.Name -ieq 'msedgewebview2.exe' } | ForEach-Object {
+  [ordered]@{pid=$_.ProcessId;parent=$_.ParentProcessId;created=$_.CreationDate;owned=($_.ProcessId -in $owned);commandLine=$_.CommandLine;profile=(ProfileArgument $_.CommandLine);exe=$_.ExecutablePath}
+ })
+ $ports=@(Get-NetTCPConnection -LocalPort 9222 -State Listen -ErrorAction SilentlyContinue | Select-Object LocalAddress,OwningProcess,State)
+ $cdp=$null;$cdpError=$null
+ if ($ports.Count -and !@($ports | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count) {
+  try { $cdp=Invoke-RestMethod 'http://127.0.0.1:9222/json/list' -TimeoutSec 2 } catch { $cdpError=$_.Exception.Message }
+ }
+ $report=[ordered]@{
+  at=(Get-Date).ToUniversalTime().ToString('o');phase=$phase;pid=$p.Id;exited=$p.HasExited;title=if($p.HasExited){''}else{$p.MainWindowTitle};
+  expectedProfile=(Join-Path $trial 'webview2');trialPath=$trial;productionPaths=@($prod,$prodLocal);
+  profileExists=(Test-Path -LiteralPath (Join-Path $trial 'webview2'));descendants=@($all | Where-Object { $_.ProcessId -in $owned } | Select-Object Name,ProcessId,ParentProcessId,CreationDate,CommandLine,ExecutablePath);
+  webviews=$webviews;ports=$ports;cdp=$cdp;cdpError=$cdpError
+ }
+ if ($p.HasExited) { $report.exitCode=$p.ExitCode }
+ # Persist every state, including the first failed observation, before cleanup.
+ ($report | ConvertTo-Json -Depth 9 -Compress) | Add-Content -LiteralPath (Join-Path $evidence "$phase-processes.jsonl") -Encoding utf8
+ return $report
+}
+function WaitTrialReady($p,[string]$phase) {
+ $deadline=(Get-Date).AddSeconds(90)
+ $expected=CanonicalPath (Join-Path $trial 'webview2')
+ # WebView2 uses EBWebView under the configured UDF for Chromium data.
+ $permitted=@($expected,(Join-Path $expected 'EBWebView'))
+ do {
+  $r=ObserveTrial $p $phase
+  if ($r.exited) { throw "Trial exited before readiness: $($r.exitCode)" }
+  $ours=@($r.webviews | Where-Object { $_.owned })
+  foreach ($w in $ours) {
+   if ($w.profile -and (CanonicalPath $w.profile) -notin $permitted) { throw "Trial WebView2 uses unexpected user-data-dir: $($w.profile)" }
+  }
+  if (@($r.ports | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count) { throw 'Non-loopback CDP' }
+  $browser=@($ours | Where-Object { $_.profile -and $_.pid -in @($r.ports | ForEach-Object { $_.OwningProcess }) -and (CanonicalPath $_.profile) -in $permitted })
+  $targets=@($r.cdp | Where-Object { $_.type -eq 'page' -and $_.url -match '^(https?://tauri\.localhost(?:/|$)|tauri://localhost(?:/|$))' })
+  if ($r.title -like '*Storage Trial*' -and $browser.Count -and $targets.Count -and $r.profileExists) {
+   $proof=[ordered]@{trialPid=$p.Id;browser=$browser;expectedProfile=$expected;targets=$targets;ports=$r.ports;observedAt=$r.at}
+   $proof | ConvertTo-Json -Depth 9 | Set-Content -LiteralPath (Join-Path $evidence "$phase-ready.json")
+   Write-Host ('PASS actual owned WebView2 profile and CDP '+($proof | ConvertTo-Json -Depth 9 -Compress))
+   return
+  }
+  Start-Sleep -Milliseconds 250
+ } while ((Get-Date) -lt $deadline)
+ throw "Explicit isolated WebView2 profile and owned CDP not observed; see $phase-processes.jsonl"
+}
 function Refuse([string]$reason) {
  $p=Start-Process -FilePath $exe -PassThru
  if (!$p.WaitForExit(30000)) { Stop-Process -Id $p.Id -Force; throw "Unexpected startup: $reason" }
@@ -53,20 +120,15 @@ function RunTrial([switch]$Reopen) {
  if (Get-NetTCPConnection -LocalPort 9222 -State Listen -ErrorAction SilentlyContinue) { throw 'CDP port occupied' }
  $p=Start-Process -FilePath $exe -PassThru
  try {
-  $deadline=(Get-Date).AddSeconds(90)
-  do { Start-Sleep -Milliseconds 500; $p.Refresh() } until ($p.HasExited -or $p.MainWindowTitle -like '*Storage Trial*' -or (Get-Date) -gt $deadline)
-  if ($p.HasExited -or $p.MainWindowTitle -notlike '*Storage Trial*') { throw 'Trial window not available' }
-  $profile=Join-Path $trial 'webview2'
-  $webviews=@(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | Where-Object { $_.CommandLine -like "*$profile*" -and $_.CommandLine -like '*--user-data-dir=*' })
-  if (!$webviews.Count) { throw 'Explicit isolated WebView2 profile not observed' }
-  if (@($webviews | Where-Object { $_.CommandLine -like "*$prod*" -or $_.CommandLine -like "*$prodLocal*" }).Count) { throw 'Trial WebView2 referenced production profile' }
-  Write-Host 'PASS actual WebView2 process uses trial user-data directory'
+  $phase=if($Reopen){'reopen'}else{'initial'}
+  WaitTrialReady $p $phase
   if (!$Reopen) { Refuse 'second trial instance' }
-  $ports=@(Get-NetTCPConnection -LocalPort 9222 -State Listen -ErrorAction SilentlyContinue)
-  if (@($ports | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count) { throw 'Non-loopback CDP' }
   if ($Reopen) { node tests/storage_trial_native.cjs --reopen } else { node tests/storage_trial_native.cjs }
   if ($LASTEXITCODE -ne 0) { throw 'Trial WebView2 test failed' }
   if (!$p.WaitForExit(30000)) { throw 'Trial did not close' }
+ } catch {
+  try { $last=ObserveTrial $p "$phase-failure"; Write-Host ($last | ConvertTo-Json -Depth 9 -Compress) } catch { Write-Warning "Diagnostic snapshot failed: $_" }
+  throw
  } finally { if (!$p.HasExited) { Stop-Process -Id $p.Id -Force } }
  $deadline=(Get-Date).AddSeconds(40)
  while (Get-NetTCPConnection -LocalPort 9222 -State Listen -ErrorAction SilentlyContinue) {
@@ -107,6 +169,7 @@ try {
  if ((Inventory) -ne $before) { throw 'Production inventory changed' }
  New-Item -ItemType Directory -Force evidence/storage-trial | Out-Null
  @{commit=$env:GITHUB_SHA;exeSha256=(Get-FileHash $exe).Hash;productionUnchanged=$true;reparseRejected=$true;hardlinkRejected=$true;webviewRedirectRejected=$true;webviewPolicyRejected=$true;actualWebviewProfile=$true;secondInstanceRejected=$true;unmarkedCopiesRejected=$true;persistentRestart=$true;manualPicker=$false} | ConvertTo-Json | Set-Content evidence/storage-trial/isolation.json
+ Write-Host ('PASS trial executable SHA-256 '+(Get-FileHash $exe -Algorithm SHA256).Hash)
  Write-Host 'PASS trial isolation, production inventory, native persistence and ZIP64'
 } finally {
  Remove-Item -LiteralPath $debugPolicy -Force
