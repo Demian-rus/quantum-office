@@ -112,6 +112,41 @@ pub(crate) fn migrate_production(path:&Path)->Result<Value>{
 #[cfg(test)]
 mod tests{
  use super::*;
+ #[test]fn production_migration_crash_child()->Result<()>{
+  let Some(path)=std::env::var_os("QO_PRODUCTION_MIGRATION_CRASH_PATH") else{return Ok(())};
+  migrate_production(Path::new(&path))?;bail!("migration crash barrier not reached")
+ }
+ #[test]fn production_migration_real_fixture()->Result<()>{
+  let Some(source)=std::env::var_os("QO_INTEGRATION_FIXTURE") else{return Ok(())};
+  ensure!(std::env::var("GITHUB_ACTIONS").as_deref()==Ok("true")&&std::env::var("RUNNER_ENVIRONMENT").as_deref()==Ok("github-hosted"),"Synthetic CI fixture only");
+  use std::{process::{Command,Stdio},time::Instant};
+  let source=PathBuf::from(source);
+  let old=Connection::open_with_flags(&source,OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+  let version=ink_schema(&old)?;ensure!(version==3,"Expected actual old v3 writer");
+  let before=fingerprint(&old,version)?;drop(old);
+  for phase in ["prepared","before-commit","after-commit"]{
+   let root=tempfile::tempdir()?;let file=root.path().join("bank.sqlite3");fs::copy(&source,&file)?;
+   let mut child=Command::new(std::env::current_exe()?).args(["--exact","bank::migration::tests::production_migration_crash_child","--nocapture"])
+    .env("QO_PRODUCTION_MIGRATION_CRASH_PATH",&file).env("QO_BANK_CRASH_OP","production_migration").env("QO_BANK_CRASH_PHASE",phase).stdout(Stdio::inherit()).stderr(Stdio::inherit()).spawn()?;
+   let deadline=Instant::now()+Duration::from_secs(60);let marker=root.path().join("bank-crash-ready");
+   let reached=loop{
+    if fs::read_to_string(&marker).ok().as_deref()==Some(phase){break true;}
+    if child.try_wait()?.is_some()||Instant::now()>=deadline{break false;}
+    std::thread::sleep(Duration::from_millis(20));
+   };
+   let _=child.kill();let _=child.wait();ensure!(reached,"MIGRATION crash barrier {phase}");
+   let db=open(&file,false)?;assert_eq!(ink_schema(&db)?,if phase=="after-commit"{4}else{3});assert_eq!(fingerprint(&db,3)?,before);drop(db);
+   migrate_production(&file)?;
+   let db=open(&file,false)?;assert_eq!(ink_schema(&db)?,4);assert_eq!(fingerprint(&db,3)?,before);archive::validate_bank(&db,&AtomicBool::new(false),false)?;drop(db);
+   let j=journal(&root.path().join("migration-v4"))?;
+   let(name,hash):(String,String)=j.query_row("SELECT backup,file_hash FROM attempts WHERE state='complete'",[],|r|Ok((r.get(0)?,r.get(1)?)))?;
+   let copy=protection(&root.path().join("migration-v4"),&name,3,&before,&hash)?;
+   let restored=tempfile::tempdir()?;let recovered=restored.path().join("bank.sqlite3");fs::copy(copy,&recovered)?;
+   migrate_production(&recovered)?;assert_eq!(fingerprint(&open(&recovered,false)?,3)?,before);
+   println!("PASS native real v3 fixture, killed at {phase}, retry and independent protective recovery: {before}");
+  }
+  Ok(())
+ }
  #[test]fn production_migration_empty_reopen_and_backup()->Result<()>{
   let root=tempfile::tempdir()?;let file=root.path().join("bank.sqlite3");
   initialize(&file)?;let old=open(&file,false)?;let before=fingerprint(&old,1)?;drop(old);
@@ -122,6 +157,20 @@ mod tests{
   assert_eq!(migrate_production(&dest)?["changed"],true);
   assert_eq!(fingerprint(&open(&dest,false)?,1)?,before);
   assert_eq!(migrate_production(&file)?["changed"],false);Ok(())
+ }
+ #[test]fn production_migration_real_space()->Result<()>{
+  let Some(root)=std::env::var_os("QO_MIGRATION_DISK_ROOT") else{return Ok(())};
+  ensure!(std::env::var("GITHUB_ACTIONS").as_deref()==Ok("true")&&std::env::var("RUNNER_ENVIRONMENT").as_deref()==Ok("github-hosted"),"Disposable disk only");
+  let fixture=std::env::var_os("QO_INTEGRATION_FIXTURE").context("Real old fixture required")?;
+  let dir=tempfile::tempdir_in(root)?;let path=dir.path().join("bank.sqlite3");fs::copy(fixture,&path)?;
+  let before=fingerprint(&open(&path,false)?,3)?;
+  let filler=dir.path().join("fill");let mut out=fs::File::create(&filler)?;
+  use std::io::Write;
+  let bytes=vec![0xa7;1024*1024];while fs2::available_space(dir.path())?>24*1024*1024{out.write_all(&bytes)?;}out.sync_all()?;drop(out);
+  let e=migrate_production(&path).unwrap_err();ensure!(format!("{e:#}").contains("SCALE_NO_SPACE"),"Expected disk-space refusal: {e:#}");
+  let db=open(&path,false)?;assert_eq!(ink_schema(&db)?,3);assert_eq!(fingerprint(&db,3)?,before);drop(db);
+  fs::remove_file(filler)?;migrate_production(&path)?;assert_eq!(fingerprint(&open(&path,false)?,3)?,before);
+  println!("PASS actual constrained volume, no source changes, retry");Ok(())
  }
  #[test]fn production_migration_conflict_and_no_downgrade()->Result<()>{
   let root=tempfile::tempdir()?;let file=root.path().join("bank.sqlite3");initialize(&file)?;

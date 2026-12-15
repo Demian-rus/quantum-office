@@ -21,7 +21,7 @@ function bmCount(db,store){return bmTx(db,store,'readonly',(tx,set)=>{const q=tx
 function bmProbe(factory,name){
  return new Promise((resolve,reject)=>{
   const q=factory.open(name);let absent=false,blocked=false;
-  q.onupgradeneeded=()=>{absent=q.oldVersion===0||q.result.version===1;q.transaction.abort();};
+  q.onupgradeneeded=e=>{absent=e.oldVersion===0;q.transaction.abort();};
   q.onerror=()=>absent?resolve(null):reject(q.error);
   q.onblocked=()=>{blocked=true;reject(bmError('Другая вкладка удерживает банк','MIGRATION_BUSY'));};
   q.onsuccess=()=>{const db=q.result;if(blocked)db.close();else{db.onversionchange=()=>db.close();resolve(db);}};
@@ -156,14 +156,14 @@ async function bmTransition(repo){
    const marker=(await bmGet(source,'meta',BM_MARKER))?.value;
    bmEnsure(marker?.id===entry.id&&marker.digest===entry.digest&&marker.backup===entry.backup,'Не подтверждена идентичность банка');
    if(entry.state==='prepared')await bmFinish(repo,j,entry,source);
-   return {enabled:true,archiveEnabled:await bmArchiveAvailable()};
+   const archiveEnabled=await bmArchiveAvailable();return {enabled:true,archiveEnabled,warning:archiveEnabled?null:'Банк открыт. Потоковое резервирование недоступно в этом режиме браузера.'};
   }
   bmEnsure(entry?.state!=='complete','Запрещено понижение версии банка');
   const prepared=await bmPreparedCopy(repo,j,source,entry);source.close();source=null;
   await bmUpgrade(factory,prepared);
   source=await bmProbe(factory,BM_ROOT);bmEnsure(source?.version===6,'Схема не подтверждена повторным открытием');
   await bmFinish(repo,j,prepared,source);
-  return {enabled:true,archiveEnabled:await bmArchiveAvailable()};
+  const archiveEnabled=await bmArchiveAvailable();return {enabled:true,archiveEnabled,warning:archiveEnabled?null:'Банк открыт. Потоковое резервирование недоступно в этом режиме браузера.'};
  }finally{source?.close();j?.close();}
 }
 async function bankMigrateBrowser(repo){
@@ -172,7 +172,7 @@ async function bankMigrateBrowser(repo){
  const locks=globalThis.navigator?.locks;
  if(!locks?.request){
   const db=await bmProbe(repo.factory,BM_ROOT);const version=db?.version;db?.close();
-  if(version===6)return bmTransition(repo);
+  if(version===6){const j=await bmOpenJournal(repo.factory);try{const entry=await bmGet(j,'attempts','current');bmEnsure(entry?.state==='complete','Переход не подтверждён: требуется поддержка блокировки');}finally{j.close();}return bmTransition(repo);}
   return {enabled:false,archiveEnabled:false,warning:'Новый формат недоступен в этом режиме; открыт совместимый банк.'};
  }
  try{return await locks.request(BM_ROOT+'-storage-migration',{mode:'exclusive',ifAvailable:true},lock=>{
