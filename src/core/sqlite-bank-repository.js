@@ -301,6 +301,7 @@ function createOfficeBankRepository(options){
  // Only a separately generated trial HTML opts in. No production DB open,
  // no legacy localStorage migration, no version change.
  if(typeof document!=='undefined'&&document.querySelector('meta[name="quantum-office-archive-trial"]'))return createBankRepository({...options,dbName:'qo-scale-compact-archive-trial-v6',experimentalCompactRecovery:true,legacyStorage:{getItem(){return null;}}});
+ if(typeof document!=='undefined'&&document.querySelector('meta[name="quantum-office-storage-integration"]'))return createBankRepository({...options,productionIntegration:true});
  return createBankRepository(options);
 }
 async function qoNativeSave(name,blob){const bytes=new Uint8Array(await blob.arrayBuffer());return qoNativeInvoke('save_export',{name,data:bankAssetB64(bytes)});}

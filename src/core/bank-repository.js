@@ -1,3 +1,4 @@
+import {bankMigrateBrowser} from './bank-migration.js';
 import {bankZipExport,bankZipInspect,bankZipRestore,bankZipTemporaryList,bankZipTemporaryRemove,bankZipTemporaryOpen,bankZipTemporaryDownload} from './bank-zip64.js';
 import {qwClassified,qwClassChange,qwTagKey,qwComparableTask} from './work-classification.js';
 import {createBankBackupV3,verifyBankBackupV3,bankStableJSON,bankExamYears,bankValidateExamYears,bankChangeExamYears} from './bank-backup.js';
@@ -30,7 +31,8 @@ function bankRequest(req){return new Promise((resolve,reject)=>{
 // lock. The old generation's durable next pointer is a write/read fence.
 const BANK_ARCHIVE_NEXT='__qoArchiveNext',BANK_ARCHIVE_STAMP='__qoArchiveStamp',BANK_ARCHIVE_PARENT='__qoArchiveParent';
 const bankGenerationCandidates=new WeakSet(),bankGenerationReadOnly=new WeakSet(),bankGenerationPriorToken=new WeakMap();
-function bankGenerationManaged(db){return db.version===6&&/^qo-scale-compact-[a-z0-9-]+$/.test(db.name);}
+function bankProductionName(name){return name===BANK_DB_NAME||bankGenerationName(BANK_DB_NAME,name);}
+function bankGenerationManaged(db){return db.version===6&&(/^qo-scale-compact-[a-z0-9-]+$/.test(db.name)||bankProductionName(db.name));}
 function bankGenerationName(root,name){return typeof name==='string'&&name.startsWith(root+'-generation-')&&/^[a-f0-9-]{36}$/.test(name.slice((root+'-generation-').length));}
 function bankGenerationCancel(signal){if(signal?.aborted)throw new BankStorageError('Операция отменена','CANCELLED');}
 function bankTransaction(db,names,mode,work){
@@ -316,8 +318,10 @@ function bankSafeGlobal(name){
  try{return globalThis[name]??null;}catch{return null;}
 }
 class BankRepository{
- constructor({indexedDB,legacyStorage,normalize=e=>e,dbName=BANK_DB_NAME,experimentalCompactRecovery=false}={}){
-  if(experimentalCompactRecovery&&!/^qo-scale-compact-[a-z0-9-]+$/.test(dbName))throw Error('Компактный черновик доступен только в отдельной испытательной базе');
+ constructor({indexedDB,legacyStorage,normalize=e=>e,dbName=BANK_DB_NAME,experimentalCompactRecovery=false,productionIntegration=false}={}){
+  if(productionIntegration&&!bankProductionName(dbName))throw Error('Недопустимая область производственного банка');
+  if(experimentalCompactRecovery&&!/^qo-scale-compact-[a-z0-9-]+$/.test(dbName)&&!productionIntegration)throw Error('Компактный черновик доступен только в отдельной испытательной базе');
+  this.productionIntegration=productionIntegration;this.archiveEnabled=experimentalCompactRecovery;this.migrationWarning=null;
   this.experimentalCompactRecovery=experimentalCompactRecovery;
   this.indexedInkCatalogue=experimentalCompactRecovery;
   this.factory=indexedDB===undefined?bankSafeGlobal('indexedDB'):indexedDB;
@@ -333,6 +337,9 @@ class BankRepository{
  }
  async _open({onProgress}={}){
   if(!this.factory)throw new BankStorageError('IndexedDB недоступна. Банк не будет записан; сохраните QWBANK.', 'IDB_UNAVAILABLE');
+  if(this.productionIntegration&&this.dbName===BANK_DB_NAME&&!this.experimentalCompactRecovery){
+   const transition=await bankMigrateBrowser(this);this.experimentalCompactRecovery=transition.enabled;this.indexedInkCatalogue=transition.enabled;this.archiveEnabled=transition.archiveEnabled;this.migrationWarning=transition.warning||null;
+  }
   const openOne=(name,existing=false)=>new Promise((resolve,reject)=>{
    let request;
    try{request=this.factory.open(name,this.experimentalCompactRecovery?6:BANK_DB_VERSION);}
@@ -342,7 +349,7 @@ class BankRepository{
    }
    request.onupgradeneeded=()=>{
     const db=request.result,tx=request.transaction;
-    if(existing){tx.abort();return;}
+    if(existing||blocked){tx.abort();return;}
     const tasks=db.objectStoreNames.contains('tasks')?tx.objectStore('tasks'):
      db.createObjectStore('tasks',{keyPath:'id'});
     for(const name of BANK_INDEX_FIELDS){
@@ -415,8 +422,8 @@ class BankRepository{
   });
  }
  async _archiveCandidate(){
-  if(!this.experimentalCompactRecovery||!/^qo-scale-compact-[a-z0-9-]+$/.test(this.dbName))throw new BankStorageError('Только испытательная база','ARCHIVE_DISABLED');
-  const candidate=new BankRepository({indexedDB:this.factory,dbName:this.dbName+'-generation-'+crypto.randomUUID(),experimentalCompactRecovery:true,normalize:this.normalize,legacyStorage:{getItem(){return null;}}});
+  if(!this.experimentalCompactRecovery||!(this.productionIntegration&&this.dbName===BANK_DB_NAME)&&!/^qo-scale-compact-[a-z0-9-]+$/.test(this.dbName))throw new BankStorageError('Архивы поколений недоступны','ARCHIVE_DISABLED');
+  const candidate=new BankRepository({indexedDB:this.factory,dbName:this.dbName+'-generation-'+crypto.randomUUID(),experimentalCompactRecovery:true,productionIntegration:this.productionIntegration,normalize:this.normalize,legacyStorage:{getItem(){return null;}}});
   await candidate.open();bankGenerationCandidates.add(candidate);return candidate;
  }
  // Called only after candidate verification by the archive reader. The
@@ -1256,7 +1263,7 @@ class BankRepository{
      bank.onsuccess=()=>set({name:current,protectedAt:next.at,tasks:count.result,drafts:draft.result.map(r=>r.value),sequence:seq.result?.value??0,bankId:bank.result?.value??null});
     });
     if(name===current){
-     const readOnly=new BankRepository({indexedDB:this.factory,dbName:this.dbName,experimentalCompactRecovery:true,normalize:this.normalize,legacyStorage:{getItem(){return null;}}});
+     const readOnly=new BankRepository({indexedDB:this.factory,dbName:this.dbName,experimentalCompactRecovery:true,productionIntegration:this.productionIntegration,normalize:this.normalize,legacyStorage:{getItem(){return null;}}});
      readOnly.db=db;retained=true;return {repo:readOnly,info};
     }
     result.push(info);parent={name:current,token:next.token};current=next.name;
@@ -1556,10 +1563,10 @@ class BankRepository{
   let estimatedBytes=null;
   try{estimatedBytes=(await navigator.storage?.estimate?.())?.usage??null;}catch{}
   return {count,estimatedBytes,lastBackupAt:backup?.at||null,
-   migration:migration?.state||'none',assetMigrationError:this.assetMigrationError,storage:'IndexedDB'};
+   migration:migration?.state||'none',assetMigrationError:this.assetMigrationError,migrationWarning:this.migrationWarning,storage:'IndexedDB'};
  }
  async close(){if(this._opening)await this._opening;if(this.db){this.db.close();this.db=null;}}
 }
 function createBankRepository(options){return new BankRepository(options);}
 export {BANK_DB_NAME,BANK_DB_VERSION,BANK_LEGACY_KEY,BANK_PAGE_LIMIT,
- BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch,bankExactNumber,bankSearchInput,bankRecoveryEnvelope,bankRecoveryDecode,bankCompactEnvelope,bankCompactRecovery,bankRecoveryValidate,bankRequest,bankTransaction,bankCatalogueWrite,bankInkKey,bankGenerationCancel,bankRecoveryInfoKey,bankHash};
+ BankStorageError,BankRepository,createBankRepository,bankSignature,bankSearchMatch,bankExactNumber,bankSearchInput,bankRecoveryEnvelope,bankRecoveryDecode,bankCompactEnvelope,bankCompactRecovery,bankRecoveryValidate,bankRequest,bankTransaction,bankCatalogueWrite,bankCatalogueEntry,bankInkKey,bankGenerationCancel,bankRecoveryInfoKey,bankHash};

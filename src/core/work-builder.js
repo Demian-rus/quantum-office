@@ -2600,7 +2600,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
    '<div id="qw-bank-list" class="qw-bank-catalogue-list"></div>'+
    '<nav class="qw-bank-pages" aria-label="Страницы банка"><select id="qw-bank-sort" aria-label="Порядок заданий">'+qwOptions([['forward','Прямой порядок'],['reverse','Обратный порядок']],previousFilters.__sort)+'</select><button type="button" data-bank-page="prev" aria-label="Назад" disabled>'+qoWorkIcon('arrow-left')+'</button><output id="qw-bank-page"></output><button type="button" data-bank-page="next" aria-label="Вперёд" disabled>'+qoWorkIcon('arrow-right')+'</button></nav></section>'+
   '<section class="qw-bank-catalogue-preview" aria-label="Подробный просмотр задания"><div id="qw-bank-preview"></div></section></div>';
- const zipTrial=qoNativeDesktop?qwBankRepository.archiveEnabled===true:qwBankRepository.experimentalCompactRecovery===true;
+ const zipTrial=qoNativeDesktop?qwBankRepository.archiveEnabled===true:qwBankRepository.archiveEnabled===true;
  const legacyActions=qwButton('bank-backup',zipTrial?'Создать копию старого формата':'Создать копию')+qwButton('bank-restore',zipTrial?'Восстановить старую копию':'Восстановить из копии');
  const maintenance=qwButton('bank-clean-assets','Очистить вложения')+(qoNativeDesktop?
   '<button type="button" id="qw-native-folder">Открыть папку данных</button><button type="button" id="qw-native-snapshot">Служебный снимок базы</button>':'');
@@ -2666,6 +2666,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  if(qoNativeDesktop){d.querySelector('#qw-native-folder').onclick=()=>qwBankRepository.openDataFolder().catch(e=>status(e.message,true));d.querySelector('#qw-native-snapshot').onclick=()=>qwBankRepository.nativeSnapshot().then(x=>status('Снимок SQLite: '+x.path)).catch(e=>status(e.message,true));}
  const reportStatus=(message,bad=false,technical='')=>{state.textContent=message;state.classList.toggle('qw-error',bad);const dialog=d.querySelector('.qw-bank-copies-dialog[open]');if(dialog){const output=dialog.querySelector('[data-copies-status]'),info=dialog.querySelector('[data-copies-technical]');output.hidden=false;output.textContent=message;output.classList.toggle('qw-error',bad);info.hidden=!technical;info.querySelector('p').textContent=technical;}};
  if(assetMigrationError)reportStatus('Перенос изображений не завершён: '+assetMigrationError,true);
+ else if(qwBankRepository.migrationWarning)reportStatus(qwBankRepository.migrationWarning,true);
  const list=get('list');
  const preview=get('preview');
  const previewPane=preview.parentElement;

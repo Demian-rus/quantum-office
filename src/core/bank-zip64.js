@@ -14,11 +14,11 @@ function bzCheck(ok,message){if(!ok)throw bzError(message);}
 function bzInteger(n,min=0,max=Number.MAX_SAFE_INTEGER){return Number.isSafeInteger(n)&&n>=min&&n<=max;}
 const bzJSON=v=>InkContract.canonical(v);
 const bzEqual=(a,b)=>bzJSON(a)===bzJSON(b);
-function bzScope(repo){bzCheck(repo.experimentalCompactRecovery&&/^qo-scale-compact-[a-z0-9-]+$/.test(repo.dbName),'ZIP64: только отдельная испытательная база');}
+function bzScope(repo){bzCheck(repo.experimentalCompactRecovery&&(/^qo-scale-compact-[a-z0-9-]+$/.test(repo.dbName)||repo.productionIntegration&&repo.dbName==='quantum-office-bank'),'Архивы поколений недоступны');}
 function bzZip(){bzCheck(globalThis.zip?.ZipReader&&globalThis.sha256?.create,'ZIP64: библиотека недоступна');globalThis.zip.configure({useWebWorkers:false,chunkSize:BZ_CHUNK});return globalThis.zip;}
 function bzRasterName(key,mime,hash,size){bzCheck(/^image\/(png|jpeg|webp)$/.test(mime)&&bzHashOK(hash)&&key===mime+':'+hash&&bzInteger(size,1,BZ_RESOURCE),'ZIP64: неверный ресурс');return 'raster/'+mime.slice(6)+'/'+hash;}
 function bzProgress(fn,stage,done,total){fn?.({stage,done,total:total??null});}
-const bzInternal=k=>k.startsWith('__qoArchive');
+const bzInternal=k=>k.startsWith('__qoArchive')||k==='__qoStorageMigration';
 const bzEnvelopeKeys=new Set(['legacyMigration','legacyBackup','assetMigration','lastBackup','lastRestore']);
 async function bzGet(repo,store,key){return bankTransaction(repo._db(),store,'readonly',(tx,set,fail)=>{const r=tx.objectStore(store).get(key);r.onsuccess=()=>set(r.result);r.onerror=()=>fail(r.error);});}
 async function bzPut(repo,store,row,add=false){
@@ -111,7 +111,7 @@ async function bzSpace(bytes){
 }
 async function bzOPFS(){
  try{if(navigator.storage?.getDirectory)return await navigator.storage.getDirectory();}catch{}
- throw bzError('Потоковые архивы недоступны в этом режиме браузера. Откройте испытательный HTML через локальный HTTP-сервер (127.0.0.1), в отдельном обычном профиле Chromium.','ARCHIVE_UNSUPPORTED');
+ throw bzError('Потоковые архивы недоступны в этом режиме браузера. Используйте поддерживаемый режим браузера с доступным хранилищем. Не переносите файл в другой профиль без резервной копии.','ARCHIVE_UNSUPPORTED');
 }
 async function bzDropCandidate(candidate){
  if(!candidate)return;const name=candidate.dbName,factory=candidate.factory;await candidate.close();
@@ -452,4 +452,4 @@ async function bzExportLocked(repo,name,{signal,onProgress,onCheckpoint}={}){
   throw e;
  }
 }
-export {bankZipExport,bankZipInspect,bankZipRestore,bankZipTemporaryList,bankZipTemporaryRemove,bankZipTemporaryOpen,bankZipTemporaryDownload};
+export {bzValidateCandidate,bankZipExport,bankZipInspect,bankZipRestore,bankZipTemporaryList,bankZipTemporaryRemove,bankZipTemporaryOpen,bankZipTemporaryDownload};

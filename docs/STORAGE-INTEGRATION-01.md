@@ -8,4 +8,6 @@ Production identity remains `com.quantumoffice.desktop` and original app_data_di
 
 ## Browser transition
 
-Pending implementation and real browser/Windows CI. Do not deploy yet.
+Explicit HTML integration candidate retains the existing `quantum-office-bank` root and browser origin. A Web Lock serializes migration; a separate v5 copy of all stores is independently reopened, fingerprinted and semantically validated. Full cursor re-hash inside the v6 versionchange transaction fences writes by old tabs between copy and commit, and creates the indexed catalogue atomically. Strict journal records start/prepared/complete; v6 after interruption cannot admit the editor before matching the source and retained copy. Existing v5 opens unchanged if quota or required migration facilities are unavailable; v6 can open without OPFS while ZIP64 is unavailable. Existing inline draft envelopes remain intact. New v6 generation pointers and archive scope are bound to the production root, not trial databases. Fresh profiles first use the v5 initializer, including legacy localStorage import, before the next migration attempt. No switching browser origins or automatic file relocation.
+
+CI and deployment acceptance pending.
