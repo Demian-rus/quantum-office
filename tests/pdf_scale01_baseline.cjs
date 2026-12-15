@@ -63,10 +63,19 @@ async function stopPulse(p){return p.evaluate(()=>{clearInterval(window.__scaleT
   const cancel=await measure(async()=>{await p.locator('[data-qw-action=preview-cancel]').click();await p.locator('#qw-page-count').filter({hasText:'Подготовка отменена'}).waitFor();});
   await sourceProof(p,source);assert.equal(await p.locator('[data-qw-action=preview-pdf]').isDisabled(),true);await p.locator('#qw-dialog [data-qw-close]').click();
   result.cancel={seconds:cancel.seconds,sourceUnchanged:true,cooperativeCancellation:true,scope:'actual teacher preparation'};
+  if(n===100){
+   const pairSource=await setWork(p,5);const pair=await p.evaluate(async()=>{
+    const old=qwPrintPreparedFrame,events=[],printed=[];qwPrintPreparedFrame=frame=>{printed.push({title:frame.contentDocument.title,ink:frame.contentDocument.querySelectorAll('.ink-layer').length,tokens:frame.contentDocument.body.innerText.match(/QX\d{6}/g)});frame.contentWindow.dispatchEvent(new Event('afterprint'));};
+    try{await new Promise((resolve,reject)=>{qwOpenInk({work:structuredClone(qwDoc),publicationModes:['student','teacher'],preparation:{signal:new AbortController().signal,report:(stage,done,total)=>events.push({stage,done,total})},onClose:resolve,onPublicationError:reject}).catch(reject);});return {printed,teacherStarts:events.filter(e=>e.stage==='Рукописные решения'&&e.done===0).length,teacherFinishes:events.filter(e=>e.stage==='Рукописные решения'&&e.done===e.total).length};}finally{qwPrintPreparedFrame=old;}
+   });
+   assert.equal(pair.teacherStarts,1);assert.equal(pair.teacherFinishes,1);assert.equal(pair.printed.length,2);assert.equal(pair.printed[0].ink,0);assert.equal(pair.printed[1].ink,7);assert.deepEqual(pair.printed[0].tokens,pair.printed[1].tokens);await sourceProof(p,pairSource);result.pair=pair;console.log('PASS pair teacher prepared once',JSON.stringify(pair));
+  }
   if(n===500){
    await setWork(p,n);const over=await p.evaluate(async()=>{const q=structuredClone(qwDoc.tasks.at(-1));q.id=crypto.randomUUID();q.prompt='Дополнительная страница';q.source=null;q.pageBreak=true;qwDoc.tasks.push(q);return InkContract.digest(qwDoc);});
    await p.evaluate(()=>qwPreview());await p.locator('#qw-pages[aria-busy=false]').waitFor();assert.match(await p.locator('#qw-page-count').innerText(),/500 страниц/);assert.equal(await p.locator('[data-qw-action=preview-pdf]').isDisabled(),true);await sourceProof(p,{digest:over});await p.locator('#qw-dialog [data-qw-close]').click();
-   result.boundary={student501Refused:true};
+   await setWork(p,paired);const teacherOver=await p.evaluate(async()=>{const q=qwTask('short');q.prompt='Дополнительная страница без рукописи';q.pageBreak=true;qwDoc.tasks.push(q);return InkContract.digest(qwDoc);});
+   await p.evaluate(()=>qwPreview());await p.locator('#qw-print-preview-frame[data-ready]').waitFor();await p.locator('[data-publication-mode=teacher]').click();await p.locator('#qw-pages[aria-busy=false]').waitFor();assert.match(await p.locator('#qw-page-count').innerText(),/500 страниц/);assert.equal(await p.locator('[data-qw-action=preview-pdf]').isDisabled(),true);await sourceProof(p,{digest:teacherOver});await p.locator('#qw-dialog [data-qw-close]').click();
+   result.boundary={student501Refused:true,teacher501Refused:true};
   }
   await save();
  }catch(e){result.failure=String(e.stack||e);await save();throw e;}finally{await browser.close();server.close();}

@@ -598,11 +598,19 @@ function qwPrintTextPDF(teacher=false,options){
  const frame=document.createElement('iframe');frame.title='Подготовка PDF';
  const landscape=qwPrintSettings(qwDoc.printSettings||{}).orientation==='landscape';
  frame.style.cssText='position:fixed;left:-9999px;top:0;width:'+(landscape?1160:830)+'px;height:'+(landscape?830:1160)+'px;opacity:0;pointer-events:none';
- document.body.append(frame);
+ const dialog=document.createElement('dialog'),controller=new AbortController();dialog.className='qw-dialog';
+ dialog.innerHTML='<header><strong>Подготовка PDF</strong></header><div class="qw-dialog-body"><output role="status">Расчёт страниц…</output></div><footer><button type="button">Отменить подготовку</button></footer>';
+ const output=dialog.querySelector('output');frame.__qwPreparation={signal:controller.signal,report:(stage,done,total)=>{if(!controller.signal.aborted)output.textContent=stage+' — '+done+' из '+total;}};
+ const close=()=>{if(dialog.open)dialog.close();dialog.remove();};
+ const cancel=()=>{controller.abort();frame.remove();close();status('Подготовка PDF отменена. Работа не изменена.');};
+ dialog.querySelector('button').onclick=cancel;dialog.oncancel=e=>{e.preventDefault();cancel();};
+ document.body.append(dialog);dialog.showModal();document.body.append(frame);
  frame.onload=async()=>{
-  try{const win=frame.contentWindow,prepared=win.document;if(!prepared.body?.dataset.qwFormat)return; // Ignore initial about:blank load.
-   if(!win.qwPrintReady)throw Error('Не загружен модуль печати');await win.qwPrintReady;if(frame.contentDocument!==prepared)return;if(win.__qwPrintError||prepared.body.dataset.qwLayoutReady!=='true')throw Error(win.__qwPrintError||'Макет PDF не готов');qwPrintPreparedFrame(frame);}
-  catch(e){status('PDF: '+e.message,true);frame.remove();}
+  try{const win=frame.contentWindow,prepared=win.document;if(!prepared.body?.dataset.qwFormat)return;
+   if(!win.qwPrintReady)throw Error('Не загружен модуль печати');await win.qwPrintReady;if(controller.signal.aborted||frame.contentDocument!==prepared)return;
+   if(win.__qwPrintError||prepared.body.dataset.qwLayoutReady!=='true')throw Error(win.__qwPrintError||'Макет PDF не готов');
+   close();qwPrintPreparedFrame(frame);}
+  catch(e){if(!controller.signal.aborted)status('PDF: '+e.message,true);close();frame.remove();}
  };
  frame.srcdoc=html;
 }
@@ -1047,7 +1055,7 @@ async function qwPreview(output='tasks',restored=null){
   if(!modes.length){status('Выберите хотя бы один вариант PDF',true);return;}
   if(exporting)return;exporting=true;printButton.disabled=true;const preparation=beginPreparation();
   const mount=document.createElement('section');mount.className='qw-ink-export-mount';mount.style.cssText='height:100%;min-height:60vh;width:100%;';
-  const restore=()=>{mount.remove();endPreparation(preparation);exporting=false;if(!d.isConnected||preparation.signal.aborted)return;if(publicationMode==='teacher')refresh();else{preview.hidden=false;printButton.disabled=false;d.querySelector('#qw-page-count').textContent='Подготовка завершена';}};
+  const restore=()=>{mount.remove();if(preparation.signal.aborted)return;endPreparation(preparation);exporting=false;if(!d.isConnected)return;if(publicationMode==='teacher')refresh();else{preview.hidden=false;printButton.disabled=false;d.querySelector('#qw-page-count').textContent='Подготовка завершена';}};
   try{
    const work=structuredClone(qwDoc);renderRevision++;stopTeacher();await teacherOpening;
    if(!d.isConnected||preparation.signal.aborted){restore();return;}

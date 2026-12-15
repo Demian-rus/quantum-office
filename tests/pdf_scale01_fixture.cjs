@@ -43,6 +43,19 @@ async function seed(p,n){
  await p.evaluate(()=>qwOpenInk({id:scaleSpecs[0].id}));
  const editor=p.frameLocator('dialog.qw-ink-dialog iframe');await editor.frameLocator('#publication').locator('.ink-layer').first().waitFor({timeout:120000});
  let totalInkPages=0,strokes=0;
+ if(n===100){
+  const proof=await editor.locator('html').evaluate(async()=>{
+   const source=InkContract.condition({...parent.QuantumOfficeInkHost.office.qwTask('short'),prompt:'Историческое условие. Найдите скорость.'});
+   const target=document.querySelector('#measure');let loads=0;const listener=()=>loads++;target.addEventListener('load',listener);
+   try{const results=[];for(const profile of [1,2,3]){
+    const old=await InkPublisher.prepared(source,null,profile);loads=0;
+    const reopened=await InkPublisher.prepared(source,old.layout);results.push({profile,reopened:reopened.profile,loads,same:JSON.stringify(old.layout)===JSON.stringify(reopened.layout)});
+    const bad=structuredClone(old.layout);bad[0].boxes[0][1]+=1;loads=0;let refused=false;try{await InkPublisher.prepared(source,bad);}catch(e){refused=e.code==='INK_LAYOUT_CHANGED';}results.push({profile,refused,loads});
+   }return results;}finally{target.removeEventListener('load',listener);}
+  });
+  for(let i=0;i<proof.length;i+=2){assert.deepEqual(proof[i],{profile:i/2+1,reopened:i/2+1,loads:1,same:true});assert.deepEqual(proof[i+1],{profile:i/2+1,refused:true,loads:1});}
+  console.log('PASS three historical profiles: exact witness, one render, changed geometry refused',JSON.stringify(proof));
+ }
  for(let start=0;start<teacherTasks;start+=20){
   const res=await editor.locator('html').evaluate(async(el,{start,end,glyphs})=>{
    const w=el.ownerDocument.defaultView,parent=w.parent,r=parent.scaleRepo;let pages=0,strokes=0;
