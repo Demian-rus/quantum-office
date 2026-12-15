@@ -1193,3 +1193,13 @@ body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="
 .qw-bank-copies-dialog .qw-bank-restore-review{margin:0;background:var(--qo-surface-alt);border-color:var(--qo-border)}
 .qw-bank-copies-dialog #qw-bank-zip-protection-list{width:100%;display:grid;gap:8px}.qw-bank-copies-dialog #qw-bank-zip-protection-list>div{border:1px solid var(--qo-border);border-radius:5px;padding:8px}
 .qw-visual-dialog .qw-compact-arc-selection.qw-visual-selected{filter:none}
+
+/* ILLUSTRATION-LIBRARY-01: preserve access to all picture controls at narrow widths. */
+.qw-tool-line .qw-bank-edit-visual-actions{min-width:0;max-width:100%;flex-wrap:wrap;justify-content:flex-end}
+.qw-tool-line .qw-bank-rich-tools{min-width:0}
+@media(max-width:600px){
+ .qw-tool-line{flex-wrap:wrap}
+ .qw-tool-line .qw-bank-rich-tools{flex:1 1 100%;width:100%}
+ .qw-tool-line .qw-bank-edit-visual-actions{flex:1 1 100%;justify-content:flex-start}
+ .qw-tool-line [data-picture-list]{max-width:100%}
+}

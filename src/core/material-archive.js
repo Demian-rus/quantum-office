@@ -24,8 +24,12 @@ function materialArchiveSize(docs){
  return bytes;
 }
 async function materialMakeArchive(confirmLarge,scope='studio'){
- const {documents,directory}=await materialStore('snapshot',{withDirectory:true,scope});const documentBytes=materialArchiveSize(documents);
- const body={format:'quantum-office-material-catalog',version:2,createdAt:new Date().toISOString(),documents,directory:directory.data};
+ const {documents,directory}=await materialStore('snapshot',{withDirectory:true,scope});
+ return materialEncodeArchive(documents,directory.data,confirmLarge);
+}
+async function materialEncodeArchive(documents,directory,confirmLarge){
+ const documentBytes=materialArchiveSize(documents);materialCheckDirectory(directory,new Set(documents.map(d=>d.id)));
+ const body={format:'quantum-office-material-catalog',version:2,createdAt:new Date().toISOString(),documents,directory};
  const fileBytes=materialArchiveFileBytes(body,documentBytes);
  materialCheckArchiveBytes(fileBytes);
  if(fileBytes>=MATERIAL_ARCHIVE_WARNING&&confirmLarge&&!confirmLarge(fileBytes))return null;

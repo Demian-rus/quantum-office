@@ -1,6 +1,7 @@
 /* Independent scientific model documents in the existing material store. */
 const QO_IL_TYPE='illustration';
 const QO_IL_NAMES={graph:'График',diagram:'Схема / чертёж'};
+const QO_IL_BACKUP_PART=100;
 const qoIllustrationView={query:'',kind:'',favorites:false,offset:0,selected:[]};
 function qoIllustrationModel(kind,model){
  if(kind==='graph')return qwValidateGraph(model);
@@ -43,6 +44,18 @@ function qoIllustrationFromTask(row){
  return out;
 }
 async function qoIllustrationList(){return materialStore('list',{scope:'illustrations'});}
+// Stable ID order includes tombstones; no unbounded snapshot or source-bank access.
+function qoIllustrationBackupPart(rows,part){
+ const ordered=[...rows].sort((a,b)=>a.id.localeCompare(b.id));
+ if(!Number.isSafeInteger(part)||part<1||part>Math.ceil(ordered.length/QO_IL_BACKUP_PART))throw Error('Некорректный номер части');
+ return ordered.slice((part-1)*QO_IL_BACKUP_PART,part*QO_IL_BACKUP_PART);
+}
+async function qoIllustrationBackupRows(rows){
+ if(!rows.length)throw Error('Нет записей для резервного копирования');
+ const documents=[];
+ for(const row of rows){const record=await materialStore('get',{id:row.id});if(!record||record.doc.type!==QO_IL_TYPE)throw Error('Запись недоступна: обновите каталог');materialValidate(record.doc);if(bankStableJSON(materialMeta(record.doc))!==bankStableJSON(row))throw Error('Каталог изменился во время резервирования. Повторите операцию.');documents.push(record.doc);}
+ return materialEncodeArchive(documents,materialEmptyDirectory());
+}
 function qoIllustrationKnown(rows){
  const known=new Set();
  for(const row of rows){known.add(row.library.originHash);known.add(row.library.modelHash);}
@@ -156,16 +169,16 @@ async function qoIllustrationNewTask(docs){
 }
 function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
  const view=picker?{query:'',kind:'',favorites:false,offset:0,selected:[]}:qoIllustrationView;
- const s={rows:[],selected:new Set(view.selected),busy:false,epoch:0,load:0,ready:false};
+ const s={rows:[],selected:new Set(view.selected),busy:false,epoch:0,load:0,ready:false,syncing:false};
  const live=()=>root.isConnected,at=sel=>root.querySelector(sel);
  const tell=(message,bad=false)=>{if(!live())return;const el=at('[data-il-status]');el.textContent=message;el.classList.toggle('qw-error',bad);};
  const remember=()=>{view.selected=[...s.selected];if(!picker)qoScheduleEducationView();};
  root.classList.add('qo-il-catalog');
  root.innerHTML='<header class="qo-il-header"><div><h1>'+(picker?'Выберите иллюстрации':'Банк иллюстраций')+'</h1><p>'+(picker?'Выбранные рисунки будут вставлены как независимые копии.':'Научные графики, схемы и чертежи. Исходные модели доступны для редактирования.')+'</p></div>'+
-  (picker?'':'<div class="qo-il-actions"><button data-il-action="graph" class="qw-primary">+ График</button><button data-il-action="diagram">+ Схема</button><button data-il-action="geometry">+ Чертёж</button><button data-il-action="refresh">Обновить</button><details class="qo-il-backup"><summary>Резервные копии</summary><div><small>Проверяемый архив QMCATALOG: до 2000 записей и 128 МиБ.</small><button data-il-action="backup">Скачать библиотеку</button><button data-il-action="restore">Восстановить из копии</button></div></details><input type="file" data-il-file accept=".qmcatalog" hidden></div>')+'</header>'+
+  (picker?'':'<div class="qo-il-actions"><button data-il-action="graph" class="qw-primary">+ График</button><button data-il-action="diagram">+ Схема</button><button data-il-action="geometry">+ Чертёж</button><button data-il-action="refresh">Обновить</button><details class="qo-il-backup"><summary>Резервные копии</summary><div><small>Резервная копия библиотеки создаётся отдельно от копии банка заданий. QMCATALOG: до 2000 записей и 128 МиБ.</small><button data-il-action="backup">Скачать всю библиотеку</button><button data-il-action="backup-selected">Скачать выбранные</button><label>Часть каталога <select data-il-backup-part aria-label="Часть каталога"></select></label><button data-il-action="backup-part">Скачать часть (включая удалённые)</button><button data-il-action="restore">Восстановить из копии</button></div></details><input type="file" data-il-file accept=".qmcatalog" hidden></div>')+'</header>'+
   '<div class="qo-il-filters"><label>Поиск<input type="search" data-il-search placeholder="Название, тема или тег"></label><label>Тип<select data-il-kind><option value="">Все иллюстрации</option><option value="graph">Графики</option><option value="diagram">Схемы и чертежи</option></select></label><label class="qo-il-favorite-filter"><input type="checkbox" data-il-favorites> Избранное</label></div>'+
   '<div class="qo-il-selection"><span data-il-count></span><button data-il-action="select-page">Выбрать страницу</button><button data-il-action="clear">Снять выделение</button><span class="qo-il-spacer"></span><button data-il-action="use" class="qw-primary" disabled>'+(picker?'Вставить выбранные':'Создать задание')+'</button>'+(picker?'<button data-il-action="cancel">Отмена</button>':'')+'</div>'+
-  '<div data-il-status role="status" class="qo-il-status"></div><div class="qo-il-grid" data-il-grid></div>'+
+  '<div data-il-sync-status role="status" class="qo-il-status"></div><div data-il-status role="status" class="qo-il-status"></div><div class="qo-il-grid" data-il-grid></div>'+
   '<footer class="qo-il-pages"><button data-il-action="prev">←</button><span data-il-page></span><button data-il-action="next">→</button></footer>';
  const search=at('[data-il-search]'),kind=at('[data-il-kind]'),favorite=at('[data-il-favorites]'),grid=at('[data-il-grid]'),size=24;
  search.value=view.query;kind.value=view.kind;favorite.checked=view.favorites;
@@ -178,6 +191,7 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
   at('[data-il-action=use]').disabled=s.busy||!s.ready||!s.selected.size||s.selected.size>limit;
   at('[data-il-action=clear]').disabled=!s.selected.size;
   at('[data-il-action=select-page]').disabled=!shown.length;
+  if(!picker){at('[data-il-action=backup-selected]').disabled=s.busy||!s.ready||!s.selected.size;at('[data-il-action=backup-part]').disabled=s.busy||!s.ready||s.syncing||!s.rows.length;at('[data-il-action=refresh]').disabled=s.syncing;}
   remember();
  }
  function toggle(id,checked){
@@ -210,19 +224,27 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
    image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(qwGalleryInk(item,true));cell.replaceChildren(image);
   }).catch(e=>{if(live()&&epoch===s.epoch){const cell=grid.querySelector('[data-il-id="'+row.id+'"] [data-il-card=preview]');if(cell)cell.textContent='Не удалось открыть рисунок';tell(e.message,true);}});
  }
- async function reload(sync=true){
-  const token=++s.load;delete root.dataset.ilReady;
-  s.ready=false;selection();tell(sync?'Обновление иллюстраций из банка заданий…':'Открытие библиотеки…');
-  let error='';
-  try{if(sync)await qoIllustrationSync();}catch(e){error=e.message||String(e);}
+ async function reload(){
+  const token=++s.load;
+  if(!s.ready)tell('Открытие библиотеки…');
   try{
    const rows=await qoIllustrationList();
    if(!live()||token!==s.load)return;
    s.rows=rows.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
    const active=new Set(rows.filter(r=>!r.library.deleted).map(r=>r.id));
    s.selected=new Set([...s.selected].filter(id=>active.has(id)));
-   s.ready=true;root.dataset.ilReady='true';draw();tell(error?'Часть каталога не обновлена: '+error:'',!!error);
+   s.ready=true;root.dataset.ilReady='true';
+   if(!picker){const parts=at('[data-il-backup-part]'),prior=parts.value;parts.replaceChildren(...Array.from({length:Math.ceil(rows.length/QO_IL_BACKUP_PART)},(_,i)=>new Option((i+1)+' · '+(i*QO_IL_BACKUP_PART+1)+'–'+Math.min(rows.length,(i+1)*QO_IL_BACKUP_PART),String(i+1))));if([...parts.options].some(o=>o.value===prior))parts.value=prior;}
+   draw();tell('');
   }catch(e){if(live()&&token===s.load)tell(e.message,true);}
+ }
+ async function syncCatalogue(){
+  if(!live()||s.syncing)return;
+  s.syncing=true;root.dataset.ilSyncing='true';selection();
+  const status=at('[data-il-sync-status]');status.textContent='Обновление из банка заданий… Сохранённые иллюстрации уже доступны.';
+  try{const added=await qoIllustrationSync();if(!live())return;await reload();status.textContent=added?'Добавлено иллюстраций: '+added:'Каталог актуален';}
+  catch(e){if(live())status.textContent='Не удалось обновить из банка: '+e.message;}
+  finally{s.syncing=false;if(live()){delete root.dataset.ilSyncing;selection();}}
  }
  async function run(fn){
   if(s.busy||!s.ready)return;
@@ -230,7 +252,7 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
   try{await fn();}catch(e){tell(e.message||String(e),true);}
   finally{s.busy=false;if(live())selection();}
  }
- const afterSave=id=>{if(live()){if(s.selected.size<limit)s.selected.add(id);view.offset=0;void reload(false);}};
+ const afterSave=id=>{if(live()){if(s.selected.size<limit)s.selected.add(id);view.offset=0;void reload();}};
  async function edit(row,metadata=false){
   const record=await qoIllustrationRead(row.id,row);if(!live())return;
   if(metadata)qoIllustrationMetadata(structuredClone(record.doc),record.revision,afterSave);
@@ -251,7 +273,7 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
    const record=await qoIllustrationRead(row.id,row),doc=structuredClone(record.doc);
    if(op==='favorite')doc.library.favorite=!doc.library.favorite;else{doc.library.deleted=true;s.selected.delete(row.id);}
    doc.updatedAt=new Date().toISOString();await materialStore('put',{id:doc.id,revision:record.revision,doc});
-   await reload(false);
+   await reload();
   });
  };
  grid.ondblclick=e=>{
@@ -263,7 +285,7 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
   const button=e.target.closest('[data-il-action]');if(!button)return;
   const action=button.dataset.ilAction;
   if(action==='cancel'){onCancel?.();return;}
-  if(action==='refresh'){if(!s.busy)void reload();return;}
+  if(action==='refresh'){if(!s.busy)void syncCatalogue();return;}
   if(action==='clear'){s.selected.clear();selection();return;}
   if(action==='select-page'){for(const row of shown){if(s.selected.size>=limit)break;s.selected.add(row.id);}if(shown.some(r=>!s.selected.has(r.id)))tell('Достигнут предел выделения: '+limit,true);selection();return;}
   if(action==='prev'||action==='next'){view.offset+=action==='prev'?-1:1;draw();grid.scrollTop=0;return;}
@@ -279,9 +301,14 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
    qoIllustrationOpenEditor(action==='graph'?'graph':'diagram',null,root.closest('.qo-education-body'),afterSave,action==='geometry');return;
   }
   if(action==='restore'){at('[data-il-file]').click();return;}
-  if(action==='backup')void run(async()=>{
-   const raw=await materialMakeArchive(bytes=>confirm('Размер архива '+(bytes/1024/1024).toFixed(1)+' МиБ. Скачать?'),'illustrations');
-   if(raw!==null)await download('Quantum-Office-Illustrations.qmcatalog',raw,'application/json');
+  if(['backup','backup-selected','backup-part'].includes(action))void run(async()=>{
+   let raw,suffix='';
+   if(action==='backup'){
+    try{raw=await materialMakeArchive(bytes=>confirm('Размер архива '+(bytes/1024/1024).toFixed(1)+' МиБ. Скачать?'),'illustrations');}
+    catch(e){throw Error(e.message+' Используйте «Скачать выбранные» или части каталога.');}
+   }else if(action==='backup-selected'){raw=await qoIllustrationBackupRows(s.rows.filter(r=>s.selected.has(r.id)&&!r.library.deleted));suffix='-selected';}
+   else{const part=Number(at('[data-il-backup-part]').value);raw=await qoIllustrationBackupRows(qoIllustrationBackupPart(s.rows,part));suffix='-part-'+part;}
+   if(raw!==null)await download('Quantum-Office-Illustrations'+suffix+'.qmcatalog',raw,'application/json');
   });
  };
  if(!picker)at('[data-il-file]').onchange=e=>{
@@ -290,10 +317,10 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
    const documents=await qoIllustrationArchive(file);
    if(!confirm('Восстановить '+documents.length+' записей? Существующие редакции не будут заменены.'))return;
    const result=await materialStore('restore',{documents});
-   await reload(false);tell('Добавлено: '+result.added+'. Совпадают: '+result.same+'. Конфликты: '+result.conflicts.length+(result.conflicts.length?' (местные версии сохранены).':'.'));
+   await reload();tell('Добавлено: '+result.added+'. Совпадают: '+result.same+'. Конфликты: '+result.conflicts.length+(result.conflicts.length?' (местные версии сохранены).':'.'));
   });
  };
- draw();void reload();
+ draw();void reload().then(()=>{if(s.ready)void syncCatalogue();});
 }
 function qoIllustrationMount(){const root=document.getElementById('qo-illustration-library');if(root)qoIllustrationCatalog(root);}
 function qoIllustrationPick(limit){
