@@ -8,7 +8,7 @@ import {bankStableJSON} from '../src/core/bank-backup.js';
 const context=vm.createContext({qwValidateGraph,qwValidateDiagram,bankStableJSON,TextEncoder,structuredClone,
  sha256:{hex:s=>createHash('sha256').update(s).digest('hex')}});
 for(const path of ['material-store.js','illustration-library.js'])vm.runInContext(fs.readFileSync(new URL('../src/core/'+path,import.meta.url),'utf8'),context,{filename:path});
-const api=vm.runInContext('({qoIllustrationDocument,qoIllustrationFromTask,qoIllustrationHash,qoIllustrationKnown,materialValidate,materialMeta,materialInScope})',context);
+const api=vm.runInContext('({qoIllustrationDocument,qoIllustrationFromTask,qoIllustrationHash,qoIllustrationKnown,qoIllustrationBackupPart,materialValidate,materialMeta,materialInScope})',context);
 const plain=x=>JSON.parse(JSON.stringify(x));
 test('standalone illustration retains complete validated model and deterministic identity',()=>{
  const graph=qwTask('graph').graph;graph.points=[{x:0,y:0},{x:4,y:6}];
@@ -42,4 +42,10 @@ test('corrupt models and identity mismatches reject; edited/tombstoned origins s
  api.materialValidate(edited);
  const known=api.qoIllustrationKnown([api.materialMeta(edited)]);
  assert.ok(known.has(doc.library.originHash));assert.ok(known.has(edited.library.modelHash));
+});
+
+test('partial backups cover every stable ID, including deleted entries, beyond whole archive limit',()=>{
+ const rows=Array.from({length:2001},(_,i)=>({id:'il-'+String(i).padStart(6,'0'),library:{deleted:i%3===0}})).reverse();
+ const parts=Array.from({length:21},(_,i)=>api.qoIllustrationBackupPart(rows,i+1));
+ assert.equal(parts[0].length,100);assert.equal(parts[20].length,1);assert.equal(new Set(parts.flat().map(x=>x.id)).size,2001);assert.equal(parts.flat().filter(x=>x.library.deleted).length,667);assert.throws(()=>api.qoIllustrationBackupPart(rows,22),/номер части/);
 });

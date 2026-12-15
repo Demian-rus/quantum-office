@@ -19,6 +19,7 @@ jobs:
           QO_STORAGE_INTEGRATION_BUILD: '1'
       - run: npx playwright install --with-deps chromium
       - run: node tests/illustration_library01_browser.cjs
+      - run: node tests/task144_browser.cjs
       - uses: actions/upload-artifact@v7
         with:
           path: Quantum-Office-Storage-Integration.html
@@ -31,6 +32,7 @@ jobs:
             Quantum-Office-Storage-Integration.html
             evidence/illustration-library01/
             docs/ILLUSTRATION-LIBRARY-01.md
+            scripts/start-illustration-trial.ps1
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: failure()
@@ -54,3 +56,14 @@ jobs:
       - run: node scripts/native-icon.mjs
       - run: cargo test --locked --features tauri/custom-protocol,storage-integration materials::tests
         working-directory: src-tauri
+      - run: cargo build --locked --features tauri/custom-protocol,storage-integration
+        working-directory: src-tauri
+      - run: ./scripts/illustration-library-native.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: illustration-library-native-evidence
+          path: |
+            evidence/illustration-library-native/
+            evidence/native/cdp-illustrations-*.json
+          if-no-files-found: warn

@@ -13,6 +13,7 @@ async function launch(dir){
 async function library(){
  if(!await p.locator('#qo-illustration-library').count())await p.locator('.modules [data-target=illustrations]').click();
  await p.locator(ready).waitFor();
+ await p.locator('#qo-illustration-library[data-il-syncing=true]').waitFor({state:'detached'});
 }
 async function loadedImages(count){
  await p.waitForFunction(n=>{const imgs=[...document.querySelectorAll('#qo-illustration-library .qo-il-preview img')];return imgs.length===n&&imgs.every(i=>i.complete&&i.naturalWidth>0);},count);
@@ -50,6 +51,13 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
   const studio=materialNew('lecture');studio.title='Независимый материал Studio';await materialStore('put',{id:studio.id,revision:0,doc:studio});
   return {rows,studio};
  });
+ // Save two real Ink revisions for the source graph before library indexing.
+ await p.evaluate(()=>qwOpenInk({id:'il-legacy-graph'}));
+ const inkFrame=p.frameLocator('dialog.qw-ink-dialog iframe');await inkFrame.frameLocator('#publication').locator('.ink-layer').first().waitFor();
+ await inkFrame.locator('#save').click();await inkFrame.locator('#message').filter({hasText:'Сохранена редакция 1'}).waitFor();
+ await p.evaluate(async()=>{QuantumOfficeInkHost.close();const r=await qwBankOpen(),x=await r.readInk('il-legacy-graph'),model=structuredClone(x.ink.ink);model.pages[0].strokes.push({id:'il-history-pen',tool:'pen',profile:'adaptive-pen-v1',color:'#17395c',widthMm:.34,captureScale:1,points:[[20,220],[28,224],[36,220]]});const identity={bankId:x.bank,taskId:x.task.id,born:x.task.born,generation:x.task.generation};const changed=await InkContract.attachment(identity,2,x.ink.source,x.ink.layout,model);await r.saveInk(changed,x.task.revision,x.ink.sha256,x.resources);});
+ const historical=()=>p.evaluate(async()=>{const r=await qwBankOpen(),x=await r.readInk('il-legacy-graph'),archive=await r.createVerifiedBackup();return {task:await r.getTask('il-legacy-graph'),ink:x.ink,versions:archive.meta.ink.versions.filter(v=>v.taskId==='il-legacy-graph'||v.generation===x.ink.generation)};});
+ const original=await historical();assert.equal(original.ink.revision,2);assert.equal(original.versions.length,2);
  await library();await loadedImages(2);
  let rows=await p.evaluate(()=>qoIllustrationList());
  assert.equal(rows.length,2,'deduplicate historical primary and gallery science');
@@ -64,12 +72,13 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
  await meta('График пути','Кинематика','путь, скорость');await loadedImages(3);
  await p.locator('[data-il-action=geometry]').click();await p.locator('#qw-visual-stage').waitFor();
  await p.locator('[data-qw-action=visual-apply]').click();await meta('Прямоугольный треугольник','Геометрия','треугольник');await loadedImages(4);
- await p.locator('[data-il-action=diagram]').click();await p.locator('[data-qw-action=visual-cancel]').click();await p.locator(ready).waitFor();await loadedImages(4);
+ await p.locator('[data-il-action=diagram]').click();await p.locator('[data-tool=rect]').click();const stage=await p.locator('#qw-visual-stage svg').boundingBox();assert.ok(stage);await p.mouse.move(stage.x+stage.width*.25,stage.y+stage.height*.3);await p.mouse.down();await p.mouse.move(stage.x+stage.width*.65,stage.y+stage.height*.65,{steps:5});await p.mouse.up();assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),1);await p.locator('[data-qw-action=visual-apply]').click();await meta('Самостоятельная схема','Механика','прямоугольник');await loadedImages(5);
+ await p.locator('[data-il-action=diagram]').click();await p.locator('[data-qw-action=visual-cancel]').click();await p.locator(ready).waitFor();await loadedImages(5);
  rows=await p.evaluate(()=>qoIllustrationList());
  const manualGraph=rows.find(r=>r.title==='График пути').id,geometry=rows.find(r=>r.title==='Прямоугольный треугольник').id;
  await p.locator(card(graphId)+' [data-il-card=preview]').dblclick();
  await p.locator('[data-graph-field=xlabel]').fill('Изменённая ось, с');await p.locator('[data-qw-action=visual-apply]').click();
- await meta('График движения — редакция','Кинематика','движение');await loadedImages(4);
+ await meta('График движения — редакция','Кинематика','движение');await loadedImages(5);assert.deepEqual(await historical(),original);
  const changed=await p.evaluate(async id=>(await qoIllustrationRead(id)).doc,graphId);
  assert.equal(changed.blocks[0].items[0].model.xlabel,'Изменённая ось, с');
  assert.deepEqual((await bankRows()).find(x=>x.id==='il-legacy-graph').task.graph,seeded.rows[0].task.graph);
@@ -100,7 +109,7 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
  await library();const clear=p.locator('[data-il-action=clear]');if(await clear.isEnabled())await clear.click();
  await p.locator(card(graphId)+' [data-il-card=delete]').click();
  await p.locator(card(graphId)).waitFor({state:'detached'});
- await p.locator('[data-il-action=refresh]').click();await p.locator(ready).waitFor();
+ await p.locator('[data-il-action=refresh]').click();await p.locator('#qo-illustration-library[data-il-syncing=true]').waitFor({state:'detached'});assert.deepEqual(await historical(),original);
  assert.equal(await p.locator(card(graphId)).count(),0);
  assert.deepEqual((await bankRows()).find(x=>x.id===created.id).task,created.task);
  assert.deepEqual((await bankRows()).find(x=>x.id==='il-legacy-graph').task,seeded.rows[0].task);
@@ -110,6 +119,8 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
  await p.screenshot({path:path.join(out,'catalogue.png'),fullPage:true});
  const archivePath=path.join(out,'Quantum-Office-Illustrations.qmcatalog');
  await p.locator('.qo-il-backup summary').click();
+ await select([manualGraph]);const selDl=p.waitForEvent('download');await p.locator('[data-il-action=backup-selected]').click();const selPath=path.join(out,'selected.qmcatalog');await (await selDl).saveAs(selPath);const selected=await p.evaluate(async raw=>qoIllustrationArchive(new File([raw],'selected.qmcatalog')),await fs.readFile(selPath,'utf8'));assert.deepEqual(selected,snapshot.filter(d=>d.id===manualGraph));
+ const partDl=p.waitForEvent('download');await p.locator('[data-il-action=backup-part]').click();const partPath=path.join(out,'part.qmcatalog');await (await partDl).saveAs(partPath);const part=await p.evaluate(async raw=>qoIllustrationArchive(new File([raw],'part.qmcatalog')),await fs.readFile(partPath,'utf8'));assert.deepEqual(part.map(d=>d.id).sort(),snapshot.map(d=>d.id).sort());assert.ok(part.some(d=>d.library.deleted));
  const dl=p.waitForEvent('download');await p.locator('[data-il-action=backup]').click();
  await (await dl).saveAs(archivePath);
  const raw=await fs.readFile(archivePath,'utf8');
@@ -117,10 +128,14 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
  assert.deepEqual(checked,snapshot);
  const corrupt=JSON.parse(raw);corrupt.documents[0].title='Подмена';
  assert.equal(await p.evaluate(async raw=>{try{await qoIllustrationArchive(new File([raw],'bad.qmcatalog'));return false;}catch{return true;}},JSON.stringify(corrupt)),true);
- await ctx.close();ctx=null;
- await launch(profile);await library();
+ await p.evaluate(()=>{route('home');qoRememberEducationView();});await ctx.close();ctx=null;
+ await launch(profile);
+ // Deliberately hold the bank scan while the existing catalogue must be usable.
+ await p.evaluate(()=>{window.ilOriginalSync=qoIllustrationSync;qoIllustrationSync=()=>new Promise(resolve=>{window.ilReleaseSync=()=>resolve(window.ilOriginalSync());});});
+ if(!await p.locator('#qo-illustration-library').count())await p.locator('.modules [data-target=illustrations]').click();
+ await p.locator(ready).waitFor();await p.locator('#qo-illustration-library[data-il-syncing=true]').waitFor();await loadedImages(snapshot.filter(d=>!d.library.deleted).length);await p.locator('[data-il-search]').fill('Самостоятельная схема');await loadedImages(1);await p.locator('[data-il-search]').fill('');await p.evaluate(()=>window.ilReleaseSync());await p.locator('#qo-illustration-library[data-il-syncing=true]').waitFor({state:'detached'});
  assert.deepEqual(await p.evaluate(()=>materialStore('snapshot',{scope:'illustrations'})),snapshot);
- assert.deepEqual((await bankRows()).find(x=>x.id==='il-target').task,targetEdited.task);
+ assert.deepEqual((await bankRows()).find(x=>x.id==='il-target').task,targetEdited.task);assert.deepEqual(await historical(),original);
  await ctx.close();ctx=null;
  await launch(restoredProfile);await library();assert.equal((await p.evaluate(()=>qoIllustrationList())).length,0);
  await p.locator('.qo-il-backup summary').click();const fc=p.waitForEvent('filechooser');
@@ -130,6 +145,6 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
  assert.equal((await bankRows()).length,0);
  assert.deepEqual(await p.evaluate(()=>materialStore('snapshot')),[]);
  assert.deepEqual(errors,[]);
- await fs.writeFile(path.join(out,'result.json'),JSON.stringify({status:'PASS',source:'synthetic only',deduplicated:2,records:snapshot.length,visible:snapshot.filter(d=>!d.library.deleted).length,archive:'verified QMCATALOG, independent fresh-profile restore',originalsUnchanged:true},null,2));
+ await fs.writeFile(path.join(out,'result.json'),JSON.stringify({status:'PASS',source:'synthetic only',deduplicated:2,records:snapshot.length,visible:snapshot.filter(d=>!d.library.deleted).length,archive:'verified QMCATALOG, independent fresh-profile restore',originalsUnchanged:true,inkHistoryUnchanged:true,selectedAndPartialBackup:true,nonblockingCatalogue:true,standaloneDiagram:true},null,2));
  console.log('PASS library: historical models, standalone editors, filters, favorites, multi-insert, independent edits, delete, restart and checked archive restore');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{if(ctx)await ctx.close();if(server)await new Promise(r=>server.close(r));for(const dir of [profile,restoredProfile])if(dir)await fs.rm(dir,{recursive:true,force:true});});
