@@ -1,0 +1,35 @@
+name: Storage Trial standalone Windows
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration']
+    paths: ['src-tauri/src/storage_trial.rs','src-tauri/src/main.rs','src-tauri/src/bank_binary.rs','src-tauri/Cargo.toml','src-tauri/build.rs','src-tauri/tauri.storage-trial.json','scripts/*storage-trial*','scripts/Start-Storage-Trial.cmd','tests/storage_trial_native.cjs','docs/STORAGE-TRIAL.md','.github/workflows/storage-trial.yml']
+  workflow_dispatch:
+jobs:
+  standalone-trial:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: ./scripts/build-storage-trial.ps1
+        shell: pwsh
+      - run: cargo test --locked --target-dir ../target-storage-trial --features tauri/custom-protocol,storage-trial storage_trial::tests -- --nocapture
+        working-directory: src-tauri
+      - run: ./scripts/test-storage-trial.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Quantum-Office-Storage-Trial-0.4.16
+          path: dist-storage-trial/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storage-trial-isolation-evidence
+          path: |
+            evidence/storage-trial/
+            evidence/native/cdp-storage-trial.json
+          if-no-files-found: warn

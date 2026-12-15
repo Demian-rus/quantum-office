@@ -23,3 +23,5 @@ ryu-js = { version = "=1.0.4", optional = true }
 
 [features]
 storage-scale-experiment = ["dep:zip", "dep:fs2", "dep:ryu-js"]
+# Separate Windows-only, non-installable, synthetic-data application.
+storage-trial = ["storage-scale-experiment"]

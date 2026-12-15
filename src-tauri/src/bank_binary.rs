@@ -5,8 +5,8 @@ use sha2::{Digest,Sha256};
 use std::{collections::HashMap,fs,io::{Read,Seek,SeekFrom,Write},path::{Path,PathBuf},sync::{Mutex,atomic::AtomicBool}};
 use tempfile::NamedTempFile;
 use uuid::Uuid;
-use tauri::{Manager,AppHandle,State};
-use crate::{bank,storage_scale::{isolated,free_space,require_space}};
+use tauri::{AppHandle,State};
+use crate::{bank,bank_experiment_allowed,storage_scale::{free_space,require_space}};
 const CHUNK:usize=256*1024;
 const STAGED:u64=128*1024*1024;
 struct Transfer{reference:Value,file:NamedTempFile,offset:u64,hash:Sha256,ready:bool}
@@ -14,7 +14,7 @@ struct Staging{root:PathBuf,_lock:fs::File,items:HashMap<Uuid,Transfer>}
 #[derive(Default)]pub struct BinaryState(Mutex<Option<Staging>>);
 fn field<'a>(v:&'a Value,k:&str)->Result<&'a str>{v[k].as_str().context("BINARY_FIELD")}
 fn size(v:&Value)->Result<u64>{v["size"].as_u64().context("BINARY_SIZE")}
-fn bank_path(app:&AppHandle)->Result<PathBuf>{Ok(app.path().app_data_dir()?.join("bank.sqlite3"))}
+fn bank_path(app:&AppHandle)->Result<PathBuf>{crate::path(app).map_err(|e|anyhow::anyhow!(e))}
 impl Staging{
  fn new(bank:&Path)->Result<Self>{
   let root=bank.parent().context("BINARY_ROOT")?.join("ink-binary-ci-v1");
@@ -70,7 +70,7 @@ impl Staging{
  }
 }
 fn with_stage<T>(app:&AppHandle,state:&BinaryState,run:impl FnOnce(&mut Staging,&Path)->Result<T>)->Result<T,String>{
- isolated().map_err(|e|e.to_string())?;
+ bank_experiment_allowed().map_err(|e|e.to_string())?;
  // Current feature is exclusively Windows CI; no unlocked cleanup elsewhere.
  if !cfg!(windows){return Err("BINARY_DISABLED: Windows CI only".into());}
  let path=bank_path(app).map_err(|e|e.to_string())?;
@@ -99,7 +99,7 @@ pub fn bank_binary_chunk(app:AppHandle,state:State<'_,BinaryState>,request:tauri
 pub(crate) fn take_inputs(app:&AppHandle,state:&BinaryState,tokens:&[Value])->Result<bank::BinaryInputs,String>{with_stage(app,state,|s,_|s.take(tokens))}
 #[tauri::command]
 pub async fn bank_binary_read(app:AppHandle,reference:Value,offset:u64,bytes:u64)->Result<tauri::ipc::Response,String>{
- isolated().map_err(|e|e.to_string())?;
+ bank_experiment_allowed().map_err(|e|e.to_string())?;
  let path=bank_path(&app).map_err(|e|e.to_string())?;
  tauri::async_runtime::spawn_blocking(move||->Result<tauri::ipc::Response,String>{
   (||->Result<Vec<u8>>{

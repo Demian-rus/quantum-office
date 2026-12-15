@@ -1,0 +1,22 @@
+{
+  "productName": "Quantum Office Storage Trial",
+  "identifier": "com.quantumoffice.storage-trial",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Quantum Office — Storage Trial 0.4.16 (испытательная версия)",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 800,
+        "minHeight": 600,
+        "dragDropEnabled": false,
+        "resizable": true,
+        "create": false
+      }
+    ]
+  },
+  "bundle": {
+    "active": false
+  }
+}
