@@ -7,6 +7,7 @@ use tauri::{AppHandle,Manager};
 pub const ID:&str="com.quantumoffice.storage-trial";
 const MARKER:&str="Quantum Office Storage Trial\nformat=1\n";
 const REPARSE:u32=0x400;
+const CI_DEBUG_ARGS:&str="--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1";
 // SQLite header application_id, private to the three trial live stores.
 const APPLICATION_ID:i32=0x51585452; // QXTR
 const DATABASES:[&str;3]=["bank.sqlite3","materials.sqlite3","drafts.sqlite3"];
@@ -23,6 +24,7 @@ extern "system"{
 extern "system"{
  fn RegOpenKeyExW(key:isize,sub:*const u16,options:u32,access:u32,out:*mut isize)->i32;
  fn RegCloseKey(key:isize)->i32;
+ fn RegEnumValueW(key:isize,index:u32,name:*mut u16,name_len:*mut u32,reserved:*mut u32,kind:*mut u32,data:*mut u8,data_len:*mut u32)->i32;
 }
 fn plain(path:&Path,md:&fs::Metadata)->Result<()>{
  ensure!(md.file_attributes()&REPARSE==0,"TRIAL_ISOLATION: reparse point {}",path.display());
@@ -59,6 +61,20 @@ fn directory(path:&Path)->Result<()>{
  Ok(())
 }
 fn same(a:&Path,b:&Path)->Result<bool>{Ok(a.canonicalize()?==b.canonicalize()?)}
+// The existing native CI needs the per-executable policy as well as the
+// environment argument. Never permit another value, wildcard, or path override.
+fn exact_ci_debug_policy(handle:isize,key:isize,field:&str)->bool{
+ if key!=0x80000002u32 as i32 as isize||field!="AdditionalBrowserArguments"||
+  crate::storage_scale::isolated().is_err()||std::env::var("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").as_deref()!=Ok(CI_DEBUG_ARGS){return false;}
+ let mut name=[0u16;256];let mut len=name.len() as u32;let mut kind=0u32;
+ let mut data=[0u16;512];let mut bytes=(data.len()*2) as u32;
+ let code=unsafe{RegEnumValueW(handle,0,name.as_mut_ptr(),&mut len,std::ptr::null_mut(),&mut kind,data.as_mut_ptr().cast(),&mut bytes)};
+ if code!=0||kind!=1||bytes%2!=0||len as usize>name.len()||bytes as usize/2>data.len(){return false;}
+ if !String::from_utf16_lossy(&name[..len as usize]).eq_ignore_ascii_case("QuantumOffice-StorageTrial.exe")||
+  String::from_utf16_lossy(&data[..bytes as usize/2]).trim_end_matches('\0')!=CI_DEBUG_ARGS{return false;}
+ let mut next_len=name.len() as u32;
+ unsafe{RegEnumValueW(handle,1,name.as_mut_ptr(),&mut next_len,std::ptr::null_mut(),std::ptr::null_mut(),std::ptr::null_mut(),std::ptr::null_mut())==259}
+}
 fn reject_policy()->Result<()>{
  // Refuse ambiguous WebView2 path/argument policies in either registry hive.
  for key in [0x80000001u32 as i32 as isize,0x80000002u32 as i32 as isize]{
@@ -67,7 +83,10 @@ fn reject_policy()->Result<()>{
     let sub:Vec<u16>=format!(r"Software\Policies\Microsoft\Edge\WebView2\{field}").encode_utf16().chain(Some(0)).collect();
     let mut handle=0isize;
     let code=unsafe{RegOpenKeyExW(key,sub.as_ptr(),0,0x20019|view,&mut handle)};
-    if code==0{unsafe{RegCloseKey(handle)};bail!("TRIAL_ISOLATION: WebView2 policy {field}");}
+    if code==0{
+     let allowed=exact_ci_debug_policy(handle,key,field);unsafe{RegCloseKey(handle)};
+     ensure!(allowed,"TRIAL_ISOLATION: WebView2 policy {field}");continue;
+    }
     ensure!(code==2||code==3,"TRIAL_ISOLATION: cannot verify WebView2 policy ({code})");
    }
   }
@@ -133,7 +152,7 @@ pub fn prepare(app:&mut tauri::App)->Result<()>{
  for (k,v) in std::env::vars_os(){
   let key=k.to_string_lossy().to_ascii_uppercase();
   if key.starts_with("WEBVIEW2_"){
-   let ci_debug=key=="WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"&&v=="--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1"&&crate::storage_scale::isolated().is_ok();
+   let ci_debug=key=="WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"&&v==CI_DEBUG_ARGS&&crate::storage_scale::isolated().is_ok();
    ensure!(ci_debug,"TRIAL_ISOLATION: inherited WebView2 override {key}");
   }
  }

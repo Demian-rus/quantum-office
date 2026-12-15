@@ -42,6 +42,13 @@ try {
 $env:QO_STORAGE_SCALE_TEST='1'
 $env:QO_ARCHIVE_PICKER_TEST='1'
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=9222 --remote-debugging-address=127.0.0.1'
+# The existing accepted native CI uses a per-executable HKLM policy, not
+# merely the environment variable. The standalone trial accepts this exact
+# value only under the unchanged actual hosted-CI gate.
+$debugPolicy='HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+if (Test-Path $debugPolicy) { throw 'Existing WebView2 debug policy in disposable runner' }
+New-Item -Path $debugPolicy -Force | Out-Null
+New-ItemProperty -Path $debugPolicy -Name 'QuantumOffice-StorageTrial.exe' -Value $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -PropertyType String | Out-Null
 function RunTrial([switch]$Reopen) {
  if (Get-NetTCPConnection -LocalPort 9222 -State Listen -ErrorAction SilentlyContinue) { throw 'CDP port occupied' }
  $p=Start-Process -FilePath $exe -PassThru
@@ -102,5 +109,6 @@ try {
  @{commit=$env:GITHUB_SHA;exeSha256=(Get-FileHash $exe).Hash;productionUnchanged=$true;reparseRejected=$true;hardlinkRejected=$true;webviewRedirectRejected=$true;webviewPolicyRejected=$true;actualWebviewProfile=$true;secondInstanceRejected=$true;unmarkedCopiesRejected=$true;persistentRestart=$true;manualPicker=$false} | ConvertTo-Json | Set-Content evidence/storage-trial/isolation.json
  Write-Host 'PASS trial isolation, production inventory, native persistence and ZIP64'
 } finally {
+ Remove-Item -LiteralPath $debugPolicy -Force
  Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS,Env:QO_STORAGE_SCALE_TEST,Env:QO_ARCHIVE_PICKER_TEST -ErrorAction SilentlyContinue
 }
