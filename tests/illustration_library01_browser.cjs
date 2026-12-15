@@ -48,7 +48,10 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
   rows.push(await r.createTask({id:'il-legacy-duplicate',subject:'physics',task:{...graph,prompt:'Другой синтетический текст'}}));
   rows.push(await r.createTask({id:'il-legacy-diagram',subject:'physics',topic:'Механика',task:diagram}));
   rows.push(await r.createTask({id:'il-target',subject:'physics',task:{...qwTask('short'),prompt:'Целевое синтетическое задание'}}));
-  const studio=materialNew('lecture');studio.title='Независимый материал Studio';await materialStore('put',{id:studio.id,revision:0,doc:studio});
+  const studio=materialNew('lecture');studio.title='Независимый материал Studio';studio.topic='Термодинамика';studio.tags=['температура'];
+  const thermal=qwTask('graph').graph;thermal.xlabel='Время';thermal.ylabel='Температура';thermal.points=[{x:0,y:2},{x:5,y:7}];
+  studio.blocks[0].items.push({id:materialId(),kind:'graph',model:structuredClone(graph.graph),caption:'Повтор графика из банка'},{id:materialId(),kind:'graph',model:thermal,caption:'Температура из Studio'});
+  await materialStore('put',{id:studio.id,revision:0,doc:studio});
   return {rows,studio};
  });
  // Save two real Ink revisions for the source graph before library indexing.
@@ -58,10 +61,12 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
  await p.evaluate(async()=>{QuantumOfficeInkHost.close();const r=await qwBankOpen(),x=await r.readInk('il-legacy-graph'),model=structuredClone(x.ink.ink);model.pages[0].strokes.push({id:'il-history-pen',tool:'pen',profile:'adaptive-pen-v1',color:'#17395c',widthMm:.34,captureScale:1,points:[[20,220],[28,224],[36,220]]});const identity={bankId:x.bank,taskId:x.task.id,born:x.task.born,generation:x.task.generation};const changed=await InkContract.attachment(identity,2,x.ink.source,x.ink.layout,model);await r.saveInk(changed,x.task.revision,x.ink.sha256,x.resources);});
  const historical=()=>p.evaluate(async()=>{const r=await qwBankOpen(),x=await r.readInk('il-legacy-graph'),archive=await r.createVerifiedBackup();return {task:await r.getTask('il-legacy-graph'),ink:x.ink,versions:archive.meta.ink.versions.filter(v=>v.taskId==='il-legacy-graph'||v.generation===x.ink.generation)};});
  const original=await historical();assert.equal(original.ink.revision,2);assert.equal(original.versions.length,2);
- await library();await loadedImages(2);
+ await library();await loadedImages(3);
  let rows=await p.evaluate(()=>qoIllustrationList());
- assert.equal(rows.length,2,'deduplicate historical primary and gallery science');
- const graphId=rows.find(r=>r.kind==='graph').id,diagramId=rows.find(r=>r.kind==='diagram').id;
+ assert.equal(rows.length,3,'deduplicate historical bank and Studio science');
+ const studioRow=rows.find(r=>r.library.source==='studio');assert.ok(studioRow);assert.equal(studioRow.title,'Температура из Studio');
+ const studioCopy=await p.evaluate(async id=>(await qoIllustrationRead(id)).doc,studioRow.id);assert.equal(studioCopy.blocks[0].items[0].model.ylabel,'Температура');
+ const graphId=rows.find(r=>r.kind==='graph'&&r.library.source==='bank').id,diagramId=rows.find(r=>r.kind==='diagram').id;
  await p.locator(card(graphId)+' [data-il-card=favorite]').click();
  await p.locator(card(graphId)+' [data-il-card=favorite][aria-pressed=true]').waitFor();
  await p.locator('[data-il-favorites]').check();await loadedImages(1);await p.locator('[data-il-favorites]').uncheck();
@@ -69,16 +74,16 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
  await p.locator('[data-il-kind]').selectOption('diagram');await loadedImages(1);await p.locator('[data-il-kind]').selectOption('');
  await p.locator('[data-il-action=graph]').click();await p.locator('[data-graph-field=xlabel]').fill('Время, с');
  await p.locator('[data-graph-field=ylabel]').fill('Путь, м');await p.locator('[data-qw-action=visual-apply]').click();
- await meta('График пути','Кинематика','путь, скорость');await loadedImages(3);
+ await meta('График пути','Кинематика','путь, скорость');await loadedImages(4);
  await p.locator('[data-il-action=geometry]').click();await p.locator('#qw-visual-stage').waitFor();
- await p.locator('[data-qw-action=visual-apply]').click();await meta('Прямоугольный треугольник','Геометрия','треугольник');await loadedImages(4);
- await p.locator('[data-il-action=diagram]').click();await p.locator('[data-tool=rect]').click();const stage=await p.locator('#qw-visual-stage svg').boundingBox();assert.ok(stage);await p.mouse.move(stage.x+stage.width*.25,stage.y+stage.height*.3);await p.mouse.down();await p.mouse.move(stage.x+stage.width*.65,stage.y+stage.height*.65,{steps:5});await p.mouse.up();assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),1);await p.locator('[data-qw-action=visual-apply]').click();await meta('Самостоятельная схема','Механика','прямоугольник');await loadedImages(5);
- await p.locator('[data-il-action=diagram]').click();await p.locator('[data-qw-action=visual-cancel]').click();await p.locator(ready).waitFor();await loadedImages(5);
+ await p.locator('[data-qw-action=visual-apply]').click();await meta('Прямоугольный треугольник','Геометрия','треугольник');await loadedImages(5);
+ await p.locator('[data-il-action=diagram]').click();await p.locator('[data-tool=rect]').click();const stage=await p.locator('#qw-visual-stage svg').boundingBox();assert.ok(stage);await p.mouse.move(stage.x+stage.width*.25,stage.y+stage.height*.3);await p.mouse.down();await p.mouse.move(stage.x+stage.width*.65,stage.y+stage.height*.65,{steps:5});await p.mouse.up();assert.equal(await p.locator('#qw-visual-stage [data-qw-object]').count(),1);await p.locator('[data-qw-action=visual-apply]').click();await meta('Самостоятельная схема','Механика','прямоугольник');await loadedImages(6);
+ await p.locator('[data-il-action=diagram]').click();await p.locator('[data-qw-action=visual-cancel]').click();await p.locator(ready).waitFor();await loadedImages(6);
  rows=await p.evaluate(()=>qoIllustrationList());
  const manualGraph=rows.find(r=>r.title==='График пути').id,geometry=rows.find(r=>r.title==='Прямоугольный треугольник').id;
  await p.locator(card(graphId)+' [data-il-card=preview]').dblclick();
  await p.locator('[data-graph-field=xlabel]').fill('Изменённая ось, с');await p.locator('[data-qw-action=visual-apply]').click();
- await meta('График движения — редакция','Кинематика','движение');await loadedImages(5);assert.deepEqual(await historical(),original);
+ await meta('График движения — редакция','Кинематика','движение');await loadedImages(6);assert.deepEqual(await historical(),original);
  const changed=await p.evaluate(async id=>(await qoIllustrationRead(id)).doc,graphId);
  assert.equal(changed.blocks[0].items[0].model.xlabel,'Изменённая ось, с');
  assert.deepEqual((await bankRows()).find(x=>x.id==='il-legacy-graph').task.graph,seeded.rows[0].task.graph);
@@ -145,6 +150,6 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
  assert.equal((await bankRows()).length,0);
  assert.deepEqual(await p.evaluate(()=>materialStore('snapshot')),[]);
  assert.deepEqual(errors,[]);
- await fs.writeFile(path.join(out,'result.json'),JSON.stringify({status:'PASS',source:'synthetic only',deduplicated:2,records:snapshot.length,visible:snapshot.filter(d=>!d.library.deleted).length,archive:'verified QMCATALOG, independent fresh-profile restore',originalsUnchanged:true,inkHistoryUnchanged:true,selectedAndPartialBackup:true,nonblockingCatalogue:true,standaloneDiagram:true},null,2));
+ await fs.writeFile(path.join(out,'result.json'),JSON.stringify({status:'PASS',source:'synthetic only',deduplicated:2,records:snapshot.length,visible:snapshot.filter(d=>!d.library.deleted).length,archive:'verified QMCATALOG, independent fresh-profile restore',originalsUnchanged:true,inkHistoryUnchanged:true,selectedAndPartialBackup:true,nonblockingCatalogue:true,standaloneDiagram:true,studioScienceCaptured:true},null,2));
  console.log('PASS library: historical models, standalone editors, filters, favorites, multi-insert, independent edits, delete, restart and checked archive restore');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{if(ctx)await ctx.close();if(server)await new Promise(r=>server.close(r));for(const dir of [profile,restoredProfile])if(dir)await fs.rm(dir,{recursive:true,force:true});});

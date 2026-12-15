@@ -69,7 +69,7 @@ fn illustration_meta(doc: &Value) -> Result<Value> {
         && ((item["kind"]=="graph"&&item["model"].is_object())||(item["kind"]=="diagram"&&item["model"].is_array()))
         && hash(&m["originHash"]) && hash(&m["modelHash"])
         && doc["id"].as_str()==m["originHash"].as_str().map(|h|format!("il-{h}")).as_deref()
-        && matches!(m["source"].as_str(),Some("bank"|"manual"))
+        && matches!(m["source"].as_str(),Some("bank"|"studio"|"manual"))
         && m["favorite"].is_boolean() && m["deleted"].is_boolean(),
         "Повреждена запись банка иллюстраций");
     let mut meta=json!({"id":doc["id"],"type":doc["type"],"title":doc["title"],"tags":doc["tags"],

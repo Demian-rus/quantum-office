@@ -13,7 +13,7 @@ function qoIllustrationItem(doc){return doc.blocks[0].items[0];}
 function qoIllustrationValidate(doc){
  const m=doc.library,item=doc.blocks?.[0]?.items?.[0];
  if(!m||typeof m!=='object'||Array.isArray(m)||Object.keys(m).some(k=>!['originHash','modelHash','favorite','deleted','source','sourceNumber'].includes(k))
-  ||!['bank','manual'].includes(m.source)||typeof m.favorite!=='boolean'||typeof m.deleted!=='boolean'
+  ||!['bank','studio','manual'].includes(m.source)||typeof m.favorite!=='boolean'||typeof m.deleted!=='boolean'
   ||typeof m.originHash!=='string'||!/^[a-f0-9]{64}$/.test(m.originHash)||doc.id!=='il-'+m.originHash
   ||typeof m.modelHash!=='string'||!/^[a-f0-9]{64}$/.test(m.modelHash)
   ||(m.sourceNumber!==undefined&&(!Number.isSafeInteger(m.sourceNumber)||m.sourceNumber<1||m.source!=='bank'))
@@ -43,6 +43,17 @@ function qoIllustrationFromTask(row){
  for(const a of t.illustrations||[])if(Object.hasOwn(QO_IL_NAMES,a.kind))put(a.kind,a.model,a.caption);
  return out;
 }
+// Studio already persists the original graph/diagram models, including those in rows and carousels.
+// Copy only the validated science model, never a document, its raster resources or layout group.
+function qoIllustrationFromStudio(doc){
+ if(!doc||!Object.hasOwn(MATERIAL_TYPES,doc.type))return [];
+ const out=[];
+ for(const block of doc.blocks)for(const item of block.items){
+  if(!Object.hasOwn(QO_IL_NAMES,item.kind))continue;
+  out.push(qoIllustrationDocument(item.kind,item.model,{title:item.caption||QO_IL_NAMES[item.kind]+' · '+doc.title,topic:doc.topic||block.title||'',tags:doc.tags,source:'studio',createdAt:doc.createdAt}));
+ }
+ return out;
+}
 async function qoIllustrationList(){return materialStore('list',{scope:'illustrations'});}
 // Stable ID order includes tombstones; no unbounded snapshot or source-bank access.
 function qoIllustrationBackupPart(rows,part){
@@ -62,8 +73,8 @@ function qoIllustrationKnown(rows){
  return known;
 }
 // Insert-only transactions prevent indexing from overwriting edits or tombstones.
-async function qoIllustrationCaptureRows(rows,known=null){
- const docs=rows.flatMap(qoIllustrationFromTask);
+async function qoIllustrationCaptureRows(rows,known=null){return qoIllustrationCaptureDocuments(rows.flatMap(qoIllustrationFromTask),known);}
+async function qoIllustrationCaptureDocuments(docs,known=null){
  if(!docs.length)return 0;
  known??=qoIllustrationKnown(await qoIllustrationList());
  const fresh=[];
@@ -84,6 +95,11 @@ async function qoIllustrationSync(){
    if(!batch.hasMore)break;
    if(!batch.items.length)throw Error('Не удалось продолжить чтение каталога заданий');
    offset+=batch.items.length;
+  }
+  // Read existing Studio records one at a time; no full catalogue snapshot, no new store.
+  for(const meta of await materialStore('list',{scope:'studio'})){
+   const record=await materialStore('get',{id:meta.id});
+   if(record)added+=await qoIllustrationCaptureDocuments(qoIllustrationFromStudio(record.doc),known);
   }
   return added;
  };
@@ -175,7 +191,7 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
  const remember=()=>{view.selected=[...s.selected];if(!picker)qoScheduleEducationView();};
  root.classList.add('qo-il-catalog');
  root.innerHTML='<header class="qo-il-header"><div><h1>'+(picker?'Выберите иллюстрации':'Банк иллюстраций')+'</h1><p>'+(picker?'Выбранные рисунки будут вставлены как независимые копии.':'Научные графики, схемы и чертежи. Исходные модели доступны для редактирования.')+'</p></div>'+
-  (picker?'':'<div class="qo-il-actions"><button data-il-action="graph" class="qw-primary">+ График</button><button data-il-action="diagram">+ Схема</button><button data-il-action="geometry">+ Чертёж</button><button data-il-action="refresh">Обновить</button><details class="qo-il-backup"><summary>Резервные копии</summary><div><small>Резервная копия библиотеки создаётся отдельно от копии банка заданий. QMCATALOG: до 2000 записей и 128 МиБ.</small><button data-il-action="backup">Скачать всю библиотеку</button><button data-il-action="backup-selected">Скачать выбранные</button><label>Часть каталога <select data-il-backup-part aria-label="Часть каталога"></select></label><button data-il-action="backup-part">Скачать часть (включая удалённые)</button><button data-il-action="restore">Восстановить из копии</button></div></details><input type="file" data-il-file accept=".qmcatalog" hidden></div>')+'</header>'+
+  (picker?'':'<div class="qo-il-actions"><button data-il-action="graph" class="qw-primary">+ График</button><button data-il-action="diagram">+ Схема</button><button data-il-action="geometry">+ Чертёж</button><button data-il-action="refresh">Обновить</button><details class="qo-il-backup"><summary>Резервные копии</summary><div><small>Резервная копия библиотеки создаётся отдельно от копии банка заданий. QMCATALOG: до 2000 записей и 128 МиБ. Для копии по частям скачайте все части без изменения состава каталога.</small><button data-il-action="backup">Скачать всю библиотеку</button><button data-il-action="backup-selected">Скачать выбранные</button><label>Часть каталога <select data-il-backup-part aria-label="Часть каталога"></select></label><button data-il-action="backup-part">Скачать часть (включая удалённые)</button><button data-il-action="restore">Восстановить из копии</button></div></details><input type="file" data-il-file accept=".qmcatalog" hidden></div>')+'</header>'+
   '<div class="qo-il-filters"><label>Поиск<input type="search" data-il-search placeholder="Название, тема или тег"></label><label>Тип<select data-il-kind><option value="">Все иллюстрации</option><option value="graph">Графики</option><option value="diagram">Схемы и чертежи</option></select></label><label class="qo-il-favorite-filter"><input type="checkbox" data-il-favorites> Избранное</label></div>'+
   '<div class="qo-il-selection"><span data-il-count></span><button data-il-action="select-page">Выбрать страницу</button><button data-il-action="clear">Снять выделение</button><span class="qo-il-spacer"></span><button data-il-action="use" class="qw-primary" disabled>'+(picker?'Вставить выбранные':'Создать задание')+'</button>'+(picker?'<button data-il-action="cancel">Отмена</button>':'')+'</div>'+
   '<div data-il-sync-status role="status" class="qo-il-status"></div><div data-il-status role="status" class="qo-il-status"></div><div class="qo-il-grid" data-il-grid></div>'+
@@ -191,7 +207,7 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
   at('[data-il-action=use]').disabled=s.busy||!s.ready||!s.selected.size||s.selected.size>limit;
   at('[data-il-action=clear]').disabled=!s.selected.size;
   at('[data-il-action=select-page]').disabled=!shown.length;
-  if(!picker){at('[data-il-action=backup-selected]').disabled=s.busy||!s.ready||!s.selected.size;at('[data-il-action=backup-part]').disabled=s.busy||!s.ready||s.syncing||!s.rows.length;at('[data-il-action=refresh]').disabled=s.syncing;}
+  if(!picker){at('[data-il-action=backup]').disabled=s.busy||!s.ready||s.syncing;at('[data-il-action=backup-selected]').disabled=s.busy||!s.ready||!s.selected.size;at('[data-il-action=backup-part]').disabled=s.busy||!s.ready||s.syncing||!s.rows.length;at('[data-il-action=refresh]').disabled=s.syncing;}
   remember();
  }
  function toggle(id,checked){
@@ -209,7 +225,7 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
    '<div class="qo-il-card-top"><label><input type="checkbox" data-il-select aria-label="Выбрать '+qwEsc(row.title)+'"></label>'+
    (picker?'':'<button data-il-card="favorite" aria-label="Избранное" aria-pressed="'+row.library.favorite+'" title="Избранное">'+(row.library.favorite?'★':'☆')+'</button>')+'</div>'+
    '<button class="qo-il-preview" data-il-card="preview" type="button" title="'+(picker?'Выбрать':'Двойное нажатие — редактировать')+'"><span>Загрузка…</span></button>'+
-   '<div class="qo-il-card-info"><strong title="'+qwEsc(row.title)+'">'+qwEsc(row.title)+'</strong><span>'+QO_IL_NAMES[row.kind]+' · '+(row.library.source==='bank'?'Из банка':'Самостоятельная')+'</span>'+
+   '<div class="qo-il-card-info"><strong title="'+qwEsc(row.title)+'">'+qwEsc(row.title)+'</strong><span>'+QO_IL_NAMES[row.kind]+' · '+({bank:'Из банка',studio:'Из Studio',manual:'Самостоятельная'}[row.library.source])+'</span>'+
    (row.topic?'<small>'+qwEsc(row.topic)+'</small>':'')+(row.tags.length?'<small>'+qwEsc(row.tags.join(' · '))+'</small>':'')+'</div>'+
    (picker?'':'<div class="qo-il-card-actions"><button data-il-card="edit">Редактировать</button><button data-il-card="meta">Свойства</button><button data-il-card="delete" title="Удалить из библиотеки">Удалить</button></div>')+'</article>').join('')||
    '<div class="qo-il-empty">'+(s.ready?'Иллюстраций не найдено':'Открытие библиотеки…')+'</div>';
@@ -241,9 +257,9 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
  async function syncCatalogue(){
   if(!live()||s.syncing)return;
   s.syncing=true;root.dataset.ilSyncing='true';selection();
-  const status=at('[data-il-sync-status]');status.textContent='Обновление из банка заданий… Сохранённые иллюстрации уже доступны.';
+  const status=at('[data-il-sync-status]');status.textContent='Обновление из банка заданий и Studio… Сохранённые иллюстрации уже доступны.';
   try{const added=await qoIllustrationSync();if(!live())return;await reload();status.textContent=added?'Добавлено иллюстраций: '+added:'Каталог актуален';}
-  catch(e){if(live())status.textContent='Не удалось обновить из банка: '+e.message;}
+  catch(e){if(live())status.textContent='Не удалось обновить из банка или Studio: '+e.message;}
   finally{s.syncing=false;if(live()){delete root.dataset.ilSyncing;selection();}}
  }
  async function run(fn){
