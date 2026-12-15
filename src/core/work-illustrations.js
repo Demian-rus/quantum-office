@@ -228,6 +228,15 @@ function qwBindIllustrations(host,task,options){
   const a=current(),items=task.illustrations||[],key=tab();
   try{
    if(op==='image'||op==='replace'){pick(op==='replace'?a.id:null);return;}
+   if(op==='library'){
+    const position=anchor(),limit=32-items.length;
+    if(limit<1)throw Error('До 32 иллюстраций');
+    if(!pending(true))return;
+    void qoIllustrationPick(limit).then(docs=>{
+     if(docs?.length&&host.isConnected)insert(qoIllustrationCopies(docs,key,position),key,position);
+    }).catch(err=>onError(err.message)).finally(()=>pending(false));
+    return;
+   }
    if(op==='close'){selected='';render();return;}
    if(op==='edit'&&a.kind==='image'){
     void materialEditImage(a,next=>{

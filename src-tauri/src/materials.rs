@@ -49,6 +49,27 @@ fn update_directory(db: &Connection, change: &Value) -> Result<()> {
     Ok(())
 }
 
+// Scope is a fixed predicate, not caller-provided SQL. Legacy commands keep all rows.
+fn material_scope(p: &Value) -> Result<&'static str> {
+    match p["scope"].as_str().unwrap_or("all") {
+        "all" => Ok("1=1"),
+        "studio" => Ok("json_extract(meta,'$.type') IS NOT 'illustration'"),
+        "illustrations" => Ok("json_extract(meta,'$.type') = 'illustration'"),
+        _ => bail!("Неизвестная область каталога"),
+    }
+}
+fn illustration_meta(doc: &Value) -> Result<Value> {
+    let item=&doc["blocks"][0]["items"][0];
+    ensure!(doc["type"]=="illustration" && doc["topic"].is_string()
+        && matches!(item["kind"].as_str(),Some("graph"|"diagram"))
+        && doc["library"]["originHash"].is_string() && doc["library"]["modelHash"].is_string()
+        && doc["library"]["favorite"].is_boolean() && doc["library"]["deleted"].is_boolean(),
+        "Повреждена запись банка иллюстраций");
+    let mut meta=json!({"id":doc["id"],"type":doc["type"],"title":doc["title"],"tags":doc["tags"],
+        "updatedAt":doc["updatedAt"],"topic":doc["topic"],"kind":item["kind"],"library":doc["library"]});
+    if let Some(date)=doc.get("createdAt"){meta["createdAt"]=date.clone();}
+    Ok(meta)
+}
 pub fn command(path: &Path, op: &str, p: &Value) -> Result<Value> {
     std::fs::create_dir_all(path.parent().context("Каталог Studio недоступен")?)?;
     let mut db = Connection::open(path)?;
@@ -62,7 +83,8 @@ pub fn command(path: &Path, op: &str, p: &Value) -> Result<Value> {
         update_directory(&tx,&p["change"])?; tx.commit()?; return Ok(Value::Null);
     }
     if op == "list" {
-        let mut query = db.prepare("SELECT meta FROM materials")?;
+        let sql=format!("SELECT meta FROM materials WHERE {}",material_scope(p)?);
+        let mut query = db.prepare(&sql)?;
         let rows = query.query_map([], |row| row.get::<_, String>(0))?;
         let mut items = Vec::<Value>::new();
         for row in rows { items.push(serde_json::from_str(&row?)?); }
@@ -70,19 +92,27 @@ pub fn command(path: &Path, op: &str, p: &Value) -> Result<Value> {
     }
     if op == "snapshot" {
         let tx = db.transaction()?;
-        let (count, bytes): (i64, i64) = tx.query_row(
-            "SELECT count(*), coalesce(sum(length(cast(body as blob))),0) FROM materials", [],
-            |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let scope=material_scope(p)?;
+        let sql=format!("SELECT count(*), coalesce(sum(length(cast(body as blob))),0) FROM materials WHERE {}",scope);
+        let (count, bytes): (i64, i64) = tx.query_row(&sql, [], |r| Ok((r.get(0)?, r.get(1)?)))?;
         ensure!(count <= 2000, "В архиве допускается до 2000 материалов");
         ensure!(bytes <= 128*1024*1024, "QMCATALOG превышает 128 МиБ. Сохраните материалы по отдельности через экспорт QMATERIAL.");
         let mut documents = Vec::with_capacity(count as usize);
         {
-            let mut query = tx.prepare("SELECT body FROM materials ORDER BY id")?;
+            let sql=format!("SELECT body FROM materials WHERE {} ORDER BY id",scope);
+            let mut query = tx.prepare(&sql)?;
             for row in query.query_map([], |r| r.get::<_, String>(0))? {
                 documents.push(serde_json::from_str::<Value>(&row?)?);
             }
         }
-        let result=if p["withDirectory"]==true {json!({"documents":documents,"directory":directory(&tx)?})} else {Value::Array(documents)};
+        let result=if p["withDirectory"]==true {
+            let mut dir=if p["scope"]=="illustrations" {json!({"revision":0,"data":{"folders":[],"links":[]}})} else {directory(&tx)?};
+            if p["scope"]=="studio" {
+                let ids:std::collections::HashSet<_>=documents.iter().filter_map(|d|d["id"].as_str()).collect();
+                if let Some(links)=dir["data"]["links"].as_array_mut(){links.retain(|l|l["id"].as_str().is_some_and(|id|ids.contains(id)));}
+            }
+            json!({"documents":documents,"directory":dir})
+        } else {Value::Array(documents)};
         tx.commit()?;
         return Ok(result);
     }
@@ -110,6 +140,7 @@ pub fn command(path: &Path, op: &str, p: &Value) -> Result<Value> {
                 let mut meta = json!({"id":id,"type":doc["type"],"title":doc["title"],
                     "tags":doc["tags"],"updatedAt":doc["updatedAt"]});
                 if let Some(date)=doc.get("createdAt"){meta["createdAt"]=date.clone();}
+                if doc["type"]=="illustration"{meta=illustration_meta(doc)?;}
                 tx.execute("INSERT INTO materials VALUES(?1,1,?2,?3)", params![id, meta.to_string(), body])?;
                 added += 1;
             }
@@ -139,6 +170,7 @@ pub fn command(path: &Path, op: &str, p: &Value) -> Result<Value> {
             let meta = &p["meta"];
             ensure!(doc["id"] == id && doc["version"] == 1 && doc["format"] == "quantum-office-material"
                 && meta["id"] == id && meta["title"] == doc["title"] && meta["type"] == doc["type"], "Некорректный материал");
+            if doc["type"]=="illustration"{ensure!(*meta==illustration_meta(doc)?,"Метаданные иллюстрации не совпадают");}
             let body = serde_json::to_string(doc)?;
             ensure!(body.len() <= 64*1024*1024,"Материал больше 64 МБ");
             tx.execute("INSERT INTO materials VALUES(?1,?2,?3,?4) ON CONFLICT(id) DO UPDATE SET

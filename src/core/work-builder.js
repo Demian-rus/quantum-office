@@ -1410,7 +1410,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  const visualTools='<div class="qw-bank-edit-visual-actions" role="group" aria-label="Иллюстрации">'+
   '<button type="button" data-bank-visual="graph">График</button>'+
   '<button type="button" data-bank-visual="diagram">Схема</button>'+
-  '<button type="button" data-bank-visual="image">Изображение</button><select data-picture-list aria-label="Рисунки раздела" hidden></select>'+
+  '<button type="button" data-bank-visual="image">Изображение</button><button type="button" data-bank-visual="library">Из библиотеки</button><select data-picture-list aria-label="Рисунки раздела" hidden></select>'+
   '<input type="file" id="qw-bank-edit-image" accept="image/png,image/jpeg,image/webp" hidden>'+
   '</div>';
  const workFields=work?
@@ -2536,6 +2536,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
      (stored.exam!==candidate.exam&&bankExamYears(stored.examYears).length>0&&bankExamYears(candidate.examYears).length===0&&confirm('Подтвердите сброс годов при смене экзамена'))});
    // Commit confirmed. Only the exact acknowledged checkpoint may be removed.
    let cleanupWarning='';try{await removeRecovery();}catch(e){cleanupWarning='; черновик остался: '+e.message;}
+   try{await qoIllustrationCaptureRows([saved]);}catch(e){cleanupWarning+='; библиотека иллюстраций не обновлена: '+e.message;}
    recovery=null;
    inkHost?.close();inkHost=null;
    stored=saved;transaction.initialDraft=JSON.stringify(draft);

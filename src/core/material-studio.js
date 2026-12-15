@@ -159,7 +159,7 @@ function materialSelect(doc,revision){
 }
 async function materialOpen(id){
  const record=await materialStore('get',{id});
- if(!record)throw Error('Материал уже удалён');
+ if(!record||record.doc.type==='illustration')throw Error('Материал недоступен в Studio');
  if(materialSession.doc?.id!==id||materialSession.revision!==record.revision)materialSelect(await materialCheckImages(materialValidate(record.doc)),record.revision);
 }
 async function materialAdd(doc,keepDate=false){
@@ -243,6 +243,7 @@ function materialBindFile(root){
  file.onchange=()=>{const selected=file.files[0];file.value='';if(selected)void materialAction(async()=>{
   if(selected.size>MATERIAL_LIMIT)throw Error('Файл больше 64 МБ');
   const imported=await materialCheckImages(materialValidate(JSON.parse(await selected.text())));
+  if(imported.type==='illustration')throw Error('Откройте иллюстрацию в банке иллюстраций.');
   const existing=await materialStore('get',{id:imported.id});
   if(existing && bankStableJSON(existing.doc)===bankStableJSON(imported)){materialSelect(imported,existing.revision);materialSession.screen='editor';return;}
   await materialAdd(existing?materialCopy(imported):imported,!existing);materialSession.screen='editor';

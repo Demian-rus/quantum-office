@@ -12,7 +12,7 @@ function materialNew(type) {
 function materialValidate(doc) {
  const invalid = message => {throw Error('Материал не открыт. '+message);};
  if(!doc || doc.format!=='quantum-office-material' || doc.version!==1)invalid('Неизвестный формат или версия.');
- if(!Object.hasOwn(MATERIAL_TYPES,doc.type) || typeof doc.title!=='string' || !doc.title.trim() || doc.title.length>240)invalid('Проверьте тип и название.');
+ if((!Object.hasOwn(MATERIAL_TYPES,doc.type)&&doc.type!=='illustration') || typeof doc.title!=='string' || !doc.title.trim() || doc.title.length>240)invalid('Проверьте тип и название.');
  if(!Array.isArray(doc.tags)||doc.tags.length>32||doc.tags.some(t=>typeof t!=='string'||t.length>64))invalid('Некорректные теги.');
  if(typeof doc.updatedAt!=='string'||!Number.isFinite(Date.parse(doc.updatedAt)))invalid('Некорректная дата.');
  if(doc.createdAt!==undefined&&(typeof doc.createdAt!=='string'||!Number.isFinite(Date.parse(doc.createdAt))))invalid('Некорректная дата создания.');
@@ -55,6 +55,7 @@ function materialValidate(doc) {
   }
   for(const group of layoutGroups.values())if(group.count<2||group.mode==='row'&&group.count>4)invalid('Проверьте количество объектов в группе иллюстраций.');
  }
+ if(doc.type==='illustration')qoIllustrationValidate(doc);
  if(new TextEncoder().encode(JSON.stringify(doc)).length>MATERIAL_LIMIT)invalid('Размер больше 64 МБ.');
  return doc;
 }
@@ -69,7 +70,11 @@ function materialCopy(original) {
  for(const block of copy.blocks){block.id=materialId();block.items=block.items.map(materialCopyItem);}
  return copy;
 }
-function materialMeta({id,type,title,tags,updatedAt,createdAt}) {return {id,type,title,tags,updatedAt,...(createdAt?{createdAt}:{})};}
+function materialMeta(doc) {
+ const {id,type,title,tags,updatedAt,createdAt}=doc;
+ return {id,type,title,tags,updatedAt,...(createdAt?{createdAt}:{}),...(type==='illustration'?{topic:doc.topic,kind:doc.blocks[0].items[0].kind,library:structuredClone(doc.library)}:{})};
+}
+function materialInScope(doc,scope){return scope==='all'||(scope==='illustrations'?doc.type==='illustration':doc.type!=='illustration');}
 
 let materialConnection;
 function materialIDB() {
@@ -87,6 +92,9 @@ function materialIDB() {
  return materialConnection;
 }
 async function materialStore(op,p={}) {
+ if(op==='list'||op==='snapshot'){
+  const scope=p.scope??'studio';if(!['studio','illustrations','all'].includes(scope))throw Error('Неизвестная область каталога');p={...p,scope};
+ }
  if(op==='put') {materialValidate(p.doc);p={...p,meta:materialMeta(p.doc)};}
  if(p.change)materialCheckDirectory(p.change.data);
  if(op==='restore')materialArchiveSize(p.documents);
@@ -103,7 +111,7 @@ async function materialStore(op,p={}) {
   tx.onabort=()=>reject(problem||tx.error||Error('Транзакция Studio прервана'));
   const req=op==='list'?catalog.getAll():docs.get(p.id);
   req.onsuccess=()=>{
-   if(!write){result=req.result??null;return;}
+   if(!write){result=op==='list'?(req.result||[]).filter(row=>materialInScope(row,p.scope)):req.result??null;return;}
    if((req.result?.revision??0)!==p.revision){problem=Error('Материал изменён в другом окне');tx.abort();return;}
    result=p.revision+1;
    if(op==='put'){docs.put({doc:p.doc,revision:result},p.id);catalog.put(p.meta,p.id);}

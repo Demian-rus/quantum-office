@@ -1,6 +1,6 @@
 // Only navigation metadata is portable between sessions of this profile.
 const QO_EDUCATION_SESSION='quantum-office.education-session.v1';
-const qoEducationAreas=['bank','work','studio'];
+const qoEducationAreas=['bank','work','studio','illustrations'];
 let qoEducationView={},qoEducationTimer=0;
 const qoViewOffset=n=>Number.isFinite(n)?Math.max(0,n):0;
 const qoViewId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,100}$/.test(id);
@@ -27,6 +27,11 @@ function qoReadEducationView(){
    if(Number.isFinite(value.work.zoom?.percent))qwWorkZoom={percent:Math.min(200,Math.max(50,value.work.zoom.percent)),fit:['width','page'].includes(value.work.zoom.fit)?value.work.zoom.fit:''};
   }else if(qoEducationView.area==='work')qoEducationView.area='bank';
   if(value.studio&&typeof value.studio==='object')qoEducationView.studio=value.studio;
+  if(value.illustrations&&typeof value.illustrations==='object'){
+   const v=value.illustrations;
+   Object.assign(qoIllustrationView,{query:typeof v.query==='string'?v.query.slice(0,512):'',kind:['graph','diagram'].includes(v.kind)?v.kind:'',
+    favorites:v.favorites===true,offset:Math.floor(qoViewOffset(v.offset)),selected:Array.isArray(v.selected)?v.selected.filter(id=>typeof id==='string'&&/^il-[a-f0-9]{64}$/.test(id)).slice(0,32):[]});
+  }
  }catch{/* An unreadable preference must not block opening documents. */}
 }
 function qoRememberEducationView(){
@@ -41,6 +46,8 @@ function qoRememberEducationView(){
    tab:document.querySelector('#qw-task-editor [data-bank-tab][aria-selected=true]')?.dataset.bankTab,
    list:document.querySelector('#qo-work-root .qw-left')?.scrollTop||0};
   if(preview?.qwView)state.work.preview=preview.qwView();
+ }else if(page==='illustrations'){
+  state.illustrations=structuredClone(qoIllustrationView);
  }else if(page==='studio'&&materialSession.ready){
   const s=materialSession,position=materialPosition()||materialPositions.get(s.doc?.id);
   state.studio={id:s.doc?.id,screen:s.screen,query:s.query,filter:s.filter,sort:s.sort,globalSearch:s.globalSearch,
@@ -92,6 +99,7 @@ function qoResetEducationView(){
  clearTimeout(qoEducationTimer);
  try{localStorage.removeItem(QO_EDUCATION_SESSION);}catch(error){status(error.message,true);return;}
  qoEducationView={};qwBankViewState={};qwBankWorkReturn=null;qwSelected=qwDoc.tasks[0]?.id||'';qwWorkZoom={percent:100,fit:''};
+ Object.assign(qoIllustrationView,{query:'',kind:'',favorites:false,offset:0,selected:[]});
  materialPositions.clear();Object.assign(materialSession,{screen:'catalog',query:'',filter:'',sort:'recent',catalogTop:0,collection:'all',folder:null,globalSearch:false});
  render();status('Рабочее место сброшено. Материалы и задания сохранены.');
 }

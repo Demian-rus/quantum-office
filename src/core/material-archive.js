@@ -23,8 +23,8 @@ function materialArchiveSize(docs){
  }
  return bytes;
 }
-async function materialMakeArchive(confirmLarge){
- const {documents,directory}=await materialStore('snapshot',{withDirectory:true});const documentBytes=materialArchiveSize(documents);
+async function materialMakeArchive(confirmLarge,scope='studio'){
+ const {documents,directory}=await materialStore('snapshot',{withDirectory:true,scope});const documentBytes=materialArchiveSize(documents);
  const body={format:'quantum-office-material-catalog',version:2,createdAt:new Date().toISOString(),documents,directory:directory.data};
  const fileBytes=materialArchiveFileBytes(body,documentBytes);
  materialCheckArchiveBytes(fileBytes);
@@ -63,7 +63,13 @@ function materialArchiveIDB(db,op,p){
   const restore=op==='restore',tx=db.transaction(['documents','catalog','organization'],(restore||op==='organize')?'readwrite':'readonly');
   const docs=tx.objectStore('documents'),catalog=tx.objectStore('catalog');
   let directory;const result=restore?{added:0,same:0,conflicts:[]}:[];let problem,bytes=0;
-  tx.oncomplete=()=>resolve(op==='directory'?directory:op==='snapshot'&&p.withDirectory?{documents:result,directory}:result);tx.onabort=()=>reject(problem||tx.error||Error('Архивная операция прервана'));
+  tx.oncomplete=()=>{
+   if(op==='snapshot'&&p.withDirectory){
+    if(p.scope==='illustrations')directory={revision:0,data:materialEmptyDirectory()};
+    else if(p.scope==='studio'){const ids=new Set(result.map(doc=>doc.id));directory={...directory,data:{...directory.data,links:directory.data.links.filter(l=>ids.has(l.id))}};}
+    resolve({documents:result,directory});
+   }else resolve(op==='directory'?directory:result);
+  };tx.onabort=()=>reject(problem||tx.error||Error('Архивная операция прервана'));
   materialOrganizationIDB(tx,change,e=>{problem=e;tx.abort();},v=>{directory=v;});
   if(op==='directory'||op==='organize')return;
   if(restore){
@@ -78,7 +84,7 @@ function materialArchiveIDB(db,op,p){
   }else{
    const req=docs.openCursor();req.onsuccess=()=>{
     const cursor=req.result;if(!cursor)return;
-    const doc=cursor.value.doc;bytes+=new TextEncoder().encode(JSON.stringify(doc)).length;
+    const doc=cursor.value.doc;if(!materialInScope(doc,p.scope??'all')){cursor.continue();return;}bytes+=new TextEncoder().encode(JSON.stringify(doc)).length;
     if(result.length>=MATERIAL_ARCHIVE_COUNT||bytes>MATERIAL_ARCHIVE_LIMIT){problem=Error(result.length>=MATERIAL_ARCHIVE_COUNT?'В архиве допускается до 2000 материалов':MATERIAL_ARCHIVE_TOO_LARGE);tx.abort();return;}
     result.push(doc);cursor.continue();
    };
@@ -101,6 +107,7 @@ function materialArchiveBind(){
   const f=input.files[0];input.value='';if(!f)return;
   void materialAction(async()=>{
    const {documents,directory}=await materialReadArchive(f);
+   if(documents.some(d=>d.type==='illustration'))throw Error('Откройте архив в банке иллюстраций.');
    if(!confirm('Восстановить материалы ('+documents.length+')? Существующие документы с тем же ID будут сохранены.'))return;
    const snapshot=await materialStore('snapshot',{withDirectory:true});
    const existing=new Set(snapshot.documents.map(d=>d.id)),data=structuredClone(snapshot.directory.data);
