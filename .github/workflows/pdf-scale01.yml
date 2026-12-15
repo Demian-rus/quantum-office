@@ -1,0 +1,51 @@
+name: PDF scale 01 baseline
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration']
+    paths: ['tests/pdf_scale01*','scripts/pdf-scale-diagnostic.mjs','.github/workflows/pdf-scale01.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  storage-acceptance-gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Require final storage integration acceptance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 60); do
+            result=$(gh api repos/$GITHUB_REPOSITORY/actions/runs/49583212145 --jq '[.head_sha,.status,.conclusion] | @tsv')
+            read -r sha status conclusion <<< "$result"
+            test "$sha" = e20c928f812b8c1c84faadc6b0190bcfced830cf
+            if [ "$status" = completed ]; then test "$conclusion" = success; exit; fi
+            sleep 15
+          done
+          exit 1
+  baseline:
+    needs: storage-acceptance-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        pages: [100, 500, 1000]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node scripts/pdf-scale-diagnostic.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: python -m pip install pymupdf
+      - run: node tests/pdf_scale01_baseline.cjs ${{ matrix.pages }}
+      - run: python tests/pdf_scale01_check.py evidence/pdf-scale/${{ matrix.pages }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdf-scale-${{ matrix.pages }}-evidence
+          path: evidence/pdf-scale/${{ matrix.pages }}/
+          if-no-files-found: warn

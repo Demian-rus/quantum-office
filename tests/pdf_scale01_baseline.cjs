@@ -1,0 +1,72 @@
+/* Actual Office preview + exact prepared vector DOM + Chromium PDF; no PDF merging. */
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=require('node:http'),path=require('node:path'),{execFileSync}=require('node:child_process'),{chromium}=require('playwright'),{seed,setWork}=require('./pdf_scale01_fixture.cjs');
+const n=Number(process.argv[2]),paired=n*4/5,out='evidence/pdf-scale/'+n;
+if(![100,500,1000].includes(n))throw Error('Unexpected workload');
+function rss(){
+ const rows=execFileSync('ps',['-eo','pid=,ppid=,rss='],{encoding:'utf8'}).trim().split('\n').map(l=>l.trim().split(/\s+/).map(Number));
+ const ids=new Set([process.pid]);for(let k=0;k<rows.length;k++){let changed=false;for(const [pid,parent] of rows)if(ids.has(parent)&&!ids.has(pid)){ids.add(pid);changed=true;}if(!changed)break;}
+ return rows.filter(([pid])=>ids.has(pid)).reduce((s,r)=>s+r[2]*1024,0);
+}
+async function measure(work){
+ let peak=rss(),start=performance.now();const tick=setInterval(()=>{try{peak=Math.max(peak,rss());}catch{}},200);
+ try{const value=await work();return {value,seconds:(performance.now()-start)/1000,peakRssBytes:Math.max(peak,rss())};}finally{clearInterval(tick);}
+}
+async function sourceProof(p,source){assert.equal(await p.evaluate(()=>InkContract.digest(qwDoc)),source.digest,'source QWORK mutated');}
+async function pulse(p){await p.evaluate(()=>{window.__scalePulse={max:0,last:performance.now(),ticks:0};window.__scaleTimer=setInterval(()=>{const q=window.__scalePulse,t=performance.now();q.max=Math.max(q.max,t-q.last);q.last=t;q.ticks++;},50);});}
+async function stopPulse(p){return p.evaluate(()=>{clearInterval(window.__scaleTimer);const q=window.__scalePulse;q.max=Math.max(q.max,performance.now()-q.last);return {maxTimerGapMs:q.max,ticks:q.ticks};});}
+(async()=>{
+ await fs.mkdir(out,{recursive:true});
+ const stock=await fs.readFile('Quantum-Office-Storage-Integration.html'),diagnostic=await fs.readFile('pdf-scale-diagnostic.html');
+ const server=http.createServer((q,s)=>{s.setHeader('Content-Type','text/html; charset=utf-8');s.end(q.url==='/stock'?stock:diagnostic);});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const origin='http://127.0.0.1:'+server.address().port;
+ const browser=await chromium.launch({args:['--disable-background-timer-throttling','--disable-renderer-backgrounding']});const context=await browser.newContext({viewport:{width:1450,height:1000}}),p=await context.newPage();p.setDefaultTimeout(600000);
+ const result={targetPages:n,pairedTasks:paired,runner:process.env.RUNNER_OS||process.platform,rssScope:'test Node process and descendants, sum RSS includes shared mappings',measurements:[]};
+ const save=()=>fs.writeFile(out+'/report.json',JSON.stringify(result,null,2));
+ try{
+  await p.goto(origin+'/stock');const seeded=await measure(()=>seed(p,n));result.fixture={...seeded.value,seconds:seeded.seconds,peakRssBytes:seeded.peakRssBytes};await save();
+  if(n>100){
+   const source=await setWork(p,n);await pulse(p);
+   const stockRun=await measure(async()=>{await p.evaluate(()=>qwPreview());await p.locator('#qw-pages[aria-busy=false]').waitFor();return p.locator('#qw-page-count').innerText();});
+   assert.match(stockRun.value,/100 страниц/);result.stock={message:stockRun.value,seconds:stockRun.seconds,peakRssBytes:stockRun.peakRssBytes,...await stopPulse(p)};
+   await sourceProof(p,source);await p.locator('#qw-dialog [data-qw-close]').click();await save();await p.goto(origin+'/diagnostic');
+  }
+  async function one(label,count,teacher,expectedPages){
+   const source=await setWork(p,count);await pulse(p);const startRss=rss();
+   const layout=await measure(async()=>{
+    if(teacher){
+     await p.evaluate(async()=>{globalThis.scaleReady=null;globalThis.scaleError=null;await qwOpenInk({work:structuredClone(qwDoc),publicationPreview:true,onPublicationReady:(doc,warnings)=>{globalThis.scaleReady={warnings,at:performance.now()};},onPublicationError:e=>globalThis.scaleError=e.message});});
+     await p.waitForFunction(()=>window.scaleReady||window.scaleError,null,{timeout:600000});
+     const status=await p.evaluate(()=>({ready:window.scaleReady,error:window.scaleError}));if(status.error)throw Error(status.error);assert.deepEqual(status.ready.warnings,[]);
+     return p.frameLocator('.qw-ink-dialog iframe').frameLocator('#publication').locator('html').evaluate(el=>({pages:el.querySelectorAll('main>.qw-print-page').length,ink:el.querySelectorAll('.ink-layer > :not(.lab-grid)').length}));
+    }
+    await p.evaluate(()=>qwPreview());await p.locator('#qw-pages[aria-busy=false]').waitFor();
+    const message=await p.locator('#qw-page-count').innerText();if(message.startsWith('Ошибка:'))throw Error(message);
+    return p.frameLocator('#qw-print-preview-frame').locator('html').evaluate(el=>({pages:el.querySelectorAll('main>.qw-print-page').length,ink:el.querySelectorAll('.ink-layer').length}));
+   });
+   const responsiveness=await stopPulse(p);assert.equal(layout.value.pages,expectedPages,label+' exact page count');if(teacher)assert.ok(layout.value.ink>0);else assert.equal(layout.value.ink,0);
+   const frame=teacher?p.frameLocator('.qw-ink-dialog iframe').frameLocator('#publication'):p.frameLocator('#qw-print-preview-frame');
+   const captured=await frame.locator('html').evaluate(el=>{
+    const doc=el.ownerDocument,w=doc.defaultView;
+    const marks=[...el.querySelectorAll('.qw-task-number,.qw-print-number')].filter(e=>e.getBoundingClientRect().width>0&&w.getComputedStyle(e.closest('.qw-task-heading')||e).visibility!=='hidden').map(e=>({label:e.textContent.trim(),border:w.getComputedStyle(e).borderTopWidth,bg:w.getComputedStyle(e).backgroundColor,weight:w.getComputedStyle(e).fontWeight}));
+    const tokens=el.innerText.match(/QX\d{6}/g)||[],copy=el.cloneNode(true);copy.querySelectorAll('script').forEach(e=>e.remove());
+    return {html:copy.outerHTML,marks,tokens,forbidden:/DO_NOT_PRINT_/.test(el.innerText),math:el.querySelectorAll('math').length,figures:el.querySelectorAll('figure svg').length,tables:el.querySelectorAll('table').length,rasters:el.querySelectorAll('figure img').length};
+   });
+   assert.deepEqual(captured.tokens,Array.from({length:count},(_,i)=>'QX'+String(i+1).padStart(6,'0')));
+   assert.equal(captured.forbidden,false);assert.equal(captured.marks.length,count);
+   captured.marks.forEach((x,i)=>{assert.match(x.label,new RegExp('^'+(i+1)+'\\.'));assert.equal(x.border,'0px');assert.equal(x.bg,'rgba(0, 0, 0, 0)');assert.ok(Number(x.weight)>=600);});
+   for(const k of ['math','figures','tables','rasters'])assert.ok(captured[k]>0,label+' missing '+k);
+   const tab=await context.newPage();const transfer=await measure(async()=>{await tab.setContent('<!doctype html>'+captured.html,{timeout:600000});await tab.evaluate(async()=>{await document.fonts.ready;await Promise.all([...document.images].map(x=>x.decode()));});});
+   const file=path.join(out,label+'.pdf');const printed=await measure(async()=>{await tab.pdf({path:file,preferCSSPageSize:true,printBackground:true,timeout:600000});});
+   await tab.close();const bytes=(await fs.stat(file)).size;
+   await sourceProof(p,source);
+   if(teacher)await p.evaluate(()=>QuantumOfficeInkHost.close());else await p.locator('#qw-dialog [data-qw-close]').click();
+   const row={label,tasks:count,pages:expectedPages,layoutSeconds:layout.seconds,layoutPeakRssBytes:layout.peakRssBytes,startRssBytes:startRss,transferSeconds:transfer.seconds,transferPeakRssBytes:transfer.peakRssBytes,pdfSeconds:printed.seconds,pdfPeakRssBytes:printed.peakRssBytes,pdfBytes:bytes,domBytes:Buffer.byteLength(captured.html),...responsiveness,inkObjects:layout.value.ink,math:captured.math,figures:captured.figures,tables:captured.tables,rasters:captured.rasters,sourceUnchanged:true};
+   result.measurements.push(row);await save();console.log('PDF_SCALE_RESULT',JSON.stringify(row));
+  }
+  await one('student-full',n,false,n);await one('student-paired',paired,false,paired);await one('teacher-paired',paired,true,n);
+  const source=await setWork(p,n);await p.evaluate(()=>qwPreview());
+  const cancel=await measure(async()=>{await p.locator('#qw-dialog [data-qw-close]').click();await p.locator('#qw-dialog[open]').waitFor({state:'detached'});});
+  await sourceProof(p,source);result.cancel={closeSeconds:cancel.seconds,sourceUnchanged:true,cooperativeCancellation:false,scope:'preview close only, not OS print dialog'};
+  await save();
+ }catch(e){result.failure=String(e.stack||e);await save();throw e;}finally{await browser.close();server.close();}
+})().catch(e=>{console.error(e);process.exit(1);});
