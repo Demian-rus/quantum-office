@@ -19,3 +19,8 @@ Future installer must close old processes and WebView2, require verified cold co
 - Existing Studio, material, shared draft and settings storage retained.
 
 Final smoke and CI evidence pending.
+
+## Concrete defects found in release stabilization
+
+1. The actual released HTML has IndexedDB v4 (not v5). Reuse the normal additive v5 initializer, then the accepted verified v5->v6 migration; reject a v4 root with an existing migration journal. No new schema or workspace migration. Actual released HTML compatibility smoke added.
+2. Cold profile backup verification left the last SQLite connection open: the Python Connection context manager commits/rolls back but does not close it. Windows rejected deletion of the disposable verifier with WinError 32 (native CI 49595079447). Use contextlib.closing for deterministic handle release. No change to backup content or live storage.

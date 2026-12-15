@@ -1,5 +1,6 @@
 """Cold backup and disposable restore verification of the installed Office profile."""
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import os
@@ -48,7 +49,7 @@ def verify_sqlite(root):
     result = {}
     for name in ("bank", "materials", "drafts"):
         database = root / (name + ".sqlite3")
-        with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
+        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
             if db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
                 raise RuntimeError(name + " failed integrity_check")
             if db.execute("PRAGMA foreign_key_check").fetchone() is not None:

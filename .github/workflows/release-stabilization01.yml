@@ -2,7 +2,7 @@ name: Release stabilization 01
 on:
   push:
     branches: ['codex/ink-quality-02-integration']
-    paths: ['tests/release_stabilization01.cjs','scripts/release-stabilization01.ps1','.github/workflows/release-stabilization01.yml']
+    paths: ['tests/release_stabilization01.cjs','scripts/release-stabilization01.ps1','scripts/release0416-profile-backup.py','.github/workflows/release-stabilization01.yml']
   workflow_dispatch:
 jobs:
   native-candidate:
