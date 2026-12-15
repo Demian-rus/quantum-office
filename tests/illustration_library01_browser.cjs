@@ -23,7 +23,7 @@ async function meta(title,topic,tags){
  await d.locator('[data-il-save]').click();await d.waitFor({state:'detached'});await p.locator(ready).waitFor();
 }
 async function select(ids,root=p.locator('#qo-illustration-library')){
- await root.locator('[data-il-action=clear]').click().catch(()=>{});
+ const clear=root.locator('[data-il-action=clear]');if(await clear.isEnabled())await clear.click();
  for(const id of ids)await root.locator(card(id)+' [data-il-select]').check();
 }
 async function saveTask(){
@@ -39,7 +39,7 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
  await launch(profile);
  const seeded=await p.evaluate(async()=>{
   const r=await qwBankOpen();if((await r.getStatistics()).count)throw Error('Nonempty test bank');
-  if(!r.compactRecovery||!r.binaryInk||!r.archiveEnabled||!r.indexedInkCatalogue)throw Error('Wrong integration build');
+  if(!r.productionIntegration||!r.experimentalCompactRecovery||!r.archiveEnabled||!r.indexedInkCatalogue)throw Error('Wrong integration build');
   const graph=qwTask('graph');graph.prompt='Синтетическое задание: движение';graph.graph.points=[{x:0,y:0},{x:4,y:6}];
   const diagram=qwTask('short');diagram.prompt='Синтетическая схема';diagram.illustrations=[{id:qwId(),kind:'diagram',part:'prompt',layout:'below',align:'center',width:60,caption:'Схема силы',numbered:false,model:[{kind:'arrow',x:80,y:150,x2:260,y2:150,label:'F'}]}];
   const rows=[];
@@ -97,7 +97,7 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
  const targetEdited=(await bankRows()).find(x=>x.id==='il-target');
  assert.equal(targetEdited.task.illustrations[1].model.xlabel,'Только в задании');
  assert.equal(await p.evaluate(async id=>qoIllustrationItem((await qoIllustrationRead(id)).doc).model.xlabel,manualGraph),'Время, с');
- await library();await p.locator('[data-il-action=clear]').click().catch(()=>{});
+ await library();const clear=p.locator('[data-il-action=clear]');if(await clear.isEnabled())await clear.click();
  await p.locator(card(graphId)+' [data-il-card=delete]').click();
  await p.locator(card(graphId)).waitFor({state:'detached'});
  await p.locator('[data-il-action=refresh]').click();await p.locator(ready).waitFor();
