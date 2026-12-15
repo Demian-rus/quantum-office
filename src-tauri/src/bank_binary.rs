@@ -17,7 +17,7 @@ fn size(v:&Value)->Result<u64>{v["size"].as_u64().context("BINARY_SIZE")}
 fn bank_path(app:&AppHandle)->Result<PathBuf>{crate::path(app).map_err(|e|anyhow::anyhow!(e))}
 impl Staging{
  fn new(bank:&Path)->Result<Self>{
-  let root=bank.parent().context("BINARY_ROOT")?.join("ink-binary-ci-v1");
+  let root=bank.parent().context("BINARY_ROOT")?.join(if cfg!(feature="storage-integration"){"ink-binary-v1"}else{"ink-binary-ci-v1"});
   fs::create_dir_all(&root)?;
   ensure!(fs::symlink_metadata(&root)?.file_type().is_dir(),"BINARY_ROOT: invalid");
   let mut options=fs::OpenOptions::new();options.create(true).read(true).write(true);

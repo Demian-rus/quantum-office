@@ -241,7 +241,7 @@ fn attachment_check(a:&Value)->Result<()>{
  ensure!(js_digest(&body)?==s(a,"sha256")?&&js_digest(&a["source"])?==s(a,"sourceHash")?,"ARCHIVE_CHECKSUM: Ink attachment");
  ink_refs(a)?;Ok(())
 }
-fn validate_bank(c:&Connection,f:&AtomicBool,portable:bool)->Result<()>{
+pub(super) fn validate_bank(c:&Connection,f:&AtomicBool,portable:bool)->Result<()>{
  ensure!(catalogue_enabled(c)?&&c.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0))?=="ok","ARCHIVE_SQLITE: integrity");
  ensure!(c.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?==0,"ARCHIVE_SQLITE: foreign keys");
  let seq=meta(c,"sequence")?.as_i64().context("ARCHIVE_SEQUENCE")?;

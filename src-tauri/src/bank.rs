@@ -6,6 +6,10 @@ use sha2::{Digest,Sha256};
 use std::{fs,path::{Path,PathBuf},sync::atomic::{AtomicBool,Ordering},time::Duration};
 #[cfg(feature="storage-scale-experiment")]
 #[path="bank_archive.rs"] mod archive;
+#[cfg(feature="storage-integration")]
+#[path="bank_migration.rs"] mod migration;
+#[cfg(feature="storage-integration")]
+pub(crate) use migration::migrate_production;
 const FILTERS:[&str;11]=["subject","grade","exam","year","part","slot","difficulty","type","topic","subtopic","origin"];
 fn sha(b:&[u8])->String{format!("{:x}",Sha256::digest(b))}
 fn decoder()->GeneralPurpose{GeneralPurpose::new(&base64::alphabet::STANDARD,GeneralPurposeConfig::new().with_decode_allow_trailing_bits(true).with_decode_padding_mode(DecodePaddingMode::Indifferent))}

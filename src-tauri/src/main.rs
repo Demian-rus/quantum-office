@@ -1,5 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod bank;
+#[cfg(all(feature="storage-integration",feature="storage-trial"))]
+compile_error!("Production integration and Storage Trial are mutually exclusive");
+#[cfg(feature="storage-integration")]
+mod storage_integration;
 #[cfg(all(feature="storage-trial",not(windows)))]
 compile_error!("Storage Trial is Windows only");
 #[cfg(all(feature="storage-trial",windows))]
@@ -66,7 +70,9 @@ fn bank_archive_release(selections:State<'_,ArchiveSelections>,selection:String)
 fn data_root(app:&AppHandle)->Result<PathBuf,String>{
  #[cfg(feature="storage-trial")]
  {return storage_trial::data_root(app).map_err(|e|format!("{e:#}"));}
- #[cfg(not(feature="storage-trial"))]
+ #[cfg(feature="storage-integration")]
+ {return storage_integration::data_root(app).map_err(|e|format!("{e:#}"));}
+ #[cfg(not(any(feature="storage-trial",feature="storage-integration")))]
  {app.path().app_data_dir().map_err(|e|e.to_string())}
 }
 fn path(app:&AppHandle)->Result<PathBuf,String>{Ok(data_root(app)?.join("bank.sqlite3"))}
@@ -74,14 +80,18 @@ fn path(app:&AppHandle)->Result<PathBuf,String>{Ok(data_root(app)?.join("bank.sq
 fn bank_experiment_allowed()->anyhow::Result<()>{
  #[cfg(feature="storage-trial")]
  {return storage_trial::active();}
- #[cfg(not(feature="storage-trial"))]
+ #[cfg(feature="storage-integration")]
+ {return storage_integration::active();}
+ #[cfg(not(any(feature="storage-trial",feature="storage-integration")))]
  {storage_scale::isolated()}
 }
 #[cfg(feature="storage-scale-experiment")]
 fn bank_v4_enabled()->bool{
  #[cfg(feature="storage-trial")]
  {return storage_trial::active().is_ok();}
- #[cfg(not(feature="storage-trial"))]
+ #[cfg(feature="storage-integration")]
+ {return storage_integration::active().is_ok();}
+ #[cfg(not(any(feature="storage-trial",feature="storage-integration")))]
  {std::env::var("QO_BANK_SCHEMA_V4").as_deref()==Ok("1")&&storage_scale::isolated().is_ok()}
 }
 #[tauri::command]
@@ -97,6 +107,8 @@ async fn bank_command(app:AppHandle,requests:State<'_,Requests>,selections:State
   if purpose=="write"{map.remove(token);}
   Some(file)
  }else{None};
+ #[cfg(feature="storage-integration")]
+ if matches!(operation.as_str(),"zip_export"|"zip_verify"|"zip_restore"|"zip_protect_export")&&selected.is_none(){return Err("ARCHIVE_PATH: выберите файл через диалог".into());}
  #[cfg(feature="storage-trial")]
  if matches!(operation.as_str(),"zip_export"|"zip_verify"|"zip_restore"|"zip_protect_export"){
   let selected=selected.as_ref().ok_or("TRIAL_PATH: choose an archive with the file dialog")?;
@@ -117,7 +129,7 @@ async fn bank_command(app:AppHandle,requests:State<'_,Requests>,selections:State
     return bank::run_archive_selected(&file,&operation,&payload,&flag,selected.as_deref(),move|stage,done,total|{let _=progress_app.emit("qo-archive-progress",serde_json::json!({"requestId":progress_id,"stage":stage,"done":done,"total":total}));}).map_err(|e|format!("{e:#}"));
    }
   }
-  #[cfg(all(feature="storage-scale-experiment",not(feature="storage-trial")))]
+  #[cfg(all(feature="storage-scale-experiment",not(any(feature="storage-trial",feature="storage-integration"))))]
   if operation=="open"&&bank_v4_enabled(){
    bank::run(&file,"open",&payload,&flag).map_err(|e|format!("{e:#}"))?;
    bank::run(&file,"migrate_v4",&serde_json::json!({}),&flag).map_err(|e|format!("{e:#}"))?;
@@ -177,6 +189,8 @@ fn main(){let builder=tauri::Builder::default().manage(Requests::default()).mana
  let builder=builder.manage(storage_scale::ExperimentState::default()).manage(bank_binary::BinaryState::default());
  #[cfg(feature="storage-trial")]
  let builder=builder.setup(|app|{storage_trial::prepare(app)?;Ok(())});
+ #[cfg(feature="storage-integration")]
+ let builder=builder.setup(|app|{if let Err(e)=storage_integration::prepare(app){eprintln!("Storage transition blocked: {e:#}");return Err(e.into());}Ok(())});
  let builder=builder
  .on_window_event(|window,event|{if window.label()=="main"{if let tauri::WindowEvent::CloseRequested{api,..}=event{api.prevent_close();let _=window.emit("qo-draft-close",());}}})
  ;
@@ -187,4 +201,6 @@ fn main(){let builder=tauri::Builder::default().manage(Requests::default()).mana
  let context=tauri::generate_context!();
  #[cfg(feature="storage-trial")]
  storage_trial::check_config(context.config()).expect("Storage Trial: invalid configuration; no storage opened");
+ #[cfg(feature="storage-integration")]
+ storage_integration::check_config(context.config()).expect("Invalid production migration configuration");
  builder.run(context).expect("Quantum Office desktop startup failed");}
