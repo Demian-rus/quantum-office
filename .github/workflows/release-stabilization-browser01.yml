@@ -1,0 +1,27 @@
+name: Release stabilization browser 01
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration']
+    paths: ['tests/release_stabilization_browser01.cjs','src/core/bank-migration.js','.github/workflows/release-stabilization-browser01.yml']
+  workflow_dispatch:
+jobs:
+  actual-released-html:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 6364f9fc3029cc53d959e3cdc2465296e9571303
+          path: released
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+        working-directory: released
+      - run: npm run build
+        env:
+          QO_STORAGE_INTEGRATION_BUILD: '1'
+      - run: npx playwright install chromium
+      - run: node tests/release_stabilization_browser01.cjs

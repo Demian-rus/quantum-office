@@ -148,9 +148,16 @@ async function bmTransition(repo){
    // localStorage import) before migration. Never strand pre-IDB legacy data.
    return {enabled:false,archiveEnabled:false,initialize:true};
   }
-  bmEnsure([5,6].includes(source.version),'Неподдерживаемая версия IndexedDB');
+  bmEnsure([4,5,6].includes(source.version),'Неподдерживаемая версия IndexedDB');
   j=await bmOpenJournal(factory);
   const current=await bmGet(j,'attempts','current'),entry=current&&{...current,id:current.attempt};
+  if(source.version===4){
+   // The released 0.4.16 HTML uses v4. Reuse the normal additive v5
+   // initializer and asset migration, then re-enter the verified v5->v6 path.
+   // A previous migration journal cannot legitimately point to a v4 root.
+   bmEnsure(!entry,'Запрещено понижение версии банка');
+   return {enabled:false,archiveEnabled:false,initialize:true};
+  }
   if(source.version===6){
    bmEnsure(entry&&['prepared','complete'].includes(entry.state),'Нет подтверждённого журнала перехода');
    const marker=(await bmGet(source,'meta',BM_MARKER))?.value;
