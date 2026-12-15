@@ -1180,3 +1180,16 @@ body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="
 .qw-bank-catalogue-list [data-bank-view][aria-current=true] .qw-bank-summary{font-weight:650}
 @media(min-width:1000px){.qw-print-design-dialog .qw-design-group-fields .qw-pdf-field:has(input[type=number]),.qw-print-design-dialog .qw-design-group-fields .qw-pdf-field:has(input[type=color]){display:grid;grid-template-columns:minmax(0,1fr) 64px;align-items:center}}
 @media(max-width:850px){.qw-print-design-dialog .qw-design-group-fields{padding:7px}.qw-bank-toolbar .qw-bank-primary-actions{flex-wrap:wrap}}
+
+/* Storage Trial practical acceptance: compact archive workspace and editor-only arc handles. */
+.qw-bank-copies-dialog{width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 40px);padding:0;box-sizing:border-box}
+.qw-bank-copies-dialog .qw-dialog-body{display:grid;gap:12px;min-width:0;padding:16px;overflow:auto}
+.qw-copies-intro{font-size:13px;line-height:1.55;color:var(--qo-muted);margin:0}
+.qw-copies-primary{display:grid;gap:7px}.qw-copies-primary button{min-height:36px;text-align:left;padding:8px 12px;font-size:13px}
+.qw-copies-extra>summary,.qw-bank-maintenance>summary,[data-copies-technical]>summary{cursor:pointer;font-size:12px;font-weight:600;padding:6px 4px}
+.qw-copies-extra>div,.qw-bank-maintenance>div{display:grid;gap:4px;padding-top:5px}.qw-copies-extra small{font-size:11px;color:var(--qo-muted);line-height:1.4}
+.qw-bank-copies-dialog [data-copies-status]{margin:0;padding:8px;background:var(--qo-surface-alt);border-radius:5px;font-weight:600}
+.qw-bank-copies-dialog [data-copies-technical] p{overflow-wrap:anywhere;font-size:11px;color:var(--qo-muted)}
+.qw-bank-copies-dialog .qw-bank-restore-review{margin:0;background:var(--qo-surface-alt);border-color:var(--qo-border)}
+.qw-bank-copies-dialog #qw-bank-zip-protection-list{width:100%;display:grid;gap:8px}.qw-bank-copies-dialog #qw-bank-zip-protection-list>div{border:1px solid var(--qo-border);border-radius:5px;padding:8px}
+.qw-visual-dialog .qw-compact-arc-selection.qw-visual-selected{filter:none}

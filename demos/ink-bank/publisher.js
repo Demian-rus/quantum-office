@@ -31,8 +31,8 @@ const InkPublisher=(()=>{
   }
   async function render(target,work,teacher,options,minimal,profile=1) {
     let html=office().qwPrintDocumentHTML(work,teacher,minimal?{...options,inkPinnedLayout:true}:options);
-    if(minimal)html=html.replace('</head>','<style>'+cleanCSS+'</style>'+(profile===2?'<style>'+professionalCSS+'</style>':'')+'</head>');
-    if(minimal&&profile===2)html=html.replace('<body ','<body data-ink-sheet-profile="2" ');
+    if(minimal)html=html.replace('</head>','<style>'+cleanCSS+'</style>'+(profile===2?'<style>'+professionalCSS+'</style>':profile===3?'<style>'+professionalCSS.replaceAll('"2"','"3"')+'</style><style>'+office().qwLongTextStyles()+'</style>':'')+'</head>');
+    if(minimal&&profile>=2)html=html.replace('<body ','<body data-ink-sheet-profile="'+profile+'" ');
     await new Promise(resolve=>{target.onload=resolve;target.srcdoc=html;});
     target.onload=null;
     const win=target.contentWindow;await win.qwPrintReady;
@@ -59,15 +59,17 @@ const InkPublisher=(()=>{
     }
     return {boxes,lines,markup:page.outerHTML};
   }
-  async function prepared(source,savedLayout,preferred=2) {
+  async function prepared(source,savedLayout,preferred=3) {
     if(savedLayout){
       // Try the previous renderer first. Never substitute new geometry for
       // an existing witness without explicit review by the editor.
       try{return await prepareProfile(source,savedLayout,1);}
       catch(e){if(e.code!=='INK_LAYOUT_CHANGED')throw e;}
-      return prepareProfile(source,savedLayout,2);
+      try{return await prepareProfile(source,savedLayout,2);}
+      catch(e){if(e.code!=='INK_LAYOUT_CHANGED')throw e;}
+      return prepareProfile(source,savedLayout,3);
     }
-    return prepareProfile(source,null,preferred===1?1:2);
+    return prepareProfile(source,null,[1,2,3].includes(preferred)?preferred:3);
   }
   async function prepareProfile(source,savedLayout,profile) {
     // All HTML inserted into an active document is generated anew by Office.
@@ -82,7 +84,7 @@ const InkPublisher=(()=>{
       throw Object.assign(Error('Раскладка издателя изменилась. Исходная рукопись сохранена. Требуется сверка расположения.'),{code:'INK_LAYOUT_CHANGED'});
     // The witness keeps historical bytes/geometry. Only the displayed ordinal changes;
     // the pinned flow and all millimetre coordinates stay unchanged.
-    return {profile,layout,sheets:sheets.map(p=>{const clone=p.cloneNode(true);if(profile===2)clone.dataset.inkSheetProfile='2';for(const n of clone.querySelectorAll('.qw-task-marker')){if(/^\d+$/.test(n.textContent))n.textContent+='.';}return clone;})};
+    return {profile,layout,sheets:sheets.map(p=>{const clone=p.cloneNode(true);if(profile>=2)clone.dataset.inkSheetProfile=String(profile);for(const n of clone.querySelectorAll('.qw-task-marker')){if(/^\d+$/.test(n.textContent))n.textContent+='.';}return clone;})};
   }
   function emptySheet(example) {
     const clone=example.cloneNode(false);
@@ -99,12 +101,12 @@ const InkPublisher=(()=>{
   }
   function overlay(page,top) {
     const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 210 297');
-    svg.setAttribute('class','ink-layer');const modern=page.dataset.inkSheetProfile==='2';grid(svg,Math.max(modern?14:8,Math.ceil(top+2)),modern?285:289);page.append(svg);return svg;
+    svg.setAttribute('class','ink-layer');const modern=['2','3'].includes(page.dataset.inkSheetProfile);grid(svg,Math.max(modern?14:8,Math.ceil(top+2)),modern?285:289);page.append(svg);return svg;
   }
   function bottom(layout) {return Math.max(6,...(layout?.boxes||[]).map(b=>b[2]+b[4]));}
   async function shell(source) {
-    const doc=await render(frame(),project([publicTask(source)]),false,{format:'booklet',singleTaskPreview:true},true);
-    doc.querySelector('main').replaceChildren();const styles=doc.createElement('style');styles.textContent=professionalCSS;doc.head.append(styles);return doc;
+    const doc=await render(frame(),project([publicTask(source)]),false,{format:'booklet',singleTaskPreview:true},true,3);
+    doc.querySelector('main').replaceChildren();delete doc.body.dataset.inkSheetProfile;const styles=doc.createElement('style');styles.textContent=professionalCSS;doc.head.append(styles);return doc;
   }
   function selectedWork(rows,layout){
     const work=project(rows.map(row=>{
@@ -151,7 +153,7 @@ const InkPublisher=(()=>{
     });
   }
   function decoratePage(sheet,n,meta){
-    if(!meta)return false;let skipped=false;const doc=sheet.ownerDocument,modern=sheet.dataset.inkSheetProfile==='2';
+    if(!meta)return false;let skipped=false;const doc=sheet.ownerDocument,modern=['2','3'].includes(sheet.dataset.inkSheetProfile);
     const band=(name,top,height=5)=>{
       const el=doc.createElement('div');el.className=name;el.style.cssText='position:absolute;left:8mm;right:8mm;top:'+top+'mm;height:'+height+'mm;display:flex;align-items:center;justify-content:space-between;gap:4mm;overflow:hidden;font:9pt "QO Print Sans",Arial,sans-serif;color:#333;pointer-events:none;z-index:1;white-space:nowrap;box-sizing:border-box';return el;
     };

@@ -124,6 +124,15 @@ ${QW_PLAIN_ORDINAL_RULE}
 :is(.qw-rich,.qw-print-rich,.qw-task-tables,.qw-teacher-notes) table[data-publish-header]:not([data-publish-header="shade"]) th{background:transparent}
 :is(.qw-rich,.qw-print-rich,.qw-task-tables,.qw-teacher-notes) table[data-publish-header="plain"] th{font-weight:400}
 `;
+// Versioned wrapping rules. Never change the bytes of historical pinned CSS.
+function qwLongTextStyles(){return `
+body:not([data-qw-ink-pinned]) .qw-task-text,
+body[data-ink-sheet-profile="3"] .qw-task-text,
+body[data-qw-format="booklet"] .qw-print-page[data-ink-sheet-profile="3"] .qw-task-text{overflow-wrap:anywhere;word-break:normal;min-width:0}
+body:not([data-qw-ink-pinned]) :is(.qw-task-text,.qw-key-solutions,.qw-teacher-notes) :is(p,li,blockquote,td,th,span,code),
+body[data-ink-sheet-profile="3"] :is(.qw-task-text,.qw-key-solutions,.qw-teacher-notes) :is(p,li,blockquote,td,th,span,code),
+.qw-print-page[data-ink-sheet-profile="3"] :is(.qw-task-text,.qw-key-solutions,.qw-teacher-notes) :is(p,li,blockquote,td,th,span,code){overflow-wrap:anywhere;word-break:normal}
+`;}
 function qwPrintStyles(orientation='portrait',landscapeLayout='spread',mathFont=typeof QW_MATH_FONT_CSS==='string'?QW_MATH_FONT_CSS:'',inkPinnedLayout=false){return QW_PRINT_FONT_CSS+mathFont+`
 @page{size:${orientation==='landscape'?'A4 landscape':'A4 portrait'};margin:0}
 :root{--qw-print-family:"QO Print Sans",Arial,"Liberation Sans",sans-serif}
@@ -398,10 +407,11 @@ body[data-qw-exam-standard=true] .qw-exam-brief-item>.qw-print-number{text-align
 .qw-print-error{margin:12mm;color:#981b1b;font-size:11pt}
 @media screen{html{background:#e8edf2}body{padding:12px}.qw-print-page{margin:0 auto 12px;box-shadow:0 2px 8px #1f2b3740}}
 @media print{.qw-print-page{margin:0;box-shadow:none}}
-`+qwPrintThemeStyles()+(inkPinnedLayout?QW_PUBLISH_CSS.replace(QW_PLAIN_ORDINAL_RULE,QW_PINNED_ORDINAL_RULE):QW_PUBLISH_CSS);}
+`+qwPrintThemeStyles()+(inkPinnedLayout?QW_PUBLISH_CSS.replace(QW_PLAIN_ORDINAL_RULE,QW_PINNED_ORDINAL_RULE):QW_PUBLISH_CSS+qwLongTextStyles());}
 async function qwPreparePrintDocument(){
  // A blocked stylesheet must never produce a seemingly successful unstyled PDF.
  const printBody=document.body;
+ const wrapLongText=printBody.dataset.qwInkPinned!=='true'||printBody.dataset.inkSheetProfile==='3';
  if(!getComputedStyle(printBody).getPropertyValue('--qw-print-family').trim())throw Error('Не загружены стили печатного макета');
  await document.fonts.ready;
  const existing=document.getElementById('qw-print-layout-report');
@@ -610,7 +620,14 @@ async function qwPreparePrintDocument(){
   const items=[];
   function append(node,path){
    if(node.nodeType===3){
-    for(const word of node.textContent.match(/\S+\s*|\s+/g)||[])items.push({node:document.createTextNode(word),path});
+    for(const word of node.textContent.match(/\S+\s*|\s+/g)||[]){
+    // Emergency fragmentation is only a pagination boundary, not a stored
+    // change or inserted hyphen. Keep Unicode grapheme clusters intact.
+    if(wrapLongText&&word.length>64){
+     const graphemes=Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(word),x=>x.segment);
+     for(let i=0;i<graphemes.length;i+=24)items.push({node:document.createTextNode(graphemes.slice(i,i+24).join('')),path});
+    }else items.push({node:document.createTextNode(word),path});
+   }
     return;
    }
    // A continuation keeps each pair of printed entries together and preserves the original labels.
@@ -637,7 +654,7 @@ async function qwPreparePrintDocument(){
    // equations and inline blanks remain indivisible even inside styled text.
    const container=node.nodeType===1&&(splitKey?
     node.matches('.qw-answer-caption,.qw-format-block,p,ul,ol,li,blockquote,strong,b,em,i,s,del,u,span:not(.qw-inline-blank):not(.qw-formula-error)'):
-    (node.matches('.qw-format-block,.qw-gallery-row')||path.length&&node.matches('p,h3,h4,h5,h6,ul,ol,li,blockquote,strong,b,em,i,s,u,span,sup,sub')));
+    (node.matches('.qw-format-block,.qw-gallery-row')||(wrapLongText||path.length)&&node.matches('p,h3,h4,h5,h6,ul,ol,li,blockquote,strong,b,em,i,s,u,span:not(.qw-inline-blank):not(.qw-formula-error),sup,sub')));
    if(callout||container){
     const body=callout?node.querySelector(':scope>.qw-callout-body'):node;
     const first=items.length,trail=[...path,{source:node,body,first,callout,splitKey}];
@@ -834,4 +851,4 @@ async function qwPreparePrintDocument(){
  const data=document.createElement('script');data.id='qw-print-layout-report';data.type='application/json';data.textContent=JSON.stringify(report);document.body.append(data);
  document.body.dataset.qwLayoutReady='true';window.__qwPrintLayout=report;return report;
 }
-export {qwAlignSVGText,qwMeasureSVGInk,qwPrintStyles,qwPreparePrintDocument,QW_PUBLISH_CSS};
+export {qwAlignSVGText,qwMeasureSVGInk,qwPrintStyles,qwPreparePrintDocument,QW_PUBLISH_CSS,qwLongTextStyles};

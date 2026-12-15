@@ -32,8 +32,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises');
   });
   await p.locator('.global-bar [data-target=bank]').click();
   const menu=p.locator('.qw-bank-operations').filter({hasText:'Файлы и данные'});
-  const action=async name=>{if(!await menu.evaluate(e=>e.open))await menu.locator('summary').click();await p.locator('[data-qw-action="'+name+'"]').click();};
-  await action('bank-zip-backup');await p.getByText('Резервная копия сохранена и повторно проверена.',{exact:true}).waitFor();
+  const action=async name=>{const copies=p.locator('.qw-bank-copies-dialog');if(!await copies.evaluate(e=>e.open)){if(!await menu.evaluate(e=>e.open))await menu.locator('summary').first().click();await p.locator('[data-qw-action="bank-copies"]').click();}if(name==='bank-zip-verify'&&!await copies.locator('.qw-copies-extra').evaluate(e=>e.open))await copies.locator('.qw-copies-extra summary').click();await copies.locator('[data-qw-action="'+name+'"]').click();};
+  await action('bank-zip-backup');await p.locator('[data-copies-status]').getByText('Копия сохранена.',{exact:true}).waitFor();
   assert.equal(await p.evaluate(()=>qwBankRepository.pickZip64('write').then(()=>false,()=>true)),true,'existing chosen destination protected');
   const draft=await p.evaluate(async()=>{
    const r=qwBankRepository,existing=await r.readInk('memory-second');if(!existing.ink)throw Error('native real witness fixture missing');
@@ -42,12 +42,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises');
    const token=await r.writeInkRecovery(row.id,{version:1,candidate:row,baseRevision:row.revision,baseHash:await bankRecoveryBase(row),baseBank:session.bank,updatedAt:new Date().toISOString(),inkDraft:{record,resources:[],previousHash:null}},null);
    return {id:row.id,token,hash:record.sha256};
   });
-  await action('bank-zip-verify');await p.getByText('Резервная копия проверена. Банк не изменён.',{exact:true}).waitFor();
+  await action('bank-zip-verify');await p.locator('[data-copies-status]').getByText('Копия проверена. Банк не изменён.',{exact:true}).waitFor();
   assert.equal((await p.evaluate(()=>qwBankRepository.getStatistics())).count,initial+1);
   assert.match(await p.locator('#qw-bank-zip-warning').innerText(),/Черновики, которых нет в архиве/);
   await action('bank-zip-restore');await p.locator('#qw-bank-zip-confirm').waitFor();
   assert.equal(await p.locator('#qw-bank-zip-confirm').isEnabled(),false);await p.locator('#qw-bank-zip-accept').check();await p.locator('#qw-bank-zip-confirm').click();
-  await p.getByText('Банк восстановлен и проверен. Прежний банк сохранён в защитных копиях.',{exact:true}).waitFor();
+  await p.locator('[data-copies-status]').getByText('Банк восстановлен.',{exact:true}).waitFor();
   assert.equal((await p.evaluate(()=>qwBankRepository.getStatistics())).count,initial);
   await action('bank-zip-protections');await p.getByRole('button',{name:/Извлечь черновик: Synthetic native protected draft/}).waitFor();
   const recovered=await p.evaluate(async draft=>{

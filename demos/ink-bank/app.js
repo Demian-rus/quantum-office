@@ -354,7 +354,7 @@
   async function rebase(source,review){
     const s=session;
     bindings.forEach(b=>b.cancel());
-    const proof=await publisher.prepared(source,null,s.profile);
+    const proof=await publisher.prepared(source,null,3);
     if(proof.sheets.length>100)throw Error('Условие превышает 100 листов.');
     // Preserve all existing pages, IDs, object coordinates and history. Pad
     // earlier undo/redo snapshots with the same empty pages so no history

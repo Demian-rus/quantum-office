@@ -37,7 +37,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   const added=await capture();assert.equal(added.record.source.illustrations.length,1);assert.notEqual(added.record.sourceHash,emptyBefore.record.sourceHash);
   await go('prompt');await remove();await go('comment');await ink().locator('#image-condition').waitFor({state:'hidden'});
   const removed=await capture();assert.equal(removed.record.source.illustrations?.length||0,0);assert.equal(removed.record.sourceHash,emptyBefore.record.sourceHash);assert.equal(await ink().locator('#update-condition').isVisible(),false);
-  assert.equal(await sheet().locator('main>.qw-print-page').first().evaluate(e=>e.dataset.inkSheetProfile),'2');
+  assert.equal(await sheet().locator('main>.qw-print-page').first().evaluate(e=>e.dataset.inkSheetProfile),'3');
   const sheetGeometry=await sheet().locator('main>.qw-print-page').first().evaluate(e=>({padding:getComputedStyle(e).paddingTop,content:getComputedStyle(e.querySelector('.qw-page-content')).height,rect:e.getBoundingClientRect().height}));
   assert.ok(Math.abs(parseFloat(sheetGeometry.padding)-14*96/25.4)<.2,'new pinned margin');
   await ink().locator('#zoom').selectOption('0.75');await ink().locator('#pen').click();await drag(25,75,60,78);await save();

@@ -2,10 +2,31 @@ name: Storage Trial standalone Windows
 on:
   push:
     branches: ['codex/ink-quality-02-integration']
-    paths: ['src-tauri/src/storage_trial.rs','src-tauri/src/main.rs','src-tauri/src/bank_binary.rs','src-tauri/Cargo.toml','src-tauri/build.rs','src-tauri/tauri.storage-trial.json','scripts/*storage-trial*','scripts/Start-Storage-Trial.cmd','tests/storage_trial_native.cjs','docs/STORAGE-TRIAL.md','.github/workflows/storage-trial.yml']
+    paths: ['src/**','demos/ink-bank/**','tests/storage_trial_practical.cjs','src-tauri/src/storage_trial.rs','src-tauri/src/main.rs','src-tauri/src/bank_binary.rs','src-tauri/Cargo.toml','src-tauri/build.rs','src-tauri/tauri.storage-trial.json','scripts/*storage-trial*','scripts/Start-Storage-Trial.cmd','tests/storage_trial_native.cjs','docs/STORAGE-TRIAL.md','.github/workflows/storage-trial.yml']
   workflow_dispatch:
 jobs:
+  practical-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+        env:
+          QO_ARCHIVE_TRIAL_BUILD: '1'
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/storage_trial_practical.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storage-trial-practical-evidence
+          path: evidence/storage-trial-practical/
+          if-no-files-found: warn
   standalone-trial:
+    needs: practical-browser
     runs-on: windows-2025
     timeout-minutes: 45
     steps:

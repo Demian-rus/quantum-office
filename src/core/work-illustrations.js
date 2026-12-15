@@ -311,7 +311,24 @@ function qwBindIllustrations(host,task,options){
   e.preventDefault();e.stopPropagation();run('delete');list.focus({preventScroll:true});
   if(list.disabled)root.querySelector('[data-bank-live="'+tab()+'"]').focus({preventScroll:true});
  });
- root.addEventListener('click',select);
+ let lastScienceClick=null;
+ root.addEventListener('click',event=>{
+  const frame=event.target.closest('[data-edit-figure]');if(!frame||event.target.closest('[data-resize-figure]')){lastScienceClick=null;return;}
+  const id=frame.dataset.editFigure,now=performance.now(),previous=lastScienceClick;
+  select(event);
+  const item=current();
+  if(item&&['graph','diagram'].includes(item.kind)&&options.mode()==='visual'){
+   if(previous?.id===id&&now-previous.at<=450&&Math.hypot(event.clientX-previous.x,event.clientY-previous.y)<=8){
+    lastScienceClick=null;event.preventDefault();run('edit');return;
+   }
+   lastScienceClick={id,at:now,x:event.clientX,y:event.clientY};
+  }else lastScienceClick=null;
+ });
+ root.addEventListener('dblclick',event=>{
+  const frame=event.target.closest('[data-edit-figure]');if(!frame||event.target.closest('[data-resize-figure]')||options.mode()!=='visual'||!lastScienceClick)return;
+  selected=frame.dataset.editFigure;const item=current();
+  if(item&&['graph','diagram'].includes(item.kind)){lastScienceClick=null;event.preventDefault();run('edit');}
+ });
  root.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('[data-edit-figure]'))select(e);});
  root.addEventListener('pointerdown',event=>{
   const handle=event.target.closest('[data-resize-figure]');if(!handle)return;

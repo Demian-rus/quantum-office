@@ -1809,7 +1809,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   const offset=lines.slice(0,line).reduce((sum,s)=>sum+s.length+1,0),pos=lines[line]?.indexOf(token);
   if(pos>=0){choiceField.setSelectionRange(offset+pos,offset+pos+token.length);matchEquation(choiceField);}
  };
- function showError(message){error.hidden=!message;error.textContent=message||'';}
+ function showError(message){error.hidden=!message;error.textContent=message||'';const state=d.querySelector('[data-bank-edit-state]');if(state&&message){state.textContent='Изменения не сохранены';state.classList.add('qw-error');}else if(state){state.classList.remove('qw-error');if(!work&&transaction)updateEditState();}}
  function renderExamYears(){
   const root=d.querySelector('.qw-exam-years-editor');if(!root)return;
   const years=bankExamYears(draft.examYears),enabled=['ege','oge'].includes(draft.exam);
@@ -1863,8 +1863,8 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  function updateEditState(dirty=!!inkHost?.dirty?.(),model){
   if(work||!transaction)return;
   const state=d.querySelector('[data-bank-edit-state]');
-  const label=(queue.length?'Решение '+(queueIndex+1)+' из '+queue.length+' · ':'')+(dirty||tags.pending||JSON.stringify(draft)!==transaction.initialDraft?'Есть несохранённые изменения':creating?'Новое задание':'Сохранено в банке');
-  if(state&&state.textContent!==label)state.textContent=label;
+  const label=(queue.length?'Решение '+(queueIndex+1)+' из '+queue.length+' · ':'')+(!error.hidden?'Изменения не сохранены':dirty||tags.pending||JSON.stringify(draft)!==transaction.initialDraft?'Есть несохранённые изменения':creating?'Новое задание':'Сохранено в банке');
+  if(state){if(state.textContent!==label)state.textContent=label;state.classList.toggle('qw-error',!error.hidden);}
   scheduleRecovery(dirty,model);
  }
  function renderChoices(){
@@ -2509,7 +2509,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
     if(await inkHost.sourceHash()!==await InkContract.digest(InkContract.condition(candidate.task)))selectSection('comment',false,true);
     if(!(await inkHost.refreshSource())){
      selectSection('comment',false,true);
-     throw Error('Условие изменилось. Обновите условие во вкладке «Решение» и подтвердите сверку. Изменения сохранены в редакторе.');
+     throw Error('Условие изменилось. Обновите условие во вкладке «Решение» и подтвердите сверку. Изменения остаются в редакторе и ещё не записаны в банк.');
     }
    }
    await pauseRecovery();
@@ -2601,14 +2601,14 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
    '<nav class="qw-bank-pages" aria-label="Страницы банка"><select id="qw-bank-sort" aria-label="Порядок заданий">'+qwOptions([['forward','Прямой порядок'],['reverse','Обратный порядок']],previousFilters.__sort)+'</select><button type="button" data-bank-page="prev" aria-label="Назад" disabled>'+qoWorkIcon('arrow-left')+'</button><output id="qw-bank-page"></output><button type="button" data-bank-page="next" aria-label="Вперёд" disabled>'+qoWorkIcon('arrow-right')+'</button></nav></section>'+
   '<section class="qw-bank-catalogue-preview" aria-label="Подробный просмотр задания"><div id="qw-bank-preview"></div></section></div>';
  const zipTrial=qoNativeDesktop?qwBankRepository.archiveEnabled===true:qwBankRepository.experimentalCompactRecovery===true;
+ const legacyActions=qwButton('bank-backup',zipTrial?'Создать копию старого формата':'Создать копию')+qwButton('bank-restore',zipTrial?'Восстановить старую копию':'Восстановить из копии');
+ const maintenance=qwButton('bank-clean-assets','Очистить вложения')+(qoNativeDesktop?
+  '<button type="button" id="qw-native-folder">Открыть папку данных</button><button type="button" id="qw-native-snapshot">Служебный снимок базы</button>':'');
  const operations='<details class="qw-bank-operations"><summary>'+qoWorkIcon('folder')+' Файлы и данные</summary><div>'+
-  qwButton('bank-import','Импорт QWBANK')+qwButton('bank-export','Экспорт заданий QWBANK','title="Обмен заданиями без рукописей и подборок. Для переноса всего банка используйте резервную копию QWBANK."')+
-  (zipTrial?qwButton('bank-zip-backup','Создать резервную копию банка')+qwButton('bank-zip-verify','Проверить резервную копию')+qwButton('bank-zip-restore','Восстановить банк')+qwButton('bank-zip-protections','Просмотреть защитные копии')+(!qoNativeDesktop?qwButton('bank-zip-temporary','Временные архивы'):'')+'<small>Испытательный банк ZIP64. Studio, работы и настройки в него не входят.</small>':'')+
-  qwButton('bank-backup',zipTrial?'Создать копию старого формата QWBANK':'Создать резервную копию')+qwButton('bank-restore',zipTrial?'Восстановить старую копию QWBANK':'Восстановить из копии')+
-  '<small>Копия QWBANK v3 содержит задания банка с вложениями, постоянные номера, избранное, подборки и справочник тем. Каталог Studio и работы сохраняются отдельно.</small>'+
-  qwButton('bank-clean-assets','Очистить вложения')+(qoNativeDesktop?
-   '<button type="button" id="qw-native-folder">Открыть папку данных</button><button type="button" id="qw-native-snapshot">Снимок SQLite</button>':'')+
-  '</div></details>';
+  qwButton('bank-import','Импорт заданий')+qwButton('bank-export','Экспорт заданий')+
+  qwButton('bank-copies','Резервные копии')+
+  '<details class="qw-bank-maintenance"><summary>Обслуживание</summary><div>'+maintenance+'</div></details></div></details>';
+
  const d=qwDialog('Банк заданий',catalogue+
   '<input type="file" id="qw-bank-import-file" accept=".qwbank,application/json" hidden>'+
   '<input type="file" id="qw-bank-restore-file" accept=".qwbank,.json,application/json" hidden>'+
@@ -2664,7 +2664,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  const get=k=>d.querySelector('#qw-bank-'+k),pick=k=>get(k).value;
  const state=d.querySelector('#qw-bank-save-status');
  if(qoNativeDesktop){d.querySelector('#qw-native-folder').onclick=()=>qwBankRepository.openDataFolder().catch(e=>status(e.message,true));d.querySelector('#qw-native-snapshot').onclick=()=>qwBankRepository.nativeSnapshot().then(x=>status('Снимок SQLite: '+x.path)).catch(e=>status(e.message,true));}
- const reportStatus=(message,bad=false)=>{state.textContent=message;state.classList.toggle('qw-error',bad);};
+ const reportStatus=(message,bad=false,technical='')=>{state.textContent=message;state.classList.toggle('qw-error',bad);const dialog=d.querySelector('.qw-bank-copies-dialog[open]');if(dialog){const output=dialog.querySelector('[data-copies-status]'),info=dialog.querySelector('[data-copies-technical]');output.hidden=false;output.textContent=message;output.classList.toggle('qw-error',bad);info.hidden=!technical;info.querySelector('p').textContent=technical;}};
  if(assetMigrationError)reportStatus('Перенос изображений не завершён: '+assetMigrationError,true);
  const list=get('list');
  const preview=get('preview');
@@ -3005,6 +3005,19 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
  };
 
  let backupController=null,restoreController=null,restorePlan=null,protectionRequested=false,restoreBusy=false;
+ const copies=document.createElement('dialog');copies.className='qw-dialog qw-bank-copies-dialog';copies.setAttribute('aria-label','Резервные копии');
+ copies.innerHTML='<header><strong>Резервные копии банка</strong><button type="button" data-copies-close aria-label="Закрыть">×</button></header><div class="qw-dialog-body">'+
+  '<p class="qw-copies-intro">Копия содержит задания, иллюстрации, рукописные решения, черновики и организацию банка. Studio, работы и настройки Office сохраняются отдельно.</p>'+
+  '<div class="qw-copies-primary">'+(zipTrial?qwButton('bank-zip-backup','Создать копию','class="qw-primary"')+qwButton('bank-zip-restore','Восстановить из копии')+qwButton('bank-zip-protections','Защитные копии'):legacyActions)+'</div>'+
+  (zipTrial?'<details class="qw-copies-extra"><summary>Дополнительные возможности</summary><div>'+qwButton('bank-zip-verify','Проверить копию')+legacyActions+(!qoNativeDesktop?qwButton('bank-zip-temporary','Временные архивы'):'')+'<small>Старый формат предназначен для совместимости. Основные действия используют новый архивный формат.</small></div></details>':'')+
+  '<p data-copies-status role="status" hidden></p><details data-copies-technical hidden><summary>Подробности</summary><p></p></details><div data-copies-review></div></div>'+
+  '<footer>'+qwButton('bank-copies-cancel','Отменить операцию','hidden')+'<button type="button" data-copies-done>Закрыть</button></footer>';
+ d.append(copies);
+ const copyStatus=copies.querySelector('[data-copies-status]'),copyTechnical=copies.querySelector('[data-copies-technical]');
+ const openCopies=()=>{if(!copies.open){copyStatus.hidden=true;copyTechnical.hidden=true;copies.showModal();}};
+ d.querySelector('[data-qw-action="bank-copies"]').onclick=openCopies;
+ copies.querySelector('[data-copies-close]').onclick=copies.querySelector('[data-copies-done]').onclick=()=>copies.close();
+ copies.querySelector('[data-qw-action="bank-copies-cancel"]').onclick=()=>d.querySelector('[data-qw-action="bank-cancel-backup"]').click();
  const backupButton=d.querySelector('[data-qw-action="bank-backup"]');
  const restoreButton=d.querySelector('[data-qw-action="bank-restore"]');
  const cancelBackup=d.querySelector('[data-qw-action="bank-cancel-backup"]');
@@ -3020,26 +3033,30 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   // Use the existing bank workspace, review styling and status line. The
   // legacy QWBANK actions remain independently available.
   const panel=document.createElement('section');panel.className='qw-bank-restore-review';panel.id='qw-bank-zip-review';panel.hidden=true;
-  panel.innerHTML='<h3 id="qw-bank-zip-title">Резервная копия банка</h3><p id="qw-bank-zip-detail"></p><p id="qw-bank-zip-warning"></p><div id="qw-bank-zip-protection-list"></div><label id="qw-bank-zip-accept-label" hidden><input type="checkbox" id="qw-bank-zip-accept"> Подтверждаю замену банка. Прежний банк будет сохранён.</label><button type="button" class="qw-primary" id="qw-bank-zip-confirm" hidden disabled>Восстановить банк</button><button type="button" id="qw-bank-zip-close">Закрыть</button>';
-  review.after(panel);
+  panel.innerHTML='<h3 id="qw-bank-zip-title">Резервная копия банка</h3><p id="qw-bank-zip-detail"></p><p id="qw-bank-zip-warning"></p><details id="qw-bank-zip-info" hidden><summary>Технические сведения</summary><p id="qw-bank-zip-info-text"></p></details><div id="qw-bank-zip-protection-list"></div><label id="qw-bank-zip-accept-label" hidden><input type="checkbox" id="qw-bank-zip-accept"> Подтверждаю замену банка. Прежний банк будет сохранён.</label><button type="button" class="qw-primary" id="qw-bank-zip-confirm" hidden disabled>Восстановить банк</button><button type="button" id="qw-bank-zip-close">Закрыть</button>';
+  copies.querySelector('[data-copies-review]').append(panel);
   const el=id=>panel.querySelector('#qw-bank-zip-'+id),input=d.querySelector('#qw-bank-zip-file'),actions=[...d.querySelectorAll('[data-qw-action^="bank-zip-"]')];
   let controller=null,plan=null,restoreMode=false,committed=false;
   const bytes=n=>n>=1024**3?(n/1024**3).toFixed(2)+' ГиБ':(n/1024**2).toFixed(2)+' МиБ';
   const stages={meta:'метаданные',tasks:'задания',assets:'растровые ресурсы',ink_vectors:'векторные ресурсы',task_assets:'связи иллюстраций',ink_raster_refs:'история растров',ink_vector_refs:'история векторов',ink_recovery_raster_refs:'черновики: растры',ink_recovery_vector_refs:'черновики: векторы',raster:'бинарные ресурсы'};
-  const progress=p=>{if(p.stage==='catalogue-rebuild'){reportStatus('Подготовка каталога решений: '+p.done+' из '+p.total);return;}const [phase,...name]=p.stage.split('-'),label=stages[name.join('-')]||p.stage;reportStatus((phase==='export'?'Запись: ':'Проверка: ')+label+(p.total?' ('+(p.done+1)+'/'+p.total+')':p.done?' · '+bytes(p.done):''));};
-  const clear=async()=>{const old=plan;plan=null;el('accept').checked=false;el('accept-label').hidden=true;el('confirm').hidden=true;el('confirm').disabled=true;el('protection-list').replaceChildren();if(old?.dispose)try{await old.dispose();}catch{}};
+  const progress=p=>{const [phase,...name]=p.stage.split('-'),label=stages[name.join('-')]||p.stage;reportStatus(phase==='export'?'Создание резервной копии…':phase==='restore'||p.stage==='catalogue-rebuild'?'Восстановление банка…':'Проверка копии…',false,label+(p.total?' ('+(p.done+1)+'/'+p.total+')':p.done?' · '+p.done:''));};
+  const clear=async()=>{const old=plan;plan=null;el('accept').checked=false;el('accept-label').hidden=true;el('confirm').hidden=true;el('confirm').disabled=true;el('protection-list').replaceChildren();el('info').hidden=true;if(old?.dispose)try{await old.dispose();}catch{}};
   const close=async()=>{if(controller){controller.abort();reportStatus('Отмена незавершённой операции…');return;}await clear();panel.hidden=true;};
   el('close').onclick=close;
+  const cancelCopies=e=>{if(controller){e?.preventDefault();controller.abort();reportStatus('Отмена операции…');return false;}return true;};
+  copies.addEventListener('cancel',e=>{if(!cancelCopies(e))return;void clear();panel.hidden=true;});
+  copies.querySelector('[data-copies-close]').onclick=copies.querySelector('[data-copies-done]').onclick=()=>{if(cancelCopies()){void close();copies.close();}};
+  copies.addEventListener('close',()=>{if(!controller){void clear();panel.hidden=true;}});
   d.addEventListener('close',()=>{controller?.abort();if(!controller)void clear();});
   cancelBackup.addEventListener('click',()=>controller?.abort());
   const run=async work=>{
    if(controller||backupController||restoreBusy)return;
    const ctrl=new AbortController();controller=ctrl;committed=false;
    for(const action of actions)action.disabled=true;
-   backupButton.disabled=restoreButton.disabled=true;cancelBackup.hidden=false;
+   backupButton.disabled=restoreButton.disabled=true;cancelBackup.hidden=false;copies.querySelector('[data-qw-action="bank-copies-cancel"]').hidden=false;
    try{await work(ctrl.signal);}
-   catch(e){reportStatus(committed?'Банк уже восстановлен. Повторно откройте его и проверьте результат: '+e.message:(e.code==='ARCHIVE_SEMANTIC'?e.message:ctrl.signal.aborted?'Операция отменена до подтверждения результата.':e.message),true);}
-   finally{controller=null;for(const action of actions)action.disabled=false;backupButton.disabled=restoreButton.disabled=false;cancelBackup.hidden=true;}
+   catch(e){const cancelled=!committed&&(ctrl.signal.aborted||e.code==='CANCELLED'||e.name==='AbortError');reportStatus(committed?'Банк уже восстановлен. Требуется повторная проверка.':cancelled?'Операция отменена':e.code==='ARCHIVE_SEMANTIC'?'Копия записана, но не подтверждена проверкой.':'Не удалось выполнить операцию.',!cancelled,e.message);}
+   finally{controller=null;for(const action of actions)action.disabled=false;backupButton.disabled=restoreButton.disabled=false;cancelBackup.hidden=true;copies.querySelector('[data-qw-action="bank-copies-cancel"]').hidden=true;}
   };
   // Ask the browser for a destination while a real user gesture is active.
   // Nonempty existing files are never overwritten. Browser-download fallback
@@ -3053,7 +3070,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   };
   const save=async(archive,handle,signal)=>{
    if(!archive.verified)throw Error('Архив не проверен');
-   if(qoNativeDesktop){reportStatus('Резервная копия сохранена и повторно проверена.');return;}
+   if(qoNativeDesktop){reportStatus('Копия сохранена.');return;}
    if(handle){
     bankGenerationCancel(signal);
     if((await handle.getFile()).size!==0)throw Error('Файл изменился после выбора. Перезапись запрещена.');
@@ -3061,7 +3078,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
     // Cancellation after a successful close is not an ordinary cancellation.
     const actual=await handle.getFile(),hash=async file=>{const h=globalThis.sha256.create(),r=file.stream().getReader();try{for(;;){const x=await r.read();if(x.done)return h.hex();h.update(x.value);}}finally{r.releaseLock();}};
     if(actual.size!==archive.bytes||await hash(actual)!==await hash(archive.file))throw Error('Файл записан, но повторная проверка не прошла. Сохраните временную копию.');
-    await archive.dispose();reportStatus('Резервная копия сохранена и повторно проверена.');
+    await archive.dispose();reportStatus('Копия сохранена.');
    }else{
     bankGenerationCancel(signal);const url=await archive.downloadURL(),a=document.createElement('a');a.href=url;a.download='QuantumOffice-bank-'+Date.now()+'.qbank.zip';a.click();
     // Object URL and stage remain valid for the browser download. The user
@@ -3069,31 +3086,31 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
     reportStatus('Архив проверен. Скачивание запрошено; проверьте файл на диске.');
    }
   };
-  d.querySelector('[data-qw-action="bank-zip-backup"]').onclick=()=>run(async signal=>{const handle=await choose();const archive=qoNativeDesktop?await qwBankRepository.exportZip64(handle,{signal,onProgress:progress}):await qwBankRepository.exportZip64({signal,onProgress:progress});await save(archive,handle,signal);});
+  d.querySelector('[data-qw-action="bank-zip-backup"]').onclick=()=>run(async signal=>{reportStatus('Создание резервной копии…');const handle=await choose();const archive=qoNativeDesktop?await qwBankRepository.exportZip64(handle,{signal,onProgress:progress}):await qwBankRepository.exportZip64({signal,onProgress:progress});await save(archive,handle,signal);});
   const inspect=async(file,mode,signal,dispose=null)=>{
    await clear();panel.hidden=false;el('title').textContent='Проверка резервной копии банка';el('detail').textContent='Проверяем содержимое…';el('warning').textContent='';
    const inspection=await qwBankRepository.verifyZip64(file,{signal,onProgress:progress});
    const m=inspection.manifest;
-   el('detail').textContent='Заданий: '+m.tasks+' · ресурсов: '+m.rasterCount+' · редакций Ink: '+inspection.history+' · черновиков: '+inspection.drafts+' · файл: '+bytes(file.size)+' · последовательность: '+m.sequence;
+   el('detail').textContent='Заданий: '+m.tasks+' · черновиков: '+inspection.drafts+' · размер копии: '+bytes(file.size);el('info').hidden=false;el('info-text').textContent='Ресурсов: '+m.rasterCount+' · редакций Ink: '+inspection.history+' · последовательность: '+m.sequence;
    el('warning').textContent='Дополнительное место: примерно '+bytes(inspection.estimatedAdditionalBytes)+' (приблизительная оценка). Прежний банк будет сохранён в защитной копии.'+(inspection.omittedDrafts.length?' Черновики, которых нет в архиве: '+inspection.omittedDrafts.map(x=>x.title||x.id).join('; ')+'. Они останутся в защитной копии.':'');
    if(mode){plan={file,inspection,dispose};el('accept-label').hidden=false;el('confirm').hidden=false;el('confirm').disabled=true;}
    else if(dispose)await dispose();
-   reportStatus('Резервная копия проверена. Банк не изменён.');
+   reportStatus('Копия проверена. Банк не изменён.');
   };
-  const select=mode=>{if(controller)return;if(qoNativeDesktop){void run(async signal=>{const file=await qwBankRepository.pickZip64('read');if(!file)return;const dispose=()=>qwBankRepository.releaseZip64(file);try{await inspect(file,mode,signal,dispose);}catch(e){await dispose();throw e;}});return;}restoreMode=mode;input.click();};
+  const select=mode=>{if(controller)return;if(qoNativeDesktop){void run(async signal=>{const file=await qwBankRepository.pickZip64('read');if(!file){reportStatus('Операция отменена');return;}const dispose=()=>qwBankRepository.releaseZip64(file);try{await inspect(file,mode,signal,dispose);}catch(e){await dispose();throw e;}});return;}restoreMode=mode;input.click();};
   d.querySelector('[data-qw-action="bank-zip-verify"]').onclick=()=>select(false);
   d.querySelector('[data-qw-action="bank-zip-restore"]').onclick=()=>select(true);
-  input.onchange=()=>{const file=input.files?.[0];input.value='';if(file)void run(signal=>inspect(file,restoreMode,signal));};
+  input.onchange=()=>{const file=input.files?.[0];input.value='';if(file)void run(signal=>inspect(file,restoreMode,signal));};input.addEventListener('cancel',()=>reportStatus('Операция отменена'));
   el('accept').onchange=()=>{el('confirm').disabled=!el('accept').checked||!plan;};
   el('confirm').onclick=()=>run(async signal=>{
    if(!plan||!el('accept').checked)return;
-   const chosen=plan;el('confirm').disabled=true;
+   const chosen=plan;el('confirm').disabled=true;reportStatus('Восстановление банка…');
    const outcome=await qwBankRepository.restoreZip64(chosen.file,chosen.inspection,{signal,onProgress:progress});
    committed=outcome.restored===true;
    if(!committed||!outcome.verified){el('warning').textContent='Исход требует повторной проверки. Прежнее поколение сохранено. Откройте банк заново.';reportStatus(el('warning').textContent,true);return;}
    org=await qwBankRepository.organization();scope='all';selected.clear();drawDirectory();totalCount=(await qwBankSnapshotSmall()).count;facets=await qwBankRepository.listFacets(facetKeys);
    d.querySelector('#qw-bank-storage-count').textContent=qwBankStorageName+' · '+totalCount;fillCategories();pageOffset=0;previewId='';await refresh(0);
-   await clear();panel.hidden=true;reportStatus('Банк восстановлен и проверен. Прежний банк сохранён в защитных копиях.');
+   await clear();panel.hidden=true;reportStatus('Банк восстановлен.');
   });
   const button=(text,action)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=action;return b;};
   const tempButton=d.querySelector('[data-qw-action="bank-zip-temporary"]');if(tempButton)tempButton.onclick=()=>run(async signal=>{
@@ -3129,7 +3146,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
     const row=document.createElement('div'),desc=document.createElement('p');
     if(snapshot.available===false){desc.textContent='Защитная копия недоступна: '+(snapshot.warning||snapshot.name);row.append(desc);list.append(row);continue;}desc.textContent=new Date(snapshot.protectedAt).toLocaleString('ru-RU')+' · заданий: '+snapshot.tasks+' · черновиков: '+snapshot.drafts.length+' · номер: '+snapshot.sequence;row.append(desc);
     row.append(button('Скачать копию',()=>run(async signal=>{const handle=await choose(),a=qoNativeDesktop?await qwBankRepository.exportProtectiveSnapshot(snapshot.name,handle,{signal,onProgress:progress}):await qwBankRepository.exportProtectiveSnapshot(snapshot.name,{signal,onProgress:progress});await save(a,handle,signal);})));
-    row.append(button('Восстановить эту копию',()=>run(async signal=>{if(qoNativeDesktop){const name='protect-'+crypto.randomUUID()+'.qbank.zip',a=await qwBankRepository.exportProtectiveSnapshot(snapshot.name,name,{signal,onProgress:progress});await inspect({name,size:a.bytes},true,signal);return;}const a=await qwBankRepository.exportProtectiveSnapshot(snapshot.name,{signal,onProgress:progress});try{await inspect(a.file,true,signal,a.dispose);}catch(e){await a.dispose();throw e;}})));
+    row.append(button('Восстановить эту копию',()=>run(async signal=>{if(qoNativeDesktop){const handle=await choose();const a=await qwBankRepository.exportProtectiveSnapshot(snapshot.name,handle,{signal,onProgress:progress});await save(a,handle,signal);reportStatus('Копия сохранена. Выберите её для восстановления.');const file=await qwBankRepository.pickZip64('read');if(!file){reportStatus('Операция отменена');return;}const dispose=()=>qwBankRepository.releaseZip64(file);try{await inspect(file,true,signal,dispose);}catch(e){await dispose();throw e;}return;}const a=await qwBankRepository.exportProtectiveSnapshot(snapshot.name,{signal,onProgress:progress});try{await inspect(a.file,true,signal,a.dispose);}catch(e){await a.dispose();throw e;}})));
     for(const draft of snapshot.drafts)row.append(button('Извлечь черновик: '+(draft.title||draft.id),()=>run(async()=>{
      const value=await qwBankRepository.readProtectiveDraft(snapshot.name,draft.id);if(!value)throw Error('Черновик не найден');
      const {token,...data}=value;await download('Ink-recovery-'+draft.id+'.json',JSON.stringify(data),'application/json');reportStatus('Проверенный аварийный файл черновика запрошен на скачивание. Банк не изменён.');
@@ -3163,7 +3180,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   }
  }
  backupButton.onclick=async()=>{
-  try{await bankMakeCopy();}
+  copies.close();try{await bankMakeCopy();}
   catch(e){reportStatus('Копия не создана: '+e.message,true);}
  };
  function dismissRestore(){
@@ -3172,7 +3189,7 @@ async function qwBank(previousFilters=page==='bank'?qwBankViewState:{}){
   qwBankRepository.cancelRestore();
  }
  d.querySelector('#qw-bank-restore-dismiss').onclick=dismissRestore;
- restoreButton.onclick=()=>{dismissRestore();restoreFile.click();};
+ restoreButton.onclick=()=>{dismissRestore();(copies.close(),restoreFile.click());};
  restoreFile.onchange=async()=>{
   const file=restoreFile.files?.[0];restoreFile.value='';if(!file)return;
   restoreButton.disabled=true;
@@ -3901,7 +3918,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   }else if(o?.kind==='angle'){
    const coords=o.vertices?'':'<div class="qw-primitive-settings">'+['x','y','x2','y2'].map((key,i)=>'<label>'+['Вершина X','Вершина Y','Вторая сторона X','Вторая сторона Y'][i]+'<input data-diagram-field="'+key+'" type="number" min="0" max="'+(key[0]==='x'?520:320)+'" step="any" value="'+o[key]+'"></label>').join('')+'</div>';
    parameters=coords+'<div class="qw-primitive-settings"><label>Радиус дуги<input type="number" min="8" max="80" step="1" data-angle-field="radius" value="'+(o.radius||25)+'"></label><label>Сектор<select data-angle-field="sector">'+qwOptions([['minor','Малый'],['reflex','Большой'] ],o.reflex?'reflex':'minor')+'</select></label></div>'+
-    (o.vertices?'<p class="qw-muted">Точки на холсте: первая сторона, вершина, вторая сторона. Их можно перетаскивать.</p>':'<p class="qw-muted">Старая схема угла. Для редактирования по трём точкам постройте новый угол.</p>');
+    (o.vertices?(o.arcOnly?'<p class="qw-muted">Маркеры на дуге меняют направления сторон и радиус. Точные координаты и поворот — ниже.</p>':'<p class="qw-muted">Точки на холсте: первая сторона, вершина, вторая сторона. Их можно перетаскивать.</p>'):'<p class="qw-muted">Старая схема угла. Для редактирования по трём точкам постройте новый угол.</p>');
   }else if(o?.kind==='arc'){
    const values={cx:(o.x+o.x2)/2,cy:(o.y+o.y2)/2,radius:(o.x2-o.x)/2,startAngle:o.startAngle,endAngle:o.endAngle};
    const labels={cx:'Центр X',cy:'Центр Y',radius:'Радиус',startAngle:'Начало, °',endAngle:'Конец, °'};
@@ -3914,7 +3931,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   }
   if(o?.kind==='text')parameters+='<label>Размер подписи<input type="number" min="8" max="72" data-diagram-field="labelSize" value="'+(o.labelSize||19)+'"></label>';
   const selectedPanel=o?'<section class="qw-inspector-section qw-selected-settings"><h2>Выбранный объект</h2><label>Подпись объекта<input id="qw-object-label" title="Двойной щелчок открывает редактор формул" maxlength="80" value="'+qwEsc(o.label)+'"></label><button type="button" data-open-label-equation>Редактор формулы</button>'+parameters+'</section>':'';
-  const vertexPanel=o?.vertices?'<details class="qw-inspector-section" open><summary>'+(o.kind==='angle'?'Точки угла':'Вершины и обозначения')+'</summary><div class="qw-vertex-list">'+o.vertices.map((p,i)=>'<div>'+(o.kind==='angle'?'':'<label>Вершина '+(i+1)+'<input data-vertex-index="'+i+'" data-vertex-field="label" maxlength="20" value="'+qwEsc(p.label)+'"></label>')+'<label>'+(o.kind==='angle'?['Начало стороны','Вершина','Конец стороны'][i]:'X')+'<input data-vertex-index="'+i+'" data-vertex-field="x" type="number" min="0" max="520" step="any" value="'+p.x+'"></label><label>'+(o.kind==='angle'?'Y':'Y')+'<input data-vertex-index="'+i+'" data-vertex-field="y" type="number" min="0" max="320" step="any" value="'+p.y+'"></label></div>').join('')+'</div>'+
+  const vertexPanel=o?.vertices?'<details class="qw-inspector-section" '+(o.arcOnly?'':'open')+'><summary>'+(o.kind==='angle'?'Точки угла':'Вершины и обозначения')+'</summary><div class="qw-vertex-list">'+o.vertices.map((p,i)=>'<div>'+(o.kind==='angle'?'':'<label>Вершина '+(i+1)+'<input data-vertex-index="'+i+'" data-vertex-field="label" maxlength="20" value="'+qwEsc(p.label)+'"></label>')+'<label>'+(o.kind==='angle'?['Начало стороны','Вершина','Конец стороны'][i]:'X')+'<input data-vertex-index="'+i+'" data-vertex-field="x" type="number" min="0" max="520" step="any" value="'+p.x+'"></label><label>'+(o.kind==='angle'?'Y':'Y')+'<input data-vertex-index="'+i+'" data-vertex-field="y" type="number" min="0" max="320" step="any" value="'+p.y+'"></label></div>').join('')+'</div>'+
    (['triangle','rightTriangle','quadrilateral'].includes(o.kind)?'<div class="qw-edge-list">'+o.vertices.map((p,i)=>'<label>Сторона '+qwEsc(p.label||String(i+1))+'–'+qwEsc(o.vertices[(i+1)%o.vertices.length].label||String((i+1)%o.vertices.length+1))+'<input data-edge-index="'+i+'" maxlength="40" placeholder="Длина / обозначение" value="'+qwEsc(o.edgeLabels?.[i]||'')+'"></label>').join('')+'</div>':'')+'</details>':'';
   const constructions=o&&['triangle','rightTriangle'].includes(o.kind)?'<section class="qw-inspector-section qw-constructions"><label>Из вершины<select id="qw-construction-vertex">'+qwOptions(o.vertices.map((p,i)=>[String(i),p.label||'Вершина '+(i+1)]),'0')+'</select></label><button type="button" data-construction="median">Провести медиану</button><button type="button" data-construction="altitude">Провести высоту</button></section>':'';
   const layers=multi.size?'<section class="qw-inspector-section qw-row"><button type="button" data-layer="front">На передний план</button><button type="button" data-layer="back">На задний план</button></section>':'';
@@ -3945,6 +3962,12 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    const a=drag.start,b=drag.end||a;svg.insertAdjacentHTML('beforeend','<rect data-qw-marquee x="'+Math.min(a.x,b.x)+'" y="'+Math.min(a.y,b.y)+'" width="'+Math.abs(a.x-b.x)+'" height="'+Math.abs(a.y-b.y)+'" fill="#1686ed18" stroke="#136bb1" stroke-dasharray="5 3" pointer-events="none"/>');
   }else if(kind==='diagram'&&!labelSelected&&multi.size===1&&value[selected]&&tool==='select'){
    const o=value[selected],c=qwObjectCenter(o),b=qwObjectBounds(o),p={x:c.x,y:b.y-22};
+   const compactArc=o.kind==='angle'&&o.arcOnly,screenScale=Math.hypot(svg.getScreenCTM().a,svg.getScreenCTM().b)||1;
+   if(compactArc){
+    const group=svg.querySelector('[data-qw-object="'+selected+'"]'),g=qwAngleGeometry(o);group?.classList.add('qw-compact-arc-selection');
+    const markers=[{x:g.vertex.x+g.radius*Math.cos(g.start),y:g.vertex.y+g.radius*Math.sin(g.start)},g.vertex,{x:g.vertex.x+g.radius*Math.cos(g.start+g.delta),y:g.vertex.y+g.radius*Math.sin(g.start+g.delta)}];
+    group?.querySelectorAll('[data-qw-vertex]').forEach((hit,i)=>{const at=markers[i];if(!at)return;hit.setAttribute('cx',at.x);hit.setAttribute('cy',at.y);hit.setAttribute('r',10/screenScale);hit.setAttribute('fill','transparent');hit.setAttribute('stroke','none');hit.style.pointerEvents='all';const visible=hit.cloneNode(false);visible.removeAttribute('data-qw-vertex');visible.setAttribute('r',3.3/screenScale);visible.setAttribute('fill','white');visible.setAttribute('stroke','#136bb1');visible.setAttribute('stroke-width',1/screenScale);visible.style.pointerEvents='none';hit.after(visible);});
+   }
    if(o.kind==='angle'||o.kind==='rightAngleMark'&&o.angleValid!==false){
     let h={x:o.x2,y:o.y2};
     if(o.kind==='angle'){
@@ -3952,9 +3975,12 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
      h={x:g.vertex.x+g.radius*Math.cos(mid),y:g.vertex.y+g.radius*Math.sin(mid)};
     }else if(o.markerPoints)h=o.markerPoints[1];
     h=qwRotatePoint(h,c,o.rotation||0);
-    svg.insertAdjacentHTML('beforeend','<rect data-qw-editor-only data-angle-resize x="'+(h.x-5)+'" y="'+(h.y-5)+'" width="10" height="10" fill="white" stroke="#136bb1" stroke-width="2" style="cursor:nwse-resize"><title>Изменить размер</title></rect>');
+    if(compactArc){
+     const hit=9/screenScale,visual=3/screenScale;
+     svg.insertAdjacentHTML('beforeend','<g data-qw-editor-only><rect data-angle-resize x="'+(h.x-hit)+'" y="'+(h.y-hit)+'" width="'+(hit*2)+'" height="'+(hit*2)+'" fill="transparent" style="cursor:nwse-resize"><title>Изменить радиус</title></rect><rect x="'+(h.x-visual)+'" y="'+(h.y-visual)+'" width="'+(visual*2)+'" height="'+(visual*2)+'" fill="white" stroke="#136bb1" stroke-width="'+(1/screenScale)+'" pointer-events="none"/></g>');
+    }else svg.insertAdjacentHTML('beforeend','<rect data-qw-editor-only data-angle-resize x="'+(h.x-5)+'" y="'+(h.y-5)+'" width="10" height="10" fill="white" stroke="#136bb1" stroke-width="2" style="cursor:nwse-resize"><title>Изменить размер</title></rect>');
    }
-   if(o.angleRef||o.sideRefs)return;
+   if(o.angleRef||o.sideRefs||compactArc)return; // rotation remains in the compact numeric panel
    if(qwIsSolid(o.kind)){
     svg.insertAdjacentHTML('beforeend',solidHandles(b));
    }else svg.insertAdjacentHTML('beforeend','<g data-qw-editor-only><line x1="'+c.x+'" y1="'+c.y+'" x2="'+p.x+'" y2="'+p.y+'" stroke="#136bb1" stroke-dasharray="3 3" pointer-events="none"/><circle data-rotation-handle cx="'+p.x+'" cy="'+p.y+'" r="7" fill="white" stroke="#136bb1" stroke-width="2" style="cursor:grab" aria-label="Повернуть объект"><title>Повернуть · Shift — шаг 90°</title></circle></g>');
@@ -4032,7 +4058,13 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  function angleDraft(){
   if(kind!=='diagram'||tool==='rightAngleMark'||!anglePoints.length)return [];
   const [first,vertex]=anglePoints;
-  if(anglePoints.length===1)return angleHover?[{kind:'dashed',x:first.x,y:first.y,x2:angleHover.x,y2:angleHover.y,label:''}]:[];
+  if(anglePoints.length===1){
+   if(!angleHover)return [];
+   if(tool!=='angleArc')return [{kind:'dashed',x:first.x,y:first.y,x2:angleHover.x,y2:angleHover.y,label:''}];
+   const v=angleHover,dx=first.x-v.x,dy=first.y-v.y;if(Math.hypot(dx,dy)<.01)return [];
+   const end={x:v.x-dy,y:v.y+dx};
+   return [{kind:'angle',arcOnly:true,x:v.x,y:v.y,x2:end.x,y2:end.y,vertices:[first,v,end],radius:25,reflex:false,label:''}];
+  }
   const dx=vertex.x-first.x,dy=vertex.y-first.y,defaultEnd={x:vertex.x+dy,y:vertex.y-dx},end=angleHover||defaultEnd;
   return [{kind:'angle',arcOnly:tool==='angleArc',x:vertex.x,y:vertex.y,x2:end.x,y2:end.y,vertices:[first,vertex,end],radius:25,reflex:false,label:''}];
  }
@@ -4279,7 +4311,13 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
     const initial=drag.before[selected];
     if(initial.rotation){o.vertices=initial.vertices.map(v=>qwRotatePoint(v,qwObjectCenter(initial),initial.rotation));o.rotation=0;}
     const location=!e.shiftKey&&(snapGeometry||o.kind==='angle')?qwSnapDiagramPoint(p,value,geometryStep,selected,snapGeometry,o.kind==='angle'):p;
-    const at=qwRotatePoint(location,qwObjectCenter(o),-(o.rotation||0));o.vertices[drag.vertexIndex].x=qwNum(at.x,0,520,0);o.vertices[drag.vertexIndex].y=qwNum(at.y,0,320,0);
+    let at=qwRotatePoint(location,qwObjectCenter(o),-(o.rotation||0));
+    if(o.kind==='angle'&&o.arcOnly&&drag.vertexIndex!==1){
+     const v=o.vertices[1],original=initial.vertices.map(q=>qwRotatePoint(q,qwObjectCenter(initial),initial.rotation||0)),distance=Math.hypot(original[drag.vertexIndex].x-original[1].x,original[drag.vertexIndex].y-original[1].y),dx=at.x-v.x,dy=at.y-v.y,len=Math.hypot(dx,dy);
+     if(len>.01){const ux=dx/len,uy=dy/len,bound=Math.min(ux>0?(520-v.x)/ux:ux<0?-v.x/ux:Infinity,uy>0?(320-v.y)/uy:uy<0?-v.y/uy:Infinity),r=Math.min(distance,bound);at={x:v.x+ux*r,y:v.y+uy*r};}
+     else at=o.vertices[drag.vertexIndex];
+    }
+    o.vertices[drag.vertexIndex].x=qwNum(at.x,0,520,0);o.vertices[drag.vertexIndex].y=qwNum(at.y,0,320,0);
     const v=o.vertices;o.x=Math.min(...v.map(q=>q.x));o.y=Math.min(...v.map(q=>q.y));o.x2=Math.max(...v.map(q=>q.x));o.y2=Math.max(...v.map(q=>q.y));
    }else{
     // Extended geometry is clipped to the stage for selection, but movement is
