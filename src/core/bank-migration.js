@@ -146,7 +146,7 @@ async function bmTransition(repo){
   if(!source){
    // A new profile must still follow the accepted v5 initializer (including
    // localStorage import) before migration. Never strand pre-IDB legacy data.
-   return {enabled:false,archiveEnabled:false,warning:'Сначала будет создан совместимый банк; новый формат доступен при следующем открытии.'};
+   return {enabled:false,archiveEnabled:false,initialize:true};
   }
   bmEnsure([5,6].includes(source.version),'Неподдерживаемая версия IndexedDB');
   j=await bmOpenJournal(factory);

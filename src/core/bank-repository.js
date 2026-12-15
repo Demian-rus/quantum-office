@@ -337,8 +337,9 @@ class BankRepository{
  }
  async _open({onProgress}={}){
   if(!this.factory)throw new BankStorageError('IndexedDB недоступна. Банк не будет записан; сохраните QWBANK.', 'IDB_UNAVAILABLE');
+  let initializeIntegration=false;
   if(this.productionIntegration&&this.dbName===BANK_DB_NAME&&!this.experimentalCompactRecovery){
-   const transition=await bankMigrateBrowser(this);this.experimentalCompactRecovery=transition.enabled;this.indexedInkCatalogue=transition.enabled;this.archiveEnabled=transition.archiveEnabled;this.migrationWarning=transition.warning||null;
+   const transition=await bankMigrateBrowser(this);initializeIntegration=transition.initialize===true;this.experimentalCompactRecovery=transition.enabled;this.indexedInkCatalogue=transition.enabled;this.archiveEnabled=transition.archiveEnabled;this.migrationWarning=transition.warning||null;
   }
   const openOne=(name,existing=false)=>new Promise((resolve,reject)=>{
    let request;
@@ -389,7 +390,7 @@ class BankRepository{
   }
   db.onversionchange=()=>{db.close();if(this.db===db)this.db=null;};
   this.db=db;
-  try{await this._migrateLegacy();await this.migrateAssets({onProgress});return this;}
+  try{await this._migrateLegacy();const migrated=await this.migrateAssets({onProgress});if(initializeIntegration&&migrated){this.db=null;db.close();return this._open({onProgress});}return this;}
   catch(e){this.db=null;db.close();throw e;}
  }
  _db(){if(!this.db)throw new BankStorageError('Банк не открыт. Повторите подключение к хранилищу.', 'IDB_CLOSED');return this.db;}

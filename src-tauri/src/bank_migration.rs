@@ -3,6 +3,19 @@ use super::*;
 use rusqlite::types::ValueRef;
 use std::io::Read;
 const TABLES:[(&str,&str);7]=[("meta","key"),("tasks","id"),("assets","key"),("task_assets","task_id,role"),("ink_vectors","key"),("ink_raster_refs","attachment_key,asset_key"),("ink_vector_refs","attachment_key,asset_key")];
+const GUARDED_TABLES:[&str;10]=["meta","tasks","assets","task_assets","ink_vectors","ink_raster_refs","ink_vector_refs","ink_recovery_raster_refs","ink_recovery_vector_refs","ink_catalogue"];
+fn writer_guard(c:&Connection,install:bool)->Result<()>{
+ for table in GUARDED_TABLES{
+  for operation in ["INSERT","UPDATE","DELETE"]{
+   let name=format!("qo_prod_guard_{}_{}",table,operation.to_ascii_lowercase());
+   let expected=format!("CREATE TRIGGER {name} BEFORE {operation} ON {table} BEGIN SELECT qo_storage_v4_writer(); END");
+   if install{c.execute_batch(&format!("{expected};"))?;}
+   let stored:Option<String>=c.query_row("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name=?1",[&name],|r|r.get(0)).optional()?;
+   ensure!(stored.as_deref()==Some(expected.as_str()),"MIGRATION: write fence missing or changed: {name}");
+  }
+ }
+ Ok(())
+}
 fn integrity(c:&Connection)->Result<()>{
  ensure!(c.query_row("PRAGMA integrity_check",[],|r|r.get::<_,String>(0))?=="ok","MIGRATION: integrity_check");
  ensure!(c.query_row("SELECT count(*) FROM pragma_foreign_key_check",[],|r|r.get::<_,i64>(0))?==0,"MIGRATION: foreign keys");Ok(())
@@ -40,7 +53,7 @@ fn protection(dir:&Path,name:&str,version:i64,digest:&str,file_hash:&str)->Resul
 fn journal(dir:&Path)->Result<Connection>{
  let c=Connection::open(dir.join("journal.sqlite3"))?;
  c.pragma_update(None,"journal_mode","DELETE")?;c.pragma_update(None,"synchronous","FULL")?;
- c.execute_batch("CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, source_schema INTEGER NOT NULL, digest TEXT NOT NULL, backup TEXT NOT NULL, file_hash TEXT, state TEXT NOT NULL CHECK(state IN ('started','prepared','complete')), started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, finished_at TEXT);")?;
+ c.execute_batch("CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY, source_schema INTEGER NOT NULL, digest TEXT NOT NULL, backup TEXT NOT NULL, file_hash TEXT, state TEXT NOT NULL CHECK(state IN ('started','prepared','complete')), started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, finished_at TEXT); CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY, at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, result TEXT NOT NULL);")?;
  integrity(&c)?;Ok(c)
 }
 fn capacity(c:&Connection,dir:&Path)->Result<()>{
@@ -50,22 +63,30 @@ fn capacity(c:&Connection,dir:&Path)->Result<()>{
  crate::storage_scale::require_space(Some(fs2::available_space(dir)?),need)
 }
 pub(crate) fn migrate_production(path:&Path)->Result<Value>{
+ let result=migrate_inner(path);
+ // Record a reported refusal without destroying prepared evidence. If the disk is full,
+ // the existing started/prepared journal remains the durable recovery authority.
+ if let Err(ref e)=result{if let Some(root)=path.parent(){let dir=root.join("migration-v4");if dir.join("journal.sqlite3").is_file(){if let Ok(j)=journal(&dir){let _=j.execute("INSERT INTO events(result) VALUES(?1)",[format!("{e:#}")]);}}}}
+ result
+}
+fn migrate_inner(path:&Path)->Result<Value>{
  let root=path.parent().context("MIGRATION: data directory")?;fs::create_dir_all(root)?;
  if !path.try_exists()?{initialize(path)?;}
  let dir=root.join("migration-v4");fs::create_dir_all(&dir)?;
  ensure!(fs::symlink_metadata(&dir)?.file_type().is_dir(),"MIGRATION: journal path");
  let j=journal(&dir)?;
- let mut c=exclusive(path)?;integrity(&c)?;let version=ink_schema(&c)?;
+ let mut c=exclusive(path)?;let version=ink_schema(&c)?;
  ensure!((1..=4).contains(&version),"MIGRATION: unsupported version");
  let completed:Option<String>=j.query_row("SELECT id FROM attempts WHERE state='complete' ORDER BY rowid DESC LIMIT 1",[],|r|r.get(0)).optional()?;
  if completed.is_some(){
-  ensure!(version==4&&catalogue_enabled(&c)?,"MIGRATION: schema downgrade or wrong database; stop");
+  ensure!(version==4&&catalogue_enabled(&c)?,"MIGRATION: schema downgrade or wrong database; stop");writer_guard(&c,false)?;
   return Ok(json!({"schema":4,"changed":false,"state":"complete"}));
  }
+ integrity(&c)?;
  let prepared:Option<(String,i64,String,String,String)>=j.query_row("SELECT id,source_schema,digest,backup,file_hash FROM attempts WHERE state='prepared' ORDER BY rowid DESC LIMIT 1",[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?))).optional()?;
  if version==4{
   let(id,old,digest,name,hash)=prepared.context("MIGRATION: v4 without verified transition journal")?;
-  ensure!((1..=3).contains(&old)&&catalogue_enabled(&c)?,"MIGRATION: invalid committed schema");
+  ensure!((1..=3).contains(&old)&&catalogue_enabled(&c)?,"MIGRATION: invalid committed schema");writer_guard(&c,false)?;
   let copy=protection(&dir,&name,old,&digest,&hash)?;
   ensure!(fingerprint(&c,old)?==digest,"MIGRATION: interrupted commit data mismatch");
   archive::validate_bank(&c,&AtomicBool::new(false),false)?;
@@ -96,6 +117,7 @@ pub(crate) fn migrate_production(path:&Path)->Result<Value>{
  recovery_validate_index(&tx,&flag,true)?;
  archive::validate_bank(&tx,&flag,false)?;
  archive::catalogue_build(&tx,&flag,true)?;
+ writer_guard(&tx,true)?;
  ensure!(fingerprint(&tx,version)?==digest,"MIGRATION: original records changed");
  integrity(&tx)?;
  #[cfg(test)]bank_crash_barrier(path,"production_migration","before-commit");
@@ -104,7 +126,7 @@ pub(crate) fn migrate_production(path:&Path)->Result<Value>{
  c.pragma_update(None,"foreign_keys",true)?;drop(c);
  let c=exclusive(path)?;
  ensure!(ink_schema(&c)?==4&&catalogue_enabled(&c)?&&fingerprint(&c,version)?==digest,"MIGRATION: reopen verification");
- archive::validate_bank(&c,&flag,false)?;
+ archive::validate_bank(&c,&flag,false)?;writer_guard(&c,false)?;
  let copy=protection(&dir,&name,version,&digest,&hash)?;
  ensure!(j.execute("UPDATE attempts SET state='complete',finished_at=CURRENT_TIMESTAMP WHERE id=?1 AND state='prepared'",[&id])?==1,"MIGRATION: journal completion");
  Ok(json!({"schema":4,"changed":true,"backup":copy,"digest":digest,"backupSha256":hash}))
@@ -152,6 +174,7 @@ mod tests{
   initialize(&file)?;let old=open(&file,false)?;let before=fingerprint(&old,1)?;drop(old);
   let result=migrate_production(&file)?;assert_eq!(result["changed"],true);
   assert_eq!(fingerprint(&open(&file,false)?,1)?,before);
+  let prior=Connection::open(&file)?;assert!(prior.execute("UPDATE meta SET value='1' WHERE key='sequence'",[]).is_err());assert!(prior.execute("DELETE FROM meta",[]).is_err());drop(prior);
   let backup=PathBuf::from(result["backup"].as_str().unwrap());let recovered=tempfile::tempdir()?;let dest=recovered.path().join("bank.sqlite3");fs::copy(backup,&dest)?;
   assert_eq!(ink_schema(&open(&dest,false)?)?,1);
   assert_eq!(migrate_production(&dest)?["changed"],true);

@@ -190,7 +190,7 @@ fn main(){let builder=tauri::Builder::default().manage(Requests::default()).mana
  #[cfg(feature="storage-trial")]
  let builder=builder.setup(|app|{storage_trial::prepare(app)?;Ok(())});
  #[cfg(feature="storage-integration")]
- let builder=builder.setup(|app|{if let Err(e)=storage_integration::prepare(app){eprintln!("Storage transition blocked: {e:#}");return Err(e.into());}Ok(())});
+ let builder=builder.setup(|app|{if let Err(e)=storage_integration::prepare(app){eprintln!("Storage transition blocked: {e:#}");if storage_scale::isolated().is_err(){rfd::MessageDialog::new().set_title("Quantum Office — переход хранилища").set_description(format!("Банк не открыт. Исходные данные не заменены.\n{e:#}")).set_level(rfd::MessageLevel::Error).show();}return Err(e.into());}Ok(())});
  let builder=builder
  .on_window_event(|window,event|{if window.label()=="main"{if let tauri::WindowEvent::CloseRequested{api,..}=event{api.prevent_close();let _=window.emit("qo-draft-close",());}}})
  ;

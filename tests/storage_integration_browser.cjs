@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=require('node:http'),path=require('node:path'),os=require('node:os'),{spawn}=require('node:child_process'),{chromium}=require('playwright'),{seed,snapshot}=require('./storage_integration_fixture.cjs');
+const {pathToFileURL}=require('node:url');
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
  const old=await fs.readFile(process.env.QO_ACCEPTED_HTML),modern=await fs.readFile('Quantum-Office-Storage-Integration.html');
@@ -44,6 +45,18 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   await p.addInitScript(()=>Object.defineProperty(navigator.storage,'getDirectory',{value:undefined,configurable:true}));
   await p.reload();await p.evaluate(()=>qwBankRepository.open());assert.equal(await p.evaluate(()=>qwBankRepository._db().version),6);assert.equal(await p.evaluate(()=>qwBankRepository.archiveEnabled),false);assert.deepEqual((await snapshot(p)).draft,before.draft);
   report.normal={proof,archive,quotaFallback:true,blockedLateUpgrade:true,noDowngrade:true,opfsFallback:true};await c.close();
+  // Actual file:// origin with the identical path before and after the
+  // transition. OPFS disabled intentionally; no move to localhost.
+  const temp=await fs.mkdtemp(path.join(os.tmpdir(),'qo-migration-file-')),file=path.join(temp,'Quantum-Office.html');
+  const fc=await browser.newContext({viewport:{width:1450,height:1000}}),fp=await fc.newPage();
+  try{
+   await fs.writeFile(file,old);await fp.goto(pathToFileURL(file).href);const initial=await seed(fp);await fp.evaluate(()=>qwBankRepository.close());
+   await fp.addInitScript(()=>Object.defineProperty(navigator.storage,'getDirectory',{value:undefined,configurable:true}));
+   await fs.writeFile(file,modern);await fp.reload();await fp.evaluate(()=>qwBankRepository.open());
+   assert.deepEqual(await snapshot(fp),initial);assert.equal(await fp.evaluate(()=>qwBankRepository.archiveEnabled),false);
+   report.fileOrigin={version:await fp.evaluate(()=>qwBankRepository._db().version),exact:true,archiveUnavailable:true};
+  }finally{await fc.close();await fs.rm(temp,{recursive:true,force:true});}
+  const fresh=await browser.newContext(),freshPage=await fresh.newPage();await freshPage.goto(origin+'/new');await freshPage.evaluate(()=>qwBankRepository.open());assert.equal(await freshPage.evaluate(()=>qwBankRepository._db().version),6,'fresh profile completes migration without restart');await fresh.close();
   console.log('PASS production IDB v5 -> v6, old writer conflict, quota, reopen, exact history/draft, protective copy, archive restore and OPFS fallback');
  }finally{await browser.close();}
  // Real Chromium process kill at migration transaction boundaries, separate

@@ -51,6 +51,8 @@ try {
  if (!$blocked.WaitForExit(15000)) { Stop-Process -Id $blocked.Id -Force; throw 'Second production instance not refused' }
  if ($blocked.ExitCode -eq 0) { throw 'Second instance returned success' }
  Stop-App
+ Start-App $old old-after
+ Stop-App
  Start-App $new reopen
  Stop-App
  # Independent evidence from original production paths on this disposable runner.

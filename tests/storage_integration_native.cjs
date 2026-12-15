@@ -5,7 +5,9 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{seed,
  try{
   await p.waitForFunction(()=>typeof qwBankRepository!=='undefined'&&qoNativeDesktop);
   if(phase==='seed'){const before=await seed(p);await fs.writeFile(out+'/native-before.json',JSON.stringify(before,null,2));console.log('PASS actual previous 0.4.16 writer, history/resources/draft');return;}
-  const before=JSON.parse(await fs.readFile(out+'/native-before.json','utf8')),actual=await snapshot(p);
+  const before=JSON.parse(await fs.readFile(out+'/native-before.json','utf8'));
+  if(phase==='old-after'){const refused=await p.evaluate(async()=>{try{const r=qwBankRepository;await r.open();const t=qwTask('short');t.prompt='Forbidden obsolete writer';await r.createTask({id:'obsolete-write',subject:'physics',task:t});return false;}catch(e){return true;}});assert.equal(refused,true,'old binary must not write v4');console.log('PASS actual obsolete executable refused to write migrated database');return;}
+  const actual=await snapshot(p);
   assert.deepEqual(actual,before);
   assert.deepEqual(await p.evaluate(async()=>{const r=qwBankRepository;await r.open();return [r.compactRecovery,r.binaryInk,r.archiveEnabled,r.indexedInkCatalogue];}),[true,true,true,true]);
   if(phase==='migrate'){

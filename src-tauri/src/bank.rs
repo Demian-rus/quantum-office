@@ -107,6 +107,8 @@ pub fn open(path:&Path,create:bool)->Result<Connection>{
   Ok(if numeric{parts.contains(&wanted.as_str())}else{grade.trim()==wanted})
  })?;
  c.create_scalar_function("qo_tag_key",1,rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC|rusqlite::functions::FunctionFlags::SQLITE_UTF8,|ctx|Ok(tag_key(&ctx.get::<String>(0)?)))?;
+ #[cfg(feature="storage-integration")]
+ c.create_scalar_function("qo_storage_v4_writer",0,rusqlite::functions::FunctionFlags::SQLITE_UTF8|rusqlite::functions::FunctionFlags::SQLITE_INNOCUOUS,|_|Ok(1i64))?;
  let version:i64=c.pragma_query_value(None,"user_version",|r|r.get(0))?;
  ensure!(matches!(version,1|2|3|4),"SCHEMA: Неподдерживаемая версия {}",version);
  if create{
