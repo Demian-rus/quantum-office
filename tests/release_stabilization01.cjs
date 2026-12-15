@@ -47,7 +47,11 @@ async function draw(p,frame){
    await p.evaluate(()=>qwBankEdit('release-edit'));
    await p.locator('[data-bank-source]').click();await p.locator('[data-bank-task-field=prompt]').fill('Определите скорость по графику движения. \\(v=s/t\\).');
    // Exercise the real scientific illustration editor, not imported finished SVG.
+   await p.locator('[data-bank-source]').click();
    await p.locator('[data-bank-visual=graph]').click();
+   await p.locator('[data-graph-field=xlabel]').fill('t, с');
+   await p.locator('[data-graph-field=ylabel]').fill('v, м/с');
+   await p.locator('[data-qw-action=visual-apply]').click();
    await p.locator('[data-edit-figure].is-selected').waitFor();
    await p.waitForFunction(()=>!document.querySelector('.qw-bank-edit-dialog').qwBusy());
    await p.locator('[data-bank-tab=comment]').click();
@@ -57,7 +61,7 @@ async function draw(p,frame){
    assert.match(after.task.task.prompt,/по графику/);assert.ok(after.task.task.illustrations?.some(x=>x.kind==='graph')||after.task.task.figure==='graph');assert.ok(after.ink.ink.pages[0].strokes.length);await fs.writeFile(out+'/edited.json',JSON.stringify(after,null,2));
    await p.evaluate(async()=>{route('work');const r=await qwBankOpen(),rows=await Promise.all(['release-history','release-edit'].map(id=>r.getTask(id)));
     qwDoc={...qwProject(),title:'Контрольная публикация',subject:'physics',layout:'compact',tasks:rows.map(x=>({...x.task,source:qwBankSource(x)}))};
-    window.__releasePrints=[];qwPrintPreparedFrame=frame=>{const d=frame.contentDocument;window.__releasePrints.push({title:d.title,body:d.body.innerText,markers:[...d.querySelectorAll('.qw-task-number,.qw-print-number')].filter(n=>n.getBoundingClientRect().width>0&&getComputedStyle(n.closest('.qw-task-heading')||n).visibility!=='hidden').map(n=>({label:n.textContent,border:d.defaultView.getComputedStyle(n).borderTopWidth})),ink:d.querySelectorAll('.ink-layer > :not(.lab-grid)').length,svg:d.querySelectorAll('figure svg').length,html:d.documentElement.outerHTML});frame.contentWindow.dispatchEvent(new Event('afterprint'));};await qwPreview();
+    window.__releasePrints=[];qwPrintPreparedFrame=frame=>{const d=frame.contentDocument;window.__releasePrints.push({title:d.title,body:d.body.innerText,markers:[...d.querySelectorAll('.qw-task-number,.qw-print-number')].filter(n=>n.getBoundingClientRect().width>0&&d.defaultView.getComputedStyle(n.closest('.qw-task-heading')||n).visibility!=='hidden').map(n=>({label:n.textContent,border:d.defaultView.getComputedStyle(n).borderTopWidth})),ink:d.querySelectorAll('.ink-layer > :not(.lab-grid)').length,svg:d.querySelectorAll('figure svg').length,html:d.documentElement.outerHTML});frame.contentWindow.dispatchEvent(new Event('afterprint'));};await qwPreview();
    });
    await p.locator('#qw-print-preview-frame[data-ready]').waitFor();await p.locator('[data-ink-export=teacher]').check();await p.locator('[data-qw-action=preview-pdf]').click();await p.waitForFunction(()=>window.__releasePrints.length===2,null,{timeout:60000});
    const prints=await p.evaluate(()=>window.__releasePrints);for(const x of prints){assert.doesNotMatch(x.body,/НЕ ПЕЧАТАТЬ/);assert.match(x.body,/Исторический график/);assert.match(x.body,/Определите скорость по графику/);assert.ok(x.svg);same(x.markers.map(m=>m.label.trim()),['1.','2.']);assert.ok(x.markers.every(m=>m.border==='0px'));}
