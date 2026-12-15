@@ -162,12 +162,12 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
  const remember=()=>{view.selected=[...s.selected];if(!picker)qoScheduleEducationView();};
  root.classList.add('qo-il-catalog');
  root.innerHTML='<header class="qo-il-header"><div><h1>'+(picker?'Выберите иллюстрации':'Банк иллюстраций')+'</h1><p>'+(picker?'Выбранные рисунки будут вставлены как независимые копии.':'Научные графики, схемы и чертежи. Исходные модели доступны для редактирования.')+'</p></div>'+
-  (picker?'':'<div class="qo-il-actions"><button data-il-action="graph" class="qw-primary">+ График</button><button data-il-action="diagram">+ Схема</button><button data-il-action="geometry">+ Чертёж</button><button data-il-action="refresh">Обновить</button><details class="qo-il-backup"><summary>Резервные копии</summary><div><button data-il-action="backup">Скачать библиотеку</button><button data-il-action="restore">Восстановить из копии</button></div></details><input type="file" data-il-file accept=".qmcatalog" hidden></div>')+'</header>'+
+  (picker?'':'<div class="qo-il-actions"><button data-il-action="graph" class="qw-primary">+ График</button><button data-il-action="diagram">+ Схема</button><button data-il-action="geometry">+ Чертёж</button><button data-il-action="refresh">Обновить</button><details class="qo-il-backup"><summary>Резервные копии</summary><div><small>Проверяемый архив QMCATALOG: до 2000 записей и 128 МиБ.</small><button data-il-action="backup">Скачать библиотеку</button><button data-il-action="restore">Восстановить из копии</button></div></details><input type="file" data-il-file accept=".qmcatalog" hidden></div>')+'</header>'+
   '<div class="qo-il-filters"><label>Поиск<input type="search" data-il-search placeholder="Название, тема или тег"></label><label>Тип<select data-il-kind><option value="">Все иллюстрации</option><option value="graph">Графики</option><option value="diagram">Схемы и чертежи</option></select></label><label class="qo-il-favorite-filter"><input type="checkbox" data-il-favorites> Избранное</label></div>'+
   '<div class="qo-il-selection"><span data-il-count></span><button data-il-action="select-page">Выбрать страницу</button><button data-il-action="clear">Снять выделение</button><span class="qo-il-spacer"></span><button data-il-action="use" class="qw-primary" disabled>'+(picker?'Вставить выбранные':'Создать задание')+'</button>'+(picker?'<button data-il-action="cancel">Отмена</button>':'')+'</div>'+
   '<div data-il-status role="status" class="qo-il-status"></div><div class="qo-il-grid" data-il-grid></div>'+
   '<footer class="qo-il-pages"><button data-il-action="prev">←</button><span data-il-page></span><button data-il-action="next">→</button></footer>';
- const search=at('[data-il-search]'),kind=at('[data-il-kind]'),favorite=at('[data-il-favorites]'),grid=at('[data-il-grid]'),size=36;
+ const search=at('[data-il-search]'),kind=at('[data-il-kind]'),favorite=at('[data-il-favorites]'),grid=at('[data-il-grid]'),size=24;
  search.value=view.query;kind.value=view.kind;favorite.checked=view.favorites;
  let shown=[];
  function selection(){
@@ -265,7 +265,7 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
   if(action==='cancel'){onCancel?.();return;}
   if(action==='refresh'){if(!s.busy)void reload();return;}
   if(action==='clear'){s.selected.clear();selection();return;}
-  if(action==='select-page'){for(const row of shown){if(s.selected.size>=limit)break;s.selected.add(row.id);}selection();return;}
+  if(action==='select-page'){for(const row of shown){if(s.selected.size>=limit)break;s.selected.add(row.id);}if(shown.some(r=>!s.selected.has(r.id)))tell('Достигнут предел выделения: '+limit,true);selection();return;}
   if(action==='prev'||action==='next'){view.offset+=action==='prev'?-1:1;draw();grid.scrollTop=0;return;}
   if(action==='use'){
    void run(async()=>{

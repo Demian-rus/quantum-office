@@ -1,0 +1,56 @@
+name: Illustration library 01
+on:
+  push:
+    branches: ['codex/illustration-library-01']
+  workflow_dispatch:
+jobs:
+  browser-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          QO_STORAGE_INTEGRATION_BUILD: '1'
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/illustration_library01_browser.cjs
+      - uses: actions/upload-artifact@v7
+        with:
+          path: Quantum-Office-Storage-Integration.html
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Quantum-Office-Illustration-Library-Trial
+          path: |
+            Quantum-Office-Storage-Integration.html
+            evidence/illustration-library01/
+            docs/ILLUSTRATION-LIBRARY-01.md
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: illustration-library-diagnostics
+          path: evidence/illustration-library01/
+          if-no-files-found: ignore
+  native-storage:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build
+        env:
+          QO_STORAGE_INTEGRATION_BUILD: '1'
+      - run: node scripts/native-icon.mjs
+      - run: cargo test --locked --features tauri/custom-protocol,storage-integration materials::tests
+        working-directory: src-tauri
