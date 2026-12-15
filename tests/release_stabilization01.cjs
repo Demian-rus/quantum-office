@@ -5,11 +5,31 @@ const phase=process.argv[2],out='evidence/release-stabilization';
 const keys=['quantum-office.work-builder.v1','quantum-office-writer-v1','quantum-office-slides-v1','quantum-office-theme-v1','quantum-office-accent-v1','quantum-studio-task093'];
 const snapshot=async p=>p.evaluate(async keys=>{
  await qoDraftStorage.flush();const r=await qwBankOpen(),rows=await Promise.all(['release-history','release-edit'].map(id=>r.getTask(id)));
- const history=await r.readInk('release-history'),studio=await Promise.all((await materialStore('list')).map(x=>materialStore('get',{id:x.id})));
+ const history=await r.readInk('release-history'),edit=await r.readInk('release-edit'),studio=await Promise.all((await materialStore('list')).map(x=>materialStore('get',{id:x.id})));
  const drafts=await __TAURI__.core.invoke('draft_load');
- return {rows:rows.map(x=>({id:x.id,number:x.bankNumber,createdAt:x.createdAt,revision:x.revision,prompt:x.task.prompt,graph:x.task.graph,inkGeneration:x.inkGeneration,inkRevision:x.inkRevision})),ink:history.ink,organization:await r.organization(),studio,directory:await materialStore('directory'),drafts:Object.fromEntries(keys.filter(k=>Object.hasOwn(drafts,k)).map(k=>[k,drafts[k].value]))};
+ return {rows:rows.map(x=>({id:x.id,number:x.bankNumber,createdAt:x.createdAt,revision:x.revision,prompt:x.task.prompt,graph:x.task.graph,inkGeneration:x.inkGeneration,inkRevision:x.inkRevision})),ink:history.ink,editInk:edit.ink,organization:await r.organization(),studio,directory:await materialStore('directory'),drafts:Object.fromEntries(keys.filter(k=>Object.hasOwn(drafts,k)).map(k=>[k,drafts[k].value]))};
 },keys);
 const same= (actual,expected)=>assert.deepEqual(actual,expected);
+// Compare the complete persisted JSON representation on both sides, including Ink metadata.
+const persisted=value=>JSON.parse(JSON.stringify(value));
+const sameSnapshot=(actual,expected)=>same(persisted(actual),persisted(expected));
+function assertSavedInk(row,ink){
+ assert.ok(row.inkGeneration,'Saved Ink must have a generation');
+ assert.ok(row.inkRevision>0,'Saved Ink must have a positive revision');
+ assert.ok(ink,'Saved Ink record must exist');
+ assert.equal(ink.taskId,row.id);
+ assert.equal(ink.generation,row.inkGeneration);
+ assert.equal(ink.revision,row.inkRevision);
+ assert.ok(ink.ink.pages.some(page=>page.strokes.length>0),'Saved Ink must contain strokes');
+}
+function assertInitialInk(s){
+ const history=s.rows.find(row=>row.id==='release-history'),edit=s.rows.find(row=>row.id==='release-edit');
+ assert.ok(history&&edit);
+ assertSavedInk(history,s.ink);
+ assert.equal(edit.inkGeneration,undefined,'Unwritten task must have no Ink generation');
+ assert.equal(edit.inkRevision,undefined,'Unwritten task must have no Ink revision');
+ assert.ok(s.editInk==null,'Unwritten task must have no saved Ink record');
+}
 async function draw(p,frame){
  const layer=frame.frameLocator('#publication').locator('.ink-layer').first();await layer.waitFor();await frame.locator('body:not([inert])').waitFor();
  await frame.locator('#zoom').selectOption('0.75');await frame.locator('#pen').click();
@@ -37,12 +57,12 @@ async function draw(p,frame){
     await qoDraftStorage.flush();await qwOpenInk({id:a.id});
    });
    const editor=p.frameLocator('dialog.qw-ink-dialog iframe');await draw(p,editor);await editor.locator('#save').click();await editor.locator('#message').filter({hasText:'Сохранена редакция 1'}).waitFor();await editor.locator('#back').click();
-   const before=await snapshot(p);assert.equal(before.ink.ink.pages[0].strokes.length,1);assert.equal(before.studio.length,1);assert.ok(before.drafts['quantum-office-writer-v1']);await fs.writeFile(out+'/before.json',JSON.stringify(before,null,2));console.log('PASS actual released source seed: bank, historical Ink, material, settings and drafts');return;
+   const before=await snapshot(p);assertInitialInk(before);assert.equal(before.ink.ink.pages[0].strokes.length,1);assert.equal(before.studio.length,1);assert.ok(before.drafts['quantum-office-writer-v1']);await fs.writeFile(out+'/before.json',JSON.stringify(before,null,2));console.log('PASS actual released source seed: bank, historical Ink, material, settings and drafts');return;
   }
   const before=JSON.parse(await fs.readFile(out+'/before.json','utf8'));
   const flags=await p.evaluate(async()=>{const r=await qwBankOpen();return [r.compactRecovery,r.binaryInk,r.archiveEnabled,r.indexedInkCatalogue]});same(flags,[true,true,true,true]);
   if(phase==='upgrade'){
-   same(await snapshot(p),before);console.log('PASS migrated exact original bank, Ink, material directory, settings and drafts');
+   const migrated=await snapshot(p);assertInitialInk(migrated);sameSnapshot(migrated,before);console.log('PASS migrated exact original bank, Ink, material directory, settings and drafts');
    await p.evaluate(()=>route('bank'));
    await p.evaluate(()=>qwBankEdit('release-edit'));
    await p.locator('[data-bank-source]').click();await p.locator('[data-bank-task-field=prompt]').fill('Определите скорость по графику движения. \\(v=s/t\\).');
@@ -73,12 +93,12 @@ async function draw(p,frame){
    await p.locator('[data-qw-action=bank-copies]').click();await p.locator('[data-qw-action=bank-zip-backup]').click();await p.locator('[data-copies-status]').filter({hasText:'Копия сохранена.'}).waitFor({timeout:60000});
    const archive=await p.evaluate(async()=>{const r=await qwBankOpen(),h=await r.pickZip64('read');try{return await r.verifyZip64(h);}finally{await r.releaseZip64(h);}});assert.ok(archive.semanticVerified);await fs.writeFile(out+'/archive.json',JSON.stringify(archive,null,2));
    await p.locator('[data-copies-done]').click();await qoFlush(p);
-   const now=await snapshot(p);same(now.ink,before.ink);same(now.studio,before.studio);same(now.directory,before.directory);
+   const now=await snapshot(p);assertSavedInk(now.rows.find(row=>row.id==='release-edit'),now.editInk);same(now.ink,before.ink);same(now.studio,before.studio);same(now.directory,before.directory);
    for(const k of keys.filter(k=>k!=='quantum-office.work-builder.v1'&&Object.hasOwn(before.drafts,k)))same(now.drafts[k],before.drafts[k]);
    await fs.writeFile(out+'/after.json',JSON.stringify(now,null,2));assert.deepEqual(errors,[]);console.log('PASS native bank edit + scientific graph + Ink + paired print handoff + verified ZIP64');return;
   }
   if(phase==='restart'){
-   const after=JSON.parse(await fs.readFile(out+'/after.json','utf8'));same(await snapshot(p),after);
+   const after=JSON.parse(await fs.readFile(out+'/after.json','utf8'));const reopened=await snapshot(p);assertSavedInk(reopened.rows.find(row=>row.id==='release-edit'),reopened.editInk);sameSnapshot(reopened,after);
    await p.evaluate(()=>route('bank'));await p.evaluate(()=>qwBankEdit('release-edit',null,{},null,'comment'));
    await p.frameLocator('.qw-ink-embedded iframe').frameLocator('#publication').locator('[data-stroke]').first().waitFor();await p.locator('[data-qw-action=bank-edit-back]').click();
    assert.deepEqual(errors,[]);console.log('PASS candidate restart: exact saved profile and reopened new Ink');return;
