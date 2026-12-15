@@ -654,7 +654,7 @@ async function qwPreparePrintDocument(){
    // equations and inline blanks remain indivisible even inside styled text.
    const container=node.nodeType===1&&(splitKey?
     node.matches('.qw-answer-caption,.qw-format-block,p,ul,ol,li,blockquote,strong,b,em,i,s,del,u,span:not(.qw-inline-blank):not(.qw-formula-error)'):
-    (node.matches('.qw-format-block,.qw-gallery-row')||(wrapLongText||path.length)&&node.matches('p,h3,h4,h5,h6,ul,ol,li,blockquote,strong,b,em,i,s,u,span:not(.qw-inline-blank):not(.qw-formula-error),sup,sub')));
+    (node.matches('.qw-format-block,.qw-gallery-row')||(wrapLongText||path.length)&&node.matches(wrapLongText?'p,h3,h4,h5,h6,ul,ol,li,blockquote,strong,b,em,i,s,u,span:not(.qw-inline-blank):not(.qw-formula-error),sup,sub':'p,h3,h4,h5,h6,ul,ol,li,blockquote,strong,b,em,i,s,u,span,sup,sub')));
    if(callout||container){
     const body=callout?node.querySelector(':scope>.qw-callout-body'):node;
     const first=items.length,trail=[...path,{source:node,body,first,callout,splitKey}];

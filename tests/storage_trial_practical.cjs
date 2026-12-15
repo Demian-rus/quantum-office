@@ -31,7 +31,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),http=r
   await p.screenshot({path:out+'/ink-long-text.png'});
   const historical=await ink.locator('html').evaluate(async el=>{
    const w=el.ownerDocument.defaultView,source=w.InkContract.condition({...w.parent.QuantumOfficeInkHost.office.qwTask('short'),prompt:'Старое условие. Найдите скорость.'});
-   const proof=await w.InkPublisher.prepared(source,null,2);const reopened=await w.InkPublisher.prepared(source,proof.layout);return {profile:reopened.profile,same:JSON.stringify(proof.layout.map(p=>[p.cssHash,p.boxes,p.lines]))===JSON.stringify(reopened.layout.map(p=>[p.cssHash,p.boxes,p.lines]))};
+   const proof=await InkPublisher.prepared(source,null,2);const reopened=await InkPublisher.prepared(source,proof.layout);return {profile:reopened.profile,same:JSON.stringify(proof.layout.map(p=>[p.cssHash,p.boxes,p.lines]))===JSON.stringify(reopened.layout.map(p=>[p.cssHash,p.boxes,p.lines]))};
   });
   assert.deepEqual(historical,{profile:2,same:true});
   await p.locator('[data-bank-tab=prompt]').click();
