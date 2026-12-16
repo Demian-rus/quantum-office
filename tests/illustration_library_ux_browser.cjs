@@ -7,7 +7,9 @@ const out=path.resolve('evidence/illustration-library-ux');
  const bytes=await fs.readFile('Quantum-Office-Storage-Integration.html');
  const server=http.createServer((req,res)=>{if(req.url==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});res.end(bytes);}else{res.writeHead(404);res.end();}});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
- const browser=await chromium.launch();
+ // Playwright defaults to --hide-scrollbars in headless mode. Exercise actual
+ // scrollbar hit targets and classic gutters, as in desktop WebView2.
+ const browser=await chromium.launch({ignoreDefaultArgs:['--hide-scrollbars'],args:['--disable-features=OverlayScrollbar,OverlayScrollbars']});
  try{
   const c=await browser.newContext({viewport:{width:1600,height:1000}}),p=await c.newPage(),errors=[],metrics=[];
   p.setDefaultTimeout(20000);p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());

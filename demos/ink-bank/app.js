@@ -75,11 +75,14 @@
   function scalePage(){
     if(!session)return;
     const doc=session.doc, choice=$('zoom').value;
-    const width=doc.documentElement.clientWidth;
-    // Fit is a separate mode: on very narrow windows it may be below 50%.
-    const next=choice==='fit'?Math.min(4,width/(210*96/25.4+26)):Number(choice);
+    // Reserve screen margins INSIDE the scrollable document rather than around
+    // its iframe. Fixed zoom still uses exactly the same physical sheet scale.
+    const width=doc.documentElement.clientWidth,left=60,right=$('properties').offsetWidth+32;
+    const next=choice==='fit'?Math.min(4,Math.max(1,width-left-right)/(210*96/25.4+26)):Number(choice);
     if(!Number.isFinite(next)||next<=0)return;
     if(bindings.some(b=>b.active))return;
+    doc.body.style.setProperty('--ink-margin-left',left/next+'px');
+    doc.body.style.setProperty('--ink-margin-right',right/next+'px');
     if(Number(doc.body.style.zoom)!==next){
       doc.body.style.zoom=next;
       toolChanged();tools.scale(next);bindings.forEach(b=>b.refresh());
@@ -309,10 +312,12 @@
     // Screen only: the historical publisher styles and the layout witness
     // have already been prepared. Theme and scrollbar never enter the proof.
     screenStyle.textContent=`@media screen{
-      html{--ink-desk:#e8edf1;--ink-track:#dfe5eb;--ink-thumb:#9ca9bb;--ink-hover:#52637a;--ink-active:#18202c;overflow-y:scroll}
+      html{--ink-desk:#e8edf1;--ink-track:#dfe5eb;--ink-thumb:#9ca9bb;--ink-hover:#52637a;--ink-active:#18202c;overflow-y:scroll;scrollbar-gutter:stable}
       html[data-ink-theme=dark]{--ink-desk:#182428;--ink-track:#243136;--ink-thumb:#69798f;--ink-hover:#a1b0c1;--ink-active:#d6e0e9}
       @media(prefers-color-scheme:dark){html:not([data-ink-theme=light]){--ink-desk:#182428;--ink-track:#243136;--ink-thumb:#69798f;--ink-hover:#a1b0c1;--ink-active:#d6e0e9}}
       html,body{overflow-anchor:none;background:var(--ink-desk)}
+      body{padding-left:var(--ink-margin-left,60px);padding-right:var(--ink-margin-right,228px);min-width:calc(210mm + var(--ink-margin-left,60px) + var(--ink-margin-right,228px));box-sizing:border-box}
+      main{min-width:210mm}
       .qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}
       .ink-layer:focus{outline:none}
       @media(forced-colors:none){
@@ -504,7 +509,8 @@
   $('page').oninput=()=>navigate();
   $('page').onchange=()=>navigate();
   new MutationObserver(()=>{if(session)session.doc.documentElement.dataset.inkTheme=$('workspace').dataset.theme||'';}).observe($('workspace'),{attributes:true,attributeFilter:['data-theme']});
-  new ResizeObserver(()=>{if(session){if($('zoom').value==='fit')scalePage();else tools.locate();}}).observe($('publication'));
+  const screenResize=new ResizeObserver(()=>{if(session)scalePage();});
+  screenResize.observe($('publication'));screenResize.observe($('properties'));
   $('full').onclick=async()=>{
     try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}
     catch(error){message(error.message);}
