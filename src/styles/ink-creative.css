@@ -1,0 +1,17 @@
+.studio-ink>header,.studio-ink #image-insert {display:none!important}
+.studio-ink {--bar:#fff;--ink-fg:#203b3d;--edge:#cdd9db;--accent:#17694f}
+.studio-ink[data-theme=dark]{--bar:#233136;--ink-fg:#e4eeea;--edge:#506460;--accent:#ace7cd;color-scheme:dark}
+@media(prefers-color-scheme:dark){.studio-ink:not([data-theme=light]){--bar:#233136;--ink-fg:#e4eeea;--edge:#506460;--accent:#ace7cd;color-scheme:dark}}
+.studio-ink #bar,.studio-ink #message{background:var(--bar);color:var(--ink-fg);border-color:var(--edge)}
+.studio-ink #bar{padding:7px 12px;gap:6px}
+.studio-ink #edit{gap:6px}
+.studio-ink #bar :is(select,button){padding:6px 8px;min-height:32px;max-width:100%;border-color:var(--edge);background:var(--bar);color:inherit}
+.studio-ink #bar :is(select,button):hover{border-color:var(--accent)}
+.studio-ink #bar #save,.studio-ink #properties #edit-model{background:#17694f;color:white}
+.studio-ink #edit-model{width:100%;margin-top:8px}
+.studio-ink #bar #ink-title{font-weight:600;flex:1 1 98px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;border-color:transparent}
+.studio-ink #bar #ink-title:hover{border-color:var(--edge)}
+.studio-ink #ink-insert{width:112px}.studio-ink #ink-export{width:92px}
+.studio-ink #message:not(:empty){position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;box-shadow:0 2px 8px #12253126;border-radius:6px}
+.studio-ink #ink-title::after{content:"  ✎";color:var(--accent)}
+@media(max-width:1160px){.studio-ink #edit label{font-size:0;gap:0}.studio-ink #edit select{font-size:13px}}

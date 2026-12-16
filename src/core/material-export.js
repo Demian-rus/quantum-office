@@ -67,6 +67,7 @@ async function materialPreparePrintDocument(doc){
  }
 }
 function materialPrint(doc,notes){
+ if(doc.type==='handwriting'){materialRoot()?.querySelector('.ms-ink-frame')?.studioInk.print?.();return;}
  const frame=document.createElement('iframe');frame.title='Печать материала Studio';frame.className='ms-print-frame';
  frame.onload=async()=>{
   const win=frame.contentWindow;

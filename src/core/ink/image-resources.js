@@ -116,11 +116,11 @@ async function inkVerifyResource(entry,{decode=bankAssetValidateRaster}={}){
  }
  return entry;
 }
-function inkArchiveRefs(versions){
- return QuantumInkImages.refs(versions.map(a=>a.ink));
+function inkArchiveRefs(versions,paper){
+ return QuantumInkImages.refs(versions.map(a=>a.ink),paper);
 }
 async function inkVerifyResourceSet(versions,entries,options){
- const refs=inkArchiveRefs(versions),out=new Map();
+ const refs=inkArchiveRefs(versions,options?.paper),out=new Map();
  if(!Array.isArray(entries)||entries.length!==refs.size)throw Error('Неполный набор ресурсов Ink');
  for(const e of entries){
   if(!refs.has(e?.ref?.key)||out.has(e.ref.key)||!inkResourceEqual(refs.get(e.ref.key),e.ref))throw Error('Несогласованные ссылки Ink');

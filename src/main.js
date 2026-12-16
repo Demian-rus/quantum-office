@@ -182,7 +182,7 @@ function route(target){
   if(document.querySelector('.qw-equation-editor:modal,.ms-illustration:modal')){
    status('Примените изменения или закройте вложенный редактор.');return;
   }
-  if(page==='studio'&&materialSession.busy){status('Дождитесь завершения операции Studio');return;}
+  if(page==='studio'&&(materialSession.busy||materialInkBusy())){status('Дождитесь завершения операции Studio');return;}
   if(page==='work'&&qwStorageError&&!qwCorrupt&&!qwPersist()){status(qwStorageError,true);return;}
   const nativeDraft=page==='work'&&qoNativeDesktop&&globalThis.qoDraftStorage;
   const save=page==='studio'&&(materialSession.pending||materialSession.dirty)?materialFlush():

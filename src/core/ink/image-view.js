@@ -6,8 +6,8 @@
  function el(doc,tag,attrs={}){
   const n=doc.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;
  }
- function create(stroke,resource,doc){
-  QuantumInkImages.validate(stroke);
+ function create(stroke,resource,doc,paper){
+  QuantumInkImages.validate(stroke,paper);
   if(!resource||resource.ref.key!==stroke.resource.key)throw Error('Ресурс изображения Ink отсутствует');
   const {x,y,width,height,rotation,crop}=stroke,{ref}=resource;
   const outer=el(doc,'g',{'data-ink-image':stroke.id,'pointer-events':'none'});

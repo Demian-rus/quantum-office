@@ -84,7 +84,7 @@ function createInkTools(onChange,selectionAction=()=>{}) {
   function refresh(){
     const s=style(),sel=tool==='select',eraser=tool==='eraser',has=!sel||!!selected.length;
     const image=sel&&selected.length===1&&selected[0].tool==='image'?selected[0]:null;
-    const imageEnabled=!!window.parent.QuantumOfficeInkHost?.images;
+    const imageEnabled=!!(window.frameElement?.studioInk||window.parent.QuantumOfficeInkHost)?.images;
     $('image-insert').hidden=!imageEnabled||!sel;
     $('eraser-options').hidden=!eraser;$('erase-shapes').checked=eraseShapes;$('erase-images').checked=eraseImages;
     $('image-properties').hidden=!imageEnabled||!image;$('image-layers').hidden=!imageEnabled||!sel||!selected.length;

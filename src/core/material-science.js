@@ -6,12 +6,15 @@ function materialParagraphTools(){
 function materialScienceSVG(item){
  return item.kind==='graph'?qwGraphSVG(qwValidateGraph(item.model)):qwDiagramSVG(qwValidateDiagram(item.model));
 }
+function materialScienceDefault(kind){
+ return kind==='graph'?qwGraphDefault():kind==='geometry'?
+  qwValidateDiagram([{kind:'rightTriangle',x:140,y:65,x2:370,y2:245,label:''}]):[];
+}
 function materialOpenScience(kind,item=null,afterId=null){
  const root=materialRoot(),geometry=kind==='geometry'||item?.drawing==='geometry';
  if(geometry)kind='diagram';
  materialCloseMenu();
- const model=item?item.model:kind==='graph'?qwGraphDefault():geometry?
-  qwValidateDiagram([{kind:'rightTriangle',x:140,y:65,x2:370,y2:245,label:''}]):[];
+ const model=item?item.model:materialScienceDefault(geometry?'geometry':kind);
  // The shared editor owns a working copy. Only its Apply action reaches this callback.
  qwVisualEditor(kind,{[kind]:model},(_,validated)=>{
   if(item){item.model=validated;materialChanged();materialDraw();}

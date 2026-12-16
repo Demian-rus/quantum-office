@@ -1,13 +1,15 @@
 // The photo editor already owns .qstudio. Authoring materials have their own
 // versioned envelope, database and independently revisioned document records.
-const MATERIAL_TYPES = {lecture:'Лекция',mini:'Мини-лекция',script:'Видеосценарий',post:'Публикация'};
+const MATERIAL_TYPES = {lecture:'Лекция',mini:'Мини-лекция',script:'Видеосценарий',post:'Публикация',handwriting:'Рукописный материал'};
 const MATERIAL_LIMIT = 64*1024*1024;
 const materialId = () => crypto.randomUUID();
 const materialText = () => ({id:materialId(),kind:'text',source:''});
 const materialBlock = () => ({id:materialId(),title:'',items:[materialText()]});
-function materialNew(type) {
+function materialNew(type,orientation='portrait') {
+ const block=materialBlock();
+ if(type==='handwriting')block.items=[materialInkItem(orientation)];
  return {format:'quantum-office-material',version:1,id:materialId(),type,title:MATERIAL_TYPES[type],
-  tags:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),blocks:[materialBlock()]};
+  tags:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),blocks:[block]};
 }
 function materialValidate(doc) {
  const invalid = message => {throw Error('Материал не открыт. '+message);};
@@ -31,6 +33,11 @@ function materialValidate(doc) {
   const layoutGroups=new Map();
   for(const [itemIndex,item] of block.items.entries()) {
    identify(item);
+   if(doc.type==='handwriting'){
+    if(doc.blocks.length!==1||block.items.length!==1||item.kind!=='ink'||item.layoutGroup!==undefined)invalid('Неверная структура рукописи.');
+    materialInkValidate(item);
+    continue;
+   }
    if(item.layoutGroup!==undefined){
     const group=item.layoutGroup;
     if(!group||typeof group!=='object'||Array.isArray(group)||Object.keys(group).length!==2||typeof group.id!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(group.id)||!['row','carousel'].includes(group.mode)||!['image','graph','diagram'].includes(item.kind))invalid('Повреждена группа иллюстраций.');
@@ -72,7 +79,7 @@ function materialCopy(original) {
 }
 function materialMeta(doc) {
  const {id,type,title,tags,updatedAt,createdAt}=doc;
- return {id,type,title,tags,updatedAt,...(createdAt?{createdAt}:{}),...(type==='illustration'?{topic:doc.topic,kind:doc.blocks[0].items[0].kind,library:structuredClone(doc.library)}:{})};
+ return {id,type,title,tags,updatedAt,...(type==='handwriting'?{topic:doc.topic||''}:{}),...(createdAt?{createdAt}:{}),...(type==='illustration'?{topic:doc.topic,kind:doc.blocks[0].items[0].kind,library:structuredClone(doc.library)}:{})};
 }
 function materialInScope(doc,scope){return scope==='all'||(scope==='illustrations'?doc.type==='illustration':doc.type!=='illustration');}
 
@@ -95,9 +102,12 @@ async function materialStore(op,p={}) {
  if(op==='list'||op==='snapshot'){
   const scope=p.scope??'studio';if(!['studio','illustrations','all'].includes(scope))throw Error('Неизвестная область каталога');p={...p,scope};
  }
- if(op==='put') {materialValidate(p.doc);p={...p,meta:materialMeta(p.doc)};}
+ if(op==='put') {materialValidate(p.doc);if(p.doc.type==='handwriting')await materialCheckImages(p.doc);p={...p,meta:materialMeta(p.doc)};}
  if(p.change)materialCheckDirectory(p.change.data);
- if(op==='restore')materialArchiveSize(p.documents);
+ if(op==='restore'){
+  materialArchiveSize(p.documents);
+  for(const doc of p.documents)if(doc.type==='handwriting')await materialCheckImages(doc);
+ }
  if(qoNativeDesktop)return globalThis.__TAURI__.core.invoke('material_command',{operation:op,payload:p});
  const db=await materialIDB();
  if(op==='snapshot'||op==='restore'||op==='directory'||op==='organize')return materialArchiveIDB(db,op,p);

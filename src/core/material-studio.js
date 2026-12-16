@@ -89,8 +89,8 @@ function materialBusy(root){
  s.idle=new Promise(resolve=>{done=resolve;});
  return ()=>{s.busy=false;s.idle=null;root.inert=false;done();};
 }
-globalThis.qoMaterialNeedsFlush=()=>Boolean(materialSession.pending||materialSession.dirty||materialSession.busy);
-globalThis.qoMaterialFlush=async()=>{if(materialSession.idle)await materialSession.idle;await materialFlush();};
+globalThis.qoMaterialNeedsFlush=()=>Boolean(materialInkBusy()||materialSession.pending||materialSession.dirty||materialSession.busy);
+globalThis.qoMaterialFlush=async()=>{if(materialInkBusy())throw Error('Завершите действие в рукописном материале');if(materialSession.idle)await materialSession.idle;await materialFlush();};
 window.addEventListener('beforeunload',e=>{if(globalThis.qoMaterialNeedsFlush()){e.preventDefault();e.returnValue='';}});
 function materialCatalog(){
  const s=materialSession,list=materialControl('list');if(!list)return;
@@ -103,7 +103,7 @@ function materialCatalog(){
   if(s.collection==='folder'||s.collection==='root')return (link?.folder||null)===s.folder;
   return true;
  };
- const rows=s.rows.filter(row=>within(row)&&(!s.filter||row.type===s.filter)&&[row.title,...row.tags].join(' ').toLocaleLowerCase().includes(s.query.toLocaleLowerCase()))
+ const rows=s.rows.filter(row=>within(row)&&(!s.filter||row.type===s.filter)&&[row.title,row.topic,...row.tags].join(' ').toLocaleLowerCase().includes(s.query.toLocaleLowerCase()))
  .sort((a,b)=>{
   if(s.sort==='title')return a.title.localeCompare(b.title,'ru')||a.id.localeCompare(b.id);
   if(s.sort==='created')return (b.createdAt||'').localeCompare(a.createdAt||'');
@@ -170,7 +170,7 @@ async function materialAdd(doc,keepDate=false){
 }
 async function materialExport(doc=materialSession.doc){
  if(!doc){status('Сначала выберите материал');return;}
- await download(safeFile(doc.title)+'.qmaterial',JSON.stringify(materialValidate(doc),null,2),'application/json');
+ await download(safeFile(doc.title)+'.qmaterial',JSON.stringify(materialValidate(doc),null,doc.type==='handwriting'?0:2),'application/json');
 }
 async function materialSaveLibrary(){
  if(!materialSession.doc||materialSession.screen!=='editor'){status('Откройте материал в каталоге');return;}
@@ -211,14 +211,15 @@ async function materialMount(){
 }
 function materialCreateDialog(options){
  materialCloseMenu();
- const dialog=qwDialog('Новый материал','<form class="ms-new-form"><label>Тип материала<select data-ms="newtype">'+options+'</select></label><label>Название<input data-ms="new-title" maxlength="240"></label><button class="qw-primary" data-ms="create" type="submit">Создать</button></form>');
+ const dialog=qwDialog('Новый материал','<form class="ms-new-form"><label>Тип материала<select data-ms="newtype">'+options+'</select></label><label>Название<input data-ms="new-title" maxlength="240"></label><label hidden>Ориентация A4<select data-ms="orientation"><option value="portrait">Книжная</option><option value="landscape">Альбомная</option></select></label><button class="qw-primary" data-ms="create" type="submit">Создать</button></form>');
  dialog.classList.add('ms-create-dialog');
  const type=dialog.querySelector('select'),name=dialog.querySelector('input');
  let suggestion=MATERIAL_TYPES[type.value];name.value=suggestion;
- type.onchange=()=>{const useDefault=!name.value.trim()||name.value===suggestion;suggestion=MATERIAL_TYPES[type.value];if(useDefault)name.value=suggestion;};
+ const paper=dialog.querySelector('[data-ms="orientation"]');
+ type.onchange=()=>{paper.parentElement.hidden=type.value!=='handwriting';const useDefault=!name.value.trim()||name.value===suggestion;suggestion=MATERIAL_TYPES[type.value];if(useDefault)name.value=suggestion;};
  name.focus();name.select();
  dialog.querySelector('form').onsubmit=e=>{
-  e.preventDefault();const draft=materialNew(type.value);draft.title=name.value.trim()||draft.title;dialog.close();
+  e.preventDefault();const draft=materialNew(type.value,paper.value);draft.title=name.value.trim()||draft.title;dialog.close();
   void materialAction(async()=>{await materialAdd(draft);materialSession.screen='editor';},()=>materialFocusText(draft.blocks[0].items[0].id,true));
  };
 }
@@ -239,7 +240,7 @@ function materialToolbar(){
 function materialBindFile(root){
  const control=materialControl;
  const file=root.querySelector('#material-file');
- control('open').onclick=()=>file.click();
+ if(control('open'))control('open').onclick=()=>file.click();
  file.onchange=()=>{const selected=file.files[0];file.value='';if(selected)void materialAction(async()=>{
   if(selected.size>MATERIAL_LIMIT)throw Error('Файл больше 64 МБ');
   const imported=await materialCheckImages(materialValidate(JSON.parse(await selected.text())));
@@ -273,6 +274,7 @@ function materialCatalogScreen(root){
 function materialDraw(position){
  const root=materialRoot(),s=materialSession,doc=s.doc;if(!root)return;
  if(s.screen==='catalog'||!doc){materialCatalogScreen(root);return;}
+ if(doc.type==='handwriting'){materialInkMount(root,doc);return;}
  const pos=position||materialPosition();
  materialCloseMenu();
  const body=materialControl('body');
@@ -372,7 +374,8 @@ function materialProperties(){
 }
 function materialSelectFigure(entry,figure){
  figure.tabIndex=0;figure.setAttribute('role','button');figure.setAttribute('aria-label','Свойства: '+(entry.caption||{image:'иллюстрация',graph:'график',diagram:'схема'}[entry.kind]));
- const select=()=>{const pos=materialPosition(entry.id);materialMarkSection(figure.closest('[data-section]')?.dataset.section);const s=materialSession;s.active=entry.id;s.bookmark=null;s.objectPanel=entry.id;materialProperties();materialRestorePosition(pos);materialTextTools(false);};
+ // Reopening the same inspector should use the same scroll anchor as closing it.
+ const select=()=>{const pos=materialPosition(materialSession.active===entry.id&&!materialSession.objectPanel?undefined:entry.id);materialMarkSection(figure.closest('[data-section]')?.dataset.section);const s=materialSession;s.active=entry.id;s.bookmark=null;s.objectPanel=entry.id;materialProperties();materialRestorePosition(pos);materialTextTools(false);};
  figure.onclick=select;figure.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}};
 }
 function materialTextTools(enabled){

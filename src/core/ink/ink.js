@@ -7,17 +7,17 @@
   const validNumber = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
   const newPage = (grid = true) => ({id: id(), grid, strokes: []});
 
-  function validateStroke(s) {
+  function validateStroke(s, paper) {
     if (!s || (s.opacity!==undefined && (s.tool!=='marker'||!validNumber(s.opacity,.05,1))) || !Object.hasOwn(profiles, s.tool) || s.profile !== profiles[s.tool] ||
         !/^#[0-9a-f]{6}$/i.test(s.color) || !validNumber(s.widthMm, 0.1, 25) ||
         !validNumber(s.captureScale, 0.01, 100) || !Array.isArray(s.points) || !s.points.length ||
         s.points.some(p => !Array.isArray(p) || p.length !== 2 ||
-          !validNumber(p[0], 0, 210) || !validNumber(p[1], 0, 297))) {
+          !validNumber(p[0], 0, paper.width) || !validNumber(p[1], 0, paper.height))) {
       throw Error('Некорректный штрих Ink');
     }
   }
 
-  function validateModel(model) {
+  function validateModel(model, paper = {width:210,height:297}) {
     if (![1,2,3].includes(model?.version) || !Array.isArray(model.pages) || !model.pages.length) throw Error('Некорректный документ Ink');
     const ids = new Set();
     function checkId(value) {
@@ -29,9 +29,9 @@
       if (typeof page.grid !== 'boolean' || !Array.isArray(page.strokes)) throw Error('Некорректная страница Ink');
       for (const stroke of page.strokes) {
         checkId(stroke.id);
-        if (model.version >= 2 && stroke.tool === 'shape') QuantumInkShapes.validate(stroke);
-        else if (model.version === 3 && stroke.tool === 'image') globalThis.QuantumInkImages.validate(stroke);
-        else validateStroke(stroke);
+        if (model.version >= 2 && stroke.tool === 'shape') QuantumInkShapes.validate(stroke, paper);
+        else if (model.version === 3 && stroke.tool === 'image') globalThis.QuantumInkImages.validate(stroke, paper);
+        else validateStroke(stroke, paper);
       }
     }
     return model;
@@ -41,7 +41,8 @@
 
   // Revisions share unchanged pages and strokes. A gesture publishes exactly one revision.
   class Notebook {
-    constructor() {
+    constructor(paper = {width:210,height:297}) {
+      this.paper = paper;
       this.model = {version: 1, pages: [newPage()]};
       this.past = [];
       this.future = [];
@@ -112,7 +113,8 @@
   }
 
   class Gesture {
-    constructor(tool, color, widthMm, captureScale, start) {
+    constructor(tool, color, widthMm, captureScale, start, paper = {width:210,height:297}) {
+      this.paper = paper;
       this.style = {id: id(), tool, profile: profiles[tool], color, widthMm, captureScale};
       this.start = start;
       this.line = false;
@@ -145,7 +147,7 @@
     }
     points() {
       const pts = this.line ? [this.start, this.end] : this.input.points;
-      const bounded = pts.map(p => [Math.max(0, Math.min(210, p.x)), Math.max(0, Math.min(297, p.y))]);
+      const bounded = pts.map(p => [Math.max(0, Math.min(this.paper.width, p.x)), Math.max(0, Math.min(this.paper.height, p.y))]);
       return bounded.length === 2 && bounded[0].every((v,i) => v === bounded[1][i]) ? bounded.slice(0,1) : bounded;
     }
     preview() { return trace(this.points(), this.style.tool, this.style.captureScale, this.builder); }

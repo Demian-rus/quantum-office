@@ -4,6 +4,7 @@ function materialRasterParts(value){
  return {mime:prefix[1],offset:prefix[0].length};
 }
 async function materialCheckImages(doc){
+ if(doc.type==='handwriting')await materialInkVerify(doc.blocks[0].items[0]);
  for(const block of doc.blocks)for(const item of block.items){
   if(item.kind!=='image')continue;
   for(const source of new Set([item.data,item.illustration?.original].filter(Boolean))){

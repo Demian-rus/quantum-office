@@ -6,17 +6,17 @@
   const closed = kind => kinds.indexOf(kind) >= 3;
   const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
   const clamp = (n, low, high) => Math.min(high, Math.max(low,n));
-  function validate(s) {
+  function validate(s, paper={width:210,height:297}) {
     if ((s.lineStyle!==undefined&&!['solid','dash','dot'].includes(s.lineStyle)) || !kinds.includes(s.shape) || !color(s.color) || !(s.fill === null || (closed(s.shape) && color(s.fill))) ||
         !Number.isFinite(s.widthMm) || s.widthMm < .1 || s.widthMm > 25 ||
         !Array.isArray(s.points) || s.points.length !== 2 ||
         s.points.some(p => !Array.isArray(p) || p.length !== 2 ||
-          p.some((v,i) => !Number.isFinite(v) || v < 0 || v > [210,297][i]))) throw Error('Некорректная фигура Ink');
+          p.some((v,i) => !Number.isFinite(v) || v < 0 || v > [paper.width,paper.height][i]))) throw Error('Некорректная фигура Ink');
   }
-  function endpoint(origin, point, square) {
+  function endpoint(origin, point, square, paper={width:210,height:297}) {
     if (!square) return [point.x,point.y];
     const [x,y] = origin, dx = point.x-x, dy = point.y-y;
-    const size = Math.min(Math.max(Math.abs(dx),Math.abs(dy)),dx<0?x:210-x,dy<0?y:297-y);
+    const size = Math.min(Math.max(Math.abs(dx),Math.abs(dy)),dx<0?x:paper.width-x,dy<0?y:paper.height-y);
     return [x+(dx<0?-size:size),y+(dy<0?-size:size)];
   }
   function translate(s, dx, dy) {

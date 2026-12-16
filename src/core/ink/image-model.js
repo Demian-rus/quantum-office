@@ -18,7 +18,7 @@
   }else if(r.kind!=='raster'||!Number.isSafeInteger(r.width)||!Number.isSafeInteger(r.height)||!raster.test(r.mime)||r.key!==r.mime+':'+r.sha256||r.size>limits.bytes||r.width>limits.pixels/r.height)fail();
   return r;
  }
- function validate(s){
+ function validate(s,paper={width:210,height:297}){
   if(!exact(s,['id','tool','resource','x','y','width','height','rotation','crop'])||s.tool!=='image')fail();
   validateRef(s.resource);
   const c=s.crop;
@@ -31,18 +31,19 @@
   if(Math.abs(Math.log((s.width/s.height)/expected))>1e-7)fail();
   // Exact rectangle intersection (SAT), not merely overlapping AABBs.
   const a=s.rotation*Math.PI/180,C=Math.cos(a),S=Math.sin(a),cx=s.x+s.width/2,cy=s.y+s.height/2;
-  const dx=cx-105,dy=cy-148.5,w=s.width/2,h=s.height/2;
-  if(Math.abs(dx)>=105+w*Math.abs(C)+h*Math.abs(S)||
-     Math.abs(dy)>=148.5+w*Math.abs(S)+h*Math.abs(C)||
-     Math.abs(dx*C+dy*S)>=w+105*Math.abs(C)+148.5*Math.abs(S)||
-     Math.abs(-dx*S+dy*C)>=h+105*Math.abs(S)+148.5*Math.abs(C))fail();
+  const halfW=paper.width/2,halfH=paper.height/2;
+  const dx=cx-halfW,dy=cy-halfH,w=s.width/2,h=s.height/2;
+  if(Math.abs(dx)>=halfW+w*Math.abs(C)+h*Math.abs(S)||
+     Math.abs(dy)>=halfH+w*Math.abs(S)+h*Math.abs(C)||
+     Math.abs(dx*C+dy*S)>=w+halfW*Math.abs(C)+halfH*Math.abs(S)||
+     Math.abs(-dx*S+dy*C)>=h+halfW*Math.abs(S)+halfH*Math.abs(C))fail();
   return s;
  }
- function refs(models){
+ function refs(models,paper){
   const result=new Map();
   for(const model of models)for(const page of model.pages)for(const s of page.strokes){
    if(s.tool!=='image')continue;
-   validate(s);
+   validate(s,paper);
    const r=s.resource,prior=result.get(r.key);
    if(prior&&Object.keys(r).some(k=>r[k]!==prior[k]))throw Error('Несогласованные ссылки ресурсов Ink');
    result.set(r.key,r);

@@ -2,6 +2,7 @@
  * baseline. Handles precede dragging the group box, then object hits / marquee. */
 (() => {
   function bind({svg,ink,page,notebook,pageId,appendStroke}){
+    const paper=notebook.paper;
     const doc=svg.ownerDocument, shapes=QuantumInkShapes;
     const overlay=doc.createElementNS(svg.namespaceURI,'g');
     overlay.setAttribute('class','ink-preview ink-selection');svg.append(overlay);
@@ -153,13 +154,13 @@
       const box=bounds();if(!box)return;
       const originals=items(),images=originals.filter(s=>s.tool==='image'),single=originals.length===1&&images.length?images[0]:null;
       drag={mode:handle?'resize':'move',old,point,box,handle:Number(handle?.dataset.handle),corner:handle?.dataset.corner,single,images,originals,sx:1,sy:1,dx:0,dy:0,groups:groupRuns()};
-      if(handle&&images.length&&!single){const corner=drag.corner||'se';drag.anchor={x:corner.endsWith('e')?box.x:box.u,y:corner.startsWith('s')?box.y:box.v};drag.limits=QuantumInkImageGeometry.uniformInkScaleInterval(originals,drag.anchor);}
+      if(handle&&images.length&&!single){const corner=drag.corner||'se';drag.anchor={x:corner.endsWith('e')?box.x:box.u,y:corner.startsWith('s')?box.y:box.v};drag.limits=QuantumInkImageGeometry.uniformInkScaleInterval(originals,drag.anchor,paper);}
     }
     function move(p,event){
       if(!drag)return;
       const d=drag;
       if(d.mode==='create'){
-        const s=d.shape;s.points[1]=shapes.endpoint(s.points[0],p,event.shiftKey&&['rectangle','ellipse'].includes(s.shape));
+        const s=d.shape;s.points[1]=shapes.endpoint(s.points[0],p,event.shiftKey&&['rectangle','ellipse'].includes(s.shape),paper);
         overlay.innerHTML=shapes.svg(s);return;
       }
       if(d.mode==='marquee'){
@@ -167,7 +168,7 @@
       }
       const b=d.box;
       if(d.mode==='move'){
-        d.dx=clamp(p.x-d.point.x,Math.min(0,-b.x),Math.max(0,210-b.u));d.dy=clamp(p.y-d.point.y,Math.min(0,-b.y),Math.max(0,297-b.v));
+        d.dx=clamp(p.x-d.point.x,Math.min(0,-b.x),Math.max(0,paper.width-b.u));d.dy=clamp(p.y-d.point.y,Math.min(0,-b.y),Math.max(0,paper.height-b.v));
       }else if(d.images.length){
         const corner=d.corner||'se',east=corner.endsWith('e'),south=corner.startsWith('s');
         let k,dx,dy;
@@ -196,8 +197,8 @@
       for(const [id,s] of map){const old=node(id),fresh=appendStroke(s);old.replaceWith(fresh);nodes.set(id,fresh);}
     }
     function shifted(s,sx,sy,dx,dy,uniform=false){
-      if(s.tool==='image')return QuantumInkImages.validate({...s,x:s.x*sx+dx,y:s.y*sy+dy,width:s.width*sx,height:s.height*sy});
-      return {...s,...(uniform?{widthMm:clamp(s.widthMm*sx,.1,25),...(s.captureScale?{captureScale:clamp(s.captureScale/sx,.01,100)}:{})}:{}),points:s.points.map(([x,y])=>[clamp(x*sx+dx,0,210),clamp(y*sy+dy,0,297)])};
+      if(s.tool==='image')return QuantumInkImages.validate({...s,x:s.x*sx+dx,y:s.y*sy+dy,width:s.width*sx,height:s.height*sy},paper);
+      return {...s,...(uniform?{widthMm:clamp(s.widthMm*sx,.1,25),...(s.captureScale?{captureScale:clamp(s.captureScale/sx,.01,100)}:{})}:{}),points:s.points.map(([x,y])=>[clamp(x*sx+dx,0,paper.width),clamp(y*sy+dy,0,paper.height)])};
     }
     function finish(commit){
       if(!drag)return;
@@ -223,7 +224,7 @@
       for(const id of selected){node(id)?.remove();nodes.delete(id);}clear();
     }
     function duplicate(){if(!selected.size)return;
-      const b=bounds(),dx=b.u+4<=210?4:b.x>=4?-4:0,dy=b.v+4<=297?4:b.y>=4?-4:0;
+      const b=bounds(),dx=b.u+4<=paper.width?4:b.x>=4?-4:0,dy=b.v+4<=paper.height?4:b.y>=4?-4:0;
       const copies=items().map(s=>({...shifted(s,1,1,dx,dy),id:crypto.randomUUID()}));
       notebook.editPage(pageId,p=>({...p,strokes:[...p.strokes,...copies]}));copies.forEach(appendStroke);
       selected=new Set(copies.map(s=>s.id));handles();
@@ -236,7 +237,7 @@
           if(key==='rotation')next=QuantumInkImageGeometry.rotateImage(s,value);
           else if(key==='crop')next=QuantumInkImageGeometry.cropImageFrame(s,value);
           else if(key==='imageWidth'){if(!Number.isFinite(value)||value<=0)throw Error('Некорректная ширина');const height=s.height*value/s.width;next={...s,x:s.x+(s.width-value)/2,y:s.y+(s.height-height)/2,width:value,height};}
-          if(next!==s)updated.set(s.id,QuantumInkImages.validate(next));
+          if(next!==s)updated.set(s.id,QuantumInkImages.validate(next,paper));
           continue;
         }
         if(['rotation','crop','imageWidth'].includes(key))continue;

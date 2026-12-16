@@ -129,7 +129,7 @@ export function reorderInkObjects(objects,selection,action){
 
 // Compute the feasible uniform scale interval ONCE at gesture start.
  // Each coordinate and SAT overlap inequality is affine in k about the anchor.
-export function uniformInkScaleInterval(objects,anchor){
+export function uniformInkScaleInterval(objects,anchor,paper={width:210,height:297}){
  let min=.01,max=120000;
  const ge=(a,b)=>{ // a + b*k >= 0
   if(b>0)min=Math.max(min,-a/b);
@@ -143,17 +143,17 @@ export function uniformInkScaleInterval(objects,anchor){
    if(s.widthMm){min=Math.max(min,.1/s.widthMm);max=Math.min(max,25/s.widthMm);}
    if(s.captureScale){min=Math.max(min,s.captureScale/100);max=Math.min(max,s.captureScale/.01);}
    for(const [x,y] of s.points){
-    range(anchor.x,x-anchor.x,0,210);range(anchor.y,y-anchor.y,0,297);
+    range(anchor.x,x-anchor.x,0,paper.width);range(anchor.y,y-anchor.y,0,paper.height);
    }
    continue;
   }
   range(anchor.x,s.x-anchor.x,-1200,1200);range(anchor.y,s.y-anchor.y,-1200,1200);
   min=Math.max(min,.01/s.width,.01/s.height);max=Math.min(max,1200/s.width,1200/s.height);
-  const c=center(s),[a,b]=basis(s.rotation),page={x:105,y:148.5};
+  const c=center(s),[a,b]=basis(s.rotation),page={x:paper.width/2,y:paper.height/2};
   for(const axis of [{x:1,y:0},{x:0,y:1},a,b]){
    const A=dot({x:anchor.x-page.x,y:anchor.y-page.y},axis);
    const B=dot({x:c.x-anchor.x,y:c.y-anchor.y},axis);
-   const P=105*Math.abs(axis.x)+148.5*Math.abs(axis.y);
+   const P=page.x*Math.abs(axis.x)+page.y*Math.abs(axis.y);
    const R=s.width/2*Math.abs(dot(a,axis))+s.height/2*Math.abs(dot(b,axis));
    // strict intersection margin, avoiding an unreachable frame outside the page
    ge(P-A-1e-8,R-B);ge(P+A-1e-8,R+B);
