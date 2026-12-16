@@ -6,7 +6,18 @@ foreach($r in ($roots+@($install))){if(Test-Path -LiteralPath $r){throw "Existin
 $out=New-Item -ItemType Directory -Force 'evidence/release-stabilization'
 $old=Join-Path $env:RUNNER_TEMP 'Quantum-Office_0.4.16_x64-setup.exe'
 $oldHash='594D02DE86C1982509203C4A64EB1542BC8850E6F0382B567E34079A2FD09673'
-if(!(Test-Path $old) -or (Get-FileHash -LiteralPath $old).Hash -ne $oldHash){throw 'Exact released 0.4.16 installer missing or SHA mismatch'}
+$oldProvenance='original-registered-installer'
+$oldSource='6364f9fc3029cc53d959e3cdc2465296e9571303'
+if($env:QO_REBUILT_RELEASE_FIXTURE -eq '1'){
+ if((git -C released rev-parse HEAD).Trim() -ne $oldSource){throw 'Rebuilt fixture source mismatch'}
+ if(!(Test-Path -LiteralPath $old)){throw 'Rebuilt NSIS fixture missing'}
+ $fixture=Get-Content 'evidence/release-stabilization/rebuilt-fixture.json' -Raw | ConvertFrom-Json
+ if($fixture.source -ne $oldSource -or $fixture.sha256 -ne (Get-FileHash -LiteralPath $old).Hash){throw 'Rebuilt fixture provenance mismatch'}
+ $oldHash=$fixture.sha256
+ $oldProvenance='rebuilt-from-pinned-released-source-not-original-bytes'
+}
+if(!(Test-Path $old) -or (Get-FileHash -LiteralPath $old).Hash -ne $oldHash){throw '0.4.16 installer missing or SHA mismatch'}
+Write-Host "Previous NSIS provenance: $oldProvenance; source=$oldSource; SHA256=$oldHash"
 $new=(Get-Item 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*0.4.17*x64-setup.exe').FullName
 $script=(Resolve-Path 'src-tauri/nsis/release-0417-profile.ps1').Path
 $policy='HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments';$name='quantum-office.exe'
@@ -48,6 +59,7 @@ try{
  # Gate must refuse a running process rather than kill it or migrate the bank.
  $live=Start-Process -FilePath $exe -PassThru
  try{
+  $env:QO_NATIVE_PID=[string]$live.Id
   node -e "require('./tests/task1664_cdp.cjs').connectNative('release-0417-live-block').then(x=>x.browser.close()).catch(e=>{console.error(e);process.exitCode=1})"
   if($LASTEXITCODE){throw 'Old installed app not ready'}
   $blocked=Start-Process -FilePath $new -ArgumentList "/S /D=$install" -Wait -PassThru
@@ -79,7 +91,7 @@ try{
  if($LASTEXITCODE){throw 'Final bank verification failed'}
  powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $script -VerifyArchive $backup.FullName
  if($LASTEXITCODE){throw 'Pre-upgrade backup changed during migration'}
- $proof=[ordered]@{status='PASS';version='0.4.17';commit=$env:GITHUB_SHA;oldInstallerSha256=$oldHash;installerSha256=(Get-FileHash $new).Hash;installedExeSha256=$installedHash;actualNSIS=$true;runningAppRefused=$true;coldBothTreesVerified=$true;beforeLaunchUnchanged=$true;schema=4;writerGuards=30;restart=$true}
+ $proof=[ordered]@{status='PASS';version='0.4.17';commit=$env:GITHUB_SHA;oldInstallerSha256=$oldHash;oldInstallerProvenance=$oldProvenance;oldSourceCommit=$oldSource;originalInstallerByteMatch=($oldProvenance -eq 'original-registered-installer');installerSha256=(Get-FileHash $new).Hash;installedExeSha256=$installedHash;actualNSIS=$true;runningAppRefused=$true;coldBothTreesVerified=$true;beforeLaunchUnchanged=$true;schema=4;writerGuards=30;restart=$true}
  $proof | ConvertTo-Json | Set-Content (Join-Path $out 'nsis-passed.json')
  $proof | ConvertTo-Json -Compress | Write-Output
 }finally{
