@@ -112,7 +112,7 @@ async function bankRows(){return p.evaluate(async()=>{const r=await qwBankOpen()
  assert.equal(targetEdited.task.illustrations[1].model.xlabel,'Только в задании');
  assert.equal(await p.evaluate(async id=>qoIllustrationItem((await qoIllustrationRead(id)).doc).model.xlabel,manualGraph),'Время, с');
  await library();const clear=p.locator('[data-il-action=clear]');if(await clear.isEnabled())await clear.click();
- await p.locator(card(graphId)+' [data-il-card=delete]').click();
+ await p.locator(card(graphId)+' [data-il-card=menu]').click();await p.locator(card(graphId)+' [data-il-card=delete]').click();
  await p.locator(card(graphId)).waitFor({state:'detached'});
  await p.locator('[data-il-action=refresh]').click();await p.locator('#qo-illustration-library[data-il-syncing=true]').waitFor({state:'detached'});assert.deepEqual(await historical(),original);
  assert.equal(await p.locator(card(graphId)).count(),0);

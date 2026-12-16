@@ -2,7 +2,10 @@
 const QO_IL_TYPE='illustration';
 const QO_IL_NAMES={graph:'График',diagram:'Схема / чертёж'};
 const QO_IL_BACKUP_PART=100;
-const qoIllustrationView={query:'',kind:'',favorites:false,offset:0,selected:[]};
+const QO_IL_THUMB_DEFAULT=2;
+const QO_IL_THUMB_SIZES=[180,240,300,380,480];
+const qoIllustrationSize=n=>Number.isInteger(n)&&n>=0&&n<QO_IL_THUMB_SIZES.length?n:QO_IL_THUMB_DEFAULT;
+const qoIllustrationView={query:'',kind:'',favorites:false,top:0,size:QO_IL_THUMB_DEFAULT,selected:[]};
 function qoIllustrationModel(kind,model){
  if(kind==='graph')return qwValidateGraph(model);
  if(kind==='diagram')return qwValidateDiagram(model);
@@ -183,30 +186,147 @@ async function qoIllustrationNewTask(docs){
  route('bank');
  if(page==='bank')await qwBankEdit(null,draft,qwBankViewState);
 }
+// Isolated preview only: same science renderer, measured SVG ink instead of
+// the authoring canvas. The saved model, its canvas frame and the print path
+// remain unchanged. The existing measurement accounts for text, strokes and
+// axis/vector arrowheads; only whitespace is cropped.
+function qoIllustrationPreview(item){
+ const host=document.createElement('div');host.className='qo-il-measure';
+ host.innerHTML=qwGalleryInk(item,true);document.body.append(host);
+ try{
+  const svg=host.querySelector('svg');
+  if(!svg)throw Error('Научная модель не содержит SVG');
+  delete svg.dataset.canvasFrame;
+  const empty=item.kind==='diagram'&&!item.model.length;
+  const b=empty?svg.viewBox.baseVal:qwMeasureSVGInk(svg);
+  svg.setAttribute('viewBox',[b.x,b.y,b.width,b.height].join(' '));
+  svg.setAttribute('width',String(b.width));svg.setAttribute('height',String(b.height));
+  svg.setAttribute('preserveAspectRatio','xMidYMid meet');
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+ }finally{host.remove();}
+}
 function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
- const view=picker?{query:'',kind:'',favorites:false,offset:0,selected:[]}:qoIllustrationView;
+ const view=picker?{query:'',kind:'',favorites:false,top:0,size:qoIllustrationView.size,selected:[]}:qoIllustrationView;
  const s={rows:[],selected:new Set(view.selected),busy:false,epoch:0,load:0,ready:false,syncing:false};
- const live=()=>root.isConnected,at=sel=>root.querySelector(sel);
+ let disposed=false;
+ const live=()=>root.isConnected&&!disposed,at=sel=>root.querySelector(sel);
  const tell=(message,bad=false)=>{if(!live())return;const el=at('[data-il-status]');el.textContent=message;el.classList.toggle('qw-error',bad);};
  const remember=()=>{view.selected=[...s.selected];if(!picker)qoScheduleEducationView();};
  root.classList.add('qo-il-catalog');
  root.innerHTML='<header class="qo-il-header"><div><h1>'+(picker?'Выберите иллюстрации':'Банк иллюстраций')+'</h1><p>'+(picker?'Выбранные рисунки будут вставлены как независимые копии.':'Научные графики, схемы и чертежи. Исходные модели доступны для редактирования.')+'</p></div>'+
   (picker?'':'<div class="qo-il-actions"><button data-il-action="graph" class="qw-primary">+ График</button><button data-il-action="diagram">+ Схема</button><button data-il-action="geometry">+ Чертёж</button><button data-il-action="refresh">Обновить</button><details class="qo-il-backup"><summary>Резервные копии</summary><div><small>Резервная копия библиотеки создаётся отдельно от копии банка заданий. QMCATALOG: до 2000 записей и 128 МиБ. Для копии по частям скачайте все части без изменения состава каталога.</small><button data-il-action="backup">Скачать всю библиотеку</button><button data-il-action="backup-selected">Скачать выбранные</button><label>Часть каталога <select data-il-backup-part aria-label="Часть каталога"></select></label><button data-il-action="backup-part">Скачать часть (включая удалённые)</button><button data-il-action="restore">Восстановить из копии</button></div></details><input type="file" data-il-file accept=".qmcatalog" hidden></div>')+'</header>'+
-  '<div class="qo-il-filters"><label>Поиск<input type="search" data-il-search placeholder="Название, тема или тег"></label><label>Тип<select data-il-kind><option value="">Все иллюстрации</option><option value="graph">Графики</option><option value="diagram">Схемы и чертежи</option></select></label><label class="qo-il-favorite-filter"><input type="checkbox" data-il-favorites> Избранное</label></div>'+
-  '<div class="qo-il-selection"><span data-il-count></span><button data-il-action="select-page">Выбрать страницу</button><button data-il-action="clear">Снять выделение</button><span class="qo-il-spacer"></span><button data-il-action="use" class="qw-primary" disabled>'+(picker?'Вставить выбранные':'Создать задание')+'</button>'+(picker?'<button data-il-action="cancel">Отмена</button>':'')+'</div>'+
-  '<div data-il-sync-status role="status" class="qo-il-status"></div><div data-il-status role="status" class="qo-il-status"></div><div class="qo-il-grid" data-il-grid></div>'+
-  '<footer class="qo-il-pages"><button data-il-action="prev">←</button><span data-il-page></span><button data-il-action="next">→</button></footer>';
- const search=at('[data-il-search]'),kind=at('[data-il-kind]'),favorite=at('[data-il-favorites]'),grid=at('[data-il-grid]'),size=24;
+  '<div class="qo-il-filters"><label>Поиск<input type="search" data-il-search placeholder="Название, тема или тег"></label><label>Тип<select data-il-kind><option value="">Все иллюстрации</option><option value="graph">Графики</option><option value="diagram">Схемы и чертежи</option></select></label><label class="qo-il-favorite-filter"><input type="checkbox" data-il-favorites> Избранное</label><label class="qo-il-size" title="Размер миниатюр">'+qoWorkIcon('image')+'<input type="range" data-il-size min="0" max="4" step="1" aria-label="Размер миниатюр"><output data-il-size-value></output></label></div>'+
+  '<div class="qo-il-selection"><span data-il-count></span><button data-il-action="select-filtered">Выбрать найденные</button><button data-il-action="clear">Снять выделение</button><span class="qo-il-spacer"></span><button data-il-action="use" class="qw-primary" disabled>'+(picker?'Вставить выбранные':'Создать задание')+'</button>'+(picker?'<button data-il-action="cancel">Отмена</button>':'')+'</div>'+
+  '<div data-il-sync-status role="status" class="qo-il-status"></div><div data-il-status role="status" class="qo-il-status"></div><div class="qo-il-grid" data-il-grid aria-label="Каталог иллюстраций"></div>';
+ const search=at('[data-il-search]'),kind=at('[data-il-kind]'),favorite=at('[data-il-favorites]'),grid=at('[data-il-grid]'),size=at('[data-il-size]');
  search.value=view.query;kind.value=view.kind;favorite.checked=view.favorites;
- let shown=[];
+ let shown=[],rowsById=new Map(),pendingTop=null;
+ const cache=new Map(),waiting=new Set(),near=new Set();
+ let cacheBytes=0,active=0,observer=null;
+ function applySize(){
+  view.size=qoIllustrationSize(view.size);size.value=String(view.size);grid.dataset.size=String(view.size);
+  at('[data-il-size-value]').textContent=QO_IL_THUMB_SIZES[view.size]+' px';
+ }
+ applySize();
+ function closeMenus(except=null,focus=false){
+  for(const menu of grid.querySelectorAll('[data-il-menu]:not([hidden])')){
+   if(menu===except)continue;
+   menu.hidden=true;const trigger=menu.parentElement.querySelector('[data-il-card=menu]');
+   trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus({preventScroll:true});
+  }
+ }
+ function restoreTop(){
+  if(pendingTop===null||!grid.clientHeight)return;
+  grid.scrollTop=pendingTop;pendingTop=null;view.top=grid.scrollTop;remember();
+ }
+ const resizeObserver=new ResizeObserver(()=>{if(!live()){dispose();return;}if(!grid.clientHeight&&s.ready)pendingTop=view.top;else restoreTop();});
+ resizeObserver.observe(grid);
+ grid.onscroll=()=>{if(s.ready&&grid.clientHeight&&pendingTop===null){view.top=grid.scrollTop;remember();}};
+ size.oninput=()=>{
+  const top=grid.getBoundingClientRect().top;
+  const anchor=[...grid.querySelectorAll('[data-il-id]')].find(card=>card.getBoundingClientRect().bottom>top+1);
+  const oldY=anchor?.getBoundingClientRect().top;
+  view.size=Number(size.value);applySize();
+  if(anchor)grid.scrollTop+=anchor.getBoundingClientRect().top-oldY;
+  view.top=grid.scrollTop;remember();
+ };
+ function getCached(key){
+  const src=cache.get(key);if(src){cache.delete(key);cache.set(key,src);}return src;
+ }
+ function keepCached(key,src){
+  if(cache.has(key))cacheBytes-=cache.get(key).length;
+  cache.delete(key);cache.set(key,src);cacheBytes+=src.length;
+  while(cache.size>96||cacheBytes>8*1024*1024){
+   const first=cache.keys().next().value;cacheBytes-=cache.get(first).length;cache.delete(first);
+  }
+ }
+ function fillPreview(cell,row,src){
+  const image=document.createElement('img');image.alt=row.title;image.decoding='async';image.src=src;
+  cell.replaceChildren(image);cell.dataset.ilPreviewState='ready';
+ }
+ function pump(){
+  while(live()&&active<3&&waiting.size){
+   const cell=waiting.values().next().value;waiting.delete(cell);
+   if(!cell.isConnected||!near.has(cell))continue;
+   const epoch=s.epoch,row=rowsById.get(cell.closest('[data-il-id]').dataset.ilId);
+   if(!row)continue;
+   const key=row.kind+':'+row.library.modelHash,cached=getCached(key);
+   if(cached){fillPreview(cell,row,cached);continue;}
+   active++;cell.dataset.ilPreviewState='loading';
+   void qoIllustrationRead(row.id,row).then(({doc})=>{
+    if(!live()||epoch!==s.epoch||!cell.isConnected||!near.has(cell))return;
+    const src=qoIllustrationPreview(qoIllustrationItem(doc));keepCached(key,src);fillPreview(cell,row,src);
+   }).catch(e=>{
+    if(live()&&epoch===s.epoch&&cell.isConnected&&near.has(cell)){
+     cell.textContent='Не удалось открыть рисунок';cell.dataset.ilPreviewState='error';cell.title=e.message||String(e);
+    }
+   }).finally(()=>{
+    active--;
+    if(cell.isConnected&&cell.dataset.ilPreviewState==='loading'){
+     cell.dataset.ilPreviewState='pending';if(near.has(cell))waiting.add(cell);
+    }
+    pump();
+   });
+  }
+ }
+ function observePreviews(){
+  observer?.disconnect();near.clear();waiting.clear();
+  observer=new IntersectionObserver(entries=>{
+   if(!live()){dispose();return;}
+   for(const entry of entries){
+    const cell=entry.target;
+    if(!cell.isConnected)continue;
+    if(entry.isIntersecting){
+     near.add(cell);
+     if(cell.dataset.ilPreviewState==='pending')waiting.add(cell);
+    }else{
+     near.delete(cell);waiting.delete(cell);
+     if(cell.dataset.ilPreviewState==='ready'){
+      cell.dataset.ilPreviewState='pending';cell.innerHTML='<span>Загрузка…</span>';
+     }
+    }
+   }
+   pump();
+  },{root:grid,rootMargin:'240px 0px'});
+  for(const cell of grid.querySelectorAll('[data-il-card=preview]'))observer.observe(cell);
+ }
+ function dispose(){
+  disposed=true;observer?.disconnect();resizeObserver.disconnect();waiting.clear();near.clear();cache.clear();
+ }
+ // Disconnect observers on an actual route/DOM removal (not on temporary editor hide).
+ const lifecycle=new MutationObserver(()=>{if(!root.isConnected){lifecycle.disconnect();dispose();}});
+ lifecycle.observe(root.closest('.qo-education-body')||root.parentElement,{childList:true});
+ // Application shell is replaced on route changes. Observe only its child list.
+ if(!picker)lifecycle.observe(document.getElementById('app'),{childList:true});
+ else root.closest('dialog')?.addEventListener('close',()=>{lifecycle.disconnect();dispose();},{once:true});
  function selection(){
   for(const card of grid.querySelectorAll('[data-il-id]')){
-   const checked=s.selected.has(card.dataset.ilId);card.classList.toggle('is-selected',checked);card.querySelector('[data-il-select]').checked=checked;
+   const checked=s.selected.has(card.dataset.ilId);card.classList.toggle('is-selected',checked);card.querySelector('[data-il-select]').checked=checked;card.querySelector('[data-il-card=preview]').setAttribute('aria-pressed',String(checked));
   }
-  at('[data-il-count]').textContent='Выбрано: '+s.selected.size+' из '+s.rows.filter(r=>!r.library.deleted).length;
+  at('[data-il-count]').textContent='Найдено: '+shown.length+' · Выбрано: '+s.selected.size+' / '+limit;
   at('[data-il-action=use]').disabled=s.busy||!s.ready||!s.selected.size||s.selected.size>limit;
   at('[data-il-action=clear]').disabled=!s.selected.size;
-  at('[data-il-action=select-page]').disabled=!shown.length;
+  at('[data-il-action=select-filtered]').disabled=!shown.length||s.selected.size>=limit||shown.every(r=>s.selected.has(r.id));
   if(!picker){at('[data-il-action=backup]').disabled=s.busy||!s.ready||s.syncing;at('[data-il-action=backup-selected]').disabled=s.busy||!s.ready||!s.selected.size;at('[data-il-action=backup-part]').disabled=s.busy||!s.ready||s.syncing||!s.rows.length;at('[data-il-action=refresh]').disabled=s.syncing;}
   remember();
  }
@@ -216,29 +336,25 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
  }
  function draw(){
   if(!live())return;
-  const epoch=++s.epoch,q=view.query.trim().toLocaleLowerCase('ru');
-  const filtered=s.rows.filter(row=>!row.library.deleted&&(!view.kind||row.kind===view.kind)&&(!view.favorites||row.library.favorite)&&
+  s.epoch++;
+  const q=view.query.trim().toLocaleLowerCase('ru');
+  shown=s.rows.filter(row=>!row.library.deleted&&(!view.kind||row.kind===view.kind)&&(!view.favorites||row.library.favorite)&&
    [row.title,row.topic,...row.tags].join(' ').toLocaleLowerCase('ru').includes(q));
-  view.offset=Math.min(Math.max(0,view.offset),Math.max(0,Math.ceil(filtered.length/size)-1));
-  shown=filtered.slice(view.offset*size,(view.offset+1)*size);
   grid.innerHTML=shown.map(row=>'<article class="qo-il-card" data-il-id="'+qwEsc(row.id)+'">'+
-   '<div class="qo-il-card-top"><label><input type="checkbox" data-il-select aria-label="Выбрать '+qwEsc(row.title)+'"></label>'+
-   (picker?'':'<button data-il-card="favorite" aria-label="Избранное" aria-pressed="'+row.library.favorite+'" title="Избранное">'+(row.library.favorite?'★':'☆')+'</button>')+'</div>'+
-   '<button class="qo-il-preview" data-il-card="preview" type="button" title="'+(picker?'Выбрать':'Двойное нажатие — редактировать')+'"><span>Загрузка…</span></button>'+
-   '<div class="qo-il-card-info"><strong title="'+qwEsc(row.title)+'">'+qwEsc(row.title)+'</strong><span>'+QO_IL_NAMES[row.kind]+' · '+({bank:'Из банка',studio:'Из Studio',manual:'Самостоятельная'}[row.library.source])+'</span>'+
-   (row.topic?'<small>'+qwEsc(row.topic)+'</small>':'')+(row.tags.length?'<small>'+qwEsc(row.tags.join(' · '))+'</small>':'')+'</div>'+
-   (picker?'':'<div class="qo-il-card-actions"><button data-il-card="edit">Редактировать</button><button data-il-card="meta">Свойства</button><button data-il-card="delete" title="Удалить из библиотеки">Удалить</button></div>')+'</article>').join('')||
+   '<div class="qo-il-picture"><button class="qo-il-preview" data-il-card="preview" type="button" aria-label="'+qwEsc(row.title)+'" aria-pressed="false" data-il-preview-state="pending" title="'+(picker?'Выбрать':'Нажатие — выбрать, двойное — редактировать')+'"><span>Загрузка…</span></button>'+
+   '<div class="qo-il-card-top"><label title="Выбрать"><input type="checkbox" data-il-select aria-label="Выбрать '+qwEsc(row.title)+'"></label><span class="qo-il-card-spacer"></span>'+
+   (picker?(row.library.favorite?'<span class="qo-il-favorite-mark" title="В избранном">'+qoWorkIcon('star')+'</span>':''):
+    '<button type="button" data-il-card="favorite" aria-label="Избранное" aria-pressed="'+row.library.favorite+'" title="'+(row.library.favorite?'Убрать из избранного':'В избранное')+'">'+qoWorkIcon('star')+'</button>'+
+    '<button type="button" data-il-card="menu" aria-label="Действия с иллюстрацией" aria-expanded="false" title="Дополнительные действия">'+qoWorkIcon('ellipsis')+'</button>'+
+    '<div class="qo-il-menu" data-il-menu hidden>'+
+    '<button type="button" data-il-card="edit">'+qoWorkIcon('pencil')+'Редактировать</button>'+
+    '<button type="button" data-il-card="meta">'+qoWorkIcon('settings')+'Свойства</button>'+
+    '<button type="button" data-il-card="delete" title="Удалить из библиотеки">'+qoWorkIcon('trash')+'Удалить</button></div>')+'</div></div>'+
+   '<div class="qo-il-card-info"><strong>'+qwEsc(row.title)+'</strong><span>'+QO_IL_NAMES[row.kind]+' · '+({bank:'Из банка',studio:'Из Studio',manual:'Самостоятельная'}[row.library.source])+'</span>'+
+   (row.topic?'<small>'+qwEsc(row.topic)+'</small>':'')+(row.tags.length?'<small title="'+qwEsc(row.tags.join(' · '))+'">'+qwEsc(row.tags.slice(0,2).join(' · '))+(row.tags.length>2?' · +'+(row.tags.length-2):'')+'</small>':'')+'</div></article>').join('')||
    '<div class="qo-il-empty">'+(s.ready?'Иллюстраций не найдено':'Открытие библиотеки…')+'</div>';
-  at('[data-il-page]').textContent=filtered.length?(view.offset+1)+' / '+Math.ceil(filtered.length/size)+' · '+filtered.length:'0';
-  at('[data-il-action=prev]').disabled=!view.offset;
-  at('[data-il-action=next]').disabled=(view.offset+1)*size>=filtered.length;
-  selection();
-  for(const row of shown)void qoIllustrationRead(row.id,row).then(({doc})=>{
-   if(!live()||epoch!==s.epoch)return;
-   const cell=grid.querySelector('[data-il-id="'+row.id+'"] [data-il-card=preview]');if(!cell)return;
-   const item=qoIllustrationItem(doc),image=document.createElement('img');image.alt=row.title;
-   image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(qwGalleryInk(item,true));cell.replaceChildren(image);
-  }).catch(e=>{if(live()&&epoch===s.epoch){const cell=grid.querySelector('[data-il-id="'+row.id+'"] [data-il-card=preview]');if(cell)cell.textContent='Не удалось открыть рисунок';tell(e.message,true);}});
+  if(s.ready){pendingTop=view.top;restoreTop();}
+  selection();observePreviews();
  }
  async function reload(){
   const token=++s.load;
@@ -246,7 +362,7 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
   try{
    const rows=await qoIllustrationList();
    if(!live()||token!==s.load)return;
-   s.rows=rows.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
+   s.rows=rows.sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));rowsById=new Map(rows.map(row=>[row.id,row]));
    const active=new Set(rows.filter(r=>!r.library.deleted).map(r=>r.id));
    s.selected=new Set([...s.selected].filter(id=>active.has(id)));
    s.ready=true;root.dataset.ilReady='true';
@@ -268,21 +384,23 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
   try{await fn();}catch(e){tell(e.message||String(e),true);}
   finally{s.busy=false;if(live())selection();}
  }
- const afterSave=id=>{if(live()){if(s.selected.size<limit)s.selected.add(id);view.offset=0;void reload();}};
+ const afterSave=id=>{if(live()){if(!rowsById.has(id)&&s.selected.size<limit)s.selected.add(id);void reload();}};
  async function edit(row,metadata=false){
   const record=await qoIllustrationRead(row.id,row);if(!live())return;
   if(metadata)qoIllustrationMetadata(structuredClone(record.doc),record.revision,afterSave);
   else qoIllustrationOpenEditor(row.kind,record,root.closest('.qo-education-body'),afterSave);
  }
- function filter(){view.query=search.value;view.kind=kind.value;view.favorites=favorite.checked;view.offset=0;draw();}
+ function filter(){view.query=search.value;view.kind=kind.value;view.favorites=favorite.checked;view.top=0;draw();}
  search.oninput=filter;kind.onchange=filter;favorite.onchange=filter;
  grid.onchange=e=>{if(e.target.matches('[data-il-select]'))toggle(e.target.closest('[data-il-id]').dataset.ilId,e.target.checked);};
  grid.onclick=e=>{
   const button=e.target.closest('[data-il-card]'),card=button?.closest('[data-il-id]');if(!card)return;
-  const row=s.rows.find(r=>r.id===card.dataset.ilId);if(!row)return;
+  const row=rowsById.get(card.dataset.ilId);if(!row)return;
   const op=button.dataset.ilCard;
-  if(op==='preview'){toggle(row.id,!s.selected.has(row.id));return;}
+  if(op==='preview'){closeMenus();toggle(row.id,!s.selected.has(row.id));return;}
   if(picker)return;
+  if(op==='menu'){const menu=button.parentElement.querySelector('[data-il-menu]'),open=menu.hidden;closeMenus(menu);menu.hidden=!open;button.setAttribute('aria-expanded',String(open));return;}
+  closeMenus();
   if(op==='edit'||op==='meta'){void run(()=>edit(row,op==='meta'));return;}
   if(op==='favorite'||op==='delete')void run(async()=>{
    if(op==='delete'&&!confirm('Удалить иллюстрацию из библиотеки? Вставленные рисунки и задания не изменятся.'))return;
@@ -295,19 +413,20 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
  grid.ondblclick=e=>{
   if(picker)return;
   const card=e.target.closest('[data-il-card=preview]')?.closest('[data-il-id]');if(!card)return;
-  const row=s.rows.find(r=>r.id===card.dataset.ilId);if(row)void run(()=>edit(row));
+  const row=rowsById.get(card.dataset.ilId);if(row)void run(()=>edit(row));
  };
+ root.addEventListener('pointerdown',e=>{if(!e.target.closest('[data-il-card=menu],[data-il-menu]'))closeMenus();});
+ root.addEventListener('keydown',e=>{if(e.key==='Escape'&&grid.querySelector('[data-il-menu]:not([hidden])')){e.preventDefault();e.stopPropagation();closeMenus(null,true);}});
  root.onclick=e=>{
   const button=e.target.closest('[data-il-action]');if(!button)return;
   const action=button.dataset.ilAction;
   if(action==='cancel'){onCancel?.();return;}
   if(action==='refresh'){if(!s.busy)void syncCatalogue();return;}
   if(action==='clear'){s.selected.clear();selection();return;}
-  if(action==='select-page'){for(const row of shown){if(s.selected.size>=limit)break;s.selected.add(row.id);}if(shown.some(r=>!s.selected.has(r.id)))tell('Достигнут предел выделения: '+limit,true);selection();return;}
-  if(action==='prev'||action==='next'){view.offset+=action==='prev'?-1:1;draw();grid.scrollTop=0;return;}
+  if(action==='select-filtered'){for(const row of shown){if(s.selected.size>=limit)break;s.selected.add(row.id);}if(shown.some(r=>!s.selected.has(r.id)))tell('Достигнут предел выделения: '+limit,true);selection();return;}
   if(action==='use'){
    void run(async()=>{
-    const docs=await Promise.all([...s.selected].map(async id=>(await qoIllustrationRead(id,s.rows.find(r=>r.id===id))).doc));
+    const docs=await Promise.all([...s.selected].map(async id=>(await qoIllustrationRead(id,rowsById.get(id))).doc));
     if(!live()||!docs.length||docs.length>limit)return;
     if(picker)onPick(docs);else await qoIllustrationNewTask(docs);
    });return;

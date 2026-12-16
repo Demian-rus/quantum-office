@@ -27,7 +27,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises');
   }else{
    const expected=JSON.parse(await fs.readFile(out+'/before.json','utf8'));assert.deepEqual(await read(),expected);
    await p.locator('[data-il-card=preview]').dblclick();await p.locator('#qw-visual-stage [data-qw-object]').waitFor();await p.locator('[data-qw-action=visual-cancel]').click();
-   await p.locator('[data-il-card=delete]').click();await p.locator('.qo-il-card').waitFor({state:'detached'});
+   await p.locator('[data-il-card=menu]').click();await p.locator('[data-il-card=delete]').click();await p.locator('.qo-il-card').waitFor({state:'detached'});
    const after=await read();assert.equal(after.docs[0].library.deleted,true);assert.deepEqual(after.docs[0].blocks,expected.docs[0].blocks);assert.equal(after.bank,0);
    await fs.writeFile(out+'/result.json',JSON.stringify({status:'PASS',native:true,restart:true,modelPreserved:true,archiveVerified:true},null,2));
   }

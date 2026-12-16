@@ -30,7 +30,7 @@ function qoReadEducationView(){
   if(value.illustrations&&typeof value.illustrations==='object'){
    const v=value.illustrations;
    Object.assign(qoIllustrationView,{query:typeof v.query==='string'?v.query.slice(0,512):'',kind:['graph','diagram'].includes(v.kind)?v.kind:'',
-    favorites:v.favorites===true,offset:Math.floor(qoViewOffset(v.offset)),selected:Array.isArray(v.selected)?v.selected.filter(id=>typeof id==='string'&&/^il-[a-f0-9]{64}$/.test(id)).slice(0,32):[]});
+    favorites:v.favorites===true,top:qoViewOffset(v.top),size:qoIllustrationSize(v.size),selected:Array.isArray(v.selected)?v.selected.filter(id=>typeof id==='string'&&/^il-[a-f0-9]{64}$/.test(id)).slice(0,32):[]});
   }
  }catch{/* An unreadable preference must not block opening documents. */}
 }
@@ -99,7 +99,7 @@ function qoResetEducationView(){
  clearTimeout(qoEducationTimer);
  try{localStorage.removeItem(QO_EDUCATION_SESSION);}catch(error){status(error.message,true);return;}
  qoEducationView={};qwBankViewState={};qwBankWorkReturn=null;qwSelected=qwDoc.tasks[0]?.id||'';qwWorkZoom={percent:100,fit:''};
- Object.assign(qoIllustrationView,{query:'',kind:'',favorites:false,offset:0,selected:[]});
+ Object.assign(qoIllustrationView,{query:'',kind:'',favorites:false,top:0,size:QO_IL_THUMB_DEFAULT,selected:[]});
  materialPositions.clear();Object.assign(materialSession,{screen:'catalog',query:'',filter:'',sort:'recent',catalogTop:0,collection:'all',folder:null,globalSearch:false});
  render();status('Рабочее место сброшено. Материалы и задания сохранены.');
 }
