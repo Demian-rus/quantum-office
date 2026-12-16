@@ -220,7 +220,7 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
   '<div data-il-sync-status role="status" class="qo-il-status"></div><div data-il-status role="status" class="qo-il-status"></div><div class="qo-il-grid" data-il-grid aria-label="Каталог иллюстраций"></div>';
  const search=at('[data-il-search]'),kind=at('[data-il-kind]'),favorite=at('[data-il-favorites]'),grid=at('[data-il-grid]'),size=at('[data-il-size]');
  search.value=view.query;kind.value=view.kind;favorite.checked=view.favorites;
- let shown=[],rowsById=new Map(),pendingTop=null;
+ let shown=[],rowsById=new Map(),pendingTop=null,previewClick=null;
  const cache=new Map(),waiting=new Set(),near=new Set();
  let cacheBytes=0,active=0,observer=null;
  function applySize(){
@@ -397,7 +397,17 @@ function qoIllustrationCatalog(root,{picker=false,limit=32,onPick,onCancel}={}){
   const button=e.target.closest('[data-il-card]'),card=button?.closest('[data-il-id]');if(!card)return;
   const row=rowsById.get(card.dataset.ilId);if(!row)return;
   const op=button.dataset.ilCard;
-  if(op==='preview'){closeMenus();toggle(row.id,!s.selected.has(row.id));return;}
+  if(op==='preview'){
+   closeMenus();
+   // A double-click is an editor command, not two selection commands.
+   // Preserve the Set's insertion order as well as membership: it controls
+   // the sequence of illustrations when a task is created.
+   if(!picker&&e.detail===2&&previewClick?.id===row.id){
+    s.selected=new Set(previewClick.selected);previewClick=null;selection();return;
+   }
+   if(!picker&&e.detail===1)previewClick={id:row.id,selected:[...s.selected]};
+   toggle(row.id,!s.selected.has(row.id));return;
+  }
   if(picker)return;
   if(op==='menu'){const menu=button.parentElement.querySelector('[data-il-menu]'),open=menu.hidden;closeMenus(menu);menu.hidden=!open;button.setAttribute('aria-expanded',String(open));return;}
   closeMenus();
