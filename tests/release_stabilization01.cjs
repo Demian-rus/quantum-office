@@ -42,7 +42,7 @@ async function draw(p,frame){
  const errors=[];p.on('pageerror',e=>errors.push(e.message));const dialogs=[];p.on('dialog',async d=>{dialogs.push(d.message());await d.accept();});
  try{
   await p.waitForFunction(()=>typeof qwBankOpen==='function'&&window.qoDraftStorage?.flush);
-  assert.equal(await p.evaluate(()=>QO_RELEASE_VERSION),'0.4.16');
+  assert.equal(await p.evaluate(()=>QO_RELEASE_VERSION),phase==='seed'?'0.4.16':(process.env.QO_EXPECTED_UPGRADE_VERSION||'0.4.16'));
   if(phase==='seed'){
    await p.evaluate(async()=>{
     const r=await qwBankOpen();if((await r.getStatistics()).count)throw Error('Nonempty fixture');
@@ -63,6 +63,11 @@ async function draw(p,frame){
   const flags=await p.evaluate(async()=>{const r=await qwBankOpen();return [r.compactRecovery,r.binaryInk,r.archiveEnabled,r.indexedInkCatalogue]});same(flags,[true,true,true,true]);
   if(phase==='upgrade'){
    const migrated=await snapshot(p);assertInitialInk(migrated);sameSnapshot(migrated,before);console.log('PASS migrated exact original bank, Ink, material directory, settings and drafts');
+   if(process.env.QO_EXPECTED_UPGRADE_VERSION==='0.4.17'){
+    await p.evaluate(()=>route('illustrations'));await p.locator('#qo-illustration-library[data-il-ready=true]').waitFor();await p.locator('#qo-illustration-library[data-il-syncing=true]').waitFor({state:'detached'});
+    const catalogue=await p.evaluate(()=>qoIllustrationList());assert.ok(catalogue.some(x=>x.library.source==='bank'&&x.kind==='graph'));
+    await fs.writeFile(out+'/illustration-catalogue.json',JSON.stringify(catalogue,null,2));await p.screenshot({path:out+'/illustration-library.png'});
+   }
    await p.evaluate(()=>route('bank'));
    await p.evaluate(()=>qwBankEdit('release-edit'));
    await p.locator('[data-bank-source]').click();await p.locator('[data-bank-task-field=prompt]').fill('Определите скорость по графику движения. \\(v=s/t\\).');

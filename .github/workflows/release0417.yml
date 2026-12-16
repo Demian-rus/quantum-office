@@ -1,0 +1,69 @@
+name: Release 0.4.17 NSIS candidate
+on:
+  push:
+    branches: ['codex/illustration-library-01']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installed:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@1.93.1
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: npm ci
+      - run: node scripts/native-icon.mjs
+      - name: Build actual feature-enabled NSIS candidate
+        run: npx --yes @tauri-apps/cli@2.11.4 build --config src-tauri/tauri.storage-integration.json --features storage-integration --target x86_64-pc-windows-msvc --bundles nsis -- --locked
+        env:
+          QO_STORAGE_INTEGRATION_BUILD: '1'
+      - name: Record candidate SHA-256
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force evidence/release-stabilization | Out-Null
+          $setup=Get-Item 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*0.4.17*x64-setup.exe'
+          $sha=(Get-FileHash $setup.FullName).Hash.ToLowerInvariant()
+          "$sha  $($setup.Name)" | Set-Content -Encoding ascii evidence/release-stabilization/SHA256SUMS.txt
+          Write-Host "NSIS SHA256: $sha"
+      - name: Fetch exact published 0.4.16 installer (no rebuilt substitute)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release download v0.4.16 -p '*0.4.16*x64-setup.exe' -D "$env:RUNNER_TEMP\qo0416"
+          if ($LASTEXITCODE) {throw 'Exact published 0.4.16 asset unavailable; supply the original SHA-verified installer before acceptance'}
+          $files=@(Get-ChildItem "$env:RUNNER_TEMP\qo0416" -Filter '*.exe')
+          if($files.Count -ne 1){throw 'Ambiguous old installer'}
+          Copy-Item $files[0].FullName (Join-Path $env:RUNNER_TEMP 'Quantum-Office_0.4.16_x64-setup.exe')
+      - run: ./scripts/release0417-nsis-upgrade.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v7
+        with:
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*0.4.17*x64-setup.exe
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Quantum-Office-0.4.17-NSIS-tested
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*0.4.17*x64-setup.exe
+            evidence/release-stabilization/
+            evidence/native/cdp-release*.json
+            src-tauri/nsis/release-0417-profile.ps1
+            docs/RELEASE-0.4.17-CANDIDATE.md
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: release0417-diagnostics
+          path: |
+            evidence/release-stabilization/
+            evidence/native/cdp-release*.json
+          if-no-files-found: warn
