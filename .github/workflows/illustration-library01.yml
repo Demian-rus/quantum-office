@@ -20,6 +20,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/illustration_library01_browser.cjs
       - run: node tests/task144_browser.cjs
+      - run: node tests/illustration_library_ux_browser.cjs
       - uses: actions/upload-artifact@v7
         with:
           path: Quantum-Office-Storage-Integration.html
@@ -31,6 +32,7 @@ jobs:
           path: |
             Quantum-Office-Storage-Integration.html
             evidence/illustration-library01/
+            evidence/illustration-library-ux/
             docs/ILLUSTRATION-LIBRARY-01.md
             scripts/start-illustration-trial.ps1
           if-no-files-found: error
@@ -38,7 +40,9 @@ jobs:
         if: failure()
         with:
           name: illustration-library-diagnostics
-          path: evidence/illustration-library01/
+          path: |
+            evidence/illustration-library01/
+            evidence/illustration-library-ux/
           if-no-files-found: ignore
   native-storage:
     runs-on: windows-2025
