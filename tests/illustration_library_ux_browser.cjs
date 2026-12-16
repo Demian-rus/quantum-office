@@ -67,8 +67,8 @@ const out=path.resolve('evidence/illustration-library-ux');
    if(mode==='grades'){await panel.locator('fieldset input[value="9"]').check();await panel.locator('fieldset input[value="10"]').check();}
    await panel.locator('[data-class-apply]').click();await panel.waitFor({state:'hidden'});
    const row=await p.evaluate(async()=>(await (await qwBankOpen()).getTask('ux-a')));
-   if(mode==='add')assert.ok(row.tags.includes('ux-test-tag'));
-   if(mode==='remove')assert.ok(!row.tags.includes('ux-test-tag'));
+   if(mode==='add')assert.ok(row.task.tags.includes('ux-test-tag'));
+   if(mode==='remove')assert.ok(!(row.task.tags||[]).includes('ux-test-tag'));
    if(mode==='olympiad')assert.equal(row.task.olympiad,true);
    if(mode==='grades')assert.deepEqual(row.grade.split(',').map(Number).sort((a,b)=>a-b),[9,10]);
    await p.locator(view).waitFor();
