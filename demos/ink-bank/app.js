@@ -306,8 +306,26 @@
     $('image-insert').hidden=!host?.images;
     conditionChoices(figures);
     const screenStyle=doc.createElement('style');
-    screenStyle.textContent='@media screen{html,body{overflow-anchor:none;background:#e8edf1}.qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}.ink-layer:focus{outline:none}}.selecting [data-shape]{cursor:move}';
+    // Screen only: the historical publisher styles and the layout witness
+    // have already been prepared. Theme and scrollbar never enter the proof.
+    screenStyle.textContent=`@media screen{
+      html{--ink-desk:#e8edf1;--ink-track:#dfe5eb;--ink-thumb:#9ca9bb;--ink-hover:#52637a;--ink-active:#18202c;overflow-y:scroll}
+      html[data-ink-theme=dark]{--ink-desk:#182428;--ink-track:#243136;--ink-thumb:#69798f;--ink-hover:#a1b0c1;--ink-active:#d6e0e9}
+      @media(prefers-color-scheme:dark){html:not([data-ink-theme=light]){--ink-desk:#182428;--ink-track:#243136;--ink-thumb:#69798f;--ink-hover:#a1b0c1;--ink-active:#d6e0e9}}
+      html,body{overflow-anchor:none;background:var(--ink-desk)}
+      .qw-print-page{background:white;box-shadow:0 1px 5px #233c4926}
+      .ink-layer:focus{outline:none}
+      @media(forced-colors:none){
+       html::-webkit-scrollbar{width:16px;height:16px}
+       html::-webkit-scrollbar-track,html::-webkit-scrollbar-corner{background:var(--ink-track)}
+       html::-webkit-scrollbar-thumb{min-height:32px;min-width:32px;border:3px solid transparent;border-radius:999px;background:var(--ink-thumb);background-clip:padding-box}
+       html::-webkit-scrollbar-thumb:hover{background-color:var(--ink-hover)}
+       html::-webkit-scrollbar-thumb:active{background-color:var(--ink-active)}
+       @supports not selector(::-webkit-scrollbar){html{scrollbar-color:var(--ink-thumb) var(--ink-track);scrollbar-width:auto}}
+      }
+    }.selecting [data-shape]{cursor:move}`;
     doc.head.append(screenStyle);
+    doc.documentElement.dataset.inkTheme=$('workspace').dataset.theme||'';
     doc.defaultView.addEventListener('keydown',keyboard);
     doc.addEventListener('paste',paste);doc.addEventListener('dragover',dragOver);doc.addEventListener('drop',drop);doc.addEventListener('contextmenu',copyFromCondition);
     doc.addEventListener('wheel',wheelZoom,{passive:false});
@@ -485,6 +503,7 @@
   // Capture the user's choice on input, before any delayed layout/scroll work.
   $('page').oninput=()=>navigate();
   $('page').onchange=()=>navigate();
+  new MutationObserver(()=>{if(session)session.doc.documentElement.dataset.inkTheme=$('workspace').dataset.theme||'';}).observe($('workspace'),{attributes:true,attributeFilter:['data-theme']});
   new ResizeObserver(()=>{if(session){if($('zoom').value==='fit')scalePage();else tools.locate();}}).observe($('publication'));
   $('full').onclick=async()=>{
     try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}

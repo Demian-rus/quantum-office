@@ -41,3 +41,8 @@ body.publication-preview>header,body.publication-preview>#bar,body.publication-p
 body.publication-preview>#workspace{flex:1;min-height:0}
 
 body.publication-preview #publication{background:#e8edf2}
+
+/* Ink screen viewport owns the entire work area; floating panels overlay it. */
+#workspace.editing,#workspace.editing:has(#properties.folded){padding:0}
+#workspace.editing #publication{display:block;width:100%;height:100%;flex:1 1 auto;background:transparent}
+#workspace.editing #properties{right:24px}

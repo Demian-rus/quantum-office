@@ -31,9 +31,13 @@ function createInkTools(onChange,selectionAction=()=>{}) {
       const el=$(id),right=id==='properties',state=panelState(id);
       if(el.hidden)continue;
       const frame=$('publication'),sheet=frame.contentDocument?.querySelector('.qw-print-page')?.getBoundingClientRect();
+      // Leave the actual document scrollbar clear, even when a panel is dragged
+      // or the sheet is wider than the viewport. No change to sheet coordinates.
+      const gutter=right?Math.max(16,frame.clientWidth-(frame.contentDocument?.documentElement.clientWidth||frame.clientWidth)):0;
+      const min=right?gutter+8:2;
       const spare=sheet?(right?space.clientWidth-frame.offsetLeft-sheet.right:frame.offsetLeft+sheet.left):0;
-      const max=Math.min(space.clientWidth-el.offsetWidth,Math.max(8,spare-el.offsetWidth-4));
-      el.style[right?'right':'left']=Math.max(2,Math.min(state.x,max))+'px';
+      const max=Math.max(min,Math.min(space.clientWidth-el.offsetWidth,Math.max(min,spare-el.offsetWidth-4)));
+      el.style[right?'right':'left']=Math.max(min,Math.min(state.x,max))+'px';
       el.style.top=Math.max(2,Math.min(state.y,space.clientHeight-el.offsetHeight-2))+'px';
     }
   }

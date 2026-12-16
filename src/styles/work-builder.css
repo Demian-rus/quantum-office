@@ -1203,3 +1203,41 @@ body:has(#qw-parent-preview) .global-bar :is([data-action="save"],[data-action="
  .qw-tool-line .qw-bank-edit-visual-actions{flex:1 1 100%;justify-content:flex-start}
  .qw-tool-line [data-picture-list]{max-width:100%}
 }
+
+/* ILLUSTRATION-LIBRARY-01 — owner UX acceptance, bank screen only. */
+.qw-bank-directory-shortcuts{display:grid;gap:5px;min-width:0}
+.qw-bank-directory-shortcuts>button{width:100%;min-height:30px;padding:5px 9px;text-align:start;line-height:1.35;box-sizing:border-box}
+.qw-bank-catalogue-preview{container-type:inline-size}
+.qw-bank-preview-toolbar{align-items:flex-start;flex-wrap:nowrap;gap:10px}
+.qw-bank-preview-meta{flex:1 1 32%;overflow-wrap:anywhere;align-content:start}
+.qw-bank-preview-actions{flex:0 1 auto;min-width:0;max-width:68%;justify-content:flex-end;align-items:flex-start;align-content:flex-start}
+.qw-bank-preview-actions>button{white-space:nowrap;flex:none}
+.qw-bank-preview-actions>.qw-bank-zoom{min-width:0;max-width:100%;flex-wrap:wrap}
+@container(max-width:440px){
+ .qw-bank-preview-toolbar{flex-direction:column;align-items:stretch}
+ .qw-bank-preview-meta{flex:auto}
+ .qw-bank-preview-actions{max-width:100%;justify-content:flex-start}
+}
+.qw-bank-year-operation.qw-class-operation:not([hidden]){flex:0 0 auto;align-items:center;gap:6px 12px;padding:6px 8px;flex-wrap:wrap}
+.qw-class-operation .qw-class-summary,.qw-class-operation .qw-class-mode,.qw-class-operation .qw-class-actions{display:flex;align-items:center;gap:7px;flex:none;white-space:nowrap;max-width:100%}
+.qw-class-summary output{white-space:nowrap;color:var(--qo-muted);font-size:12px}
+.qw-class-operation .qw-class-mode select{width:auto;max-width:100%;min-height:30px;padding:4px 7px}
+.qw-class-operation .qw-class-parameters{flex:1 1 360px;min-width:0;max-width:100%}
+.qw-class-operation .qw-class-parameters:has(>[hidden]):not(:has(>:not([hidden]))){display:none}
+.qw-class-operation .qw-class-actions{margin-left:auto}
+.qw-class-operation .qw-class-actions>button{min-height:30px;padding:4px 10px}
+.qw-class-operation .qw-tag-control{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;position:relative}
+.qw-class-operation .qw-tag-control>label{display:flex;align-items:center;gap:6px;flex:1 1 auto;white-space:nowrap;max-width:100%;min-width:0}
+.qw-class-operation .qw-tag-control input[data-tag-entry]{flex:1 1 125px;width:125px;min-width:70px;max-width:100%;min-height:30px;padding:4px 7px}
+.qw-class-operation .qw-tag-control .qw-tag-list{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0;max-width:100%}
+.qw-class-operation .qw-tag-control .qw-tag-list:empty,.qw-class-operation .qw-tag-control>small:empty{display:none}
+.qw-class-operation .qw-grade-picker:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;min-width:0;max-width:100%;border:0;margin:0;padding:0}
+.qw-class-operation .qw-grade-picker legend{float:left;white-space:nowrap;font-size:12px;color:var(--qo-muted);margin-right:5px;padding:0}
+.qw-class-operation .qw-grade-picker label{display:flex;align-items:center;gap:3px;white-space:nowrap;min-height:30px;flex:none}
+.qw-class-operation .qw-grade-picker input[type=checkbox]{width:14px;height:14px;min-width:14px;margin:0}
+@media(max-width:700px){
+ .qw-class-operation .qw-class-parameters{flex-basis:100%}
+ .qw-class-operation .qw-class-actions{margin-left:0}
+ .qw-class-operation .qw-class-mode{flex-wrap:wrap}
+ .qw-class-operation .qw-tag-control>label{flex-wrap:wrap}
+}
