@@ -51,7 +51,7 @@ jobs:
             evidence/release-stabilization/SHA256SUMS.txt
             src-tauri/nsis/release-0417-profile.ps1
             docs/RELEASE-0.4.17-CANDIDATE.md
-      - name: Fetch exact published 0.4.16 installer (no rebuilt substitute)
+      - name: Fetch exact original 0.4.16 installer (no rebuilt substitute)
         env:
           GH_TOKEN: ${{ github.token }}
           PRIOR_RUN_ID: ${{ inputs.prior_installer_run_id }}
@@ -60,36 +60,7 @@ jobs:
         run: |
           $dest="$env:RUNNER_TEMP\qo0416"
           if($env:PRIOR_RUN_ID){
-            if($env:PRIOR_RUN_ID -notmatch '^\d+
-          if($files.Count -ne 1){throw 'Ambiguous old installer'}
-          Copy-Item $files[0].FullName (Join-Path $env:RUNNER_TEMP 'Quantum-Office_0.4.16_x64-setup.exe')
-      - run: ./scripts/release0417-nsis-upgrade.ps1
-        shell: pwsh
-      - uses: actions/upload-artifact@v7
-        with:
-          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*0.4.17*x64-setup.exe
-          archive: false
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Quantum-Office-0.4.17-NSIS-tested
-          compression-level: 0
-          if-no-files-found: error
-          path: |
-            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*0.4.17*x64-setup.exe
-            evidence/release-stabilization/
-            evidence/native/cdp-release*.json
-            src-tauri/nsis/release-0417-profile.ps1
-            docs/RELEASE-0.4.17-CANDIDATE.md
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: release0417-diagnostics
-          path: |
-            evidence/release-stabilization/
-            evidence/native/cdp-release*.json
-          if-no-files-found: warn
-){throw 'Invalid prior run ID'}
+            if($env:PRIOR_RUN_ID -notmatch '^[0-9]+$'){throw 'Invalid prior run ID'}
             gh run download $env:PRIOR_RUN_ID -n $env:PRIOR_ARTIFACT -D $dest
           }else{
             gh release download v0.4.16 -p '*0.4.16*x64-setup.exe' -D $dest
