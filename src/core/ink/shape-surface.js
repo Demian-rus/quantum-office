@@ -32,7 +32,7 @@
       const el=node(s.id).firstElementChild,box=el.getBBox();
       // Circle geometry already includes its radius; paths need stroke padding.
       // A conservative margin also covers the curve-flattening tolerance.
-      const pad=(el.localName==='circle'?0:s.widthMm/2)+.02;
+      const pad=(el.localName==='circle'?0:Number(el.getAttribute('stroke-width')||s.widthMm)/2)+.02;
       b={x:box.x-pad,y:box.y-pad,u:box.x+box.width+pad,v:box.y+box.height+pad};
       geometry.set(s,b);return b;
     }
@@ -82,7 +82,7 @@
         if(b.u<rect.x||b.x>rect.u||b.v<rect.y||b.y>rect.v)continue;
         if(b.x>=rect.x&&b.u<=rect.u&&b.y>=rect.y&&b.v<=rect.v){hits.add(s.id);continue;}
         if(s.tool==='image'){if(QuantumInkImageGeometry.imageInRect(s,rect))hits.add(s.id);}
-        else if(s.tool!=='shape'){if(QuantumInk.strokeInRect(s,rect))hits.add(s.id);}
+        else if(s.tool!=='shape'&&!['brush','nib','flat'].includes(s.tool)){if(QuantumInk.strokeInRect(s,rect))hits.add(s.id);}
         else boundaryShapes.push(s);
       }
       if(boundaryShapes.length){
@@ -306,6 +306,20 @@
     }
     function change(key,value){
       if(['group','ungroup','turn','align'].includes(key)){transform(key,value);return;}
+      if(key==='vertex-add'||key==='vertex-drop'){
+        const [s]=items();if(!['polygon','polyline'].includes(s.kind))return;
+        const points=s.points.slice();
+        if(key==='vertex-drop')points.pop();
+        else{
+          let at=0,length=-1;
+          for(let i=0;i<points.length-(s.kind==='polygon'?0:1);i++){
+            const [x,y]=points[i],q=points[(i+1)%points.length],d=Math.hypot(q[0]-x,q[1]-y);
+            if(d>length){at=i;length=d;}
+          }
+          const q=points[(at+1)%points.length];points.splice(at+1,0,points[at].map((n,j)=>(n+q[j])/2));
+        }
+        replace(new Map([[s.id,{...s,points}]]));handles();return;
+      }
       const updated=new Map();
       for(const s of items()){
         if(s.tool==='image'){

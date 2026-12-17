@@ -74,3 +74,11 @@ body.publication-preview #publication{background:#e8edf2}
 #workspace.professional #eraser,#workspace.professional #marker{margin-top:4px}
 #workspace.professional #tool-list button:not(#ink-mode){height:32px}
 @media(max-height:650px){#workspace.professional #tool-list button:not(#ink-mode){height:27px}}
+#properties details>summary{background:var(--hover);border-color:var(--edge);padding:4px 7px}
+#properties #options #pro-paint{width:111px;padding:4px 1px;font-size:12px}
+#properties #options #stroke-option{font-size:12px}
+#properties #options #line-style{padding:4px 2px}
+#properties #options #pro-head{padding:4px 2px}
+#properties .pro-row #style-name{width:0}
+#properties #options #snap-row input{accent-color:var(--accent)}
+#properties #options #vertices{margin-top:7px}

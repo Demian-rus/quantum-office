@@ -393,7 +393,7 @@ function materialContent(root,doc){
   const origin=e.button===0?e.target.closest('[data-ms-text],[data-block=title]'):null;
   pressedInText=Boolean(origin);
   body.finishTextSelection=origin?()=>{
-   if(origin.dataset.msText&&origin.isConnected&&qwLiveRange(origin))remember(origin);
+   if(!body.classList.contains('ms-cross')&&origin.dataset.msText&&origin.isConnected&&qwLiveRange(origin))remember(origin);
   }:null;
  },true);
  body.onclick=e=>{

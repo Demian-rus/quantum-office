@@ -49,6 +49,7 @@ function createInkProfessional({$,read,write,pref,names,keys,paths,shapes,styles
   menu('align','Свести',{'':'По краю…',left:'Слева',center:'По центру',right:'Справа',top:'Сверху',middle:'По середине',bottom:'Снизу'})+
   '<label>На лист<select id="move-page"></select></label></div></div><label id="snap-row"><input id="snap" type="checkbox">К сетке 5 мм</label>');
  $('snap').checked=snap;$('snap').onchange=()=>{snap=$('snap').checked;save()};
+ $('pro-move').insertAdjacentHTML('beforeend','<div class="pro-row" id="vertices"><button id="vertex-add" title="Добавить узел на самом длинном отрезке">＋ Узел</button><button id="vertex-drop" title="Удалить последний узел">− Узел</button></div>');
  $('selection-actions').after($('pro-transform'));
  $('pro-transform').after($('snap-row'));
  $('options').prepend($('selection-actions'),$('pro-transform'),$('snap-row'));
@@ -69,7 +70,7 @@ function createInkProfessional({$,read,write,pref,names,keys,paths,shapes,styles
    change(id,input.type==='number'?input.valueAsNumber/(id==='fillAlpha'?100:1):input.value);
   };
  }
- for(const id of ['group','ungroup','copy-ink','paste-ink'])$(id).onclick=()=>selectionAction(id);
+ for(const id of ['group','ungroup','copy-ink','paste-ink','vertex-add','vertex-drop'])$(id).onclick=()=>selectionAction(id);
  $('turn').onclick=()=>{const n=$('turn-angle');if(n.value&&n.validity.valid)selectionAction('turn',n.valueAsNumber)};
  $('pro-align').onchange=e=>{if(e.target.value)selectionAction('align',e.target.value);e.target.value=''};
  $('move-page').onchange=e=>{if(e.target.value)selectionAction('move-page',Number(e.target.value));e.target.value=''};
@@ -102,11 +103,13 @@ function createInkProfessional({$,read,write,pref,names,keys,paths,shapes,styles
   $('workspace').classList.toggle('professional',advanced);
   for(const name in pens){$(name).hidden=!advanced&&tool!==name;$(name).setAttribute('aria-pressed',String(name===tool));}
   for(const b of $('shape-kind').children)b.hidden=!advanced&&Object.hasOwn(extra,b.dataset.kind)&&kind!==b.dataset.kind;
-  $('line-style').lastElementChild.hidden=!advanced&&s.lineStyle!=='dashDot';
+  $('line-style').lastElementChild.hidden=!advanced&&(!sel||s.lineStyle!=='dashDot');
   $('pro-tools').hidden=!advanced||sel||!draw;
   $('pro-colors').hidden=!advanced;
   $('pro-transform').hidden=!advanced||!sel;
   $('pro-move').hidden=!has;
+  $('vertices').hidden=selected.length!==1||!['polygon','polyline'].includes(k);
+  $('vertex-drop').disabled=s.points?.length<=(k==='polygon'?3:2);$('vertex-add').disabled=s.points?.length>=128;
   $('snap-row').hidden=!advanced||!sel&&!shape;
   $('group').disabled=selected.length<2;$('ungroup').disabled=!selected.some(o=>o.groupId);
   $('copy-ink').disabled=!has;visible('pro-align',selected.length>1);
@@ -127,10 +130,15 @@ function createInkProfessional({$,read,write,pref,names,keys,paths,shapes,styles
    const input=$('pro-'+id),v=s[id]??(id==='fillAlpha'?1:art.defaults[id]??5);
    input.value=id==='fillAlpha'?Math.round(100*v):v;
   }
+  if(!advanced){$('opacity').min=0;$('opacity').max=95;$('opacity-option').firstChild.textContent='Прозрачность ';}
   if(advanced&&draw){
-   $('opacity-option').hidden=false;$('opacity').value=Math.round(100*(1-(s.opacity??((s.tool||tool)==='marker'?.5:1))));
-   $('alpha').textContent=$('opacity').value+'%';
-   $('opacity-option').firstChild.textContent=tool==='pencil'?'Бледность ':'Прозрачность ';
+   $('opacity-option').hidden=false;
+
+   const density=(tool==='pencil'||sel&&s.tool==='pencil');
+   $('opacity-option').firstChild.textContent=density?'Насыщенность ':'Прозрачность ';
+   $('opacity').min=density?5:0;$('opacity').max=density?100:95;
+   const alpha=s.opacity??((s.tool||tool)==='marker'?.5:1);
+   $('opacity').value=Math.round(100*(density?alpha:1-alpha));$('alpha').textContent=$('opacity').value+'%';
    chips('recent-colors',recent);chips('favorite-colors',favorites);
    $('favorite').textContent=favorites.includes(s.color)?'★ Из избранного':'☆ В избранное';
    $('favorite').onclick=()=>{if(favorites.includes(s.color))favorites.splice(favorites.indexOf(s.color),1);else favorites.unshift(s.color);favorites.splice(12);save();refresh()};

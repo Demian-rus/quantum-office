@@ -1,5 +1,5 @@
 /* Run after npm run build. A fresh offline profile, no imported user records. */
-const assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs/promises');
+const assert=require('node:assert/strict'),path=require('node:path');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
 (async()=>{
  const browser=await chromium.launch();
@@ -44,6 +44,8 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await click('shape');await choose('polygon');await number('pro-sides',6);await drag(160,45,190,75);
   await click('select');await drag(170,65,171,66);
   assert.equal(await layer.locator('[data-vertex]').count(),6);
+  await click('vertex-add');assert.equal((await objects()).at(-1).points.length,7);
+  await click('vertex-drop');assert.equal((await objects()).at(-1).points.length,6);
   const vertex=await layer.locator('[data-vertex]').first().boundingBox(),v=vertex;
   await p.mouse.move(v.x+4,v.y+4);await p.mouse.down();await p.mouse.move(v.x+14,v.y+16);await p.mouse.up();
   assert.ok((await objects()).at(-1).points[0][1]>46);
@@ -61,8 +63,27 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   assert.equal((await objects()).length,16);assert.equal((await objects(1)).length,0);
   await click('undo');await saved();const final=await item();await click('back');await open();assert.deepEqual(await item(),final);
   await ink.locator('#pro-styles button').first().click();assert.equal(await button('width').inputValue(),'4');
+  const archived=await p.evaluate(async()=>{const a=await materialReadArchive(new Blob([await materialMakeArchive()]));return a.documents[0].blocks[0].items[0]});
+  assert.deepEqual(archived,final);
+  await option('zoom','sheet');await option('page','0');await click('shape');await click('snap');
+  for(const [i,k] of ['circle','arc','angle','rightAngle','curve','polyline','doubleArrow','ellipse','triangle','rectangle'].entries()){
+   await choose(k);const x=17+i*24;
+   if(k==='doubleArrow'){await option('pro-head','solid');await option('line-style','dashDot')}
+   if(['circle','ellipse','triangle','rectangle'].includes(k)){
+    await click('filled');await option('pro-paint',({circle:'radial',ellipse:'horizontal',triangle:'vertical',rectangle:'diagonal'})[k]);
+   }
+   await drag(x,113,x+17,143);const obj=(await objects()).at(-1);
+   assert.equal(obj.kind,k);assert.equal(obj.points[0][1]%5,0);
+  }
+  await click('snap');await option('zoom','1.5');await click('select');
+  const box=await layer.boundingBox(),x=box.x+42,y=box.y+55;
+  await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+440,y+235,{steps:10});
+  const rect=layer.locator('[data-marquee]'),height=()=>rect.evaluate(el=>Number(el.getAttribute('height')));
+  const h=await height();await p.mouse.wheel(0,320);await p.waitForTimeout(330);
+  assert.ok((await height())>h+35,'marquee follows the document under a stationary pointer');
+  await p.mouse.up();assert.ok(await button('selection-count').isVisible());await saved();
   await click('back');await p.goto(url);await p.evaluate(async()=>{
-    await qwBankRepository.open();const task=qwTask('short');task.prompt='Изобразите ускорение тела.';task.answer='2';
+    await qwBankRepository.open();const task=qwTask('short');task.prompt='Шар лежит на горизонтальном столе. Изобразите силы, действующие на шар.';task.answer='Сила тяжести и реакция опоры';
     await qwBankRepository.createTask({id:'pro',subject:'physics',task});await qwOpenInk({id:'pro'});
   });
   const f=p.frameLocator('dialog.qw-ink-dialog iframe'),pub=f.frameLocator('#publication'),svg=pub.locator('.ink-layer').first();
@@ -70,14 +91,18 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await act('ink-mode');await act('brush');
   const r=await svg.boundingBox();
   async function draw(x,y,u,v){await p.mouse.move(r.x+x,r.y+y);await p.mouse.down();await p.mouse.move(r.x+u,r.y+v,{steps:10});await p.mouse.up();}
-  await draw(150,225,250,265);await act('shape');await f.locator('[data-kind=circle]').click();await act('filled');await f.locator('#pro-paint').selectOption('cross');
-  await draw(260,300,390,430);await act('ink-mode');await act('save');await f.getByText('Сохранена редакция 1',{exact:true}).waitFor();
+  await draw(160,430,490,430);await act('shape');await f.locator('[data-kind=circle]').click();assert.ok(await f.locator('#filled').isChecked(),'circle fill persisted from Studio');await f.locator('#pro-paint').selectOption('cross');
+  await draw(260,300,390,430);
+  await f.locator('[data-kind=arrow]').click();await f.locator('#pro-head').selectOption('solid');
+  await f.locator('#colors button').nth(3).click();await draw(325,365,325,490);
+  await f.locator('#colors button').nth(2).click();await draw(325,365,325,240);
+  await act('ink-mode');await act('save');await f.getByText('Сохранена редакция 1',{exact:true}).waitFor();
   const result=await p.evaluate(async()=>{
    const r=await qwBankRepository.readInk('pro');await qwBankRepository.createVerifiedBackup();return r.ink.ink.pages[0].strokes;
   });
   assert.equal(result[0].tool,'brush');assert.equal(result[1].paint,'cross');
-  await act('back');await p.evaluate(()=>qwOpenInk({id:'pro'}));await svg.locator('pattern').waitFor({state:'attached'});
-  await act('back');
+  await act('back');await p.locator('dialog.qw-ink-dialog').waitFor({state:'detached'});await p.evaluate(()=>qwOpenInk({id:'pro'}));await svg.locator('pattern').waitFor({state:'attached'});
+  await act('back');await p.locator('dialog.qw-ink-dialog').waitFor({state:'detached'});
   const student=await p.evaluate(async()=>{
    const row=await qwBankRepository.getTask('pro'),task={...row.task,source:{kind:'bank',id:row.id,createdAt:row.createdAt,number:row.bankNumber}};
    const work={...qwProject(),layout:'booklet',tasks:[task]};

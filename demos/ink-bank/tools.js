@@ -28,13 +28,13 @@ function createInkTools(onChange,selectionAction=()=>{}) {
     compact(){
       if(Object.hasOwn(pro.extra,kind))kind='arrow';
       if(QuantumInkAppearance.tools.includes(tool))activate('pen');
-      else if(tool==='shape'&&style().lineStyle==='dashDot')kind='line';
+
     },
     apply(key){if(Object.hasOwn(shapes,key)){kind=key;activate('shape')}else activate(key)}
   });
   const settings=()=>{
     const s=style(),advanced=pro.advanced;
-    return {...s,advanced,snap:pro.snap,eraseShapes,eraseImages,tool:tool==='pen'&&s.opacity<1?'inkPen':tool,shape:kind==='dashLine'?'line':kind};
+    return {...s,...(!advanced&&s.lineStyle==='dashDot'?{lineStyle:'dash'}:{}),advanced,snap:pro.snap,eraseShapes,eraseImages,tool:tool==='pen'&&s.opacity<1?'inkPen':tool,shape:kind==='dashLine'?'line':kind};
   };
   function locate(){
     const space=$('workspace');
@@ -114,14 +114,14 @@ function createInkTools(onChange,selectionAction=()=>{}) {
     $('stroke-option').hidden=!applies(v=>v.tool==='shape');$('opacity-option').hidden=!applies(v=>v.tool==='marker');
     const marker=selected.find(v=>v.tool==='marker')||s,shape=selected.find(v=>v.tool==='shape')||s;
     $('color').value=s.color||'#000000';$('filled').checked=!!shape.fill;$('fill').value=shape.fill||shape.fillColor||'#d1e5df';$('fill').disabled=!$('filled').checked;
-    $('line-style').value=shape.lineStyle||'solid';$('opacity').value=Math.round((1-(marker.opacity??.5))*100);$('alpha').textContent=$('opacity').value+'%';
+    $('line-style').value=!pro.advanced&&!sel&&shape.lineStyle==='dashDot'?'dash':shape.lineStyle||'solid';$('opacity').value=Math.round((1-(marker.opacity??.5))*100);$('alpha').textContent=$('opacity').value+'%';
     for(const b of $('colors').children)b.setAttribute('aria-pressed',String(b.dataset.color===s.color));
     const w=$('width'),field=eraser?'eraserPx':'widthMm';w.min=eraser?4:.1;w.max=eraser?100:25;w.step=eraser?1:.01;
     if(document.activeElement!==w)w.value=s[field]??.6;$('unit').textContent=eraser?'px':'мм';
     $('presets').replaceChildren(...(eraser?[12,24,48]:tool==='marker'?[3,5,8]:tool==='flat'?[4,8,12]:['brush','nib','pencil'].includes(tool)?[1,2.5,5]:[.3,.6,1.2]).map(n=>{
       const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',String(s[field]===n));b.onclick=()=>change(field,n);return b;
     }));
-    const preview=$('sample');preview.hidden=sel||tool==='shape';
+    const preview=$('sample');preview.toggleAttribute('hidden',sel||tool==='shape');
     const diameter=eraser?s.eraserPx:Math.min(90,s.widthMm*96/25.4*zoom),height=Math.max(32,diameter+4);
     preview.setAttribute('viewBox','0 0 170 '+height);preview.style.height=height+'px';
     preview.innerHTML=eraser?'<circle cx="85" cy="'+height/2+'" r="'+diameter/2+'" fill="none" stroke="currentColor"/>':
@@ -132,7 +132,7 @@ function createInkTools(onChange,selectionAction=()=>{}) {
   $('width').onchange=e=>{if(e.target.value&&e.target.validity.valid)change(tool==='eraser'?'eraserPx':'widthMm',e.target.valueAsNumber);};
   $('width').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
   $('color').oninput=e=>change('color',e.target.value);$('line-style').onchange=e=>change('lineStyle',e.target.value);
-  $('opacity').onchange=e=>change('opacity',1-e.target.valueAsNumber/100);
+  $('opacity').onchange=e=>change('opacity',(e.target.max==='100'?e.target.valueAsNumber:100-e.target.valueAsNumber)/100);
   $('filled').onchange=e=>change('fill',e.target.checked?$('fill').value:null);$('fill').oninput=e=>change('fill',e.target.value);
   for(const [id,title] of [['duplicate','Дублировать'],['remove','Удалить (Delete)']]){
     $(id).innerHTML=icon(id);$(id).title=title;$(id).setAttribute('aria-label',title);$(id).onclick=()=>selectionAction(id);

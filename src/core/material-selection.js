@@ -33,6 +33,7 @@ function materialSelection(body,remember){
  function finish(){
   const items=slices().filter(({el})=>el.matches('[data-ms-text]'));
   if(items.length)remember((span.reverse?items.at(-1):items[0]).el);
+  for(const key of ['bullet','numbered'])materialControl(key).disabled=true;
   materialMarkSection((span.reverse?span.last:span.first).startContainer.parentElement?.closest('[data-section]')?.dataset.section);
  }
  function extend(){
@@ -91,6 +92,7 @@ function materialSelection(body,remember){
   const parts=slices();if(!parts.length)return;
   const text=parts.map(({range})=>{
    const tmp=document.createElement('div');tmp.append(range.cloneContents());
+   for(const atom of tmp.querySelectorAll('[data-qw-live-value]'))atom.replaceWith(atom.dataset.qwLiveValue);
    for(const node of tmp.querySelectorAll('p,li,h3,h4,h5,h6,br'))node.after('\n');
    return tmp.textContent.trimEnd();
   }).join('\n');
