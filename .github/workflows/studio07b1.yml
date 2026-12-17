@@ -1,0 +1,36 @@
+name: Studio 07B.1 acceptance
+on:
+  push:
+    branches: ['codex/studio-07b']
+    paths: ['src/core/ink/**', 'src/core/material-ink.js', 'src/styles/ink-creative.css', 'demos/ink-bank/**', 'scripts/studio-07b1-demo.mjs', 'tests/studio07b1*', '.github/workflows/studio07b1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: studio-07b1-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/studio-07b1-demo.mjs
+      - run: node tests/studio07b1_browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Quantum-Office-STUDIO-07B.1
+          path: evidence/studio07b1/
+          if-no-files-found: warn
+      - run: node tests/studio07a_browser.cjs
+      - run: node tests/studio07b_browser.cjs
+      - run: node tests/ink_quality02_browser.cjs
+      - run: node tests/ink_quality022_workflow.cjs
