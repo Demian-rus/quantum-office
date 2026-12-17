@@ -13,7 +13,7 @@
     const ink = layer('ink-strokes'), preview = layer('ink-preview');
     const page = () => notebook.model.pages.find(p => p.id === pageId);
     let active = null, frame = 0;
-    const editor = globalThis.QuantumInkShapeSurface?.bind({svg,ink,page,notebook,pageId,appendStroke});
+    const editor = globalThis.QuantumInkShapeSurface?.bind({svg,ink,page,notebook,pageId,appendStroke,settings});
     function appendStroke(stroke) {
       const group = document.createElementNS(ns, 'g');
       group.dataset.stroke = stroke.id;
@@ -24,7 +24,7 @@
         group.innerHTML = QuantumInkShapes.svg(stroke);
         const hit = group.firstElementChild.cloneNode();
         hit.removeAttribute('data-ink-shape');
-        hit.setAttribute('fill',QuantumInkShapes.closed(stroke.shape)?'transparent':'none');
+        hit.setAttribute('fill',(stroke.shape==='art'?QuantumInkAppearance.closed(stroke.kind):QuantumInkShapes.closed(stroke.shape))?'transparent':'none');
         hit.setAttribute('stroke','transparent');
         hit.setAttribute('stroke-width',Math.max(3,stroke.widthMm));
         group.append(hit);
@@ -34,11 +34,11 @@
     }
     function position(event,inverse) {
       const p = new DOMPoint(event.clientX,event.clientY).matrixTransform(inverse);
-      return {x:Math.min(notebook.paper.width,Math.max(0,p.x)), y:Math.min(notebook.paper.height,Math.max(0,p.y))};
+      return {pressure:event.pointerType==='pen'?Math.max(0,Math.min(1,event.pressure)):undefined,x:Math.min(notebook.paper.width,Math.max(0,p.x)), y:Math.min(notebook.paper.height,Math.max(0,p.y))};
     }
     function drawPreview() {
       frame = 0;
-      if (active?.gesture) preview.innerHTML = strokeSVG(active.gesture.style, active.gesture.preview());
+      if (active?.gesture) preview.innerHTML = active.gesture.pro?strokeSVG(active.gesture.finish()):strokeSVG(active.gesture.style, active.gesture.preview());
     }
     const eraserPaths=new WeakMap();
     function shapeHit(stroke,from,to,radius){
@@ -91,6 +91,7 @@
     }
     function consume(event) {
       if (event.pointerId !== active?.pointerId) return;
+      active.pointer=event;
       const inverse=svg.getScreenCTM().inverse();
       for (const p of QuantumInkBoard.normalizePointerSamples(event, active.pointerId)) sample(position(p,inverse), event);
     }
@@ -104,7 +105,7 @@
       if (editShape) editor.finish(commit);
       else if (commit && gesture) {
         const stroke = gesture.finish();
-        notebook.editPage(pageId, p => ({...p, strokes:[...p.strokes,stroke]}));
+        notebook.editPage(pageId, p => ({...p, strokes:[...p.strokes,stroke]}),gesture.pro?3:notebook.model.version);
         appendStroke(stroke);
       } else if (commit && hidden.size) {
         notebook.editPage(pageId, p => ({...p, strokes:p.strokes.filter(s => !hidden.has(s.id))}));
@@ -130,12 +131,16 @@
       active.last = position(event,matrix.inverse());
       active.editShape = tool === 'shape' || tool === 'select';
       if(active.editShape) editor.begin(event,active.last,style);
-      else if (tool !== 'eraser') {active.gesture = new Gesture(tool,color,widthMm,scale,active.last,notebook.paper);if(tool==='marker')active.gesture.style.opacity=style.opacity??.5;}
+      else if (tool !== 'eraser') {active.gesture = new Gesture(tool,color,widthMm,scale,active.last,notebook.paper);if(tool==='marker')active.gesture.style.opacity=style.opacity??.5;
+        if(active.gesture.pro)Object.assign(active.gesture.style,{opacity:style.opacity??1,angle:style.angle??45});}
       svg.setPointerCapture(event.pointerId);
       sample(active.last,event);
       event.preventDefault();
     });
     listen(svg, 'pointermove', consume);
+    listen(svg.ownerDocument.defaultView,'scroll',()=>{
+      if(active?.pointer&&editor?.marquee)sample(position(active.pointer,svg.getScreenCTM().inverse()),active.pointer);
+    });
     listen(svg, 'pointerup', event => {
       if (event.pointerId === active?.pointerId) { consume(event); stop(true); }
     });

@@ -53,6 +53,7 @@
     }
   }
   function svg(s) {
+    if(s.shape==='art')return QuantumInkAppearance.svg(s);
     const dash=s.lineStyle==='dash'?[4*s.widthMm,3*s.widthMm]:s.lineStyle==='dot'?[.01*s.widthMm,2.4*s.widthMm]:null;
     const pattern=dash?' stroke-dasharray="'+dash.join(' ')+'"':'';
     return `<path${pattern} data-ink-shape="${s.shape}" d="${path(s)}" stroke="${s.color}" stroke-width="${s.widthMm}" fill="${s.fill||'none'}" stroke-linecap="round" stroke-linejoin="round"/>`;

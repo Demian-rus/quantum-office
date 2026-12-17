@@ -19,7 +19,9 @@
   return r;
  }
  function validate(s,paper={width:210,height:297}){
-  if(!exact(s,['id','tool','resource','x','y','width','height','rotation','crop'])||s.tool!=='image')fail();
+  const fields=['id','tool','resource','x','y','width','height','rotation','crop'];
+  if(typeof s?.groupId==='string'&&/^[\w-]{1,100}$/.test(s.groupId))fields.push('groupId');
+  if(!exact(s,fields)||s.tool!=='image')fail();
   validateRef(s.resource);
   const c=s.crop;
   if(!exact(c,['left','top','right','bottom'])||![c.left,c.top,c.right,c.bottom].every(v=>between(v,0,1))||

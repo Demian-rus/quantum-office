@@ -29,7 +29,9 @@
       if (typeof page.grid !== 'boolean' || !Array.isArray(page.strokes)) throw Error('Некорректная страница Ink');
       for (const stroke of page.strokes) {
         checkId(stroke.id);
-        if (model.version >= 2 && stroke.tool === 'shape') QuantumInkShapes.validate(stroke, paper);
+        if (stroke.groupId!==undefined&&(model.version!==3||typeof stroke.groupId!=='string'||!/^[\w-]{1,100}$/.test(stroke.groupId)))throw Error('Некорректная группа Ink');
+        if (model.version===3&&(globalThis.QuantumInkAppearance?.tools.includes(stroke.tool)||stroke.tool==='shape'&&stroke.shape==='art'))QuantumInkAppearance.validate(stroke,paper);
+        else if (model.version >= 2 && stroke.tool === 'shape') QuantumInkShapes.validate(stroke, paper);
         else if (model.version === 3 && stroke.tool === 'image') globalThis.QuantumInkImages.validate(stroke, paper);
         else validateStroke(stroke, paper);
       }
@@ -98,7 +100,7 @@
     if (points.length <= 2) {
       path.moveTo(...points[0]);
       if (points.length === 2) path.lineTo(...points[1]);
-    } else if (tool === 'pen') {
+    } else if (tool === 'pen'||tool==='inkPen') {
       if (!builder) {
         builder = new board.AdaptivePenCenterline({scale: 1 / scale});
         for (const point of points) builder.appendConfirmed(point);
@@ -116,12 +118,15 @@
     constructor(tool, color, widthMm, captureScale, start, paper = {width:210,height:297}) {
       this.paper = paper;
       this.style = {id: id(), tool, profile: profiles[tool], color, widthMm, captureScale};
+      this.pro=globalThis.QuantumInkAppearance?.tools.includes(tool);
+      if(this.pro)Object.assign(this.style,{profile:tool+'-v1',opacity:1,angle:45});
       this.start = start;
       this.line = false;
       this.reset([start]);
     }
     reset(points) {
       const scale = this.style.captureScale;
+      if(this.pro)this.pressure=[points[0].pressure??.35];
       this.input = new board.DirectCanonicalStrokeInput(points[0], {
         zoom: scale, minimumDistanceCss: this.style.tool === 'marker' ? board.HIGHLIGHTER_DIRECT_MINIMUM_DISTANCE_CSS : 0
       });
@@ -132,6 +137,10 @@
     append(p) {
       if (this.input.append(p)) {
         const last = this.input.points.at(-1);
+        if(this.pro){
+          const i=this.input.points.length-1,prev=this.input.points[Math.max(0,i-1)];
+          this.pressure[i]=p.pressure??Math.max(.35,.91-.07*Math.hypot(last.x-prev.x,last.y-prev.y));
+        }
         this.builder?.appendConfirmed([last.x, last.y]);
       }
     }
@@ -151,7 +160,11 @@
       return bounded.length === 2 && bounded[0].every((v,i) => v === bounded[1][i]) ? bounded.slice(0,1) : bounded;
     }
     preview() { return trace(this.points(), this.style.tool, this.style.captureScale, this.builder); }
-    finish() { return {...this.style, points: this.points()}; }
+    finish() {
+      const points=this.points(),s={...this.style,points};
+      if(this.pro)s.pressure=this.line?points.map(()=>this.start.pressure??.75):this.pressure.slice(0,points.length);
+      return s;
+    }
   }
 
   const paths = new WeakMap();
@@ -160,6 +173,7 @@
     return paths.get(stroke);
   }
   function strokeSVG(stroke, path = commands(stroke)) {
+    if(globalThis.QuantumInkAppearance?.tools.includes(stroke.tool))return QuantumInkAppearance.stroke(stroke,path);
     const marker = stroke.tool === 'marker' ? ' opacity="'+(stroke.opacity??.5)+'" style="mix-blend-mode:multiply"' : '';
     if (path.length === 1) {
       return '<circle cx="'+path[0][1]+'" cy="'+path[0][2]+'" r="'+stroke.widthMm/2+'" fill="'+stroke.color+'"'+marker+'/>';

@@ -199,7 +199,31 @@ fn model_check(ink:&Value)->Result<()>{
   ink_id(&page["id"],&mut ids)?;ensure!(page["grid"].is_boolean(),"ARCHIVE_INK: grid");
   for stroke in page["strokes"].as_array().context("ARCHIVE_INK: strokes")?{
    ink_id(&stroke["id"],&mut ids)?;
+   if let Some(group)=stroke.get("groupId"){
+    ensure!(version==3,"ARCHIVE_INK: group version");
+    ink_id(group,&mut std::collections::BTreeSet::new())?;
+   }
    match s(stroke,"tool")?{
+    tool @ ("pencil"|"brush"|"nib"|"flat"|"inkPen")=>{
+     ensure!(version==3&&stroke["profile"]==format!("{tool}-v1")&&ink_color(&stroke["color"])&&bounded(&stroke["widthMm"],0.1,25.)&&bounded(&stroke["captureScale"],0.01,100.)&&points_ok(&stroke["points"],false),"ARCHIVE_INK: pen profile");
+     ensure!(bounded(&stroke["opacity"],0.05,1.)&&bounded(&stroke["angle"],0.,360.)&&stroke["pressure"].as_array().is_some_and(|p|p.len()==stroke["points"].as_array().unwrap().len()&&p.iter().all(|v|bounded(v,0.,1.))),"ARCHIVE_INK: pen pressure");
+    },
+    "shape" if stroke["shape"]=="art"=>{
+     let kind=s(stroke,"kind")?;
+     let closed=matches!(kind,"rectangle"|"ellipse"|"triangle"|"rightTriangle"|"circle"|"roundRect"|"polygon");
+     ensure!(version==3&&ink_color(&stroke["color"])&&ink_color(&stroke["second"])&&stroke.get("fill").is_some()&&(stroke["fill"].is_null()||closed&&ink_color(&stroke["fill"]))&&bounded(&stroke["widthMm"],0.1,25.)&&points_ok(&stroke["points"],false),"ARCHIVE_INK: art");
+     let count=stroke["points"].as_array().unwrap().len();
+     let valid=match kind {
+      "line"|"arrow"|"doubleArrow"=>count==2,
+      "circle"|"ellipse"|"rectangle"|"roundRect"=>count==4,
+      "polygon"=>(3..=128).contains(&count),
+      "polyline"=>(2..=128).contains(&count),
+      "triangle"|"rightTriangle"|"arc"|"curve"|"angle"|"rightAngle"=>count==3,
+      _=>false,
+     };
+     ensure!(valid&&matches!(s(stroke,"lineStyle")?,"solid"|"dash"|"dot"|"dashDot")&&matches!(s(stroke,"head")?,"open"|"solid"|"bar")&&matches!(s(stroke,"paint")?,"solid"|"diagonal"|"cross"|"horizontal"|"vertical"|"linear"|"radial"),"ARCHIVE_INK: shape profile");
+     ensure!(bounded(&stroke["opacity"],0.05,1.)&&bounded(&stroke["fillAlpha"],0.,1.)&&bounded(&stroke["angle"],0.,360.)&&bounded(&stroke["spacing"],0.5,20.)&&bounded(&stroke["hatchWidth"],0.05,4.),"ARCHIVE_INK: shape style");
+    },
     "pen"|"marker"=>{
      let marker=stroke["tool"]=="marker";let profile=if marker{"shared-smooth-centerline-v1"}else{"adaptive-pen-v1"};
      ensure!(stroke["profile"]==profile&&ink_color(&stroke["color"])&&bounded(&stroke["widthMm"],0.1,25.)&&bounded(&stroke["captureScale"],0.01,100.)&&points_ok(&stroke["points"],false),"ARCHIVE_INK: stroke");
@@ -211,7 +235,7 @@ fn model_check(ink:&Value)->Result<()>{
      if let Some(l)=stroke.get("lineStyle"){ensure!(matches!(l.as_str(),Some("solid"|"dash"|"dot")),"ARCHIVE_INK: line style");}
     },
     "image"=>{
-     ensure!(version==3&&stroke.as_object().map(|o|o.len())==Some(9),"ARCHIVE_INK: image fields");let r=&stroke["resource"];ink_ref(r)?;ensure!(r.as_object().map(|o|o.len())==Some(7),"ARCHIVE_INK: resource fields");
+     ensure!(version==3&&stroke.as_object().map(|o|o.len())==Some(if stroke.get("groupId").is_some(){10}else{9}),"ARCHIVE_INK: image fields");let r=&stroke["resource"];ink_ref(r)?;ensure!(r.as_object().map(|o|o.len())==Some(7),"ARCHIVE_INK: resource fields");
      let crop=&stroke["crop"];ensure!(crop.as_object().map(|o|o.len())==Some(4)&&["left","right","top","bottom"].iter().all(|k|bounded(&crop[*k],0.,1.)),"ARCHIVE_INK: crop");
      let cw=crop["right"].as_f64().unwrap()-crop["left"].as_f64().unwrap();let ch=crop["bottom"].as_f64().unwrap()-crop["top"].as_f64().unwrap();
      ensure!(cw>=0.001&&ch>=0.001&&bounded(&stroke["x"],-1200.,1200.)&&bounded(&stroke["y"],-1200.,1200.)&&bounded(&stroke["width"],0.01,1200.)&&bounded(&stroke["height"],0.01,1200.)&&bounded(&stroke["rotation"],0.,360.)&&stroke["rotation"].as_f64()!=Some(360.),"ARCHIVE_INK: image geometry");

@@ -1,0 +1,147 @@
+/* Additive Ink v3 profiles. Every preview, screen, print and PNG uses these
+ * same millimetre paths. Old readers reject the unknown tool or shape tag. */
+(() => {
+ 'use strict';
+ const tools=['brush','nib','pencil','flat','inkPen'];
+ const kinds=['line','arrow','doubleArrow','rectangle','roundRect','ellipse','circle','triangle','rightTriangle','polygon','polyline','arc','angle','rightAngle','curve'];
+ const closed=kind=>kinds.slice(3,10).includes(kind);
+ const between=(v,a,b)=>Number.isFinite(v)&&v>=a&&v<=b;
+ const color=v=>typeof v==='string'&&/^#[a-f\d]{6}$/i.test(v);
+ const fills=['solid','diagonal','cross','horizontal','vertical','linear','radial'];
+ const defaults={opacity:1,head:'open',paint:'solid',second:'#ffffff',angle:45,spacing:3,hatchWidth:.25,fillAlpha:.65};
+ function validate(s,paper){
+  const n=s.points?.length;
+  if(!color(s.color)||!between(s.widthMm,.1,25)||!between(s.opacity,.05,1)||!Array.isArray(s.points)||!n||
+   s.points.some(p=>!Array.isArray(p)||p.length!==2||!between(p[0],0,paper.width)||!between(p[1],0,paper.height)))throw Error('Некорректная геометрия Ink');
+  if(s.tool!=='shape'){
+   if(!tools.includes(s.tool)||s.profile!==s.tool+'-v1'||!between(s.captureScale,.01,100)||!between(s.angle,0,360)||
+    !Array.isArray(s.pressure)||s.pressure.length!==n||s.pressure.some(p=>!between(p,0,1)))throw Error('Некорректное перо Ink');
+   return;
+  }
+  const k=s.kind;
+  if(!kinds.includes(k)||!['solid','dash','dot','dashDot'].includes(s.lineStyle)||!['open','solid','bar'].includes(s.head)||
+   !(s.fill===null||closed(k)&&color(s.fill))||!color(s.second)||!fills.includes(s.paint)||!between(s.angle,0,360)||
+   !between(s.spacing,.5,20)||!between(s.hatchWidth,.05,4)||!between(s.fillAlpha,0,1)||
+   (k==='polygon'||k==='polyline'?n<(k==='polygon'?3:2)||n>128:n!==(kinds.indexOf(k)<3?2:kinds.indexOf(k)<7?4:3)))throw Error('Некорректное оформление фигуры Ink');
+ }
+ const rad=a=>a*Math.PI/180;
+ const fmt=n=>Math.round(n*10000)/10000;
+ const xy=p=>p.map(fmt).join(' ');
+ let counter=0;
+ const ident=()=>'qiPaint'+(++counter);
+ function ribbon(s){
+  const {points,pressure,widthMm:w,tool}=s;
+  const smooth=(p,i)=>!i||i===points.length-1?p:p.map((v,j)=>(points[i-1][j]+v*2+points[i+1][j])/4);
+  const pts=points.map(smooth),left=[],right=[];
+  if(pts.length===1)return '<circle cx="'+pts[0][0]+'" cy="'+pts[0][1]+'" r="'+w/2+'" fill="'+s.color+'" opacity="'+s.opacity+'"/>';
+  const angle=rad(s.angle);
+  let force=pressure[0];
+  for(let i=0;i<pts.length;i++){
+   const [x,y]=pts[i],a=pts[i-1]||pts[i],b=pts[i+1]||pts[i];
+   const t=Math.atan2(b[1]-a[1],b[0]-a[0]);
+   force=.62*force+.38*pressure[i];
+   const width=w/2*(tool==='brush'?.1+.9*force:tool==='flat'?1:.12+.88*Math.abs(Math.sin(angle-t)));
+   const dir=tool==='flat'?angle:t+Math.PI/2,dx=width*Math.cos(dir),dy=width*Math.sin(dir);
+   left.push([x+dx,y+dy]);right.push([x-dx,y-dy]);
+  }
+  const outline=side=>{
+   let d=xy(side[0]);
+   for(let i=1;i<side.length-1;i++)d+='Q'+xy(side[i])+' '+xy(mid(side[i],side[i+1]));
+   return d+'L'+xy(side.at(-1));
+  };
+  return '<path d="M'+outline(left)+'L'+outline(right.reverse())+'Z" fill="'+s.color+'" stroke="'+s.color+'" stroke-width="'+w*.045+'" stroke-linejoin="round" opacity="'+s.opacity+'"'+(tool==='flat'?' style="mix-blend-mode:multiply"':'')+'/>';
+ }
+ function stroke(s,path){
+  if(!['pencil','inkPen'].includes(s.tool))return ribbon(s);
+  const w=s.widthMm,id=ident(),pencil=s.tool==='pencil';
+  const d=path.map(cmd=>cmd.join(' ')).join(' ')+(path.length===1?'l.001 0':'');
+  let defs='';
+  if(pencil){
+   // Deterministic graphite grain in physical units. No raster filters or RNG.
+   let grains='';
+   for(let i=1;i<=38;i++)grains+='<path d="M'+fmt((i*37%83)/83)+' '+fmt((i*i*11%71)/71)+'l.08 -.04" stroke="'+s.color+'" stroke-width="'+(.035+i%6*.014)+'" opacity="'+(.25+i%8*.1)+'"/>';
+   defs='<defs><pattern id="'+id+'" width="1" height="1" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="'+s.color+'" opacity=".34"/>'+grains+'</pattern></defs>';
+  }
+  return '<path d="'+d+'" stroke="'+(pencil?'url(#'+id+')':s.color)+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="'+s.opacity+'"/>'+defs;
+ }
+ const mid=(p,q)=>p.map((x,i)=>(x+q[i])/2);
+ const mix=(p,q,t)=>p.map((x,i)=>x+(q[i]-x)*t);
+ function points(k,a,b,n=5){
+  const [x,y]=a,[u,v]=b,l=Math.min(x,u),r=Math.max(x,u),t=Math.min(y,v),h=Math.max(y,v),cx=(l+r)/2,cy=(t+h)/2;
+  switch(k){
+   case 'line':case 'arrow':case 'doubleArrow':return [a,b];
+   case 'triangle':return [[cx,t],[r,h],[l,h]];
+   case 'rightTriangle':return [[l,t],[r,h],[l,h]];
+   case 'polygon':return Array.from({length:n},(_,i)=>[cx+(r-l)/2*Math.sin(i*2*Math.PI/n),cy-(h-t)/2*Math.cos(i*2*Math.PI/n)]);
+   case 'curve':case 'arc':return [[x,v],[cx,y],b];
+   case 'polyline':return [a,[cx,v],[cx,y],b];
+   case 'angle':return [[x,v],b,[cx,y]];
+   case 'rightAngle':return [[x,v],b,[u,y]];
+   default:return [[l,t],[r,t],[r,h],[l,h]];
+  }
+ }
+ function art(s){
+  if(s.shape==='art')return s;
+  const {id,color,widthMm,lineStyle='solid',shape:kind,fill=null}=s;
+  const style={...defaults};
+  for(const key in style)if(s[key]!==undefined)style[key]=s[key];
+  if(s.fillAlpha===undefined&&fill)style.fillAlpha=1;
+  return {id,tool:'shape',shape:'art',kind,color,widthMm,lineStyle,fill,...style,points:points(kind,...s.points,s.sides)};
+ }
+ function path(s){
+  const {points:p,kind:k}=s,[a,b,c]=p;
+  const start='M'+xy(a);
+  if(k==='ellipse'||k==='circle'||k==='roundRect'){
+   const f=k==='roundRect'?.17:.5;
+   let d='M'+xy(mix(a,b,f));
+   for(let i=1;i<=4;i++){
+    const q=p[i%4],prev=mix(q,p[i-1],f),next=mix(q,p[(i+1)%4],f);
+    d+='L'+xy(prev)+'C'+xy(mix(prev,q,.552285))+' '+xy(mix(next,q,.552285))+' '+xy(next);
+   }
+   return d+'Z';
+  }
+  if(k==='curve')return start+'Q'+xy(b)+' '+xy(c);
+  if(k==='arc'){
+   const [x,y]=a,dx=b[0]-x,dy=b[1]-y,u=c[0]-x,v=c[1]-y,det=2*(dx*v-dy*u);
+   if(Math.abs(det)<.001)return start+'L'+xy(c);
+   const cx=((dx*dx+dy*dy)*v-(u*u+v*v)*dy)/det,cy=((u*u+v*v)*dx-(dx*dx+dy*dy)*u)/det;
+   const r=fmt(Math.hypot(cx,cy)),large=(dx*(dx-u)+dy*(dy-v))>0?1:0;
+   return start+'A'+r+' '+r+' 0 '+large+' '+(det>0?1:0)+' '+xy(c);
+  }
+  if(k==='angle'||k==='rightAngle'){
+   const dist=q=>Math.hypot(q[0]-b[0],q[1]-b[1])||1,r=Math.min(dist(a),dist(c))*(k==='angle'?.44:1);
+   const l=mix(b,a,r/dist(a)),h=mix(b,c,r/dist(c));
+   if(k==='rightAngle')return 'M'+xy(l)+'L'+xy(l.map((v,i)=>v+h[i]-b[i]))+'L'+xy(h);
+   const flag=(a[0]-b[0])*(c[1]-b[1])>(a[1]-b[1])*(c[0]-b[0]);
+   return start+'L'+xy(b)+'L'+xy(c)+'M'+xy(l)+'A'+r+' '+r+' 0 0 '+Number(flag)+' '+xy(h);
+  }
+  let d='M'+p.map(xy).join('L')+(closed(k)?'Z':'');
+  if(k==='arrow'||k==='doubleArrow'){
+   const tip=([x,y],[u,v])=>{
+    const t=Math.atan2(v-y,u-x),len=Math.min(Math.hypot(u-x,v-y)*.4,Math.max(3,s.widthMm*4.5));
+    const arm=dir=>xy([x+len*Math.cos(dir),y+len*Math.sin(dir)]);
+    return s.head==='bar'?'M'+arm(t-1.57)+'L'+arm(t+1.57):'M'+arm(t-.46)+'L'+xy([x,y])+'L'+arm(t+.46)+(s.head==='solid'?'Z':'');
+   };
+   d+=tip(b,a);if(k==='doubleArrow')d+=tip(a,b);
+  }
+  return d;
+ }
+ function svg(s){
+  const w=s.widthMm,id=ident(),dash={dash:[4,3],dot:[.01,2.4],dashDot:[6,2,.1,2]}[s.lineStyle];
+  let fill=s.fill||(['arrow','doubleArrow'].includes(s.kind)&&s.head==='solid'?s.color:'none'),defs='';
+  if(s.fill&&s.paint!=='solid'){
+   const rotation=rad(s.angle);
+   if(['linear','radial'].includes(s.paint)){
+    const tag=s.paint+'Gradient',x=.5*Math.cos(rotation),y=.5*Math.sin(rotation);
+    const attrs=s.paint==='linear'?'x1="'+(.5-x)+'" y1="'+(.5-y)+'" x2="'+(.5+x)+'" y2="'+(.5+y)+'"':'cx="'+(.5+x*.6)+'" cy="'+(.5+y*.6)+'" r=".8"';
+    defs='<'+tag+' id="'+id+'" '+attrs+'><stop stop-color="'+s.fill+'"/><stop offset="1" stop-color="'+s.second+'"/></'+tag+'>';
+   }else{
+    const n=s.spacing,h=n/2;
+    defs='<pattern id="'+id+'" width="'+n+'" height="'+n+'" patternUnits="userSpaceOnUse" patternTransform="translate('+xy(s.points[0])+') rotate('+s.angle+')"><path d="M0 '+h+'H'+n+(s.paint==='cross'?'M'+h+' 0V'+n:'')+'" stroke="'+s.fill+'" stroke-width="'+s.hatchWidth+'"/></pattern>';
+   }
+   fill='url(#'+id+')';
+  }
+  return '<path data-ink-shape="art" d="'+path(s)+'" fill="'+fill+'" fill-opacity="'+(s.fill?s.fillAlpha:1)+'" stroke="'+s.color+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" opacity="'+s.opacity+'"'+(dash?' stroke-dasharray="'+dash.map(n=>n*w).join(' ')+'"':'')+'/>'+(defs?'<defs>'+defs+'</defs>':'');
+ }
+ globalThis.QuantumInkAppearance=Object.freeze({tools,kinds,closed,validate,defaults,fills,stroke,art,points,path,svg});
+})();
