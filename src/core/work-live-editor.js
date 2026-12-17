@@ -142,7 +142,14 @@ function qwLiveRange(surface) {
  const selection=window.getSelection();
  if(!selection?.rangeCount)return null;
  const range=selection.getRangeAt(0);
- return surface.contains(range.startContainer)&&surface.contains(range.endContainer)?range:null;
+ if(surface.contains(range.startContainer)&&surface.contains(range.endContainer))return range;
+ if(surface.hasAttribute('data-ms-text')&&range.intersectsNode(surface)){
+  const local=document.createRange();local.selectNodeContents(surface);
+  if(surface.contains(range.startContainer))local.setStart(range.startContainer,range.startOffset);
+  if(surface.contains(range.endContainer))local.setEnd(range.endContainer,range.endOffset);
+  return local;
+ }
+ return null;
 }
 
 function qwLivePlaceFormula(surface,next,atom){

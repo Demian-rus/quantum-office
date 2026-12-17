@@ -88,8 +88,8 @@ async function main(){
   await p.locator('.ms-view summary').click();await ms('page-width').selectOption('wide');await ms('editor-zoom').selectOption('100');await p.keyboard.press('Escape');
   await ms('left').click();await ms('add-section').click();
   const second=p.locator('[data-section]').nth(1);await second.locator('[data-block=title]').fill('Проверка результата');
-  await second.locator('[contenteditable]').fill('Секундомер показал 14,2 секунды для десяти полных колебаний. Чтобы найти период, разделим общее время на число колебаний. Получаем 1,42 секунды. Повторим опыт при той же длине нити и сравним результаты двух измерений.');
-  await p.locator('[data-block=title]').first().fill('Измерение периода');await second.locator('[contenteditable]').focus();
+  await second.locator('[data-ms-text]').fill('Секундомер показал 14,2 секунды для десяти полных колебаний. Чтобы найти период, разделим общее время на число колебаний. Получаем 1,42 секунды. Повторим опыт при той же длине нити и сравним результаты двух измерений.');
+  await p.locator('[data-block=title]').first().fill('Измерение периода');await second.locator('[data-ms-text]').focus();
   assert.equal(await ms('outline').locator('[aria-current=location]').innerText(),'Проверка результата');
   await shot('02-wide');
   const legacy=JSON.parse(await fs.readFile('evidence/studio-01/lecture.qmaterial','utf8'));

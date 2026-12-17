@@ -390,10 +390,10 @@ function materialContent(root,doc){
  // A drag starting in an editable must never trigger the blank-page caret action.
  let pressedInText=false;
  body.addEventListener('pointerdown',e=>{
-  const origin=e.button===0?e.target.closest('[data-ms-text]'):null;
+  const origin=e.button===0?e.target.closest('[data-ms-text],[data-block=title]'):null;
   pressedInText=Boolean(origin);
   body.finishTextSelection=origin?()=>{
-   if(origin.isConnected&&qwLiveRange(origin))remember(origin);
+   if(origin.dataset.msText&&origin.isConnected&&qwLiveRange(origin))remember(origin);
   }:null;
  },true);
  body.onclick=e=>{
@@ -521,7 +521,9 @@ function materialContent(root,doc){
   for(const [id,entry] of sections)if(!used.has(id)){entry.node.remove();sections.delete(id);}
  };
  body.refreshSections();
+ const formatAcross=materialSelection(body,remember);
  function format(key,value){
+  if(formatAcross(key,value))return;
   const el=surface();if(!el)return;
   qwLiveRestore(el,s.bookmark);const range=qwLiveRange(el);
   if(QW_PARAGRAPH_STYLES.has(key)){qwLiveParagraphStyle(el,range,key,value);save(el);}

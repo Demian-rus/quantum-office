@@ -23,10 +23,12 @@ function materialSectionHeader(section,doc,block,index){
  const script=doc.type==='script';
  if(!script&&doc.blocks.length===1&&!block.title&&!block.collapsed)return;
  head.innerHTML='<button data-block="collapse" aria-expanded="'+(!block.collapsed)+'" aria-label="'+(block.collapsed?'Раскрыть раздел':'Свернуть раздел')+'" title="'+(block.collapsed?'Раскрыть раздел':'Свернуть раздел')+'">'+(block.collapsed?'▸':'▾')+'</button>'+
- '<input data-block="title" aria-label="Заголовок раздела" maxlength="240" placeholder="Название раздела">'+
+ '<div data-block="title" contenteditable="plaintext-only" role="textbox" aria-label="Заголовок раздела"></div>'+
  '<details><summary>Раздел</summary><div>'+[['above','Вставить раздел выше'],['add','Вставить раздел ниже'],['up','Переместить выше'],['down','Переместить ниже'],['duplicate','Создать копию'],['delete','Удалить']].map(([k,l])=>'<button data-block="'+k+'">'+l+'</button>').join('')+'</div></details>';
- const title=head.querySelector('input');title.value=block.title;
- title.oninput=()=>{block.title=title.value;materialChanged();materialOutline();};
+ const title=head.querySelector('[data-block=title]');title.textContent=block.title;
+ title.onbeforeinput=e=>{if(['insertLineBreak','insertParagraph'].includes(e.inputType))e.preventDefault();};
+ title.oninput=()=>{block.title=title.innerText.replace(/[\r\n]+/g,' ').slice(0,240);
+  if(title.textContent!==block.title)title.textContent=block.title;materialChanged();materialOutline();};
  const before=head.querySelector('[data-block=up]'),after=head.querySelector('[data-block=down]');
  before.disabled=index===0;after.disabled=index===doc.blocks.length-1;
  head.onclick=e=>{const k=e.target.closest('button[data-block]')?.dataset.block;if(k)materialBlockOperation(block,k);};
