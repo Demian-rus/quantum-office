@@ -17,14 +17,20 @@
     }
   }
 
-  function validateModel(model, paper = {width:210,height:297}) {
+  function validateModel(model, base = {width:210,height:297}) {
     if (![1,2,3].includes(model?.version) || !Array.isArray(model.pages) || !model.pages.length) throw Error('Некорректный документ Ink');
     const ids = new Set();
     function checkId(value) {
       if (typeof value !== 'string' || !/^[\w-]{1,100}$/.test(value) || ids.has(value)) throw Error('Некорректный ID');
       ids.add(value);
     }
+    if(model.newSheet!==undefined||model.printPaper!==undefined){
+      if(!base.studio||model.version!==3||model.printPaper!==undefined&&typeof model.printPaper!=='boolean')throw Error('Неверные параметры документа Studio');
+      if(model.newSheet!==undefined)QuantumInkPaper.validate(model.newSheet,true);
+    }
     for (const page of model.pages) {
+      if(page.sheet!==undefined&&(!base.studio||model.version!==3))throw Error('Неверный тип листа');
+      const paper=base.studio?QuantumInkPaper.checkPage(page,base):base;
       checkId(page.id);
       if (typeof page.grid !== 'boolean' || !Array.isArray(page.strokes)) throw Error('Некорректная страница Ink');
       for (const stroke of page.strokes) {

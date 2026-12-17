@@ -2,7 +2,7 @@
  * baseline. Handles precede dragging the group box, then object hits / marquee. */
 (() => {
   function bind({svg,ink,page,notebook,pageId,appendStroke,settings}){
-    const paper=notebook.paper,art=globalThis.QuantumInkAppearance;
+    const paper=notebook.paper.studio?QuantumInkPaper.size(page(),notebook.paper):notebook.paper,art=globalThis.QuantumInkAppearance;
     function snap(p){
       if(!settings?.().snap)return p;
       return {x:Math.min(paper.width,Math.round(p.x/5)*5),y:Math.min(paper.height,Math.round(p.y/5)*5)};

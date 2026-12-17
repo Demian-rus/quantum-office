@@ -12,13 +12,14 @@
     };
     const ink = layer('ink-strokes'), preview = layer('ink-preview');
     const page = () => notebook.model.pages.find(p => p.id === pageId);
+    const paper=notebook.paper.studio?QuantumInkPaper.size(page(),notebook.paper):notebook.paper;
     let active = null, frame = 0;
     const editor = globalThis.QuantumInkShapeSurface?.bind({svg,ink,page,notebook,pageId,appendStroke,settings});
     function appendStroke(stroke) {
       const group = document.createElementNS(ns, 'g');
       group.dataset.stroke = stroke.id;
       if(stroke.tool === 'image'){
-        group.append(QuantumInkImageView.create(stroke,resources.get(stroke.resource.key),svg.ownerDocument,notebook.paper));
+        group.append(QuantumInkImageView.create(stroke,resources.get(stroke.resource.key),svg.ownerDocument,paper));
       }else if(stroke.tool === 'shape'){
         group.dataset.shape = stroke.shape;
         group.innerHTML = QuantumInkShapes.svg(stroke);
@@ -34,7 +35,7 @@
     }
     function position(event,inverse) {
       const p = new DOMPoint(event.clientX,event.clientY).matrixTransform(inverse);
-      return {pressure:event.pointerType==='pen'?Math.max(0,Math.min(1,event.pressure)):undefined,x:Math.min(notebook.paper.width,Math.max(0,p.x)), y:Math.min(notebook.paper.height,Math.max(0,p.y))};
+      return {pressure:event.pointerType==='pen'?Math.max(0,Math.min(1,event.pressure)):undefined,x:Math.min(paper.width,Math.max(0,p.x)), y:Math.min(paper.height,Math.max(0,p.y))};
     }
     function drawPreview() {
       frame = 0;
@@ -131,7 +132,7 @@
       active.last = position(event,matrix.inverse());
       active.editShape = tool === 'shape' || tool === 'select';
       if(active.editShape) editor.begin(event,active.last,style);
-      else if (tool !== 'eraser') {active.gesture = new Gesture(tool,color,widthMm,scale,active.last,notebook.paper);if(tool==='marker')active.gesture.style.opacity=style.opacity??.5;
+      else if (tool !== 'eraser') {active.gesture = new Gesture(tool,color,widthMm,scale,active.last,paper);if(tool==='marker')active.gesture.style.opacity=style.opacity??.5;
         if(active.gesture.pro)Object.assign(active.gesture.style,{opacity:style.opacity??1,angle:style.angle??45});}
       svg.setPointerCapture(event.pointerId);
       sample(active.last,event);

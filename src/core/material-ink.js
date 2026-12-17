@@ -1,8 +1,8 @@
 // A standalone Studio document owns the complete resource closure of its Ink model.
 // There is no task identity, bank attachment, condition or print-layout witness.
 function materialInkPaper(orientation){
- if(orientation==='portrait')return {width:210,height:297};
- if(orientation==='landscape')return {width:297,height:210};
+ if(orientation==='portrait')return {studio:true,width:210,height:297};
+ if(orientation==='landscape')return {studio:true,width:297,height:210};
  throw Error('Неизвестная ориентация листа Ink');
 }
 function materialInkItem(orientation){

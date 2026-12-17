@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id);
   const host=window.frameElement?.studioInk||(window.parent!==window&&window.parent.QuantumOfficeInkHost);
   const paper=host?.paper||{width:210,height:297};
-  const creative=host?.creative?createInkCreative(host,{$,run,message:text=>message(text),insertImages,redraw,activeIndex,
+  const creative=host?.creative?createInkCreative(host,{$,run,message:text=>message(text),insertImages,redraw,activeIndex,navigate,selectPage,
     getSession:()=>session,getBindings:()=>bindings,tools:()=>tools,history}):null;
   const publisher=InkPublisher,store=host?host.store:InkLabStore;
   const tools=createInkTools(toolChanged,selectionAction);
@@ -58,6 +58,7 @@
     const target=book.model.pages[index];if(!target)return;
     mountPage?.(index);
     const objects=move?source.selection.items():bindings[index].selection.clone(clip.objects);
+    if(creative)creative.checkTransfer(objects,index);
     const ids=new Set(objects.map(o=>o.id));
     if(!move)for(const e of clip.entries)if(!resources.has(e.ref.key))resources.set(e.ref.key,e);
     const pages=book.model.pages.map(p=>{
@@ -70,7 +71,7 @@
     bindings[index].selection.selectIds([...ids]);history();
   }
   function copy(event){
-    if(!session||busy||isTextTarget(event.target))return;
+    if(!session||busy||creative?.editing||isTextTarget(event.target))return;
     const token=copySelection();if(token){event.preventDefault();event.clipboardData.setData('text/plain',token);}
   }
   window.addEventListener('copy',copy);
@@ -120,6 +121,12 @@
     // Reserve screen margins INSIDE the scrollable document rather than around
     // its iframe. Fixed zoom still uses exactly the same physical sheet scale.
     const width=doc.documentElement.clientWidth,left=60,right=$('properties').offsetWidth+32;
+    const paper=creative?creative.size(activeIndex()):host?.paper||{width:210,height:297};
+    if(creative){
+      const maxWidth=session.book.model.pages.reduce((w,_,i)=>Math.max(w,creative.size(i).width),0);
+      doc.body.style.minWidth='calc('+maxWidth+'mm + var(--ink-margin-left,60px) + var(--ink-margin-right,228px))';
+      doc.querySelector('main').style.minWidth=maxWidth+'mm';
+    }
     const fit=Math.min(4,Math.max(1,width-left-right)/(paper.width*96/25.4+26));
     const next=choice==='fit'?fit:choice==='sheet'?Math.min(fit,(doc.documentElement.clientHeight-8)/(paper.height*96/25.4+28)):Number(choice);
     if(!Number.isFinite(next)||next<=0)return;
@@ -154,9 +161,9 @@
   function navigate(i=Number($('page').value)){
     if(!selectPage(i))return;
     bindings.forEach(b=>{b.cancel();b.clearSelection();});tools.close();
-    mountPage?.(i);history();
+    if(creative)scalePage();mountPage?.(i);history();
     const target=session.doc.querySelector('[data-ink-page="'+i+'"]');
-    target?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});pageControls();
+    target?.scrollIntoView({block:'start',inline:creative?'center':'nearest',behavior:'instant'});pageControls();
   }
   function syncPage(){
     if(!session)return;
@@ -172,6 +179,7 @@
   }
   function command(name){
     if(!session||busy)return;
+    if(creative?.command(name))return;
     bindings.forEach(b=>b.cancel());
     if(name==='all'){const index=Number($('page').value)||0;mountPage?.(index);const active=bindings[index];tools.activate('select');bindings.forEach(b=>b.clearSelection());active?.selection?.all();history();return;}
     if(name==='delete'){bindings.forEach(b=>b.removeSelected());history();return;}
@@ -181,7 +189,8 @@
     redraw();
   }
   function keyboard(e){
-    if(!session||busy||e.defaultPrevented||e.isComposing)return;
+    if(!session||busy||e.defaultPrevented||e.isComposing||document.querySelector('dialog[open]'))return;
+    if(creative?.intercept(e))return;
     if(creative&&(e.ctrlKey||e.metaKey)&&['KeyS','KeyP'].includes(e.code)){
       e.preventDefault();if(e.code==='KeyS')run(save);else host.print();return;
     }
@@ -207,10 +216,12 @@
     return node?Number(node.dataset.inkPage):Number($('page').value)||0;
   }
   function pagePoint(event,index){
+    const paper=creative?creative.size(index):{width:210,height:297};
     const page=session.doc.querySelector('[data-ink-page="'+index+'"]'),rect=page.getBoundingClientRect();
     return {x:(event.clientX-rect.left)*paper.width/rect.width,y:(event.clientY-rect.top)*paper.height/rect.height};
   }
   async function insertImages(entries,index,point){
+    const paper=creative?creative.size(index):{width:210,height:297};
     const s=session,page=s.book.model.pages[index];if(!page)throw Error('Лист недоступен');
     const sheet=s.doc.querySelector('[data-ink-page="'+index+'"]'),rect=sheet?.getBoundingClientRect();
     if(!point&&rect?.width&&rect?.height){const x=(Math.max(0,rect.left)+Math.min(s.doc.documentElement.clientWidth,rect.right))/2,y=(Math.max(0,rect.top)+Math.min(s.doc.documentElement.clientHeight,rect.bottom))/2;point={x:(x-rect.left)*paper.width/rect.width,y:(y-rect.top)*paper.height/rect.height};}
@@ -232,6 +243,7 @@
     await insertImages(entries,index,point);
   }
   function paste(event){
+    if(creative?.editing)return;
     if(!host?.images||!session||busy||isTextTarget(event.target))return;
     if(session.clip&&event.clipboardData?.getData('text/plain')===session.clip.token){
       event.preventDefault();run(()=>transfer(activeIndex(),false));return;
@@ -241,7 +253,7 @@
   }
   window.addEventListener('paste',paste);
   function dragOver(event){if(host?.images&&session&&event.dataTransfer?.types.includes('Files')){event.preventDefault();event.dataTransfer.dropEffect='copy';}}
-  function drop(event){if(!host?.images||!session||busy||!event.dataTransfer?.files.length)return;
+  function drop(event){if(creative?.editing)return;if(!host?.images||!session||busy||!event.dataTransfer?.files.length)return;
     event.preventDefault();const index=targetPage(event),point=pagePoint(event,index),files=[...event.dataTransfer.files];run(()=>insertFiles(files,index,point));}
   async function copyFigure(id,index,point){
     const figure=session.figures.find(f=>f.id===id);if(!figure)throw Error('Иллюстрация отсутствует');
@@ -303,7 +315,7 @@
       history();
     },{rootMargin:'100% 0px'});
     s.book.model.pages.forEach((p,i)=>{
-      const sheet=creative?creative.sheet(doc):s.sheets[i]?.cloneNode(true)||publisher.emptySheet(s.sheets[0]);
+      const sheet=creative?creative.sheet(doc,p):s.sheets[i]?.cloneNode(true)||publisher.emptySheet(s.sheets[0]);
       const label=sheet.querySelector('.qw-task-number');if(label)label.textContent=String(s.task.number)+'.';
       sheet.dataset.inkPage=String(i);sheets.push(sheet);main.append(sheet);
       if(visibility)visibility.observe(sheet);else mountPage(i);
@@ -535,7 +547,7 @@
       if(creative){
         view(true);
         session=await creative.open();
-        host.busy=()=>busy||bindings.some(b=>b.active);
+        host.busy=()=>busy||creative.busy||bindings.some(b=>b.active);
         host.dirty=()=>false;
         host.release=()=>{const view=creative.snapshot();cancelBindings();QuantumInkImageView.release(session.resources);session=null;return view;};
         await bindWorkspace(session.doc);
@@ -585,7 +597,7 @@
   $('grid').onchange=()=>session.doc.body.classList.toggle('no-view-grid',!$('grid').checked);
   $('print-grid').onchange=()=>{if(host?.work){run(hostPublication);return;}if(!$('print').hidden)leave();};
   action('add',async()=>{if(creative)return creative.add(navigate);if(session.book.model.pages.length>=100)throw Error('В одном решении доступны 100 листов.');session.book.addPage(false);const i=session.book.model.pages.length-1;selectPage(i);await redraw();navigate(i);});
-  action('remove-page',async()=>{if(!session)return;const i=activeIndex();if(i<session.layout.length)return;const page=session.book.model.pages[i];if(!page)return;if(page.strokes.length&&!confirm('Удалить лист '+(i+1)+' вместе с рукописью? Действие можно отменить.'))return;bindings.forEach(b=>b.cancel());if(!session.book.removePage(page.id))return;const next=Math.min(i,session.book.model.pages.length-1);selectPage(next);await redraw();navigate(next);});
+  action('remove-page',async()=>{if(!session)return;const i=activeIndex();if(i<session.layout.length)return;const page=session.book.model.pages[i];if(!page)return;if((page.strokes.length||page.sheet?.regions?.length)&&!confirm('Удалить лист '+(i+1)+' вместе с рукописью? Действие можно отменить.'))return;bindings.forEach(b=>b.cancel());if(!session.book.removePage(page.id))return;const next=Math.min(i,session.book.model.pages.length-1);selectPage(next);await redraw();navigate(next);});
   for(const op of ['undo','redo'])$(op).onclick=()=>command(op);
   action('open-ink',()=>open(detail));action('reset-ink',()=>open(detail,true));
   action('recover-current',()=>open(host.id,true));

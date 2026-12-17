@@ -2,9 +2,11 @@
 // Bindings, gestures, selections, tools, keyboard and page navigation live in the host.
 function createInkCreative(host,ui){
  const {$,run,getSession,getBindings,activeIndex,redraw,history}=ui;
- const {width,height}=host.paper,ns='http://www.w3.org/2000/svg';
+ const paper=QuantumInkPaper,size=i=>paper.size(getSession().book.model.pages[i],host.paper);
+ const editor=createPaperEditor(host,ui);
+ const ns='http://www.w3.org/2000/svg';
  let current,selectedVector,top=0,left=0;
- const guide=p=>p.grid?'grid':p.ruled?'ruled':'blank';
+ const guide=p=>paper.sheet(p,host.paper).style.kind;
  const entryOf=r=>({ref:r.ref,data:r.data});
  function entriesFor(models){
   const resources=getSession().resources;
@@ -32,33 +34,32 @@ function createInkCreative(host,ui){
  }
  function pageControls(i){
   $('paper-guide').value=guide(getSession().book.model.pages[i]);
+  editor.update(i);
   $('remove-page').title='Удалить лист '+(i+1);
  }
  async function add(navigate){
   const {book}=getSession(),p=book.model.pages[activeIndex()];
-  book.commit({...book.model,pages:[...book.model.pages,{id:crypto.randomUUID(),grid:p.grid,ruled:!!p.ruled,strokes:[]}]});
+  const next={id:crypto.randomUUID(),grid:p.grid,ruled:!!p.ruled,strokes:[]};
+  const desc=book.model.newSheet||p.sheet;
+  book.commit({...book.model,pages:[...book.model.pages,desc?paper.apply(next,{...desc,regions:[]}):next]});
   await redraw();navigate(book.model.pages.length-1);
  }
- function sheet(doc){
-  const el=doc.createElement('section');el.className='qw-print-page';return el;
+ function sheet(doc,page){
+  const el=doc.createElement('section'),d=paper.sheet(page,host.paper),{width,height}=paper.dimensions(d);
+  el.className='qw-print-page';el.style.width=width+'mm';el.style.height=height+'mm';
+  el.style.page='qi'+d.format+d.orientation;
+  return el;
  }
- function overlay(el,page){
-  const doc=el.ownerDocument,svg=doc.createElementNS(ns,'svg');
+ function overlay(el,page,publish=false){
+  const doc=el.ownerDocument,svg=doc.createElementNS(ns,'svg'),d=paper.sheet(page,host.paper),{width,height}=paper.dimensions(d);
   svg.setAttribute('viewBox','0 0 '+width+' '+height);svg.setAttribute('class','ink-layer');
-  if(page.grid||page.ruled){
-   const lines=doc.createElementNS(ns,'path'),step=page.grid?5:8;
-   let d='';
-   if(page.grid)for(let x=step;x<width;x+=step)d+='M'+x+' 0V'+height;
-   for(let y=step;y<height;y+=step)d+='M0 '+y+'H'+width;
-   lines.setAttribute('d',d);lines.setAttribute('stroke',page.grid?'#d8e6ef':'#bdd7ec');
-   lines.setAttribute('stroke-width','.18');lines.setAttribute('pointer-events','none');svg.append(lines);
-  }
+  if(!publish||getSession().book.model.printPaper!==false)svg.innerHTML=paper.markup(d);
   el.append(svg);return svg;
  }
  function renderPage(doc,page){
-  const el=sheet(doc),svg=overlay(el,page),resources=getSession().resources;
+  const el=sheet(doc,page),svg=overlay(el,page,true),resources=getSession().resources;
   for(const s of page.strokes){
-   if(s.tool==='image')svg.append(QuantumInkImageView.create(s,resources.get(s.resource.key),doc,host.paper));
+   if(s.tool==='image')svg.append(QuantumInkImageView.create(s,resources.get(s.resource.key),doc,paper.size(page,host.paper)));
    else svg.insertAdjacentHTML('beforeend',QuantumInk.publishStroke(s));
   }
   return el;
@@ -66,7 +67,13 @@ function createInkCreative(host,ui){
  async function print(){
   const target=$('measure'),doc=target.contentDocument;
   const style=doc.createElement('style');
-  style.textContent='@page{size:'+width+'mm '+height+'mm;margin:0}body{margin:0}section{width:'+width+'mm;height:'+height+'mm;break-inside:avoid;break-after:page;overflow:hidden;print-color-adjust:exact}section:last-child{break-after:auto}.ink-layer{display:block;width:100%;height:100%}';
+  const formats=new Map();
+  for(const p of getSession().book.model.pages){
+   const d=paper.sheet(p,host.paper),{width,height}=paper.dimensions(d);
+   const name='qi'+d.format+d.orientation;
+   formats.set(name,'@page '+name+'{size:'+width+'mm '+height+'mm;margin:0}');
+  }
+  style.textContent=[...formats.values()].join('')+'body{margin:0}section{break-inside:avoid;break-after:page;overflow:hidden;print-color-adjust:exact}section:last-child{break-after:auto}.ink-layer{display:block;width:100%;height:100%}';
   doc.head.replaceChildren(style);doc.title=host.title;
   doc.body.replaceChildren(...getSession().book.model.pages.map(p=>renderPage(doc,p)));
   await Promise.all([...doc.querySelectorAll('image')].map(async el=>{const img=new Image();img.src=el.getAttribute('href');await img.decode();}));
@@ -74,7 +81,7 @@ function createInkCreative(host,ui){
  }
  async function png(){
   const index=activeIndex(),svg=renderPage(document,getSession().book.model.pages[index]).firstChild;
-  const canvas=document.createElement('canvas');
+  const {width,height}=size(index),canvas=document.createElement('canvas');
   canvas.width=Math.round(width*300/25.4);canvas.height=Math.round(height*300/25.4);
   svg.setAttribute('width',canvas.width);svg.setAttribute('height',canvas.height);
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}));
@@ -99,7 +106,7 @@ function createInkCreative(host,ui){
   const c=object.crop,ratio=ref.width*(c.right-c.left)/(ref.height*(c.bottom-c.top));
   const w=Math.min(object.width,object.height*ratio),h=w/ratio;
   const next=QuantumInkImages.validate({...object,resource:ref,width:w,height:h,
-   x:object.x+(object.width-w)/2,y:object.y+(object.height-h)/2},host.paper);
+   x:object.x+(object.width-w)/2,y:object.y+(object.height-h)/2},size(index));
   resources.set(ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector,{portable:true}));
   book.editPage(book.model.pages[index].id,p=>({...p,strokes:p.strokes.map(s=>s.id===object.id?next:s)}));
   await redraw();getBindings()[index]?.selection.selectIds([object.id]);history();
@@ -121,9 +128,11 @@ function createInkCreative(host,ui){
   $('full').insertAdjacentHTML('beforebegin','<select id="paper-guide" aria-label="Разметка листа"><option value="blank">Белый лист</option><option value="grid">Клетка</option><option value="ruled">Линейка</option></select>'+
    '<select id="ink-insert" aria-label="Вставить"><option value="">＋ Вставить</option><option value="file">Изображение</option><option value="graph">График</option><option value="diagram">Схема</option><option value="geometry">Чертёж</option><option value="library">Банк иллюстраций</option></select>'+
    '<select id="ink-export" aria-label="Экспорт"><option value="">Экспорт</option><option value="pdf">Печать / PDF</option><option value="png">Лист в PNG</option><option value="file">Файл Studio</option></select>');
+  editor.init();
   $('paper-guide').onchange=()=>run(async()=>{
    const book=getSession().book,value=$('paper-guide').value;
-   book.editPage(book.model.pages[activeIndex()].id,p=>({...p,grid:value==='grid',ruled:value==='ruled'}));await redraw();
+   book.editPage(book.model.pages[activeIndex()].id,p=>p.sheet||!['blank','grid','ruled'].includes(value)?
+    paper.apply(p,{...paper.sheet(p,host.paper),style:paper.preset(value)}):{...p,grid:value==='grid',ruled:value==='ruled'});await redraw();
   });
   $('image-properties').insertAdjacentHTML('beforebegin','<button hidden id="edit-model">Изменить рисунок</button>');
   $('edit-model').onclick=()=>run(()=>science(null,selectedVector));
@@ -159,8 +168,9 @@ function createInkCreative(host,ui){
   }
   if(host.view){book.past=host.view.past;book.future=host.view.future;}
   const style=doc.createElement('style');
-  style.textContent='*{box-sizing:border-box}body{margin:0}main{padding:12px 0}.qw-print-page{width:'+width+'mm;height:'+height+'mm;position:relative;margin:0 auto 16px;overflow:hidden}.qw-print-page:last-child{margin-bottom:0}.ink-layer{display:block;width:100%;height:100%;touch-action:none;user-select:none;cursor:var(--ink-cursor,auto)}';
+  style.textContent='*{box-sizing:border-box}body{margin:0}main{padding:12px 0}.qw-print-page{position:relative;margin:0 auto 16px;overflow:hidden}.qw-print-page:last-child{margin-bottom:0}.ink-layer{display:block;width:100%;height:100%;touch-action:none;user-select:none;cursor:var(--ink-cursor,auto)}';
   doc.head.append(style);doc.body.append(doc.createElement('main'));
+  editor.bind(doc);
   doc.addEventListener('scroll',()=>{top=doc.scrollingElement.scrollTop;left=doc.scrollingElement.scrollLeft;},{passive:true});
   // Ink replaces the selection polygon on pointerup. Native dblclick
   // is lost when that replaces the original event target between taps.
@@ -170,7 +180,7 @@ function createInkCreative(host,ui){
   },true);
   doc.addEventListener('pointerup',e=>{
    const prior=last;last=null;
-   if(!start||e.pointerId!==start.pointerId||!selectedVector||ui.tools().settings().tool!=='select'||
+   if(editor.editing||!start||e.pointerId!==start.pointerId||!selectedVector||ui.tools().settings().tool!=='select'||
       Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>4)return;
    if(prior?.id===selectedVector.id&&e.timeStamp-prior.time<430&&Math.hypot(e.clientX-prior.x,e.clientY-prior.y)<6){
     run(()=>science(null,selectedVector));
@@ -192,5 +202,5 @@ function createInkCreative(host,ui){
    host.view=null;
   }
  }
- return {open,changed,add,pageControls,sheet,overlay,snapshot,restore};
+ return {get editing(){return editor.editing},get busy(){return editor.busy},open,changed,add,pageControls,sheet,overlay,snapshot,restore,size,intercept:editor.intercept,command:editor.command,checkTransfer:editor.checkTransfer};
 }

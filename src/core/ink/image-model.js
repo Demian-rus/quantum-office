@@ -45,7 +45,7 @@
   const result=new Map();
   for(const model of models)for(const page of model.pages)for(const s of page.strokes){
    if(s.tool!=='image')continue;
-   validate(s,paper);
+   validate(s,paper?.studio?QuantumInkPaper.size(page,paper):paper);
    const r=s.resource,prior=result.get(r.key);
    if(prior&&Object.keys(r).some(k=>r[k]!==prior[k]))throw Error('Несогласованные ссылки ресурсов Ink');
    result.set(r.key,r);
