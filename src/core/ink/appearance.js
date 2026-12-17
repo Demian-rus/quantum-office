@@ -14,7 +14,7 @@
   if(!color(s.color)||!between(s.widthMm,.1,25)||!between(s.opacity,.05,1)||!Array.isArray(s.points)||!n||
    s.points.some(p=>!Array.isArray(p)||p.length!==2||!between(p[0],0,paper.width)||!between(p[1],0,paper.height)))throw Error('Некорректная геометрия Ink');
   if(s.tool!=='shape'){
-   if(!tools.includes(s.tool)||s.profile!==s.tool+'-v1'||!between(s.captureScale,.01,100)||!between(s.angle,0,360)||
+   if(!tools.includes(s.tool)||(s.profile!==s.tool+'-v1'&&!modern(s))||!between(s.captureScale,.01,100)||!between(s.angle,0,360)||
     !Array.isArray(s.pressure)||s.pressure.length!==n||s.pressure.some(p=>!between(p,0,1)))throw Error('Некорректное перо Ink');
    return;
   }
@@ -29,7 +29,65 @@
  const xy=p=>p.map(fmt).join(' ');
  let counter=0;
  const ident=()=>'qiPaint'+(++counter);
+ const modern=s=>['nib','brush'].includes(s.tool)&&s.profile===s.tool+'-v2';
+ // Smooth by distance, not by the number or timing of pointer samples.
+ // Symmetric passes keep the tip exactly at the pointer. The pressure envelope
+ // has its own, longer response distance and retains the user's pen dynamics.
+ function centre(s){
+  const source=s.points.map(([x,y],i)=>[x,y,s.pressure[i]]);
+  if(source.length<3)return source;
+  const length=Math.max(.22,Math.min(1.05,1.6/s.captureScale+s.widthMm*.09));
+  function pass(data,dir){
+   const out=Array(data.length),first=dir>0?0:data.length-1;
+   out[first]=data[first];
+   for(let i=first+dir;i>=0&&i<data.length;i+=dir){
+    const a=source[i-dir],b=source[i],d=Math.hypot(a[0]-b[0],a[1]-b[1]);
+    const g=Math.exp(-d/length),h=Math.exp(-d/(length*2+.8)),v=data[i],u=out[i-dir];
+    out[i]=[v[0]+g*(u[0]-v[0]),v[1]+g*(u[1]-v[1]),v[2]+h*(u[2]-v[2])];
+   }
+   return out;
+  }
+  const f=pass(source,1),b=pass(source,-1),nodes=[];
+  for(let i=0;i<source.length;i++){
+   const p=f[i].map((v,j)=>(v+b[i][j])*.5);
+   if(!i||i===source.length-1){p[0]=source[i][0];p[1]=source[i][1];}
+   const last=nodes.at(-1);
+   if(!last||i===source.length-1||Math.hypot(p[0]-last[0],p[1]-last[1])>=length*.32)nodes.push(p);
+  }
+  // Round the joins of the filtered polyline, leaving long straight runs sparse.
+  const result=[nodes[0]];
+  for(let i=1;i<nodes.length-1;i++){
+   const p=nodes[i],a=mix(nodes[i-1],p,.5),b=mix(p,nodes[i+1],.5);
+   const curvature=Math.hypot(a[0]+b[0]-2*p[0],a[1]+b[1]-2*p[1]);
+   const steps=Math.min(12,Math.max(1,Math.ceil(Math.sqrt(curvature/.12))));
+   for(let j=0;j<steps;j++){
+    const t=j/steps;result.push(mix(mix(a,p,t),mix(p,b,t),t));
+   }
+  }
+  result.push(mix(nodes.at(-2),nodes.at(-1),.5),nodes.at(-1));
+  return result;
+ }
+ // Sweep a fixed elliptical nib or pressure-controlled round brush. Each pair
+ // of footprints has two external tangents. Paint their convex hulls with the
+ // same winding in ONE fill so reversals never cut holes or stack opacity.
+ function sweep(s){
+  const nib=s.tool==='nib',angle=nib?s.angle:0,C=Math.cos(rad(angle)),S=Math.sin(rad(angle)),aspect=nib?.17:1;
+  const pts=centre(s).map(([x,y,p])=>({x,y,r:s.widthMm*.5*(nib?1:.1+.9*p)}));
+  const point=(p,t)=>xy([p.x+p.r*(C*Math.cos(t)-aspect*S*Math.sin(t)),p.y+p.r*(S*Math.cos(t)+aspect*C*Math.sin(t))]);
+  const arc=(p,t,big)=>'A'+fmt(p.r)+' '+fmt(p.r*aspect)+' '+angle+' '+Number(big)+' 0 '+point(p,t);
+  const mark=p=>'M'+point(p,0)+arc(p,Math.PI,false)+arc(p,0,false)+'Z';
+  let d=pts.length===1?mark(pts[0]):'';
+  for(let i=1;i<pts.length;i++){
+   const a=pts[i-1],b=pts[i],dx=b.x-a.x,dy=b.y-a.y,x=dx*C+dy*S,y=(dy*C-dx*S)/aspect;
+   const length=Math.hypot(x,y),dr=a.r-b.r;
+   if(length<=Math.abs(dr)+.0001){d+=mark(dr>0?a:b);continue;}
+   const t=Math.atan2(y,x),spread=Math.acos(dr/length),l=t+spread,r=t-spread;
+   d+='M'+point(a,l)+'L'+point(b,l)+arc(b,r,dr<0)+'L'+point(a,r)+arc(a,l,dr>0)+'Z';
+  }
+  return '<path d="'+d+'" fill="'+s.color+'" opacity="'+s.opacity+'" fill-rule="nonzero"/>';
+ }
  function ribbon(s){
+  if(modern(s))return sweep(s);
   const {points,pressure,widthMm:w,tool}=s;
   const smooth=(p,i)=>!i||i===points.length-1?p:p.map((v,j)=>(points[i-1][j]+v*2+points[i+1][j])/4);
   const pts=points.map(smooth),left=[],right=[];
@@ -143,5 +201,5 @@
   }
   return '<path data-ink-shape="art" d="'+path(s)+'" fill="'+fill+'" fill-opacity="'+(s.fill?s.fillAlpha:1)+'" stroke="'+s.color+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" opacity="'+s.opacity+'"'+(dash?' stroke-dasharray="'+dash.map(n=>n*w).join(' ')+'"':'')+'/>'+(defs?'<defs>'+defs+'</defs>':'');
  }
- globalThis.QuantumInkAppearance=Object.freeze({tools,kinds,closed,validate,defaults,fills,stroke,art,points,path,svg});
+ globalThis.QuantumInkAppearance=Object.freeze({tools,kinds,closed,validate,defaults,fills,stroke,art,points,path,svg,modern});
 })();

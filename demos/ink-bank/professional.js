@@ -147,7 +147,7 @@ function createInkProfessional({$,read,write,pref,names,keys,paths,shapes,styles
    const preview=$('sample'),w=Math.min(34,Math.max(1,s.widthMm*4)),h=48;
    const points=Array.from({length:60},(_,i)=>[12+i*2.45,h/2+Math.sin(i/9)*8]);
    preview.setAttribute('viewBox','0 0 170 '+h);preview.style.height=h+'px';
-   preview.innerHTML=QuantumInk.strokeSVG({...s,tool,points,widthMm:w,captureScale:1,pressure:points.map((_,i)=>Math.sin(i/60*Math.PI))});
+   preview.innerHTML=QuantumInk.strokeSVG({...s,tool,profile:tool+'-v2',points,widthMm:w,captureScale:1,pressure:points.map((_,i)=>Math.sin(i/60*Math.PI))});
   }
   $('style-add').onclick=()=>{
    const key=shape?kind:tool,name=$('style-name').value.trim()||shapes[key]||names[key];

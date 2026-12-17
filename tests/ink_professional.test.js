@@ -29,3 +29,17 @@ for(const shape of art.kinds)test('Ink vector styles '+shape,()=>{
   if(s.fill&&paint!=='solid')assert.match(svg,/<defs>/);
  }
 });
+
+for(const tool of ['brush','nib'])test(tool+' v2 handles pressure spikes, reversals and taps, keeps v1 distinct',()=>{
+ const g=new QuantumInk.Gesture(tool,'#334455',3,4,{x:10,y:15,pressure:.1});
+ for(const p of [[10,15],[11,15],[13,16],[11,15],[11,15],[10,15]])g.move({x:p[0],y:p[1],pressure:p[0]===11?1:.05});
+ const s=g.finish(),old={...s,profile:tool+'-v1'};
+ assert.equal(s.profile,tool+'-v2');
+ const path=QuantumInk.strokeSVG(s);
+ assert.match(path,/fill-rule="nonzero"/);assert.doesNotMatch(path,/NaN|Infinity|undefined/);
+ assert.equal(QuantumInk.publishStroke(restore(s)),path);
+ assert.notEqual(QuantumInk.publishStroke(restore(old)),path);
+ assert.throws(()=>restore({...s,profile:tool+'-v3'}));
+ const tap={...s,points:[[3,5]],pressure:[.8]};
+ assert.match(QuantumInk.strokeSVG(tap),/A/);
+});

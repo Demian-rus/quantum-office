@@ -205,7 +205,7 @@ fn model_check(ink:&Value)->Result<()>{
    }
    match s(stroke,"tool")?{
     tool @ ("pencil"|"brush"|"nib"|"flat"|"inkPen")=>{
-     ensure!(version==3&&stroke["profile"]==format!("{tool}-v1")&&ink_color(&stroke["color"])&&bounded(&stroke["widthMm"],0.1,25.)&&bounded(&stroke["captureScale"],0.01,100.)&&points_ok(&stroke["points"],false),"ARCHIVE_INK: pen profile");
+     ensure!(version==3&&(stroke["profile"]==format!("{tool}-v1")||matches!(tool,"brush"|"nib")&&stroke["profile"]==format!("{tool}-v2"))&&ink_color(&stroke["color"])&&bounded(&stroke["widthMm"],0.1,25.)&&bounded(&stroke["captureScale"],0.01,100.)&&points_ok(&stroke["points"],false),"ARCHIVE_INK: pen profile");
      ensure!(bounded(&stroke["opacity"],0.05,1.)&&bounded(&stroke["angle"],0.,360.)&&stroke["pressure"].as_array().is_some_and(|p|p.len()==stroke["points"].as_array().unwrap().len()&&p.iter().all(|v|bounded(v,0.,1.))),"ARCHIVE_INK: pen pressure");
     },
     "shape" if stroke["shape"]=="art"=>{

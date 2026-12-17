@@ -119,14 +119,14 @@
       this.paper = paper;
       this.style = {id: id(), tool, profile: profiles[tool], color, widthMm, captureScale};
       this.pro=globalThis.QuantumInkAppearance?.tools.includes(tool);
-      if(this.pro)Object.assign(this.style,{profile:tool+'-v1',opacity:1,angle:45});
+      if(this.pro)Object.assign(this.style,{profile:tool+(['brush','nib'].includes(tool)?'-v2':'-v1'),opacity:1,angle:45});
       this.start = start;
       this.line = false;
       this.reset([start]);
     }
     reset(points) {
       const scale = this.style.captureScale;
-      if(this.pro)this.pressure=[points[0].pressure??.35];
+      if(this.pro)this.pressure=[points[0].pressure??(this.style.tool==='brush'?.8:.35)];
       this.input = new board.DirectCanonicalStrokeInput(points[0], {
         zoom: scale, minimumDistanceCss: this.style.tool === 'marker' ? board.HIGHLIGHTER_DIRECT_MINIMUM_DISTANCE_CSS : 0
       });
@@ -139,7 +139,7 @@
         const last = this.input.points.at(-1);
         if(this.pro){
           const i=this.input.points.length-1,prev=this.input.points[Math.max(0,i-1)];
-          this.pressure[i]=p.pressure??Math.max(.35,.91-.07*Math.hypot(last.x-prev.x,last.y-prev.y));
+          this.pressure[i]=p.pressure??(this.style.tool==='brush'?.8:Math.max(.35,.91-.07*Math.hypot(last.x-prev.x,last.y-prev.y)));
         }
         this.builder?.appendConfirmed([last.x, last.y]);
       }
@@ -172,7 +172,9 @@
     if (!paths.has(stroke)) paths.set(stroke, trace(stroke.points, stroke.tool, stroke.captureScale));
     return paths.get(stroke);
   }
-  function strokeSVG(stroke, path = commands(stroke)) {
+  function strokeSVG(stroke, path) {
+    if(globalThis.QuantumInkAppearance?.modern(stroke))return QuantumInkAppearance.stroke(stroke);
+    path??=commands(stroke);
     if(globalThis.QuantumInkAppearance?.tools.includes(stroke.tool))return QuantumInkAppearance.stroke(stroke,path);
     const marker = stroke.tool === 'marker' ? ' opacity="'+(stroke.opacity??.5)+'" style="mix-blend-mode:multiply"' : '';
     if (path.length === 1) {
@@ -232,6 +234,7 @@
   function publishStroke(stroke) {
     if (stroke.tool === 'shape') return QuantumInkShapes.svg(stroke);
     if (stroke.tool === 'image') throw Error('Для публикации изображения требуется ресурс Ink');
+    if(globalThis.QuantumInkAppearance?.modern(stroke))return strokeSVG(stroke);
     return strokeSVG(stroke, trace(stroke.points,stroke.tool,stroke.captureScale));
   }
   globalThis.QuantumInk = Object.freeze({Notebook, Gesture, commands, strokeSVG, publishStroke, strokeInRect, hitStroke, validateModel, restoreModel});
