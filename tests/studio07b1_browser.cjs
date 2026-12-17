@@ -58,6 +58,23 @@ const out='evidence/studio07b1/',url=pathToFileURL(path.resolve(out+'Quantum-Off
   },bytes.toString('base64'));
   console.log('PDF millimetres',dims);
   assert.equal(dims.length,3);
+  // Measuring MediaBox alone cannot detect Chromium shrinking content on
+  // mixed formats. Check the right and bottom ink extrema of each fixture.
+  for(const [j,[w,h]] of dims.entries()){
+   const ppm=require('node:child_process').execFileSync('pdftoppm',
+    ['-singlefile','-f',String(j+1),'-scale-to','900',out+(clean?'Clean':'Notebook')+'.pdf'],{maxBuffer:4000000});
+   const [header,x,y]=/^P6\s+(\d+)\s+(\d+)\s+255\s/.exec(ppm.subarray(0,64).toString('ascii'));
+   let right=0,bottom=0;
+   for(let i=header.length;i<ppm.length;i+=3){
+    if(Math.min(ppm[i],ppm[i+1],ppm[i+2])>=145)continue;
+    const pixel=(i-header.length)/3;
+    right=Math.max(right,pixel%x);bottom=Math.floor(pixel/x);
+   }
+   const mm=[right*w/x,bottom*h/y];
+   console.log('Ink extents (mm)',j+1,mm);
+   const target=[[283,181],[116,174],[396,273]][j];
+   assert.ok(mm.every((v,k)=>Math.abs(v-target[k])<2));
+  }
   [[297,210],[148,210],[420,297]].forEach((pair,i)=>pair.forEach((v,j)=>assert.ok(Math.abs(dims[i][j]-v)<=1)));
  }
  async function png(name,w,h){

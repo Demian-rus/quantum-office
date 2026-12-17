@@ -23,6 +23,7 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: node scripts/studio-07b1-demo.mjs
+      - run: command -v pdftoppm || sudo apt-get install -y poppler-utils
       - run: node tests/studio07b1_browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()

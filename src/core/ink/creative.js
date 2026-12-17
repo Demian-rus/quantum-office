@@ -67,13 +67,18 @@ function createInkCreative(host,ui){
  async function print(){
   const target=$('measure'),doc=target.contentDocument;
   const style=doc.createElement('style');
+  // Chromium uses the unnamed page to calculate one shrink-to-fit factor
+  // for the print job, even when every sheet has a named size. Reserve the
+  // widest layout here. Only the named pages determine physical media boxes.
   const formats=new Map();
+  let widest=0,fallback='';
   for(const p of getSession().book.model.pages){
    const d=paper.sheet(p,host.paper),{width,height}=paper.dimensions(d);
    const name='qi'+d.format+d.orientation;
+   if(width>widest){widest=width;fallback='@page{size:'+width+'mm '+height+'mm;margin:0}'}
    formats.set(name,'@page '+name+'{size:'+width+'mm '+height+'mm;margin:0}');
   }
-  style.textContent=[...formats.values()].join('')+'body{margin:0}section{break-inside:avoid;break-after:page;overflow:hidden;print-color-adjust:exact}section:last-child{break-after:auto}.ink-layer{display:block;width:100%;height:100%}';
+  style.textContent=fallback+[...formats.values()].join('')+'body{margin:0}section{break-inside:avoid;break-after:page;overflow:hidden;print-color-adjust:exact}section:last-child{break-after:auto}.ink-layer{display:block;width:100%;height:100%}';
   doc.head.replaceChildren(style);doc.title=host.title;
   doc.body.replaceChildren(...getSession().book.model.pages.map(p=>renderPage(doc,p)));
   await Promise.all([...doc.querySelectorAll('image')].map(async el=>{const img=new Image();img.src=el.getAttribute('href');await img.decode();}));
