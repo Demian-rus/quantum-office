@@ -115,6 +115,13 @@
     const cursor=style.tool==='select'?'default':style.tool==='shape'?'crosshair':QuantumInkCursor(style.tool,style,Number(doc.body.style.zoom)||1);
     doc.documentElement.style.setProperty('--ink-cursor',cursor);history();
   }
+  // Mixed formats share a scrollable strip as wide as the widest page.
+  // Align its centre with the free space between the two docks in fit modes.
+  function centerStrip(){
+    if(!creative||!['sheet','fit'].includes($('zoom').value))return;
+    const root=session.doc.scrollingElement;
+    root.scrollLeft=(root.scrollWidth-root.clientWidth)/2;
+  }
   function scalePage(){
     if(!session)return;
     const doc=session.doc, choice=$('zoom').value;
@@ -137,7 +144,7 @@
       doc.body.style.zoom=next;
       toolChanged();tools.scale(next);bindings.forEach(b=>b.refresh());
     }
-    tools.locate();
+    centerStrip();tools.locate();
   }
   function wheelZoom(event){
     if(session&&!event.ctrlKey&&event.deltaY)session.pageLocked=false;
@@ -163,7 +170,7 @@
     bindings.forEach(b=>{b.cancel();b.clearSelection();});tools.close();
     if(creative)scalePage();mountPage?.(i);history();
     const target=session.doc.querySelector('[data-ink-page="'+i+'"]');
-    target?.scrollIntoView({block:'start',inline:creative?'center':'nearest',behavior:'instant'});pageControls();
+    target?.scrollIntoView({block:'start',inline:creative?'center':'nearest',behavior:'instant'});centerStrip();pageControls();
   }
   function syncPage(){
     if(!session)return;
@@ -321,7 +328,7 @@
       if(visibility)visibility.observe(sheet);else mountPage(i);
     });
     doc.body.classList.toggle('no-view-grid',!$('grid').checked);
-    scalePage();history();doc.scrollingElement.scrollTo({...scroll,behavior:'instant'});syncPage();
+    scalePage();history();doc.scrollingElement.scrollTo({...scroll,behavior:'instant'});centerStrip();syncPage();
   }
   async function showTask(id){
     const task=await store.request(db.transaction('tasks').objectStore('tasks').get(id));

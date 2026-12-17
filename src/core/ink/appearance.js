@@ -54,6 +54,18 @@
    const last=nodes.at(-1);
    if(!last||i===source.length-1||Math.hypot(p[0]-last[0],p[1]-last[1])>=length*.32)nodes.push(p);
   }
+  // Remove alternating lateral noise left by widely spaced samples.
+  // Weight neighbours by chord length so uneven sampling cannot pull a
+  // straight run to one side. Preserve corners across large sample gaps.
+  for(let pass=0;pass<2;pass++){
+   const prev=nodes.slice();
+   for(let i=1;i<prev.length-1;i++){
+    const a=prev[i-1],p=prev[i],b=prev[i+1];
+    const l=Math.hypot(p[0]-a[0],p[1]-a[1]),r=Math.hypot(b[0]-p[0],b[1]-p[1]);
+    const q=mix(a,b,l/(l+r||1)),weight=Math.min(.52,2.1*length/Math.max(l,r));
+    nodes[i]=mix(p,q,weight);
+   }
+  }
   // Round the joins of the filtered polyline, leaving long straight runs sparse.
   const result=[nodes[0]];
   for(let i=1;i<nodes.length-1;i++){

@@ -1,7 +1,7 @@
 // Studio owns paper editing. The same Ink Notebook commits each page operation
 // once, including a multi-page update or one complete pointer gesture.
 function createPaperEditor(host,ui){
- const {$,getSession,activeIndex,run,redraw,history,navigate}=ui,P=QuantumInkPaper;
+ const {$,getSession,getBindings,activeIndex,run,redraw,history,navigate}=ui,P=QuantumInkPaper;
  const book=()=>getSession().book,page=()=>book().model.pages[activeIndex()];
  const desc=p=>P.sheet(p,host.paper),current=()=>desc(page());
  const selected=()=>current().regions.find(r=>r.id===focus);
