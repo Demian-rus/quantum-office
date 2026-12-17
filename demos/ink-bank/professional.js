@@ -85,6 +85,11 @@ function createInkProfessional({$,read,write,pref,names,keys,paths,shapes,styles
  };
  drawStyles();
  function init(){
+  for(const [id,title] of [['shape-option','Геометрия'],['paint-options','Оформление заливки'],['pro-move','Преобразования']]){
+   const container=$(id),details=document.createElement('details'),summary=document.createElement('summary');
+   details.className='ink-group';details.open=true;summary.textContent=title;
+   details.append(summary,...container.childNodes);container.append(details);
+  }
   for(const k of ['pencil','brush','nib'])$('marker').before($(k));
   $('marker').after($('flat'));
   mode.onclick=$('mode-label').onclick=()=>{advanced=!advanced;if(!advanced)compact();refresh();};

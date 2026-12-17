@@ -31,7 +31,7 @@ h2{font-size:20px;margin:0}.row,.commands,#edit,#bar,#colors{display:flex;align-
 
 #image-insert,#image-properties,#image-layers{display:grid;gap:6px;margin-bottom:8px}#image-insert[hidden],#image-properties[hidden],#image-layers[hidden]{display:none}#image-properties label,#image-insert label{display:flex;align-items:center;justify-content:space-between;gap:4px}#image-properties input{width:72px}#image-properties details{display:grid;gap:4px}#image-properties details label{margin:4px 0}#image-insert select{min-width:0;max-width:110px}#image-layers{grid-template-columns:1fr 1fr}#image-layers button{font-size:11px;padding:4px}
 
-#eraser-options{display:grid;gap:6px;margin:6px 0}#eraser-options[hidden],#image-condition[hidden],#image-choices[hidden],#image-copy[hidden]{display:none}#image-choices{display:grid;gap:4px;max-height:200px;overflow:auto}.ink-figure-choice{display:grid;grid-template-columns:58px 1fr;align-items:center;text-align:left;gap:6px;min-width:0;font-size:11px}.ink-figure-thumb{display:flex;width:58px;height:42px;background:white;align-items:center;justify-content:center;overflow:hidden}.ink-figure-thumb>img,.ink-figure-thumb>svg{max-width:100%;max-height:100%;object-fit:contain}.ink-figure-choice>span:last-child{overflow-wrap:anywhere}#options{max-height:calc(100vh - 130px);overflow:auto}
+#eraser-options{display:grid;gap:6px;margin:6px 0}#eraser-options[hidden],#image-condition[hidden],#image-choices[hidden],#image-copy[hidden]{display:none}#image-choices{display:grid;gap:4px;max-height:200px;overflow:auto}.ink-figure-choice{display:grid;grid-template-columns:58px 1fr;align-items:center;text-align:left;gap:6px;min-width:0;font-size:11px}.ink-figure-thumb{display:flex;width:58px;height:42px;background:white;align-items:center;justify-content:center;overflow:hidden}.ink-figure-thumb>img,.ink-figure-thumb>svg{max-width:100%;max-height:100%;object-fit:contain}.ink-figure-choice>span:last-child{overflow-wrap:anywhere}
 
 /* Embedded editor already has the Office title and task tabs. */
 body.embedded-solution>header{display:none}#workspace.editing:has(#properties.folded){padding-right:60px}#bar #remove-page:disabled{opacity:.5}
@@ -82,3 +82,18 @@ body.publication-preview #publication{background:#e8edf2}
 #properties .pro-row #style-name{width:0}
 #properties #options #snap-row input{accent-color:var(--accent)}
 #properties #options #vertices{margin-top:7px}
+
+#workspace #properties{display:flex;flex-direction:column;overflow:hidden;max-height:calc(100% - 13px)}
+#properties .property-head{flex:none}
+#properties #options{min-height:0;flex:0 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;margin-right:-5px;padding:0 5px 5px 0}
+#options::-webkit-scrollbar{width:7px}
+#options::-webkit-scrollbar-thumb{background:var(--edge);border-radius:8px}
+#options::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+#properties #options .ink-group>summary{cursor:pointer;background:transparent;border:none;font-size:12px;font-weight:600;padding:4px 0;margin:3px 0}
+#properties #shape-kind{grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:2px}
+#properties #options #colors{column-gap:5px;padding:2px;justify-content:space-between}
+#properties #options :is(#pro-paint,#line-style,#pro-head){max-width:62%}
+#properties #options #sample{display:block}
+#properties #options label{flex-wrap:wrap}
+#properties #options #opacity-option{flex-wrap:nowrap}
+#properties #options #image-layers button{overflow-wrap:anywhere}

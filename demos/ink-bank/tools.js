@@ -49,7 +49,10 @@ function createInkTools(onChange,selectionAction=()=>{}) {
       const spare=sheet?(right?space.clientWidth-frame.offsetLeft-sheet.right:frame.offsetLeft+sheet.left):0;
       const max=Math.max(min,Math.min(space.clientWidth-el.offsetWidth,Math.max(min,spare-el.offsetWidth-4)));
       el.style[right?'right':'left']=Math.max(min,Math.min(state.x,max))+'px';
-      el.style.top=Math.max(2,Math.min(state.y,space.clientHeight-el.offsetHeight-2))+'px';
+      // The title stays at the user's chosen position even when a group opens.
+      const y=Math.max(2,Math.min(state.y,space.clientHeight-(right?Math.min(160,space.clientHeight-4):el.offsetHeight)-2));
+      el.style.top=y+'px';
+      if(right)el.style.maxHeight='calc(100% - '+(y+3)+'px)';
     }
   }
   let revealProperties=()=>{};
@@ -72,7 +75,7 @@ function createInkTools(onChange,selectionAction=()=>{}) {
     handle.onlostpointercapture=()=>{start=null;write(pref+'.panels',panels);};
     window.addEventListener('resize',show);show();
   }
-  function activate(k){tool=k;if(k==='select')revealProperties();onChange();refresh();}
+  function activate(k){if(k!==tool)$('options').scrollTop=0;tool=k;if(k==='select')revealProperties();onChange();refresh();}
   for(const k of Object.keys(names)){
     const b=document.createElement('button');b.id=k;b.innerHTML=icon(k);b.title=names[k]+' ('+keys[k]+')';b.setAttribute('aria-label',names[k]);$('tool-list').append(b);
     if(k!=='undo'&&k!=='redo')b.onclick=()=>activate(k);
