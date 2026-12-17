@@ -61,7 +61,7 @@ function materialSelection(body,remember){
   const x=e.clientX,y=e.clientY;
   drag={origin,x,y,start:point(origin,x,y)};
   const abort=new AbortController(),opts={signal:abort.signal,capture:true};
-  const stop=()=>{abort.abort();cancelAnimationFrame(raf);drag=null;if(span){show();finish();requestAnimationFrame(()=>{if(span)show()})}};
+  const stop=()=>{abort.abort();cancelAnimationFrame(raf);drag=null;if(span){show();finish()}};
   document.addEventListener('pointermove',ev=>{
    drag.x=ev.clientX;drag.y=ev.clientY;extend();
    if(!raf)raf=requestAnimationFrame(pan);

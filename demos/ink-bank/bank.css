@@ -46,3 +46,31 @@ body.publication-preview #publication{background:#e8edf2}
 #workspace.editing,#workspace.editing:has(#properties.folded){padding:0}
 #workspace.editing #publication{display:block;width:100%;height:100%;flex:1 1 auto;background:transparent}
 #workspace.editing #properties{right:24px}
+#dock #ink-mode{font:650 12px system-ui;height:28px;letter-spacing:-.3px}
+#properties #mode-label{width:100%;margin:6px 0 0;background:var(--hover);color:var(--accent);font:600 12px system-ui;min-height:27px}
+#properties #options details[id^=pro-]{margin:6px 0;font-size:12px}
+#properties summary{cursor:pointer;color:var(--accent);padding-block:3px}
+#properties #options .pro-row,#pro-styles{display:flex;align-items:center;gap:3px;margin:4px 0}
+#pro-styles{flex-wrap:wrap}
+#properties .pro-row button,#properties #pro-styles button,#properties #favorite{padding:4px 5px;background:var(--hover);min-height:27px;font-size:12px}
+#properties .pro-row>*{flex:1;min-width:0;overflow-wrap:anywhere}
+#properties :is(#style-add,#style-list button:last-child,#turn-angle){flex:0 0 auto}
+#properties #options [id^=pro-] input[type=number],#properties #options input[id^=pro-][type=number]{width:62px;padding:3px}
+#options input#turn-angle{width:52px}
+#properties #options [id^=pro-] label,#properties #options label:has(>[id^=pro-]){margin:6px 0;font-size:12px}
+#options select{max-width:107px;min-height:26px}
+#properties #options #snap-row{justify-content:flex-start;font-size:12px}
+#properties #options .pro-swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}
+#properties .pro-swatches button{height:22px;border-radius:6px;padding:0;border-color:var(--edge)}
+#properties #recent-colors:not(:empty)::before,#properties #favorite-colors:not(:empty)::before{grid-column:1/-1;color:var(--fg);content:"Недавние"}
+#properties #favorite-colors:not(:empty)::before{content:"Избранные"}
+#properties #pro-styles button{min-width:25px}
+#properties #pro-styles:empty{display:none}
+#properties #opacity-option{font-size:12px;gap:3px}
+#properties #opacity{flex:1;min-width:25px}
+#properties #options #shape-kind button{min-width:0}
+#properties #options #width-option,#properties #options #palette-option{margin-top:7px}
+#workspace.professional #tool-list{gap:3px}
+#workspace.professional #eraser,#workspace.professional #marker{margin-top:4px}
+#workspace.professional #tool-list button:not(#ink-mode){height:32px}
+@media(max-height:650px){#workspace.professional #tool-list button:not(#ink-mode){height:27px}}

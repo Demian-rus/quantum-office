@@ -42,8 +42,42 @@
     $('save').hidden=!edit||!!host?.draftMode;
     $('reset-current').hidden=!edit||!host;$('update-condition').hidden=$('confirm-condition').hidden=true;$('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=!!host?.draftMode;
   }
+  // Keep the clipboard scoped to one open notebook. Preserve immutable resource
+  // entries even if undo forks and the original insertion falls out of history.
+  function copySelection(){
+    const editor=bindings.find(b=>b?.selection.items().length)?.selection;
+    if(!editor)return;
+    const objects=editor.clone(editor.items());
+    const entries=objects.filter(o=>o.tool==='image').map(o=>session.resources.get(o.resource.key));
+    session.clip={objects,entries,token:'Quantum Ink '+crypto.randomUUID()};
+    message('Скопировано объектов: '+objects.length);return session.clip.token;
+  }
+  async function transfer(index,move){
+    const {book,resources,clip}=session,source=bindings.find(b=>b?.selection.items().length);
+    if(move&&!source||!move&&!clip){message('Сначала скопируйте выделение');return;}
+    const target=book.model.pages[index];if(!target)return;
+    mountPage?.(index);
+    const objects=move?source.selection.items():bindings[index].selection.clone(clip.objects);
+    const ids=new Set(objects.map(o=>o.id));
+    if(!move)for(const e of clip.entries)if(!resources.has(e.ref.key))resources.set(e.ref.key,e);
+    const pages=book.model.pages.map(p=>{
+      if(p===target)return {...p,strokes:[...p.strokes,...objects]};
+      if(move&&p.id===source.pageId)return {...p,strokes:p.strokes.filter(o=>!ids.has(o.id))};
+      return p;
+    });
+    book.commit(QuantumInk.validateModel({...book.model,pages},paper));
+    selectPage(index);await redraw();navigate(index);tools.activate('select');
+    bindings[index].selection.selectIds([...ids]);history();
+  }
+  function copy(event){
+    if(!session||busy||isTextTarget(event.target))return;
+    const token=copySelection();if(token){event.preventDefault();event.clipboardData.setData('text/plain',token);}
+  }
+  window.addEventListener('copy',copy);
   function selectionAction(field,value){
     if(!session||busy)return;
+    if(field==='copy-ink'){copySelection();return;}
+    if(field==='paste-ink'||field==='move-page'){run(()=>transfer(value??activeIndex(),field==='move-page'));return;}
     try{for(const b of bindings){const e=b?.selection;if(!e?.items().length)continue;
       b.cancel();
       if(field==='remove')e.remove();else if(field==='duplicate')e.duplicate();else if(field==='reorder')e.reorder(value);else e.change(field,value);
@@ -120,7 +154,7 @@
   function navigate(i=Number($('page').value)){
     if(!selectPage(i))return;
     bindings.forEach(b=>{b.cancel();b.clearSelection();});tools.close();
-    mountPage?.(i);if(creative)history();
+    mountPage?.(i);history();
     const target=session.doc.querySelector('[data-ink-page="'+i+'"]');
     target?.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});pageControls();
   }
@@ -199,6 +233,9 @@
   }
   function paste(event){
     if(!host?.images||!session||busy||isTextTarget(event.target))return;
+    if(session.clip&&event.clipboardData?.getData('text/plain')===session.clip.token){
+      event.preventDefault();run(()=>transfer(activeIndex(),false));return;
+    }
     const files=[...(event.clipboardData?.items||[])].filter(item=>item.kind==='file'&&item.type.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean);
     if(!files.length)return;event.preventDefault();const index=targetPage(event);run(()=>insertFiles(files,index));
   }
@@ -350,7 +387,7 @@
     doc.head.append(screenStyle);
     doc.documentElement.dataset.inkTheme=$('workspace').dataset.theme||'';
     doc.defaultView.addEventListener('keydown',keyboard);
-    doc.addEventListener('paste',paste);doc.addEventListener('dragover',dragOver);doc.addEventListener('drop',drop);if(!creative)doc.addEventListener('contextmenu',copyFromCondition);
+    doc.addEventListener('copy',copy);doc.addEventListener('paste',paste);doc.addEventListener('dragover',dragOver);doc.addEventListener('drop',drop);if(!creative)doc.addEventListener('contextmenu',copyFromCondition);
     doc.addEventListener('wheel',wheelZoom,{passive:false});
     doc.addEventListener('scroll',syncPage,{passive:true});
     // Only genuine scroll intent unlocks explicit navigation; a zoom or redraw

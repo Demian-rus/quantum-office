@@ -24,7 +24,18 @@ function createInkTools(onChange,selectionAction=()=>{}) {
   let tool='pen',kind='arrow',selected=[],zoom=1,eraseShapes=false,eraseImages=false;
   const panels=read(pref+'.panels')||{},panelState=id=>panels[id]||={x:8,y:10};
   const style=()=>tool==='select'?(selected[0]||{}):styles[tool==='shape'?kind:tool];
-  const settings=()=>({...style(),eraseShapes,eraseImages,tool,shape:kind==='dashLine'?'line':kind});
+  const pro=createInkProfessional({$,read,write,pref,names,keys,paths,shapes,styles,change,selectionAction,activate,refresh,
+    compact(){
+      if(Object.hasOwn(pro.extra,kind))kind='arrow';
+      if(QuantumInkAppearance.tools.includes(tool))activate('pen');
+      else if(tool==='shape'&&style().lineStyle==='dashDot')kind='line';
+    },
+    apply(key){if(Object.hasOwn(shapes,key)){kind=key;activate('shape')}else activate(key)}
+  });
+  const settings=()=>{
+    const s=style(),advanced=pro.advanced;
+    return {...s,advanced,snap:pro.snap,eraseShapes,eraseImages,tool:tool==='pen'&&s.opacity<1?'inkPen':tool,shape:kind==='dashLine'?'line':kind};
+  };
   function locate(){
     const space=$('workspace');
     for(const id of ['dock','properties']){
@@ -67,6 +78,8 @@ function createInkTools(onChange,selectionAction=()=>{}) {
     if(k!=='undo'&&k!=='redo')b.onclick=()=>activate(k);
   }
   function change(field,value){
+    if(['color','fill','second'].includes(field))pro.remember(value);
+    if(field==='paint'&&tool==='shape'&&['horizontal','vertical','diagonal','cross'].includes(value))style().angle=value==='horizontal'?0:value==='vertical'?90:45;
     if(tool==='select')selectionAction(field,value);
     else{style()[field]=value;write(pref,styles);}
     refresh();if(tool!=='select')onChange();
@@ -77,8 +90,8 @@ function createInkTools(onChange,selectionAction=()=>{}) {
   }
   for(const [key,name] of Object.entries(shapes)){
     const b=document.createElement('button');b.dataset.kind=key;b.title=name;b.setAttribute('aria-label',name);
-    const s={shape:key==='dashLine'?'line':key,points:[[3,5],[21,19]],widthMm:1.6,color:'currentColor',lineStyle:key==='dashLine'?'dash':'solid'};
-    b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+QuantumInkShapes.svg(s).replace('data-ink-shape','data-example')+'</svg>';
+    const s={shape:key==='dashLine'?'line':key,points:[[3,5],[21,19]],widthMm:1.6,color:'currentColor',lineStyle:key==='dashLine'?'dash':'solid',fill:null};
+    b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+QuantumInkShapes.svg(Object.hasOwn(pro.extra,key)?QuantumInkAppearance.art(s):s).replace('data-ink-shape','data-example')+'</svg>';
     b.onclick=()=>{kind=key;refresh();onChange();};$('shape-kind').append(b);
   }
   function refresh(){
@@ -105,7 +118,7 @@ function createInkTools(onChange,selectionAction=()=>{}) {
     for(const b of $('colors').children)b.setAttribute('aria-pressed',String(b.dataset.color===s.color));
     const w=$('width'),field=eraser?'eraserPx':'widthMm';w.min=eraser?4:.1;w.max=eraser?100:25;w.step=eraser?1:.01;
     if(document.activeElement!==w)w.value=s[field]??.6;$('unit').textContent=eraser?'px':'мм';
-    $('presets').replaceChildren(...(eraser?[12,24,48]:tool==='marker'?[3,5,8]:[.3,.6,1.2]).map(n=>{
+    $('presets').replaceChildren(...(eraser?[12,24,48]:tool==='marker'?[3,5,8]:tool==='flat'?[4,8,12]:['brush','nib','pencil'].includes(tool)?[1,2.5,5]:[.3,.6,1.2]).map(n=>{
       const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',String(s[field]===n));b.onclick=()=>change(field,n);return b;
     }));
     const preview=$('sample');preview.hidden=sel||tool==='shape';
@@ -113,7 +126,7 @@ function createInkTools(onChange,selectionAction=()=>{}) {
     preview.setAttribute('viewBox','0 0 170 '+height);preview.style.height=height+'px';
     preview.innerHTML=eraser?'<circle cx="85" cy="'+height/2+'" r="'+diameter/2+'" fill="none" stroke="currentColor"/>':
       '<path d="M12 '+height/2+' Q40 3 78 '+height/2+' T158 '+height/2+'" fill="none" stroke="'+(s.color||'#000000')+'" stroke-width="'+diameter+'" opacity="'+(s.opacity??1)+'" stroke-linecap="round"/>';
-    locate();
+    pro.render(tool,kind,s,selected);locate();
   }
   $('erase-shapes').onchange=e=>{eraseShapes=e.target.checked;onChange();};$('erase-images').onchange=e=>{eraseImages=e.target.checked;onChange();};
   $('width').onchange=e=>{if(e.target.value&&e.target.validity.valid)change(tool==='eraser'?'eraserPx':'widthMm',e.target.valueAsNumber);};
@@ -130,5 +143,5 @@ function createInkTools(onChange,selectionAction=()=>{}) {
   $('crop-reset').onclick=()=>selectionAction('crop',{left:0,top:0,right:1,bottom:1});
   for(const button of document.querySelectorAll('[data-layer]'))button.onclick=()=>selectionAction('reorder',button.dataset.layer);
   panel('dock','grip','collapse','tool-list',false);panel('properties','grip-right','dismiss','options',true);
-  refresh();return {settings,locate,close(){},activate,selection(list){selected=list;refresh();},scale(n){zoom=n;refresh();},shortcut(code){return Object.keys(keys).find(k=>'Key'+keys[k]===code);}};
+  pro.init();refresh();return {settings,locate,close(){},activate,selection(list){selected=list;refresh();},scale(n){zoom=n;refresh();},shortcut(code){return Object.keys(keys).find(k=>(pro.advanced||!$(k).hidden)&&'Key'+keys[k]===code);}};
 }
