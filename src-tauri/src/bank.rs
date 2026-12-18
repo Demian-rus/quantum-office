@@ -393,7 +393,7 @@ pub(crate) fn ink_validate_raster_bytes(r:&Value,bytes:&[u8])->Result<()>{
 fn ink_vector_payload(r:&Value,data:&str)->Result<()>{
  ensure!(data.len() as i64==n(r,"size")?&&sha(data.as_bytes())==s(r,"sha256")?,"INK_RESOURCE: vector checksum");
  let v:Value=serde_json::from_str(data)?;
- ensure!(v.as_object().map(|o|o.len())==Some(5)&&v["renderer"]==r["renderer"]&&matches!(v["kind"].as_str(),Some("graph"|"diagram"))&&v["viewBox"][2]==r["width"]&&v["viewBox"][3]==r["height"]&&s(&v,"witness")?.len()==64,"INK_RESOURCE: vector payload");
+ ensure!(v.as_object().map(|o|o.len())==Some(5)&&v["renderer"]==r["renderer"]&&matches!(v["kind"].as_str(),Some("graph"|"diagram"|"equation"))&&v["viewBox"][2]==r["width"]&&v["viewBox"][3]==r["height"]&&s(&v,"witness")?.len()==64,"INK_RESOURCE: vector payload");
  ensure!(if v["kind"]=="graph"{v["model"].is_object()}else{v["model"].is_array()},"INK_RESOURCE: vector model");
  // JS adapter validates normalized model and renderer witness before any IPC;
  // native code stores only immutable JSON and independently verifies its hash.

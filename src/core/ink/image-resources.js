@@ -5,7 +5,7 @@ import './image-model.js';
 import {bankAssetSHA,bankAssetB64,bankAssetValidate,bankAssetValidateRaster} from '../bank-assets.js';
 import {stageInkRaster,inkRasterHeader} from './image-staging.js';
 import {qwValidateGraph,qwValidateDiagram} from '../work-model.js';
-import {qwGraphSVG,qwDiagramSVG} from '../work-content.js';
+import {qwEquationVector,qwGraphSVG,qwDiagramSVG} from '../work-content.js';
 const INK_VECTOR_STORE='inkVectors';
 const inkResourceCanonical=v=>{
  if(v===null||typeof v==='string'||typeof v==='boolean'||Number.isFinite(v))return JSON.stringify(v);
@@ -22,6 +22,7 @@ function inkResourceBase64(s){
  return bytes;
 }
 function inkRenderVector(kind,model){
+ if(kind==='equation')return qwEquationVector(model);
  const normalized=kind==='graph'?qwValidateGraph(model):kind==='diagram'?qwValidateDiagram(model):null;
  if(!normalized)throw Error('Неизвестный вид векторного ресурса');
  const markup=kind==='graph'?qwGraphSVG(normalized,false,{publishing:true,axisFont:21,titleFont:22}):qwDiagramSVG(normalized);
