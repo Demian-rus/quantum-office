@@ -46,7 +46,13 @@ async function run(){
   const original=await get();assert.equal(original.task.answer,'31');assert.deepEqual(original.task.choices,record.task.choices);
   await upload();await p.waitForFunction(()=>document.querySelector('#qw-bank-save-status')?.textContent.includes('пропущено совпадений: 1'));assert.deepEqual(await get(),original);
   assert.equal(await choices.locator('mfrac').count(),4);assert.equal(await choices.locator('msup').count(),2);
-  const solution=p.locator('#qw-bank-preview .qw-bank-solution');await solution.locator('summary').click();assert.ok(await solution.locator('li mfrac').count()>=3);assert.ok(await solution.locator('section').last().locator('mfrac').count());
+  // The catalogue shows only the prompt. The constructor owns the solution disclosure.
+  assert.equal(await p.locator('#qw-bank-preview .qw-bank-solution').count(),0);
+  const proof=await p.context().newPage();
+  await proof.setContent(await p.evaluate(t=>qwConstructorStudyTask(t,0),original.task));
+  const solution=proof.locator('.qw-bank-solution');await solution.locator('summary').click();
+  assert.ok(await solution.locator('li mfrac').count()>=3);assert.ok(await solution.locator('section').last().locator('mfrac').count());
+  await proof.close();
   await p.locator('[data-bank-edit="'+id+'"]').click();await p.locator('[data-bank-choice-preview] mfrac').first().waitFor();await p.screenshot({path:path.join(out,'editor.png')});
   await p.locator('[data-qw-action=bank-edit-save]').click();await p.locator('[data-bank-select="'+id+'"]').check();assert.deepEqual((await get()).task.choices,record.task.choices);
   await p.locator('[data-qw-action=bank-assemble]').click();await p.waitForFunction(()=>qwDoc.tasks.length===1&&!!document.querySelector('#qw-print-preview-frame')?.dataset.ready);
