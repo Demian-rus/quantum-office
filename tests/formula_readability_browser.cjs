@@ -83,19 +83,26 @@ const out='evidence/formula-readability/',file=out+'Quantum-Office-FORMULA-QUALI
   await row.locator('summary').click();await row.locator('[data-row-action=duplicate]').click();
   await p.waitForFunction(id=>materialSession.doc?.id&&materialSession.doc.id!==id,id);
   await idle();assert.equal(await value(),pasted);
-  const archive=await p.evaluate(async()=>{
-    const bytes=await materialMakeArchive(),a=await materialReadArchive(new Blob([bytes]));
-    return a.documents.filter(d=>d.title.includes('Размер формул')).map(d=>d.blocks[0].items[0].source);
-  });
-  assert.deepEqual(archive,[pasted,pasted]);
+  const raw=await p.evaluate(()=>materialMakeArchive());
+  const archive=JSON.parse(raw);
+  assert.deepEqual(archive.documents.filter(d=>d.title.includes('Размер формул')).map(d=>d.blocks[0].items[0].source),[pasted,pasted]);
   const duplicate=await p.evaluate(()=>materialSession.doc.id);
-  const bytes=await p.evaluate(async()=>Array.from(new Uint8Array(await new Blob([await materialMakeArchive()]).arrayBuffer())));
+  // Restore straight into an empty production catalogue. Opening an arbitrary
+  // seeded document first could replace the file input during its async mount.
   const fresh=await b.newPage({offline:true});
   fresh.setDefaultTimeout(7500);fresh.on('dialog',d=>d.accept());
-  await fresh.goto(pathToFileURL(path.resolve(file)).href);
-  await fresh.locator('[data-material-id]').first().click();
-  await fresh.locator('[data-ms=archive-file]').setInputFiles({name:'Demo.qmcatalog',mimeType:'application/json',buffer:Buffer.from(bytes)});
-  await fresh.waitForFunction(id=>materialSession.rows.some(r=>r.id===id),duplicate);
+  fresh.on('pageerror',e=>errors.push(e.message));
+  await fresh.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);
+  await fresh.locator('.global-bar [data-target=studio]').click();
+  await fresh.locator('[data-ms=archive-file]').waitFor({state:'attached'});
+  await fresh.waitForFunction(()=>!materialSession.busy&&materialSession.rows.length===0);
+  await fresh.locator('[data-ms=archive-file]').setInputFiles({name:'Demo.qmcatalog',mimeType:'application/json',buffer:Buffer.from(raw)});
+  await fresh.waitForFunction(n=>!materialSession.busy&&(materialSession.error||materialSession.rows.length===n),archive.documents.length);
+  const restored=await fresh.evaluate(()=>materialStore('snapshot',{withDirectory:true}));
+  assert.deepEqual(restored.directory.data,archive.directory);
+  const ids=docs=>docs.map(d=>d.id).sort();
+  assert.deepEqual(ids(restored.documents),ids(archive.documents));
+  for(const d of archive.documents)assert.deepEqual(restored.documents.find(r=>r.id===d.id),d);
   assert.equal(await fresh.evaluate(async id=>(await materialStore('get',{id})).doc.blocks[0].items[0].source,duplicate),pasted);
   await fresh.close();
   console.log('PASS 20 formulas, 3 zoom levels, clipboard, duplicate, archive restore, defaults, cancellation, reload');
