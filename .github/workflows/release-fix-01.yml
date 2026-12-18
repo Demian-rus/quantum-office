@@ -1,0 +1,27 @@
+name: Release fix Ink WebView2
+on:
+  push:
+    branches: [codex/release-fix-01]
+    paths: ['src/**', 'demos/ink-bank/**', 'tests/release_fix*', '.github/workflows/release-fix-01.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/native-icon.mjs
+      - run: cargo test --locked
+        working-directory: src-tauri
+      - run: cargo build --locked --features tauri/custom-protocol
+        working-directory: src-tauri
+      - run: ./scripts/ink-quality023-native.ps1 -ReleaseFix
+        shell: pwsh

@@ -1,3 +1,4 @@
+param([switch]$ReleaseFix)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable GitHub runner only' }
 New-Item -ItemType Directory -Force evidence/native | Out-Null
@@ -23,7 +24,7 @@ try {
  if ($p.HasExited -or $p.MainWindowHandle -eq 0) { throw "Native window unavailable; exited=$($p.HasExited)" }
  $ports = @(Get-NetTCPConnection -LocalPort 9222 -State Listen -ErrorAction SilentlyContinue)
  if (@($ports | Where-Object { $_.LocalAddress -notin @('127.0.0.1','::1') }).Count -gt 0) { throw 'Non-loopback debug listener' }
- node tests/ink_quality02_load.cjs
+ if ($ReleaseFix) { node tests/release_fix_pen.cjs } else { node tests/ink_quality02_load.cjs }
  if ($LASTEXITCODE -ne 0) { throw 'Real WebView2 test failed' }
 } finally {
  $procs = Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe' OR Name='quantum-office.exe'" | Select-Object Name,ProcessId,ParentProcessId,ExecutablePath,CommandLine
