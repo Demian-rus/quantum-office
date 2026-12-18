@@ -1,6 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
-const out='evidence/formula-quality/',url=pathToFileURL(path.resolve(out+'Quantum-Office-FORMULA-QUALITY-01.html')).href;
+const stix=process.argv.includes('--typeface');
+const out=stix?'evidence/formula-readability/':'evidence/formula-quality/';
+const url=pathToFileURL(path.resolve(out+'Quantum-Office-FORMULA-QUALITY-01'+(stix?'.2':'')+'.html')).href;
 (async()=>{
  const b=await chromium.launch();
  const ctx=await b.newContext({offline:true,viewport:{width:1540,height:960}});
@@ -22,10 +24,11 @@ const out='evidence/formula-quality/',url=pathToFileURL(path.resolve(out+'Quantu
  try {
   await p.goto(url);await open('Формулы на листе');await layer.waitFor();await saved();await shot('Notebook');
   const before=await model();assert.equal(before.resources.length,7);
-  const archive=await p.evaluate(async()=>{
+  for(const entry of before.resources)assert.equal(JSON.parse(entry.data).model.version,stix?3:1);
+  const archive=await p.evaluate(async stix=>{
    const raw=await materialMakeArchive(),a=await materialReadArchive(new Blob([raw]));
-   if(a.documents.length!==3)throw Error('catalog');return raw;
-  });
+   if(a.documents.length!==(stix?4:3))throw Error('catalog');return raw;
+  },stix);
   fs.writeFileSync(out+'Examples.qmcatalog',archive);
   await btn('ink-export').selectOption('pdf');
   const print=ink.frameLocator('#measure');await print.locator('section').nth(1).waitFor({state:'attached'});
@@ -49,6 +52,7 @@ const out='evidence/formula-quality/',url=pathToFileURL(path.resolve(out+'Quantu
   await act('undo');assert.deepEqual(await model(),before);await act('redo');
   await act('ink-equation');await eq.waitFor();await latex('E_{k}=\\frac{mv^{2}}{2}');await apply();await saved();
   const added=await model();assert.equal(added.resources.length,8);
+  assert.ok(added.resources.some(r=>JSON.parse(r.data).model.version===3));
   const editNumber=async(id,n)=>{await btn(id).fill(String(n));await btn(id).press('Tab')};
   await editNumber('image-width',52);await editNumber('image-angle',25);
   const obj=(await model()).model.pages[0].strokes.at(-1);
@@ -109,6 +113,7 @@ const out='evidence/formula-quality/',url=pathToFileURL(path.resolve(out+'Quantu
   assert.equal(await code.inputValue(),'(1+\\frac{a}{b})^2');await click('[data-eq-cancel]');
   await p.evaluate(()=>{const task=qwTask('graph');task.graph.points=[{x:0,y:1},{x:6,y:9}];qwVisualEditor('graph',task,(_,model)=>window.demoGraph=model)});
   await click('[data-axis-equation=xlabel]');await latex('t_{1}');await apply();await click('[data-qw-action=visual-apply]');
+  assert.equal(await p.evaluate(()=>window.demoGraph.xlabelMath),3);
   assert.equal(await p.evaluate(()=>window.demoGraph.xlabel),'\\(t_{1}\\), с');
   console.log('PASS graph and keyboard');
   await click('.qo-theme-toggle');await click('[data-appearance-theme=dark]');await key('Escape');
@@ -127,7 +132,7 @@ const out='evidence/formula-quality/',url=pathToFileURL(path.resolve(out+'Quantu
   }
   await click('[data-qw-action=bank-edit-save]');await l('[data-bank-edit=eqfields]').waitFor();
   const task=await p.evaluate(async()=>(await qwBankRepository.getTask('eqfields')).task);
-  for(const value of [task.answer,task.criteria])assert.ok(value.includes('\\frac'));
+  for(const value of [task.answer,task.criteria]){assert.ok(value.includes('\\frac'));assert.match(value,/\[\[eq:\d+:inline:3\]\]/);}
   console.log('PASS answers and criteria');
   await p.evaluate(async()=>{
    await qwBankRepository.open();const task=qwTask('short');task.prompt='Найдите кинетическую энергию тела массой 2 кг при скорости 3 м/с.';task.answer='9 Дж';

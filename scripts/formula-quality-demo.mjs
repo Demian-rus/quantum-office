@@ -8,7 +8,7 @@ async function examples(typography=false){
 
  const doc=start('Формулы на листе','Механика и алгебра',['формулы','рукопись']);
  const formula=async(source,x,y,w,color=navy)=>{
-  const entry=await inkStageVector('equation',{version:typography?2:1,source,color});
+  const entry=await inkStageVector('equation',{version:typography?3:1,source,color});
   insert(entry,x,y,w);
  };
  const sheet=(x,y,width,height,background)=>{
@@ -75,10 +75,17 @@ async function examples(typography=false){
   notes.blocks=lines.map(([title,source,tail,size],i)=>{
    const eq=(n,mode)=>qwEquationSource(source,{size:n,mode});
    return chapter(title,[
-    'В строке · '+Math.max(size,100)+' % — '+eq(Math.max(size,100),'inline')+' '+tail,
+    'В строке · '+Math.max(size,100)+' % — '+eq(Math.max(size,100),'inline')+' '+tail.replace(/\\\((.+?)\\\)/g,(_,s)=>qwEquationSource(s,{size:100,mode:'inline'})),
     eq(size,['center','left','right'][i%3])
    ]);
   });
+  // Mark only synthetic examples. Archived documents are never rewritten.
+  for(const sample of [lecture,script])for(const block of sample.blocks)for(const item of block.items){
+   if(item.kind==='diagram')for(const shape of item.model)shape.mathVersion=3;
+   if(item.kind==='graph')item.model.xlabelMath=item.model.ylabelMath=3;
+   if(item.source)item.source=item.source.replace(/\\\((.+?)\\\)/g,(_,s)=>qwEquationSource(s,{size:100,mode:'inline'}))
+    .replace(/^\$\$\n(.+)\n\$\$$/,(_,s)=>qwEquationSource(s,{size:100,mode:'center'}));
+  }
   return [notes,doc,lecture,script].map(materialValidate);
  }
  return [doc,lecture,script].map(materialValidate);
@@ -94,4 +101,4 @@ const html=source.replaceAll('quantum-ink.tools.v2','qo-fq01.tools').replaceAll(
 const end=html.lastIndexOf('</body>');
 mkdirSync(out,{recursive:true});
 const result=html.slice(0,end)+'<script>route("studio")</script>'+html.slice(end);
-writeFileSync(out+'/Quantum-Office-FORMULA-QUALITY-01'+(proof?'.1':'')+'.html',proof?result.replaceAll('qo-fq01-','qo-fq011-').replaceAll('qo-fq01.','qo-fq011.').replaceAll('qo.formula.percent.v1','qo-fq011.percent'):result);
+writeFileSync(out+'/Quantum-Office-FORMULA-QUALITY-01'+(proof?'.2':'')+'.html',proof?result.replaceAll('qo-fq01-','qo-fq012-').replaceAll('qo-fq01.','qo-fq012.').replaceAll('qo.formula.percent.v1','qo-fq012.percent'):result);

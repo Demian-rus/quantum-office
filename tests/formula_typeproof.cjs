@@ -30,7 +30,7 @@ async function proof(){
     for(const s of samples){
      const row=document.createElement('div');
      row.style.cssText='text-align:center;align-content:center;height:48px';
-     row.innerHTML=qwRichMath(s,false,true);
+     row.innerHTML=qwRichMath(s,false,true,null,3);
      if(row.querySelector('mfrac'))row.style.height='96px';
      const m=row.querySelector('math');if(!m)throw Error(s);
      m.style.fontFamily='"'+name+'"';m.style.fontSize='24px';

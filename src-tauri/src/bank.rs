@@ -398,7 +398,7 @@ fn ink_vector_payload(r:&Value,data:&str)->Result<()>{
  let valid=match v["kind"].as_str(){
   Some("graph")=>model.is_object(),
   Some("diagram")=>model.is_array(),
-  Some("equation")=>model.as_object().is_some_and(|o|o.len()==3)&&matches!(model["version"].as_u64(),Some(1|2))
+  Some("equation")=>model.as_object().is_some_and(|o|o.len()==3)&&matches!(model["version"].as_u64(),Some(1|2|3))
    &&model["source"].as_str().is_some_and(|s|!s.trim().is_empty()&&s.encode_utf16().count()<=600)
    &&model["color"].as_str().is_some_and(|c|c.len()==7&&c.starts_with('#')&&c.bytes().skip(1).all(|b|b.is_ascii_hexdigit())),
   _=>false,
@@ -980,7 +980,8 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
   check(json!({"version":1,"source":"\\frac{1}{2}","color":"#17395d"})).unwrap();
   assert!(check(json!({"version":1,"source":"x","color":"red"})).is_err());
   check(json!({"version":2,"source":"x","color":"#111111"})).unwrap();
-  assert!(check(json!({"version":3,"source":"x","color":"#111111"})).is_err());
+  check(json!({"version":3,"source":"x","color":"#111111"})).unwrap();
+  assert!(check(json!({"version":4,"source":"x","color":"#111111"})).is_err());
   assert!(check(json!([])).is_err());
  }
  fn record(id:&str)->Value{json!({"id":id,"bankNumber":0,"subject":"physics","grade":"8","exam":"general","year":"","part":"","slot":"","difficulty":"","type":"short","topic":"Механика","subtopic":"","origin":"original","task":{"id":id,"type":"short","figure":"none","image":"","prompt":"Скорость","answer":"2","comment":"решение","criteria":"1"}})}

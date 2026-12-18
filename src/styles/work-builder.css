@@ -177,11 +177,11 @@
 .qw-equation-editor [data-eq-preview] math{font:400 1em var(--qw-math-family);line-height:normal;white-space:nowrap;display:math;math-style:normal}
 .qw-equation-editor .qw-eq-hole{color:var(--qo-muted);opacity:.62}
 .qw-eq-slot{display:inline-flex;position:relative;align-items:flex-start;justify-content:center;flex:none;gap:1px}
-.qw-equation-editor .qw-eq-slot input{display:inline-block;flex:none;field-sizing:content;min-width:.45em;max-width:none;padding:0;height:1.26em;text-align:center;border:0;border-radius:3px;background:transparent;color:inherit;font:italic 1em/1.25 Georgia,serif;box-shadow:none;scroll-margin:12px;caret-color:currentColor}
+.qw-equation-editor .qw-eq-slot input{display:inline-block;flex:none;field-sizing:content;min-width:.45em;max-width:none;padding:0;height:1.26em;text-align:center;border:0;border-radius:3px;background:transparent;color:inherit;font:400 1em/1.25 "QO STIX Input","QO STIX","QO Print Serif",serif;font-synthesis:none;text-shadow:none;-webkit-text-stroke-width:0;box-shadow:none;scroll-margin:12px;caret-color:currentColor}
 .qw-equation-editor .qw-eq-slot input[data-empty=true]:only-child{min-width:1.35em;border:1px dashed var(--qo-muted)}
 .qw-equation-editor .qw-eq-slot input[data-empty=true]:not(:only-child):not(:focus){min-width:.19em;width:.19em!important;cursor:text}
 .qw-equation-editor .qw-eq-slot input:focus{outline:2px solid var(--qo-accent);outline-offset:0;min-width:.75em;background:var(--eq-tint)}
-.qw-eq-node{display:inline-grid;flex:none;justify-items:center;position:relative;padding:.08em .06em;border-radius:3px;line-height:1;font-family:Georgia,serif}
+.qw-eq-node{display:inline-grid;flex:none;justify-items:center;position:relative;padding:.08em .06em;border-radius:3px;line-height:1;font-family:'QO STIX','QO Print Serif',serif;font-weight:400;font-style:normal;font-synthesis:none}
 .qw-eq-node.qw-eq-selected,.eq-all>.qw-eq-slot{outline:2px solid var(--qo-accent);background:var(--eq-tint)}
 .qw-eq-node:is([data-node=frac],[data-node=binom])>.qw-eq-slot{font-size:max(calc(19px * var(--eq-zoom)),.95em);padding:.19em .18em}
 .qw-eq-node[data-node=frac]>.qw-eq-slot:first-child{width:100%;border-bottom:.065em solid currentColor}
@@ -215,7 +215,7 @@
 .qw-eq-node:is([data-node=sum],[data-node=integral],[data-node=limit])::before{grid-row:2;font-size:1.24em;content:'∑'}
 .qw-eq-node[data-node=integral]::before{content:'∫'}
 .qw-eq-node[data-node=limit]::before{content:'lim';font-style:normal}
-.qw-equation-editor [data-node=upright] input,.qw-equation-editor input[data-roman=true]{font-style:normal}
+.qw-equation-editor [data-node=upright] input{font-family:"QO STIX","QO Print Serif",serif}
 @media(max-width:680px){.qw-eq-panes{grid-template-columns:minmax(0,1fr)}.qw-eq-panes section>div{height:166px}.eq-controls [data-eq-tip]{display:none}}
 
 #qw-label-warnings{padding:6px 10px;max-height:min(21vh,220px);overflow:auto;overscroll-behavior:contain;background:var(--qo-panel);color:var(--qo-text)}

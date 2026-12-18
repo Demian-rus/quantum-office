@@ -1761,10 +1761,13 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   if(transaction.view.zoom?.fit==='page'||work&&qwWorkZoom.fit==='page')rezoom();
   rememberLive(surface);recordText(input,before);
  }
+ function choiceFormula(value){
+  return qwEquationSource(value,{size:100,mode:'inline'});
+ }
  function editEquation(value){
   equationDialog=qwEquationEditor(value,(next,color,layout)=>finishEquation(true,next,layout),formula.display,()=>finishEquation(false),next=>{
    const field=formula?.target;
-   if(field&&field.maxLength>=0&&field.value.length+next.length+4-field.selectionEnd+field.selectionStart>field.maxLength)
+   if(field&&field.maxLength>=0&&field.value.length+choiceFormula(next).length-field.selectionEnd+field.selectionStart>field.maxLength)
     throw Error('Формула превышает длину поля');
   },'',formula.target?null:qwLiveEquationFormat(formula.atom,formula.display));
  }
@@ -1779,7 +1782,7 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   formula=null;equationDialog=null;
   if(target){
    if(apply&&target.isConnected){
-    const text='\\('+value+'\\)';
+    const text=choiceFormula(value);
     if(target.value.length+text.length-target.selectionEnd+target.selectionStart>target.maxLength){showError('Формула превышает длину элемента');return;}
     target.setRangeText(text,target.selectionStart,target.selectionEnd,'end');
     target.dispatchEvent(new Event('input',{bubbles:true}));
@@ -1800,13 +1803,12 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
  }
  function matchEquation(target,selectedValue){
   if(formula)return;
-  if(selectedValue!==undefined){formula={target,display:false,initial:selectedValue,preserveSource:true};editEquation(selectedValue);return;}
   let start=target.selectionStart,end=target.selectionEnd;
-  const tokens=[...target.value.matchAll(/\\\(([\s\S]*?)\\\)/g)];
+  const tokens=[...target.value.matchAll(/(?:\[\[eq:\d{2,3}:(?:inline|left|center|right)(?::3)?\]\])?\\\(([\s\S]*?)\\\)/g)];
   const token=tokens.find(m=>m.index<=start&&end<=m.index+m[0].length);
   if(token){start=token.index;end=start+token[0].length;target.setSelectionRange(start,end);}
-  const initial=token?token[1]:target.value.slice(start,end);
-  formula={target,display:false,initial};editEquation(initial);
+  const initial=selectedValue??token?.[1]??target.value.slice(start,end);
+  formula={target,display:false,initial,preserveSource:!!token||selectedValue!==undefined};editEquation(initial);
  }
  const choiceField=d.querySelector('[data-bank-choices]');
  d.querySelector('[data-choice-equation]').onclick=()=>matchEquation(choiceField);
@@ -3789,7 +3791,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   add.onclick=()=>{
    const label=field.value.trim();if(!label)return;
    try{
-    const next=qwValidateDiagram([...value,{kind:'text',x:p.x,y:p.y,x2:p.x,y2:p.y,label}]);
+    const next=qwValidateDiagram([...value,{kind:'text',x:p.x,y:p.y,x2:p.x,y2:p.y,label,...(qwScienceExpression(label)?{mathVersion:3}:{})}]);
     remember();value=next;selectOnly(value.length-1);tool='select';box.close();draw();
    }catch(error){box.querySelector('[role=alert]').textContent=error.message;}
   };
@@ -4517,11 +4519,12 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    if(t.id==='qw-block-rotation'&&value[selected]){
     const next=structuredClone(value);setRotation(next[selected],Number(t.value));
     const validated=qwValidateDiagram(next);remember();value=validated;draw();return;
-   }if(t.dataset.graphField){const next=structuredClone(value),k=t.dataset.graphField;next[k]=t.type==='checkbox'?t.checked:t.type==='number'?Number(t.value):t.value;if(['xmin','xmax','ymin','ymax'].includes(k))next.coordinateMode='custom';const validated=qwValidateGraph(next);remember();value=validated;draw(false);showRangeWarning();}if(t.dataset.pointField){const next=structuredClone(value),k=t.dataset.pointField;next.points[Number(t.dataset.pointIndex)][k]=k==='label'?t.value:Number(t.value);const validated=qwValidateGraph(next);remember();value=validated;draw(false);}if(t.id==='qw-object-label'&&value[selected]){remember();value[selected].label=t.value;draw(false);}
+   }if(t.dataset.graphField){const next=structuredClone(value),k=t.dataset.graphField;if(['xlabel','ylabel'].includes(k)&&qwScienceExpression(t.value))next[k+'Math']=3;next[k]=t.type==='checkbox'?t.checked:t.type==='number'?Number(t.value):t.value;if(['xmin','xmax','ymin','ymax'].includes(k))next.coordinateMode='custom';const validated=qwValidateGraph(next);remember();value=validated;draw(false);showRangeWarning();}if(t.dataset.pointField){const next=structuredClone(value),k=t.dataset.pointField;if(k==='label'&&qwScienceExpression(t.value))next.points[Number(t.dataset.pointIndex)].mathVersion=3;next.points[Number(t.dataset.pointIndex)][k]=k==='label'?t.value:Number(t.value);const validated=qwValidateGraph(next);remember();value=validated;draw(false);}if(t.id==='qw-object-label'&&value[selected]){remember();if(qwScienceExpression(t.value))value[selected].mathVersion=3;value[selected].label=t.value;draw(false);}
    if(t.dataset.edgeIndex!==undefined&&value[selected]?.vertices){
     const next=structuredClone(value),index=Number(t.dataset.edgeIndex);
     if(!next[selected].edgeLabels)next[selected].edgeLabels=next[selected].vertices.map(()=>'');
     next[selected].edgeLabels[index]=t.value.slice(0,40);
+    if(qwScienceExpression(t.value))next[selected].mathVersion=3;
     const validated=qwValidateDiagram(next);remember();value=validated;draw();
    }
    if(t.dataset.vertexIndex!==undefined&&value[selected]?.vertices){
@@ -4529,6 +4532,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
      key=t.dataset.vertexField;
     if(!vertex||!['label','x','y'].includes(key))throw Error('Неизвестный параметр вершины');
     vertex[key]=key==='label'?t.value:Number(t.value);
+    if(key==='label'&&qwScienceExpression(t.value))next[selected].mathVersion=3;
     const v=next[selected].vertices;next[selected].x=Math.min(...v.map(p=>p.x));next[selected].y=Math.min(...v.map(p=>p.y));next[selected].x2=Math.max(...v.map(p=>p.x));next[selected].y2=Math.max(...v.map(p=>p.y));
     const validated=qwValidateDiagram(next);remember();value=validated;draw();
    }

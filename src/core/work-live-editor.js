@@ -156,7 +156,7 @@ function qwLiveRange(surface) {
 
 function qwLiveEquationFormat(atom,display=false){
  if(!atom)return {mode:display?'center':'inline'};
- return qwEquationFormat(atom.dataset.qwEqSize||100,atom.dataset.qwEqMode||(atom.dataset.qwLiveAtom==='display'?'center':'inline'));
+ return qwEquationFormat(atom.dataset.qwEqSize||100,atom.dataset.qwEqMode||(atom.dataset.qwLiveAtom==='display'?'center':'inline'),atom.dataset.qwFont==='3'?3:2);
 }
 function qwLivePlaceFormula(surface,next,atom){
  const range=qwLiveRange(surface);

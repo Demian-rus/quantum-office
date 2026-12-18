@@ -113,7 +113,7 @@ function qwEquationSettings(d,current,refresh){
  };
 }
 async function qwEquationPNG(source,size){
- const {markup,box}=qwEquationVector({version:2,source,color:'#162840'});
+ const {markup,box}=qwEquationVector({version:3,source,color:'#162840'});
  const url=URL.createObjectURL(new Blob([markup],{type:'image/svg+xml'}));
  try{
   const image=new Image();image.src=url;await image.decode();
@@ -150,6 +150,7 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
  const choices=symbols.map((group,i)=>'<select data-eq-symbol aria-label="'+['Операторы','Строчные греческие','Прописные греческие','Функции'][i]+'"><option value="">'+['Операторы','α β γ','Α Β Γ','Функции'][i]+'</option>'+group.split(' ').map(v=>'<option>'+v+'</option>').join('')+'</select>').join('');
  const catalogue=qwEquationCatalogue(),groups=['Основные',...Object.keys(catalogue),'Недавние','Избранное'];
  const palette='<nav class="eq-groups">'+groups.map((v,i)=>'<button type="button" data-eq-group="'+i+'" aria-pressed="'+(i===0)+'">'+v+'</button>').join('')+'</nav>';
+ qwStudyFonts();
  const d=qwDialog('Редактор формулы',palette+'<div class="eq-kit"><div class="qw-eq-tools">'+tools+'</div><div class="qw-eq-tools">'+['≤','≥','≠','≈','±','·','×','→','π','ρ','Δ','∞'].map((v,i)=>button(v,hints[i],v)).join('')+choices+'</div></div><div class="qw-eq-tools eq-shelf" hidden></div><div class="eq-controls"><button type="button" data-eq-star aria-pressed="false" title="Включите, затем выберите команду">☆ В избранное</button><span data-eq-tip>Tab — следующее поле · Alt + щелчок — выделить</span><label>Масштаб редактора <select data-eq-zoom><option>75%</option><option selected>100%</option><option>125%</option><option>150%</option><option>200%</option></select></label></div><div class="qw-eq-panes"><section><strong>Выражение</strong><div data-eq-build></div></section><section><strong>Предпросмотр</strong><div data-eq-preview></div></section></div><div class="qw-eq-status"><div data-eq-rows hidden><button data-eq-more>Добавить строку системы</button> <button data-eq-less>Убрать последнюю строку</button></div><p data-eq-error role="status"></p></div><details data-eq-code><summary>Исходный код LaTeX</summary><textarea maxlength="600" aria-label="Исходный код формулы"></textarea></details>','<button data-eq-undo title="Отменить действие">↶</button><button data-eq-redo title="Повторить действие">↷</button><button data-eq-cancel>Отмена</button><button class="qw-primary" data-eq-apply>Применить</button>',false,null,'qw-formula-dialog');
  d.classList.add('qw-equation-editor');
  for(const menu of d.querySelectorAll('[data-eq-symbol]'))menu.title=menu.getAttribute('aria-label');
@@ -280,7 +281,7 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
     preview.innerHTML=rendered.markup;
     const svg=preview.firstElementChild;
     svg.style.width=(rendered.box[2]/32)+'em';svg.style.height=(rendered.box[3]/32)+'em';
-   }else{qwMath(sample);preview.innerHTML=qwRichMath(sample,true,true);}
+   }else{qwMath(sample);preview.innerHTML=qwRichMath(sample,true,true,null,3);}
   }catch{preview.textContent=sample||'□'}
   if(colorField){preview.style.background='#fff';preview.style.color=colorField.value;preview.style.setProperty('--qw-math-ink',colorField.value)}
   if(layout)find('[data-eq-png]').disabled=apply.disabled;
@@ -514,10 +515,10 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
 // The parent owns the one modal and returns an immutable Ink vector entry.
 function qwInkEquation(prior){
  return new Promise((resolve,reject)=>{
-  const version=prior?.version||2;
+  const versionFor=(source,color)=>prior&&source===prior.source&&color===prior.color?prior.version:3;
   qwEquationEditor(prior?.source||'',(source,color)=>{
-   inkStageVector('equation',{version,source,color}).then(resolve,reject);
-  },true,()=>resolve(null),(source,color)=>qwEquationVector({version,source,color}),prior?.color||'#17395d');
+   inkStageVector('equation',{version:versionFor(source,color),source,color}).then(resolve,reject);
+  },true,()=>resolve(null),(source,color)=>qwEquationVector({version:versionFor(source,color),source,color}),prior?.color||'#17395d');
  });
 }
 

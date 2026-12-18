@@ -245,6 +245,7 @@ function qwValidateGraph(raw){
  for(const k of ['xmin','xmax','ymin','ymax','step']){const n=Number(raw[k]);if(!Number.isFinite(n)||Math.abs(n)>1000000)throw Error('Некорректный диапазон графика');g[k]=n;}
  if(g.xmax<=g.xmin||g.ymax<=g.ymin||g.step<=0)throw Error('Проверьте диапазоны и шаг сетки');
  g.coordinateMode=['first','positiveX','math','custom'].includes(raw.coordinateMode)?raw.coordinateMode:(g.xmin===0&&g.ymin===0?'first':'custom');
+ for(const key of ['xlabelMath','ylabelMath'])if(raw[key]===3)g[key]=3;
  g.xlabel=qwText(raw.xlabel,120);g.ylabel=qwText(raw.ylabel,120);g.grid=raw.grid!==false;g.connected=raw.connected!==false;g.smooth=raw.smooth===true;g.snapToGrid=raw.snapToGrid!==false;g.curveFamily=['points','quadratic','trigonometric'].includes(raw.curveFamily)?raw.curveFamily:'points';
  const c=raw.curve&&typeof raw.curve==='object'?raw.curve:{};
  for(const k of ['a','b','c','amplitude','frequency','phase','offset']){
@@ -254,7 +255,7 @@ function qwValidateGraph(raw){
  }
  g.curve.trig=c.trig==='cos'?'cos':'sin';
  if(!Array.isArray(raw.points)||raw.points.length>QW_LIMITS.points)throw Error('Максимум 40 точек');
- g.points=raw.points.map(p=>{if(!p||!Number.isFinite(Number(p.x))||!Number.isFinite(Number(p.y))||Number(p.x)<g.xmin||Number(p.x)>g.xmax||Number(p.y)<g.ymin||Number(p.y)>g.ymax)throw Error('Точка вне диапазона графика');return {x:Number(p.x),y:Number(p.y),label:qwText(p.label,30),...(p.style!==undefined?{style:qwValidateStyle(p.style)}:{}),...(p.labelPosition!==undefined?{labelPosition:qwLabelPosition(p.labelPosition)}:{})};});
+ g.points=raw.points.map(p=>{if(!p||!Number.isFinite(Number(p.x))||!Number.isFinite(Number(p.y))||Number(p.x)<g.xmin||Number(p.x)>g.xmax||Number(p.y)<g.ymin||Number(p.y)>g.ymax)throw Error('Точка вне диапазона графика');return {x:Number(p.x),y:Number(p.y),label:qwText(p.label,30),...(p.mathVersion===3?{mathVersion:3}:{}),...(p.style!==undefined?{style:qwValidateStyle(p.style)}:{}),...(p.labelPosition!==undefined?{labelPosition:qwLabelPosition(p.labelPosition)}:{})};});
  g.elements=qwValidateGraphElements(raw.elements||[]);
  for(const k of ['curveStyle','lineStyle'])if(raw[k]!==undefined)g[k]=qwValidateStyle(raw[k]);
  return g;
@@ -265,6 +266,7 @@ function qwValidateGraphElements(raw){
  return raw.map(o=>{
   if(!o||!['point','line','arrow','polyline','text','function'].includes(o.kind))throw Error('Неизвестный объект графика');
   const result={kind:o.kind,label:qwText(o.label,80)};
+  if(o.mathVersion===3)result.mathVersion=3;
   if(o.kind==='function'){
    if(!['quadratic','trigonometric'].includes(o.family))throw Error('Неизвестная функция');
    const base=qwGraphDefault(),g=qwValidateGraph({...base,curveFamily:o.family,curve:o.curve});result.family=o.family;result.curve=g.curve;
@@ -461,6 +463,7 @@ function qwValidateDiagram(raw){
   if(!o||!['ray','infiniteLine','line','arrow','doubleArrow','dimension','polyline','arc','dashed','rect','circle','ellipse','regularPolygon','point','text','angle','triangle','rightTriangle','quadrilateral','block','incline','pulley','fixedPulley','movablePulley','spring','ground','rope',...QW_MECHANICS,...QW_ELECTRICS,...QW_CONSTRUCTION_SYMBOLS,...Object.keys(QW_SOLIDS)].includes(o.kind))throw Error('Неизвестная фигура');
   for(const k of ['x','y','x2','y2'])if(!Number.isFinite(o[k]))throw Error('Повреждены координаты фигуры');
   const value={kind:o.kind,x:qwNum(o.x,0,520,0),y:qwNum(o.y,0,320,0),x2:qwNum(o.x2,0,520,0),y2:qwNum(o.y2,0,320,0),label:qwText(o.label,80)};
+  if(o.mathVersion===3)value.mathVersion=3;
   if(o.kind==='text'&&o.labelSize!==undefined){
    if(!Number.isFinite(o.labelSize)||o.labelSize<8||o.labelSize>72)throw Error('Размер подписи: 8–72');
    value.labelSize=o.labelSize;

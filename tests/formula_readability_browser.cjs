@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
-const out='evidence/formula-readability/',file=out+'Quantum-Office-FORMULA-QUALITY-01.1.html';
+const out='evidence/formula-readability/',file=out+'Quantum-Office-FORMULA-QUALITY-01.2.html';
 (async()=>{
  const b=await chromium.launch();
  const ctx=await b.newContext({offline:true,viewport:{width:1440,height:940}});
@@ -9,7 +9,7 @@ const out='evidence/formula-readability/',file=out+'Quantum-Office-FORMULA-QUALI
  const l=s=>p.locator(s),click=s=>l(s).click(),key=k=>p.keyboard.press(k);
  const shot=name=>p.screenshot({path:out+name+'.png'}),eq=l('.qw-equation-editor'),size=l('[data-eq-size]');
  const open=()=>l('[data-material-id]').filter({hasText:'Размер формул'}).first().click();
- const atoms=l('[data-ms-text] [data-qw-eq-size]'),first=atoms.first(),edit=async()=>{await first.locator('math').dblclick();await size.waitFor()};
+ const atoms=l('[data-ms-text] [data-qw-eq-size]:first-of-type'),first=atoms.first(),edit=async()=>{await first.locator('math').dblclick();await size.waitFor()};
  const idle=()=>p.waitForFunction(()=>!materialSession.pending&&!materialSession.dirty&&!materialSession.error);
  const value=()=>p.evaluate(()=>materialSession.doc.blocks[0].items[0].source);
  const apply=async()=>{await click('[data-eq-apply]');await eq.waitFor({state:'detached'});await idle()};
@@ -33,7 +33,7 @@ const out='evidence/formula-readability/',file=out+'Quantum-Office-FORMULA-QUALI
   const [exp]=await Promise.all([p.waitForEvent('download'),l('[data-ms=export]').first().click()]);
   await exp.saveAs(out+'Readability.qmaterial');
   const print=await ctx.newPage();await print.setContent(await p.evaluate(()=>materialPrintHTML(materialSession.doc,false)));
-  await print.evaluate(()=>document.fonts.ready);assert.equal(await print.locator('[data-qw-eq-size]').count(),20);
+  await print.evaluate(()=>document.fonts.ready);assert.equal(await print.locator('[data-qw-eq-size]:first-of-type').count(),20);
   await print.pdf({path:out+'Readability.pdf',format:'A4',printBackground:true});await print.close();
   await edit();await eq.screenshot({path:out+'Editor.png'});
   const [png]=await Promise.all([p.waitForEvent('download'),click('[data-eq-png]')]);await png.saveAs(out+'Tangent.png');
@@ -62,7 +62,7 @@ const out='evidence/formula-readability/',file=out+'Quantum-Office-FORMULA-QUALI
   await click('[data-eq-cancel]');assert.equal(await value(),original);
   await edit();await size.fill('401');assert.ok(await l('[data-eq-apply]').isDisabled());
   await size.fill('137');await click('[data-position=block]');await click('[data-eq-side=right]');await click('[data-eq-default]');await apply();
-  assert.match(await value(),/\[\[eq:137:right\]\]/);
+  assert.match(await value(),/\[\[eq:137:right:3\]\]/);
   const modified=await value();
   const off=await first.evaluate(e=>e.getBoundingClientRect().right-e.querySelector('math').getBoundingClientRect().right);
   assert.ok(Math.abs(off)<2,'align right '+off);
@@ -73,10 +73,15 @@ const out='evidence/formula-readability/',file=out+'Quantum-Office-FORMULA-QUALI
   assert.equal((await value()).replace('137:inline','125:inline'),original);
   const text=l('[data-ms-text]').first();await text.click();await key('End');await l('[data-ms=insert-kind]').selectOption('formula');await click('[data-ms=insert]');
   await size.waitFor();assert.equal(await size.inputValue(),'137');await click('[data-eq-cancel]');
+  await p.bringToFront();
+  await p.waitForFunction(()=>!document.querySelector('.qw-equation-editor')&&document.hasFocus());
   await first.evaluate(e=>{e.closest('[data-ms-text]').focus();const r=document.createRange();r.selectNode(e);getSelection().removeAllRanges();getSelection().addRange(r)});
-  await key('Control+c');await key('ArrowRight');await key('Control+v');
+  await p.waitForFunction(()=>getSelection().rangeCount&&getSelection().getRangeAt(0).cloneContents().querySelector('[data-qw-eq-size="137"]'));
+  await key('Control+c');
+  await first.evaluate(e=>{const r=document.createRange();r.setStartAfter(e);r.collapse(true);getSelection().removeAllRanges();getSelection().addRange(r)});
+  await key('Control+v');
   await p.waitForFunction(()=>document.querySelector('[data-ms-text]').querySelectorAll('[data-qw-eq-size="137"]').length===2);
-  await idle();const pasted=await value();assert.equal(pasted.split('[[eq:137:inline]]').length,3);
+  await idle();const pasted=await value();assert.equal(pasted.split('[[eq:137:inline:3]]').length,3);
   const id=await p.evaluate(()=>materialSession.doc.id);
   await click('[data-ms=to-catalog]');
   const row=l('.ms-catalog-row').filter({has:l('[data-material-id="'+id+'"]')});
@@ -107,7 +112,7 @@ const out='evidence/formula-readability/',file=out+'Quantum-Office-FORMULA-QUALI
   await fresh.close();
   console.log('PASS 20 formulas, 3 zoom levels, clipboard, duplicate, archive restore, defaults, cancellation, reload');
 
-  assert.deepEqual(errors,[]);console.log('PASS FORMULA-QUALITY-01.1');
+  assert.deepEqual(errors,[]);console.log('PASS FORMULA-QUALITY-01.2');
  }catch(e){console.log((await l('body').innerText()).slice(-220));await shot('Failure');throw e}
  finally{await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

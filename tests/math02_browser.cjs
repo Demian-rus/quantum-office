@@ -34,7 +34,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   const choices=l('[data-bank-choices]');await choices.fill('Первый\nВторой');await choices.press('End');
   await click('[data-choice-equation]');await tool('root');await slot('Подкоренное выражение').fill('x');await slot('Степень корня').fill('3');await apply();
   await l('[data-bank-choice-preview] math').dblclick();await slot('Степень корня').fill('4');await apply();
-  assert.match(await choices.inputValue(),/Второй\\\(\\sqrt\[4\]\{x\}\\\)/);
+  assert.match(await choices.inputValue(),/Второй\[\[eq:100:inline:3\]\]\\\(\\sqrt\[4\]\{x\}\\\)/);
   await p.evaluate(()=>{const task=qwTask('diagram');task.diagram=[{kind:'line',x:40,y:40,x2:230,y2:150,label:'v'}];qwVisualEditor('diagram',task,(_,model)=>window.savedDiagram=model);});
   if(await l('.qw-objects-section:not([open])').count())await click('.qw-objects-section > summary');
   await click('[data-object-select="0"]');await l('#qw-object-label').dblclick();await dialog.locator('[data-eq-build] input').first().press('Control+a');await tool('vec');await apply();

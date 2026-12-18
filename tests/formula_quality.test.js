@@ -32,7 +32,7 @@ test('Reject unresolved fields, invalid notation and invalid Ink models',()=>{
  for(const v of ['x+','(a+b','x)','\\frac{x}{}','{}_{2}','\\sqrt[]{}','\\left(x','\\unknown{y}','x^','\\begin{bad}x\\end{bad}','\\begin{cases}a\\end{cases}','x'.repeat(601)]){
   assert.throws(()=>qwCheckEquation(v),undefined,v);
  }
- for(const override of [{version:3},{color:'red'},{source:'□'}])assert.throws(()=>qwEquationVector({...model('x'),...override}));
+ for(const override of [{version:4},{color:'red'},{source:'□'}])assert.throws(()=>qwEquationVector({...model('x'),...override}));
 });
 test('Ink equation is a reproducible immutable resource, including after JSON transport',async()=>{
  const source=String.raw`\begin{cases}\vec{a}_x=\frac{a}{b}\\y=\sqrt[3]{\frac{c}{d}}\end{cases}`;
@@ -70,4 +70,39 @@ test('Reopening a V1 Ink fraction preserves its original resource alongside V2',
  assert.ok(qwEquationVector(v2).box[3]>qwEquationVector(v1).box[3]);
  for(const entry of [old,current])await inkVerifyResource(JSON.parse(JSON.stringify(entry)));
  assert.deepEqual(old,await inkStageVector('equation',v1));
+});
+
+test('Frozen Ink witnesses from 73ea18a and portable STIX glyphs survive round-trip',async()=>{
+ const expected=['d23404b017edeadd844567f305bcd5991210ed14733337cbfcff8cfbbe6b16d3',
+  '4414165056a0d91a59610eec1ba8948a4036a50009c9cf9ae721ca726ab57a29'];
+ for(const version of [1,2,3]){
+  const m={...model('\\frac{x+g}{α}'),version};
+  const resource=await inkStageVector('equation',m);
+  await inkVerifyResource(JSON.parse(JSON.stringify(resource)));
+  const data=JSON.parse(resource.data);
+  assert.deepEqual(data.model,m);
+  if(version<3)assert.equal(data.witness,expected[version-1]);
+  else assert.ok(!expected.includes(data.witness));
+ }
+});
+test('STIX covers school templates, Greek variables, Russian units and operators as paths',()=>{
+ const expressions=['x+y=gα','αβγΔμρω','a=2\\,\\mathrm{м/с^{2}}','\\mathrm{Дж/(кг·°C)}',
+  ...Object.values(qwEquationCatalogue()).flat().map(([, ,t])=>t.replaceAll('□','x'))];
+ for(const expr of expressions){
+  const {markup}=qwEquationVector({...model(expr),version:3});
+  assert.match(markup,/<path /);
+  assert.doesNotMatch(markup,/<text|<image|NaN|undefined/,expr);
+ }
+});
+test('Only marked text adopts the new face and explicit legacy sizes stay unmodified',()=>{
+ const expr='\\frac{\\sin α}{\\cos α}';
+ for(const version of [2,3]){
+  const format=qwEquationFormat(137,'right',version);
+  const source=qwEquationSource(expr,format);
+  const [parsed]=qwTokens(source);
+  assert.deepEqual(parsed.format,format);
+  assert.equal(qwEquationSource(parsed.v,parsed.format),source);
+  assert.equal(qwPrintFieldHTML(source).includes('QO STIX'),version===3);
+ }
+ assert.doesNotMatch(qwPrintFieldHTML('\\('+expr+'\\)'),/QO STIX/);
 });

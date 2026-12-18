@@ -38,6 +38,9 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   assert.equal(source,String.raw`m\vec{g}\mathrm{cos}α`,'the visual editor wraps only the selected g and inserts cos as a function');
   const math=page.locator('#qw-visual-stage [data-qw-science-math]');await math.waitFor();
   assert.equal(await math.getAttribute('data-qw-science-math'),source);
+  assert.equal(await math.getAttribute('data-qw-font'),'3');
+  assert.equal(await math.locator('text').count(),0,'STIX label is portable');
+  assert.ok(await math.locator('path').count()>5);
   assert.equal(await page.locator('#qw-visual-stage [data-qw-math-rule]').count(),1,'one vector mark belongs to g');
   await page.screenshot({path:path.join(out,'scientific-label-editor.png')});
 

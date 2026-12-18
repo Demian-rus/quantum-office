@@ -11,13 +11,13 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
  const read=()=>p.evaluate(async()=>{const r=await qwBankOpen();return {row:await r.getTask('synthetic'),org:await r.organization(),count:(await r.exportBank()).items.length}});
  try{
   await p.goto(pathToFileURL(path.resolve('Quantum-Office.html')).href);
-  await p.evaluate(async()=>{
+  await p.evaluate(async comment=>{
    const r=await qwBankOpen(),task=qwTask('short');
-   Object.assign(task,{title:'Погружение кубика в жидкость',prompt:'Прежнее условие',comment:'Прежнее решение',answer:'41',criteria:'Обе позиции верны.',grade:'9',exam:'oge',topic:'Гидростатика',tags:['Сила Архимеда','Давление'],answerVisible:true});
+   Object.assign(task,{title:'Погружение кубика в жидкость',prompt:'Прежнее условие',comment,answer:'41',criteria:'Обе позиции верны.',grade:'9',exam:'oge',topic:'Гидростатика',tags:['Сила Архимеда','Давление'],answerVisible:true});
    await r.importBank({format:'quantum-work-bank',version:1,items:[{id:'synthetic',bankNumber:281,subject:'physics',exam:'oge',examYears:[2025,2026],grade:'9',topic:task.topic,origin:'original',task}]});
    const before=await r.organization();await r.saveOrganization(before,{...before,favorites:['synthetic'],collections:[{id:'sample',name:'Повторение',ids:['synthetic']}]});
    route('bank');
-  });
+  },parts[7]);
   const before=await read();assert.equal(before.row.bankNumber,281);
   await click('[data-bank-edit=synthetic]');
   await l('[data-bank-task-field=type]').selectOption('matching');
@@ -31,7 +31,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await edit(0,'До \\(x\\) и \\(x\\) после');
   await l('.qw-match-example math').last().dblclick();
   await l('[data-eq-build] input').first().fill('y');await click('[data-eq-apply]');
-  assert.equal(await l('[data-match-text]').first().inputValue(),'До \\(x\\) и \\(y\\) после');
+  assert.equal(await l('[data-match-text]').first().inputValue(),'До \\(x\\) и [[eq:100:inline:3]]\\(y\\) после');
   for(let i=0;i<6;i++)await edit(i,parts[i+1]);
   assert.equal(await l('[data-match-text]:visible').count(),0);
   assert.equal(await l('.qw-match-example math:visible').count(),6);
@@ -42,7 +42,11 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   assert.equal(await l('[data-match-key]').innerText(),'41');
   const last=l('[data-side=right] .qw-match-example math').last();await last.dblclick();
   await l('.qw-equation-editor [data-node=frac]').waitFor();await click('[data-eq-apply]');
-  await click('[data-bank-tab=comment]');await click('[data-bank-source]');await l('[data-bank-task-field=comment]').fill(parts[7]);await click('[data-bank-source]');
+  // The solution tab now opens Ink. Preserve the imported text solution through the edit.
+  assert.equal(before.row.task.comment,parts[7]);
+  await click('[data-bank-tab=comment]');
+  await p.frameLocator('.qw-ink-embedded iframe').frameLocator('#publication').locator('.ink-layer').first().waitFor();
+  assert.equal(await l('[data-bank-source]').isVisible(),false);
   await click('[data-bank-tab=prompt]');await shot('editor');
   await l('[data-match-editor]').scrollIntoViewIfNeeded();
   await l('[data-match-editor]').screenshot({path:out+'/matching.png'});
