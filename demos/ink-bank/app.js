@@ -42,39 +42,109 @@
     $('save').hidden=!edit||!!host?.draftMode;
     $('reset-current').hidden=!edit||!host;$('update-condition').hidden=$('confirm-condition').hidden=true;$('edit').hidden=!edit;$('print').hidden=edit;$('print-option').hidden=!!host?.draftMode;
   }
-  // Keep the clipboard scoped to one open notebook. Preserve immutable resource
-  // entries even if undo forks and the original insertion falls out of history.
-  function copySelection(){
-    const editor=bindings.find(b=>b?.selection.items().length)?.selection;
-    if(!editor)return;
-    const objects=editor.clone(editor.items());
-    const entries=objects.filter(o=>o.tool==='image').map(o=>session.resources.get(o.resource.key));
-    session.clip={objects,entries,token:'Quantum Ink '+crypto.randomUUID()};
-    message('Скопировано объектов: '+objects.length);return session.clip.token;
+  const clipboard=host?.clipboard||{clone:v=>structuredClone(v)};
+  const selectedBinding=()=>bindings.find(b=>b?.selection.items().length);
+  function copySelection(cut=false){
+    const source=selectedBinding();if(!source)return;
+    source.cancel();
+    const objects=source.selection.items();if(!objects.length)return;
+    const entries=new Map();
+    for(const obj of objects)if(obj.tool==='image'){
+      const {ref,data}=session.resources.get(obj.resource.key);
+      entries.set(ref.key,{ref,data});
+    }
+    const token='Quantum Ink '+crypto.randomUUID();
+    clipboard.value=clipboard.clone({objects,entries:[...entries.values()],token,bounds:source.selection.bounds(),
+      page:source.pageId,version:session.book.model.version,cut});
+    if(cut){source.removeSelected();history();}
+    message((cut?'Вырезано объектов: ':'Скопировано объектов: ')+objects.length);
+    return token;
+  }
+  function pastedObjects(clip,index,target){
+    const {width,height}=creative?creative.size(index):paper;
+    const {x,y,u,v}=clip.bounds;
+    // Translate the whole selection, never clip individual vertices or rescale.
+    const prior=session.pastes?.get(target.id);
+    const n=prior?.token===clip.token?prior.n+1:target.id===clip.page&&!clip.cut?1:0;
+    function shift(lo,hi,limit){
+      const offset=4*(n%10);
+      if(hi+offset<=limit&&lo>=0)return offset;
+      if(lo>=offset&&hi<=limit)return -offset;
+      return hi>limit?limit-hi:lo<0?-lo:0;
+    }
+    const dx=shift(x,u,width),dy=shift(y,v,height);
+    const objects=bindings[index].selection.clone(structuredClone(clip.objects));
+    for(const o of objects){
+      if(o.tool==='image'){o.x+=dx;o.y+=dy;}
+      else for(const point of o.points){point[0]+=dx;point[1]+=dy;}
+    }
+    return {objects,n};
   }
   async function transfer(index,move){
-    const {book,resources,clip}=session,source=bindings.find(b=>b?.selection.items().length);
+    const s=session,{book,resources}=s,clip=clipboard.value,source=selectedBinding();
     if(move&&!source||!move&&!clip){message('Сначала скопируйте выделение');return;}
-    const target=book.model.pages[index];if(!target)return;
-    mountPage?.(index);
-    const objects=move?source.selection.items():bindings[index].selection.clone(clip.objects);
+    const target=book.model.pages[index];if(!target||move&&source.pageId===target.id)return;
+    bindings.forEach(b=>b.cancel());mountPage?.(index);
+    const {objects,n}=move?{objects:source.selection.items()}:pastedObjects(clip,index,target);
     if(creative)creative.checkTransfer(objects,index);
     const ids=new Set(objects.map(o=>o.id));
-    if(!move)for(const e of clip.entries)if(!resources.has(e.ref.key))resources.set(e.ref.key,e);
     const pages=book.model.pages.map(p=>{
       if(p===target)return {...p,strokes:[...p.strokes,...objects]};
       if(move&&p.id===source.pageId)return {...p,strokes:p.strokes.filter(o=>!ids.has(o.id))};
       return p;
     });
-    book.commit(QuantumInk.validateModel({...book.model,pages},paper));
+    const version=move?book.model.version:Math.max(book.model.version,clip.version);
+    const next=QuantumInk.validateModel({...book.model,version,pages},paper);
+    if(!move){
+      const missing=clip.entries.filter(e=>!resources.has(e.ref.key));
+      const entries=creative?await clipboard.portable(missing):missing;
+      if(session!==s)return;
+      const prepared=new Map();
+      try{
+        for(const entry of entries)prepared.set(entry.ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector,{portable:!!creative}));
+      }catch(error){QuantumInkImageView.release(prepared);throw error;}
+      for(const [key,value] of prepared)resources.set(key,value);
+      (s.pastes??=new Map()).set(target.id,{token:clip.token,n});
+    }
+    book.commit(next);
     selectPage(index);await redraw();navigate(index);tools.activate('select');
     bindings[index].selection.selectIds([...ids]);history();
   }
+  function acceptsClipboard(e){
+    return session&&!busy&&!creative?.editing&&!e.defaultPrevented&&!isTextTarget(e.target)&&!document.querySelector('dialog[open]');
+  }
   function copy(event){
-    if(!session||busy||creative?.editing||isTextTarget(event.target))return;
-    const token=copySelection();if(token){event.preventDefault();event.clipboardData.setData('text/plain',token);}
+    if(!acceptsClipboard(event))return;
+    const token=copySelection(event.type==='cut');
+    if(token){event.preventDefault();event.clipboardData?.setData('text/plain',token);}
   }
   window.addEventListener('copy',copy);
+  window.addEventListener('cut',copy);
+  let pasteFallback;
+  function clipboardKey(e){
+    if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey||!acceptsClipboard(e))return false;
+    if(e.code==='KeyV'&&clipboard.value){
+      // Give the real paste (including external image files) first refusal.
+      // Some WebView2 hosts omit clipboard events outside editable controls.
+      clearTimeout(pasteFallback);
+      const s=session,clip=clipboard.value,index=activeIndex();
+      pasteFallback=setTimeout(()=>{
+        if(session===s&&clip===clipboard.value&&acceptsClipboard(e))run(()=>transfer(index,false));
+      },80);
+      return true;
+    }
+    if(!['KeyC','KeyX'].includes(e.code)||!selectedBinding())return false;
+    e.preventDefault();
+    const token=copySelection(e.code==='KeyX'),doc=e.view?.document||e.target.ownerDocument||document;
+    if(!token)return true;
+    // Synchronous copy under the original user gesture. Keep the in-app
+    // snapshot even when the embedder denies access to the OS clipboard.
+    const write=event=>{event.preventDefault();event.clipboardData?.setData('text/plain',token);};
+    doc.addEventListener('copy',write,true);
+    try{doc.execCommand('copy');}catch{/* internal clipboard only */}
+    finally{doc.removeEventListener('copy',write,true);}
+    return true;
+  }
   function selectionAction(field,value){
     if(!session||busy)return;
     if(field==='copy-ink'){copySelection();return;}
@@ -260,8 +330,8 @@
       e.preventDefault();if(e.code==='KeyS')run(save);else host.print();return;
     }
     if(host?.draftMode&&(e.ctrlKey||e.metaKey)&&e.code==='KeyS'){e.preventDefault();host.requestSave?.();return;}
-    const text=e.target.closest?.('input,textarea,[contenteditable]');
-    if(e.target.isContentEditable||text&&(text.isContentEditable||text.tagName==='TEXTAREA'||['text','number','search','url','email','tel','password'].includes(text.type)))return;
+    if(isTextTarget(e.target))return;
+    if(clipboardKey(e))return;
     let cmd;
     if(e.ctrlKey&&!e.altKey&&!e.metaKey){
       if(e.code==='KeyA')cmd='all';
@@ -275,7 +345,10 @@
     if(cmd){e.preventDefault();command(cmd);}
   }
   window.addEventListener('keydown',keyboard);
-  function isTextTarget(target){return !!target?.closest?.('input,textarea,[contenteditable=true]')||target?.isContentEditable;}
+  function isTextTarget(target){
+    return target?.isContentEditable||!!target?.closest?.('textarea,[contenteditable=true],[contenteditable=plaintext-only]')||
+      target?.tagName==='INPUT'&&['text','number','search','url','email','tel','password'].includes(target.type);
+  }
   function targetPage(event){
     const node=event?.target?.closest?.('[data-ink-page]');
     return node?Number(node.dataset.inkPage):Number($('page').value)||0;
@@ -313,13 +386,14 @@
     await insertImages(entries,index,point);
   }
   function paste(event){
-    if(creative?.editing)return;
-    if(!host?.images||!session||busy||isTextTarget(event.target))return;
-    if(session.clip&&event.clipboardData?.getData('text/plain')===session.clip.token){
-      event.preventDefault();run(()=>transfer(activeIndex(),false));return;
-    }
+    clearTimeout(pasteFallback);
+    if(!acceptsClipboard(event))return;
     const files=[...(event.clipboardData?.items||[])].filter(item=>item.kind==='file'&&item.type.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean);
-    if(!files.length)return;event.preventDefault();const index=targetPage(event);run(()=>insertFiles(files,index));
+    if(files.length&&host?.images){event.preventDefault();const index=targetPage(event);run(()=>insertFiles(files,index));return;}
+    const text=event.clipboardData?.getData('text/plain');
+    if(clipboard.value&&(!text||text===clipboard.value.token)){
+      event.preventDefault();run(()=>transfer(activeIndex(),false));
+    }
   }
   window.addEventListener('paste',paste);
   function dragOver(event){if(host?.images&&session&&event.dataTransfer?.types.includes('Files')){event.preventDefault();event.dataTransfer.dropEffect='copy';}}
@@ -469,7 +543,7 @@
     doc.head.append(screenStyle);
     doc.documentElement.dataset.inkTheme=$('workspace').dataset.theme||'';
     doc.defaultView.addEventListener('keydown',keyboard);
-    doc.addEventListener('copy',copy);doc.addEventListener('paste',paste);doc.addEventListener('dragover',dragOver);doc.addEventListener('drop',drop);if(!creative)doc.addEventListener('contextmenu',copyFromCondition);
+    doc.addEventListener('copy',copy);doc.addEventListener('cut',copy);doc.addEventListener('paste',paste);doc.addEventListener('dragover',dragOver);doc.addEventListener('drop',drop);if(!creative)doc.addEventListener('contextmenu',copyFromCondition);
     doc.addEventListener('wheel',wheelZoom,{passive:false});
     bindEquations(doc);
     doc.addEventListener('scroll',syncPage,{passive:true});

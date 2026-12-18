@@ -355,7 +355,7 @@
       notebook.editPage(pageId,p=>({...p,strokes:next}));for(const s of next)ink.append(node(s.id));handles();
     }
     function selectIds(ids){selected=new Set(page().strokes.filter(s=>ids.includes(s.id)).map(s=>s.id));handles();}
-    return {get marquee(){return drag?.mode==='marquee'},clone,begin,move,finish,clear,remove,duplicate,change,items,reorder,selectIds,refresh:handles,all(){selected=new Set(page().strokes.map(s=>s.id));handles();}};
+    return {get marquee(){return drag?.mode==='marquee'},bounds,clone,begin,move,finish,clear,remove,duplicate,change,items,reorder,selectIds,refresh:handles,all(){selected=new Set(page().strokes.map(s=>s.id));handles();}};
   }
   globalThis.QuantumInkShapeSurface={bind};
 })();

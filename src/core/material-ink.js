@@ -81,7 +81,7 @@ function materialInkMount(root,doc){
  const item=doc.blocks[0].items[0],frame=document.createElement('iframe');
  frame.className='ms-ink-frame';frame.title='Quantum Ink · Рукописный материал';frame.allowFullscreen=true;
  const host=frame.studioInk={
-  owner:doc,creative:true,item,view:materialInkViews.get(doc),paper:materialInkPaper(item.orientation),
+  owner:doc,clipboard:qwInkClipboard,creative:true,item,view:materialInkViews.get(doc),paper:materialInkPaper(item.orientation),
   theme:document.documentElement.dataset.qoTheme||'',title:doc.title,
   images:{equation:qwInkEquation,stageRaster:blob=>inkStageRasterResource(blob),stageVector:inkStageVector,renderVector:inkRenderVector},
   science:materialInkScience,info:()=>materialInkInfo(doc),save:materialFlush,

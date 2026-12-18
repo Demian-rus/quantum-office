@@ -61,5 +61,9 @@ const {pathToFileURL}=require('node:url');
   const saved=await p.evaluate(async()=>{const {ink}=await qwBankRepository.readInk('pen01'),s=ink.ink.pages[0].strokes;return [s.length,s[1].pressure]});
   assert.equal(saved[0],306);assert.ok(Math.max(...saved[1])>.8&&Math.min(...saved[1])<.2);
   assert.deepEqual(errors,[]);console.log('PASS',native?'WebView2 SQLite':'offline Chromium','306 objects, hold, capture, cancel, blur, swap, hover, pressure',saved[1]);
+  if(native){
+   await click('back');await p.locator('.qw-ink-dialog').waitFor({state:'detached'});
+   await require('./release_fix_clipboard.cjs')(p);
+  }
  }finally{await (browser||connection.browser).close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
