@@ -51,14 +51,23 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await click('[data-qw-action=visual-apply]');await page.evaluate(()=>materialFlush());await page.reload();await figure.waitFor();
   const math=figure.locator('[data-qw-science-math]');
   assert.equal(await math.count(),13);
-  const widths=await math.evaluateAll(nodes=>nodes.map((n,i)=>{
+  const {QW_STIX_GLYPHS}=await import('../src/core/ink/stix-glyphs.js');
+  const expected=['im','ig','c','o','s','iα'].map(key=>QW_STIX_GLYPHS[key][3]);
+  const widths=await math.evaluateAll((nodes,expected)=>nodes.map((n,i)=>{
+   // The new labels are outlines. Measure their transformed ink in the arrow's coordinate system.
+   if(n.dataset.qwFont!=='3'||n.querySelector('text'))throw Error('missing STIX outlines '+i);
    const path=n.querySelector('[data-qw-math-rule]').getBBox();
-   const chars=[...n.querySelectorAll('text')],letters=i===12?[chars[1]]:i===11?[chars[0]]:chars;
-   const boxes=letters.map(t=>t.getBBox()),left=Math.min(...boxes.map(b=>b.x)),right=Math.max(...boxes.map(b=>b.x+b.width));
+   const chars=[...n.querySelectorAll('path:not([data-qw-math-rule])')],letters=i===12?[chars[1]]:i===11?[chars[0]]:chars;
+   const boxes=letters.map(t=>{
+    const b=t.getBBox(),m=n.getCTM().inverse().multiply(t.getCTM());
+    const p=new DOMPoint(b.x,b.y).matrixTransform(m),q=new DOMPoint(b.x+b.width,b.y+b.height).matrixTransform(m);
+    return {x:Math.min(p.x,q.x),y:Math.min(p.y,q.y),width:Math.abs(q.x-p.x),height:Math.abs(q.y-p.y)};
+   });
+   const left=Math.min(...boxes.map(b=>b.x)),right=Math.max(...boxes.map(b=>b.x+b.width));
    if(Math.abs(path.x+path.width/2-(left+right)/2)>2||path.y>=Math.min(...boxes.map(b=>b.y+b.height/2)))throw Error('arrow placement '+i);
-   if(i===12&&(chars[0].getAttribute('font-style')!=='italic'||chars.slice(2,-1).some(t=>t.getAttribute('font-style')==='italic')))throw Error('function style');
+   if(i===12&&(chars.length!==expected.length||chars.some((t,j)=>t.getAttribute('d')!==expected[j])))throw Error('function style');
    return path.width;
-  }));
+  }),expected);
   assert.ok(widths[10]>widths[0]*1.5);
   assert.match(await math.last().getAttribute('data-qw-science-math'),/m\\vec\{g\}\\mathrm\{cos\}α/);
   for(const fmt of ['svg','png']){
