@@ -16,6 +16,8 @@ function qwCheckEquation(value){
  const bad=[...value.replaceAll('\\\\','  ').matchAll(/\\([A-Za-z]+|.|$)/g)].find(m=>!QW_MATH_COMMANDS.has(m[1]));
  if(bad)throw Error('Неизвестная команда «'+bad[0]+'» в позиции '+(bad.index+1));
  if(/\\[()]|\$\$/.test(value))throw Error('Введите только содержимое формулы без внешних разделителей');
+ if(/\\(?:begin|end)(?!\{(?:aligned|cases)\})/.test(value))throw Error('Проверьте название системы или совокупности');
+ if(/\\(?:begin|end)\{/.test(value)&&!value.includes('\\begin{'))throw Error('Отсутствует начало системы');
  const tree=qwMath(value);
  function check(n,name='выражение'){
   if(n.t==='row'&&(!n.list.length||n.list.every(v=>v.t==='text'&&!v.v.trim()))||n.t==='text'&&n.v==='')throw Error('Заполните поле «'+name+'»');
@@ -150,6 +152,9 @@ function qwMathML(n,upright=false,unary=false){
 }
 function qwMathBox(ctx,n,size=12,upright=false,unary=false){
  const text=source=>{const v=source==='-'?'−':source,font=(!upright&&/^[A-Za-zα-ωΑ-Ω]$/.test(v)?'italic ':'')+size+'px "Times New Roman",serif',pad=!upright&&!unary&&/^[=+−×÷·±<>≤≥≠]$/.test(v)?size*.28:0;ctx.font=font;const m=ctx.measureText(v);return {w:m.width+pad*2,a:Math.max(size*.7,m.actualBoundingBoxAscent||0),d:Math.max(size*.2,m.actualBoundingBoxDescent||0),draw:(x,y)=>{ctx.font=font;ctx.fillText(v,x+pad,y);}};};
+ if(ctx.portable&&n.t==='text'&&n.v.length>1&&/^[a-zA-Z]+$/.test(n.v)){
+  return qwMathBox(ctx,{t:'row',list:Array.from(n.v,v=>({t:'text',v}))},size,upright);
+ }
  if(n.t==='text')return text(n.v);
  if(ctx.portable&&((n.t==='subsup'&&n.a.v==='∑')||(n.t==='sub'&&n.a.t==='upright'&&n.a.a.v==='lim'))){
   const core=qwMathBox(ctx,n.a,n.t==='sub'?size:size*1.25,upright);
@@ -250,7 +255,7 @@ function qwMathSVG(node,x,y,size,align='middle',portable=false){
     const g=glyph(this.font,value),k=g.em/1000;
     const dy=this.textBaseline==='middle'?(g.actualBoundingBoxAscent-g.actualBoundingBoxDescent)/2:0;
     if(g.path)parts.push('<path transform="translate('+point(px,py+dy)+') scale('+(sx*k)+' '+(-sy*k)+')" d="'+g.path+'"/>');
-    else if(value.trim())parts.push('<text x="'+round(px)+'" y="'+round(py)+'" font-size="'+g.em+'" font-family="serif" textLength="'+round(g.width)+'" lengthAdjust="spacingAndGlyphs">'+qwEsc(value)+'</text>');
+    else if(value.trim())parts.push('<text transform="translate('+round(tx)+' '+round(ty)+') scale('+round(sx)+' '+round(sy)+')" x="'+round(px)+'" y="'+round(py+dy)+'" font-size="'+g.em+'" font-family="serif" textLength="'+round(g.width)+'" lengthAdjust="spacingAndGlyphs">'+qwEsc(value)+'</text>');
     return;
    }
    const [,n]=this.font.match(/([\d.]+)px/)||[];

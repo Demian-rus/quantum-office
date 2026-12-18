@@ -131,7 +131,7 @@ function createInkCreative(host,ui){
   $('ink-title').textContent=host.title;
   $('ink-title').onclick=()=>run(async()=>{$('ink-title').textContent=host.title=await host.info();});
   $('full').insertAdjacentHTML('beforebegin','<select id="paper-guide" aria-label="Разметка листа"><option value="blank">Белый лист</option><option value="grid">Клетка</option><option value="ruled">Линейка</option></select>'+
-   '<select id="ink-insert" aria-label="Вставить"><option value="">＋ Вставить</option><option value="file">Изображение</option><option value="graph">График</option><option value="diagram">Схема</option><option value="geometry">Чертёж</option><option value="library">Банк иллюстраций</option></select>'+
+   '<select id="ink-insert" aria-label="Вставить"><option value="">＋ Вставить</option><option value="equation">Формула</option><option value="file">Изображение</option><option value="graph">График</option><option value="diagram">Схема</option><option value="geometry">Чертёж</option><option value="library">Банк иллюстраций</option></select>'+
    '<select id="ink-export" aria-label="Экспорт"><option value="">Экспорт</option><option value="pdf">Печать / PDF</option><option value="png">Лист в PNG</option><option value="file">Файл Studio</option></select>');
   editor.init();
   $('paper-guide').onchange=()=>run(async()=>{
@@ -143,7 +143,7 @@ function createInkCreative(host,ui){
   $('edit-model').onclick=()=>run(()=>science(null,selectedVector));
   $('ink-insert').onchange=e=>{
    const type=e.target.value;e.target.value='';
-   if(type==='file')$('image-picker').click();else if(type)run(()=>science(type));
+   if(type==='equation')$('ink-equation').click();else if(type==='file')$('image-picker').click();else if(type)run(()=>science(type));
   };
   host.print=()=>run(print);
   $('ink-export').onchange=e=>{

@@ -98,3 +98,6 @@ body.publication-preview #publication{background:#e8edf2}
 #properties #options label{flex-wrap:wrap}
 #properties #options #opacity-option{flex-wrap:nowrap}
 #properties #options #image-layers button{overflow-wrap:anywhere}
+
+#dock #ink-equation{font:italic 600 19px Georgia,serif;color:var(--accent)}
+#properties #edit-equation{width:100%;margin:5px 0;padding:6px;background:var(--active);color:var(--accent)}

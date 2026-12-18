@@ -21,7 +21,7 @@
    frame.append(el(doc,'image',{x:0,y:0,width:ref.width,height:ref.height,href:resource.href,preserveAspectRatio:'none'}));
   }else{
    // Only the renderer adapter may supply this in-memory generated markup.
-   const parsed=new DOMParser().parseFromString(resource.markup,'image/svg+xml'),root=parsed.documentElement;
+   const parsed=new DOMParser().parseFromString(resource.markup.replaceAll('data-qw-math-rule ','data-qw-math-rule="" '),'image/svg+xml'),root=parsed.documentElement;
    if(root.localName!=='svg'||root.namespaceURI!==ns)throw Error('Ошибка издателя векторного рисунка');
    const copy=doc.importNode(root,true),prefix='ink-'+crypto.randomUUID()+'-';
    const ids=new Map();

@@ -83,7 +83,7 @@ function materialInkMount(root,doc){
  const host=frame.studioInk={
   owner:doc,creative:true,item,view:materialInkViews.get(doc),paper:materialInkPaper(item.orientation),
   theme:document.documentElement.dataset.qoTheme||'',title:doc.title,
-  images:{stageRaster:blob=>inkStageRasterResource(blob),stageVector:inkStageVector,renderVector:inkRenderVector},
+  images:{equation:qwInkEquation,stageRaster:blob=>inkStageRasterResource(blob),stageVector:inkStageVector,renderVector:inkRenderVector},
   science:materialInkScience,info:()=>materialInkInfo(doc),save:materialFlush,
   exportFile:()=>materialExport(doc),png:(blob,n)=>download(safeFile(doc.title)+'-'+n+'.png',blob,'image/png'),
   printFrame:frame=>qwPrintPreparedFrame(frame,true),

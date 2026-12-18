@@ -3758,7 +3758,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  if(onCancel)d.addEventListener('close',()=>{if(!visualCommitted)onCancel();});
  const stage=d.querySelector('#qw-visual-stage'),props=d.querySelector('#qw-visual-properties'),hint=d.querySelector('#qw-visual-state');
  function openLabelEquation(field){
-  if(!field?.matches('[data-new-caption],#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
+  if(!field?.matches('[data-new-caption],#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label],[data-graph-field=xlabel],[data-graph-field=ylabel]'))return;
   const original=field.value;
   const token=[...original.matchAll(/\\\((.+?)\\\)/g)].find(m=>m.index<=field.selectionStart&&field.selectionStart<=m.index+m[0].length);
   const start=token?.index??0,end=token?start+token[0].length:original.length;
@@ -3797,11 +3797,13 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
   };
  }
  props.addEventListener('click',event=>{
+  const axis=event.target.closest('[data-axis-equation]')?.dataset.axisEquation;
+  if(axis)openLabelEquation(props.querySelector('[data-graph-field="'+axis+'"]'));
   if(event.target.closest('[data-open-label-equation]'))openLabelEquation(props.querySelector('#qw-object-label'));
  });
  props.addEventListener('dblclick',event=>{
   const field=event.target;
-  if(!field.matches('#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label]'))return;
+  if(!field.matches('#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label],[data-graph-field=xlabel],[data-graph-field=ylabel]'))return;
   openLabelEquation(field);
  });
  let inspectorSelection='';
@@ -4098,7 +4100,7 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
    props.innerHTML=labelProperties()+extra.selectedPanel+stylePanel()+
     '<section class="qw-inspector-section"><h2>Оси и масштаб</h2><div class="qw-graph-range">'+range+'</div><div class="qw-grid-quick"><label>Шаг делений<input data-graph-field="step" type="number" min="0.001" step="any" value="'+qwEsc(value.step)+'"></label></div></section>'+
     '<section class="qw-inspector-section"><h2>Сетка и линии</h2><div class="qw-graph-flags">'+toggles+'</div></section>'+
-    '<details class="qw-inspector-section" open><summary>Подписи осей</summary><div class="qw-axis-titles">'+['xlabel','ylabel'].map((k,i)=>'<label>'+['Подпись X','Подпись Y'][i]+'<input data-graph-field="' + k + '" type="text" maxlength="120" value="'+qwEsc(value[k])+'"></label>').join('')+'</div></details>'+
+    '<details class="qw-inspector-section" open><summary>Подписи осей</summary><div class="qw-axis-titles">'+['xlabel','ylabel'].map((k,i)=>'<label>'+['Подпись X','Подпись Y'][i]+'<input data-graph-field="' + k + '" type="text" maxlength="120" value="'+qwEsc(value[k])+'"><button type="button" title="Формула в подписи оси" data-axis-equation="'+k+'">ƒx</button></label>').join('')+'</div></details>'+
     (curve?'<details class="qw-inspector-section" open><summary>Параметры функции</summary><div class="qw-function-settings">'+curve+'</div></details>':'')+
     (value.points.length?'<details class="qw-inspector-section" open><summary>Точки шаблона ('+value.points.length+')</summary><div class="qw-point-list">'+points+'</div></details>':'')+extra.templateColor+extra.independent;
   }

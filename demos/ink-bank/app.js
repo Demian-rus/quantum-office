@@ -106,7 +106,65 @@
   }
   const hasObjects=model=>model.pages.some(p=>p.strokes.length);
   const isDirty=s=>!!s&&(s.saved!==s.book.model||s.sourceChanged);
-  function history(){if(!session)return;const selected=bindings.flatMap(b=>b.selection?.items()||[]);tools.selection(selected);creative?.changed(selected);$('undo').disabled=!session.book.past.length;$('redo').disabled=!session.book.future.length;pageControls();host?.onDirtyChanged?.(isDirty(session),session.book.model);}
+  function equationOf(object){
+    if(object?.resource?.kind!=='vector')return null;
+    const entry=session.resources.get(object.resource.key);
+    if(!entry?.markup?.includes('data-ink-equation="1"'))return null;
+    return JSON.parse(entry.data).model;
+  }
+  let equationSelection;
+  async function editEquation(object=null){
+    const index=activeIndex(),s=session,prior=equationOf(object);
+    const entry=await host.images.equation(prior);
+    if(!entry||s!==session)return;
+    if(!object)return insertImages([entry],index);
+    const ref=entry.ref;
+    if(ref.key===object.resource.key)return;
+    const {book,resources}=s,pg=book.model.pages[index],dim=creative?creative.size(index):paper;
+    const ratio=ref.width/ref.height,scale=Math.min(object.height/object.resource.height,
+      Math.max(object.width,dim.width*.7)/ref.width,Math.max(object.height,dim.height*.6)/ref.height);
+    const h=ref.height*scale,w=ratio*h;
+    const next={...object,resource:ref,width:w,height:h,crop:{...QuantumInkImageGeometry.FULL_CROP},
+      x:object.x+(object.width-w)/2,y:object.y+(object.height-h)/2};
+    const bounds=QuantumInkImageGeometry.imageBounds(next);
+    next.x+=Math.max(0,-bounds.x)-Math.max(0,bounds.u-dim.width);
+    next.y+=Math.max(0,-bounds.y)-Math.max(0,bounds.v-dim.height);
+    QuantumInkImages.validate(next,dim);
+    resources.set(ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector,{portable:!!creative}));
+    book.editPage(pg.id,p=>({...p,strokes:p.strokes.map(v=>v.id===object.id?next:v)}));
+    await redraw();mountPage?.(index);bindings[index]?.selection.selectIds([object.id]);history();
+  }
+  function bindEquations(doc){
+    if(!host?.images?.equation)return;
+    if(!$('ink-equation')){
+      $('select').after(Object.assign(document.createElement('button'),{id:'ink-equation',title:'Вставить формулу',textContent:'ƒx'}));
+      $('ink-equation').setAttribute('aria-label','Вставить формулу');
+      $('image-properties').insertAdjacentHTML('beforebegin','<button id="edit-equation" hidden>Изменить формулу</button>');
+      action('ink-equation',()=>editEquation());
+      action('edit-equation',()=>editEquation(equationSelection));
+    }
+    // The selection overlay changes between taps, so native dblclick is
+    // unreliable. Only a stationary primary tap in selection mode qualifies.
+    let start,last;
+    doc.addEventListener('pointerdown',e=>{
+      start=e.isPrimary&&e.button===0&&!e.shiftKey&&e.target.closest('.ink-layer')&&!e.target.closest('[data-handle]')?e:null;
+    },true);
+    doc.addEventListener('pointerup',e=>{
+      const prior=last;last=null;
+      if(!start||start.pointerId!==e.pointerId||creative?.editing||!equationSelection||
+         tools.settings().tool!=='select'||Math.hypot(start.clientX-e.clientX,start.clientY-e.clientY)>4)return;
+      if(prior?.id===equationSelection.id&&e.timeStamp-prior.time<450&&Math.hypot(prior.x-e.clientX,prior.y-e.clientY)<7)
+        run(()=>editEquation(equationSelection));
+      else last={id:equationSelection.id,time:e.timeStamp,x:e.clientX,y:e.clientY};
+    });
+  }
+  function history(){if(!session)return;const selected=bindings.flatMap(b=>b.selection?.items()||[]);tools.selection(selected);
+    equationSelection=selected.length===1&&equationOf(selected[0])?selected[0]:null;
+    if($('edit-equation')){
+      $('edit-equation').hidden=!equationSelection;
+      $('image-properties').querySelector('details').hidden=!!equationSelection;
+    }
+    creative?.changed(equationSelection?[]:selected);$('undo').disabled=!session.book.past.length;$('redo').disabled=!session.book.future.length;pageControls();host?.onDirtyChanged?.(isDirty(session),session.book.model);}
   function toolChanged(){
     if(!session)return;
     const style=tools.settings(), doc=session.doc;
@@ -237,12 +295,17 @@
       if(!s.resources.has(entry.ref.key))s.resources.set(entry.ref.key,QuantumInkImageView.prepare(entry,host.images.renderVector,{portable:!!creative}));
       const x=Math.max(0,Math.min(paper.width-100,(point?.x??paper.width/2)-50+i*3)),y=Math.max(0,Math.min(paper.height-100,(point?.y??(creative?paper.height/2:Math.max(120,publisher.bottom(s.layout[index])+55)))-50+i*3));
       const frame=QuantumInkImageGeometry.fitImageFrame(entry.ref.width,entry.ref.height,{x,y,width:100,height:100});
+      if(equationOf({resource:entry.ref})){
+        const k=Math.min(.215,98/entry.ref.width,76/entry.ref.height);
+        frame.width=entry.ref.width*k;frame.height=entry.ref.height*k;
+        frame.x=x+50-frame.width/2;frame.y=y+50-frame.height/2;
+      }
       const object={id:crypto.randomUUID(),tool:'image',resource:entry.ref,...frame};QuantumInkImages.validate(object,paper);objects.push(object);
     }
     if(!objects.length)return;
     s.book.editPage(page.id,p=>({...p,strokes:[...p.strokes,...objects]}),3);
     selectPage(index);await redraw();mountPage?.(index);tools.activate('select');bindings[index]?.selection.selectIds(objects.map(o=>o.id));history();
-    message('Вставлено изображений: '+objects.length);
+    message(equationOf(objects[0])?'Формула вставлена. Двойной щелчок — изменить.':'Вставлено изображений: '+objects.length);
   }
   async function insertFiles(files,index,point){
     if(!host?.images||!session)return;
@@ -408,6 +471,7 @@
     doc.defaultView.addEventListener('keydown',keyboard);
     doc.addEventListener('copy',copy);doc.addEventListener('paste',paste);doc.addEventListener('dragover',dragOver);doc.addEventListener('drop',drop);if(!creative)doc.addEventListener('contextmenu',copyFromCondition);
     doc.addEventListener('wheel',wheelZoom,{passive:false});
+    bindEquations(doc);
     doc.addEventListener('scroll',syncPage,{passive:true});
     // Only genuine scroll intent unlocks explicit navigation; a zoom or redraw
     // can produce delayed scroll events even after the page menu has changed.

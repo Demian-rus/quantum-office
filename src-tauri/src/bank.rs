@@ -394,7 +394,16 @@ fn ink_vector_payload(r:&Value,data:&str)->Result<()>{
  ensure!(data.len() as i64==n(r,"size")?&&sha(data.as_bytes())==s(r,"sha256")?,"INK_RESOURCE: vector checksum");
  let v:Value=serde_json::from_str(data)?;
  ensure!(v.as_object().map(|o|o.len())==Some(5)&&v["renderer"]==r["renderer"]&&matches!(v["kind"].as_str(),Some("graph"|"diagram"|"equation"))&&v["viewBox"][2]==r["width"]&&v["viewBox"][3]==r["height"]&&s(&v,"witness")?.len()==64,"INK_RESOURCE: vector payload");
- ensure!(if v["kind"]=="graph"{v["model"].is_object()}else{v["model"].is_array()},"INK_RESOURCE: vector model");
+ let model=&v["model"];
+ let valid=match v["kind"].as_str(){
+  Some("graph")=>model.is_object(),
+  Some("diagram")=>model.is_array(),
+  Some("equation")=>model.as_object().is_some_and(|o|o.len()==3)&&model["version"]==1
+   &&model["source"].as_str().is_some_and(|s|!s.trim().is_empty()&&s.encode_utf16().count()<=600)
+   &&model["color"].as_str().is_some_and(|c|c.len()==7&&c.starts_with('#')&&c.bytes().skip(1).all(|b|b.is_ascii_hexdigit())),
+  _=>false,
+ };
+ ensure!(valid,"INK_RESOURCE: vector model");
  // JS adapter validates normalized model and renderer witness before any IPC;
  // native code stores only immutable JSON and independently verifies its hash.
  Ok(())
@@ -961,6 +970,18 @@ pub(crate) fn run_with_binary(path:&Path,op:&str,p:&Value,f:&AtomicBool,mut bina
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]
+ fn ink_equation_payload(){
+  let check=|model:Value|{
+   let data=json!({"kind":"equation","renderer":"qo-vector-v1","model":model,"viewBox":[0,0,124.5,32.7],"witness":"a".repeat(64)}).to_string();
+   let r=json!({"renderer":"qo-vector-v1","width":124.5,"height":32.7,"sha256":sha(data.as_bytes()),"size":data.len()});
+   ink_vector_payload(&r,&data)
+  };
+  check(json!({"version":1,"source":"\\frac{1}{2}","color":"#17395d"})).unwrap();
+  assert!(check(json!({"version":1,"source":"x","color":"red"})).is_err());
+  assert!(check(json!({"version":2,"source":"x","color":"#111111"})).is_err());
+  assert!(check(json!([])).is_err());
+ }
  fn record(id:&str)->Value{json!({"id":id,"bankNumber":0,"subject":"physics","grade":"8","exam":"general","year":"","part":"","slot":"","difficulty":"","type":"short","topic":"Механика","subtopic":"","origin":"original","task":{"id":id,"type":"short","figure":"none","image":"","prompt":"Скорость","answer":"2","comment":"решение","criteria":"1"}})}
 
  // Migration tests are real bank databases in tempdir, not the isolated
