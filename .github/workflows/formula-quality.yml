@@ -46,3 +46,19 @@ jobs:
       - run: node scripts/native-icon.mjs
       - run: cargo test --locked ink_equation_payload
         working-directory: src-tauri
+  typeproof:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install chromium
+      - run: node tests/formula_typeproof.cjs "Cambria Math" "QO Math"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-Math-comparison
+          path: evidence/formula-typeproof/
