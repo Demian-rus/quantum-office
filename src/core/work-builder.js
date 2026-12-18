@@ -3760,9 +3760,13 @@ function qwVisualEditor(kind,bankTask=null,onCommit=null,onCancel=null,parentDir
  function openLabelEquation(field){
   if(!field?.matches('[data-new-caption],#qw-object-label,[data-vertex-field=label],[data-edge-index],[data-point-field=label],[data-graph-field=xlabel],[data-graph-field=ylabel]'))return;
   const original=field.value;
-  const token=[...original.matchAll(/\\\((.+?)\\\)/g)].find(m=>m.index<=field.selectionStart&&field.selectionStart<=m.index+m[0].length);
-  const start=token?.index??0,end=token?start+token[0].length:original.length;
-  const initial=token?.[1]??original;
+  const tokens=[...original.matchAll(/\\\((.+?)\\\)/g)];
+  const token=tokens.find(m=>m.index<=field.selectionStart&&field.selectionStart<=m.index+m[0].length)
+   ||(tokens.length===1?tokens[0]:null);
+  const axis=field.matches('[data-graph-field=xlabel],[data-graph-field=ylabel]');
+  const unit=axis?original.search(/,\s+(?=\S)/):-1;
+  const start=token?.index??0,end=token?start+token[0].length:unit>0?unit:original.length;
+  const initial=token?.[1]??original.slice(start,end);
   const replacement=value=>original.slice(0,start)+'\\('+value+'\\)'+original.slice(end);
   qwEquationEditor(initial,value=>{
    if(!field.isConnected||value===initial&&token)return;

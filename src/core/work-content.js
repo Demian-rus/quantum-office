@@ -12,14 +12,47 @@ const QW_MATH_FUNCTIONS='sin cos tg ctg tan cot arcsin arccos arctg arcctg arcta
 const QW_MATH_SIGNS={angle:'∠',triangle:'△',parallel:'∥',perp:'⊥',sim:'∼',cong:'≅',equiv:'≡',in:'∈',notin:'∉',subset:'⊂',cup:'∪',cap:'∩',emptyset:'∅',partial:'∂',nabla:'∇',prime:'′',vartheta:'ϑ',varrho:'ϱ',varpi:'ϖ',varsigma:'ς',varkappa:'ϰ',Xi:'Ξ',Upsilon:'Υ',omicron:'ο',mp:'∓',degree:'°',cdots:'⋯',ldots:'…',Rightarrow:'⇒',Leftrightarrow:'⇔',leqslant:'≤',geqslant:'≥'};
 const QW_MATH_COMMANDS=new Set([...Object.keys(QW_GREEK),...Object.keys(QW_MATH_SIGNS),...QW_MATH_FUNCTIONS,
  ...'frac dfrac tfrac binom sqrt vec overrightarrow overline mathrm mathbb operatorname text left right begin end circ varepsilon approx propto to rightarrow leftarrow leftrightarrow div leq geq ne sum int'.split(' '),',',';','!',' ']);
+// In (a+b)^2 the parser attaches the script to the closing glyph. Group
+// the pair before editing or measuring so that the script belongs to the
+// complete expression. Keep archived diagram rendering on its original path.
+function qwEquationFences(n){
+ for(const child of n.rows||[])qwEquationFences(child);
+ for(const child of [n.a,n.b,n.c])if(child)qwEquationFences(child);
+ if(n.t!=='row')return n;
+ const stack=[],out=[];
+ for(const item of n.list){
+  const script=['sup','sub','subsup'].includes(item.t);
+  const base=script?item.a:item;
+  const ch=base.t==='text'?base.v:'';
+  if(ch==='('||ch==='['){
+   if(stack.length>=12)throw Error('Слишком много вложенных скобок');
+   stack.push(out.length);
+  }else if(stack.length&&(ch===')'||ch===']')){
+   const start=stack.pop(),inside=out.splice(start),left=inside.shift().v;
+   const pair={t:'fence',left,right:ch,a:{t:'row',list:inside}};
+   out.push(script?{...item,a:pair}:pair);continue;
+  }
+  out.push(qwEquationFences(item));
+ }
+ n.list=out;return n;
+}
 function qwCheckEquation(value){
  const bad=[...value.replaceAll('\\\\','  ').matchAll(/\\([A-Za-z]+|.|$)/g)].find(m=>!QW_MATH_COMMANDS.has(m[1]));
  if(bad)throw Error('Неизвестная команда «'+bad[0]+'» в позиции '+(bad.index+1));
  if(/\\[()]|\$\$/.test(value))throw Error('Введите только содержимое формулы без внешних разделителей');
  if(/\\(?:begin|end)(?!\{(?:aligned|cases)\})/.test(value))throw Error('Проверьте название системы или совокупности');
  if(/\\(?:begin|end)\{/.test(value)&&!value.includes('\\begin{'))throw Error('Отсутствует начало системы');
- const tree=qwMath(value);
+ const tree=qwEquationFences(qwMath(value));
  function check(n,name='выражение'){
+  if(n.t==='row'){
+   for(const v of n.list){
+    const part=['sup','sub','subsup'].includes(v.t)?v.a:v;
+    if(part.t==='text'&&['(', '[', ')', ']'].includes(part.v))throw Error('Проверьте скобки в поле «'+name+'»');
+   }
+   const parts=n.list.filter(x=>x.t!=='text'||x.v.trim()),last=parts.at(-1);
+   if(parts.length>1&&last.t==='text'&&/^[=+−\-×÷·<>≤≥≠≈∝]$/.test(last.v))
+    throw Error('Допишите выражение после «'+last.v+'» в поле «'+name+'»');
+  }
   if(n.t==='row'&&(!n.list.length||n.list.every(v=>v.t==='text'&&!v.v.trim()))||n.t==='text'&&n.v==='')throw Error('Заполните поле «'+name+'»');
   if(n.t==='text'&&n.v==='□')throw Error('Заполните поле «'+name+'»');
   for(const v of n.list||[])check(v,name);

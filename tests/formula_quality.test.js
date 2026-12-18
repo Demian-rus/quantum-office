@@ -28,7 +28,8 @@ test('Preserve school and legacy names and both unit conventions',()=>{
  }
 });
 test('Reject unresolved fields, invalid notation and invalid Ink models',()=>{
- for(const v of ['\\frac{x}{}','{}_{2}','\\sqrt[]{}','\\left(x','\\unknown{y}','x^','\\begin{bad}x\\end{bad}','\\begin{cases}a\\end{cases}','x'.repeat(601)]){
+ assert.equal(qwCheckEquation('(x+1)^2+[2;4)').list[0].a.t,'fence');
+ for(const v of ['x+','(a+b','x)','\\frac{x}{}','{}_{2}','\\sqrt[]{}','\\left(x','\\unknown{y}','x^','\\begin{bad}x\\end{bad}','\\begin{cases}a\\end{cases}','x'.repeat(601)]){
   assert.throws(()=>qwCheckEquation(v),undefined,v);
  }
  for(const override of [{version:2},{color:'red'},{source:'□'}])assert.throws(()=>qwEquationVector({...model('x'),...override}));

@@ -191,7 +191,7 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
   }
  }
  function restoreVisual(value){
-  const tree=value.trim()?qwMath(value):null;
+  const tree=value.trim()?qwEquationFences(qwMath(value)):null;
   if(tree&&[...value.replaceAll('\\\\','').matchAll(/\\([A-Za-z]+|.|$)/g)].some(m=>!QW_MATH_COMMANDS.has(m[1])))throw Error('Неизвестная команда');
   build.replaceChildren(slot('Выражение',tree));last=build.querySelector('input');selectNode(null);raw=false;
  }
@@ -199,11 +199,11 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
   build.querySelectorAll('.eq-missing').forEach(el=>el.classList.remove('eq-missing'));
   const root=build.firstChild;
   const draft=raw?code.value:(verbatim??source(root,false));
-  let sample=draft;
+  let sample=draft,rendered;
   try{
    if(!raw)source(root,true);
    qwCheckEquation(draft);
-   validate(dirty?draft:initial);
+   rendered=validate(dirty?draft:initial,colorField?.value);
    error.textContent=raw?'После ввода сверните исходный код для возврата к полям':'';apply.disabled=false;
   }catch(e){
    error.textContent=e.message;apply.disabled=true;
@@ -211,7 +211,11 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
   }
   try{
    if(!sample.trim())sample='□';
-   qwMath(sample);preview.innerHTML=qwRichMath(sample,true);
+   if(colorField&&rendered?.markup){
+    preview.innerHTML=rendered.markup;
+    const svg=preview.firstElementChild;
+    svg.style.width=(rendered.box[2]/32)+'em';svg.style.height=(rendered.box[3]/32)+'em';
+   }else{qwMath(sample);preview.innerHTML=qwRichMath(sample,true);}
   }catch{preview.textContent=sample||'□'}
   if(colorField){preview.style.background='#fff';preview.style.color=colorField.value;preview.style.setProperty('--qw-math-ink',colorField.value)}
   qwBalanceEquation(build);
@@ -404,8 +408,8 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
   const begin=selected?field.value.length:field.selectionStart,end=selected?begin:field.selectionEnd;
   const picked=whole?source(build.firstChild,false):selected?source(selected,false):field.value.slice(begin,end);
   if(template&&picked&&picked!=='□')value=value.replace('□',()=>picked);
-  if(!template&&value)qwCheckEquation(value);
-  const fragment=slot(field.parentElement.dataset.name,value?qwMath(value):null);
+  const tree=!value?null:!template&&value.length>1?qwCheckEquation(value):qwEquationFences(qwMath(value));
+  const fragment=slot(field.parentElement.dataset.name,tree);
   const inputs=[...fragment.querySelectorAll('input')];
   remember();
   if(whole){
@@ -442,7 +446,7 @@ function qwInkEquation(prior){
  return new Promise((resolve,reject)=>{
   qwEquationEditor(prior?.source||'',(source,color)=>{
    inkStageVector('equation',{version:1,source,color}).then(resolve,reject);
-  },true,()=>resolve(null),source=>qwEquationVector({version:1,source,color:'#000000'}),prior?.color||'#17395d');
+  },true,()=>resolve(null),(source,color)=>qwEquationVector({version:1,source,color}),prior?.color||'#17395d');
  });
 }
 
