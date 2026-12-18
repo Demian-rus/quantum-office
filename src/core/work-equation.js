@@ -63,7 +63,70 @@ function qwEquationVertical(kind,index,count,step){
  })[kind];
  return order?.[order.indexOf(index)+step]??-1;
 }
-function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate=()=>{},inkColor=null){
+const QW_EQ_SIZES=[75,100,110,125,150,175,200];
+function qwNextEquationSize(size,dir){
+ return (dir>0?QW_EQ_SIZES.find(n=>n>size):QW_EQ_SIZES.findLast(n=>n<size))??Math.max(50,Math.min(400,size+dir*25));
+}
+function qwEquationSettings(d,current,refresh){
+ const key='qo.formula.percent.v1';
+ let preferred=125;
+ try{const saved=Number(localStorage.getItem(key));if(saved>=50&&saved<=400&&Number.isInteger(saved))preferred=saved}catch{}
+ const initial={size:current.size||preferred,mode:current.mode};
+ const bar=document.createElement('div');bar.className='qw-eq-layout';
+ bar.innerHTML='<div class="eq-options"><button type="button" data-position="inline">В строке</button><button type="button" data-position="block">Отдельно</button></div>'+
+  '<div class="eq-options" data-eq-align>'+['left','center','right'].map((side,i)=>{
+   const x=[1,4,7][i],title=['По левому краю','По центру','По правому краю'][i];
+   return '<button type="button" data-eq-side="'+side+'" title="'+title+'" aria-label="'+title+'"><svg width="18" height="16" viewBox="0 0 18 16" stroke="currentColor" stroke-width="1.6"><path d="M1 2H17M'+x+' 6h10M1 10H17M'+x+' 14h10"/></svg></button>';
+  }).join('')+'</div>'+
+  '<label>Размер в документе <span class="eq-number"><button type="button" data-step="-1" title="Уменьшить формулу">−</button>'+
+  '<input type="number" min="50" max="400" step="1" aria-label="Размер формулы в процентах" data-eq-size> %'+
+  '<select data-eq-preset aria-label="Готовые размеры"><option value="">Свой размер</option>'+QW_EQ_SIZES.map(n=>'<option value="'+n+'">'+n+' %</option>').join('')+'</select>'+
+  '<button type="button" data-step="1" title="Увеличить формулу">+</button></span></label>'+
+  '<label title="Запомнить размер для новых формул после применения"><input type="checkbox" data-eq-default> Для новых</label>'+
+  '<button type="button" data-eq-png title="Скачать формулу на прозрачном фоне">PNG ↓</button>';
+ d.querySelector('.qw-eq-panes').before(bar);
+ const field=bar.querySelector('[data-eq-size]'),preset=bar.querySelector('select'),save=bar.querySelector('[data-eq-default]');
+ let mode=initial.mode,side=mode==='inline'?'center':mode;
+ field.value=initial.size;
+ function update(){
+  bar.querySelector('[data-eq-align]').hidden=mode==='inline';
+  for(const el of bar.querySelectorAll('[data-position]'))el.ariaPressed=String((el.dataset.position==='inline')===(mode==='inline'));
+  for(const el of bar.querySelectorAll('[data-eq-side]'))el.ariaPressed=String(el.dataset.eqSide===side);
+  preset.value=QW_EQ_SIZES.includes(+field.value)?field.value:'';
+  d.style.setProperty('--eq-result',Math.max(.5,Math.min(4,Number(field.value)/100)));
+ }
+ update();
+ field.oninput=()=>{update();refresh()};
+ preset.onchange=()=>{if(!preset.value){field.focus();field.select();return}field.value=preset.value;field.oninput()};
+ bar.onclick=e=>{
+  const button=e.target.closest('button');
+  if(!button||button.hasAttribute('data-eq-png'))return;
+  if(button.dataset.position)mode=button.dataset.position==='block'?side:'inline';
+  if(button.dataset.eqSide)mode=side=button.dataset.eqSide;
+  if(button.dataset.step)field.value=qwNextEquationSize(Number(field.value),+button.dataset.step);
+  update();refresh();
+ };
+ return {
+  value:()=>qwEquationFormat(field.value,mode),
+  changed:()=>mode!==initial.mode||+field.value!==initial.size||save.checked,
+  commit:()=>{if(save.checked)localStorage.setItem(key,field.value)}
+ };
+}
+async function qwEquationPNG(source,size){
+ const {markup,box}=qwEquationVector({version:2,source,color:'#162840'});
+ const url=URL.createObjectURL(new Blob([markup],{type:'image/svg+xml'}));
+ try{
+  const image=new Image();image.src=url;await image.decode();
+  const canvas=document.createElement('canvas'),k=size/100*4;
+  if(Math.max(box[2],box[3])*k>16384||box[2]*box[3]*k*k>32000000)throw Error('Слишком большая формула для PNG');
+  canvas.width=Math.ceil(box[2]*k);canvas.height=Math.ceil(box[3]*k);
+  canvas.getContext('2d').drawImage(image,0,0,box[2]*k,box[3]*k);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve));
+  if(!blob)throw Error('Не удалось создать PNG');
+  await download('Формула.png',blob,'image/png');
+ }finally{URL.revokeObjectURL(url)}
+}
+function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate=()=>{},inkColor=null,format=null){
  const structures={
   aligned:['Совокупность','[⋮','Первая строка','Вторая строка'],bar:['Отрезок','AB̅','Над чертой'],binom:['Биномиальный коэффициент','(ⁿₖ)','Верхнее число','Нижнее число'],
   frac:['Дробь','½','Числитель','Знаменатель'],sqrt:['Квадратный корень','√','Подкоренное выражение'],root:['Корень степени n','ⁿ√','Подкоренное выражение','Степень корня'],
@@ -87,10 +150,11 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
  const choices=symbols.map((group,i)=>'<select data-eq-symbol aria-label="'+['Операторы','Строчные греческие','Прописные греческие','Функции'][i]+'"><option value="">'+['Операторы','α β γ','Α Β Γ','Функции'][i]+'</option>'+group.split(' ').map(v=>'<option>'+v+'</option>').join('')+'</select>').join('');
  const catalogue=qwEquationCatalogue(),groups=['Основные',...Object.keys(catalogue),'Недавние','Избранное'];
  const palette='<nav class="eq-groups">'+groups.map((v,i)=>'<button type="button" data-eq-group="'+i+'" aria-pressed="'+(i===0)+'">'+v+'</button>').join('')+'</nav>';
- const d=qwDialog('Редактор формулы',palette+'<div class="eq-kit"><div class="qw-eq-tools">'+tools+'</div><div class="qw-eq-tools">'+['≤','≥','≠','≈','±','·','×','→','π','ρ','Δ','∞'].map((v,i)=>button(v,hints[i],v)).join('')+choices+'</div></div><div class="qw-eq-tools eq-shelf" hidden></div><div class="eq-controls"><button type="button" data-eq-star aria-pressed="false" title="Включите, затем выберите команду">☆ В избранное</button><span data-eq-tip>Tab — следующее поле · Alt + щелчок — выделить</span><label>Масштаб <select data-eq-zoom><option>75%</option><option selected>100%</option><option>125%</option><option>150%</option><option>200%</option></select></label></div><div class="qw-eq-panes"><section><strong>Выражение</strong><div data-eq-build></div></section><section><strong>Предпросмотр</strong><div data-eq-preview></div></section></div><div class="qw-eq-status"><div data-eq-rows hidden><button data-eq-more>Добавить строку системы</button> <button data-eq-less>Убрать последнюю строку</button></div><p data-eq-error role="status"></p></div><details data-eq-code><summary>Исходный код LaTeX</summary><textarea maxlength="600" aria-label="Исходный код формулы"></textarea></details>','<button data-eq-undo title="Отменить действие">↶</button><button data-eq-redo title="Повторить действие">↷</button><button data-eq-cancel>Отмена</button><button class="qw-primary" data-eq-apply>Применить</button>',false,null,'qw-formula-dialog');
+ const d=qwDialog('Редактор формулы',palette+'<div class="eq-kit"><div class="qw-eq-tools">'+tools+'</div><div class="qw-eq-tools">'+['≤','≥','≠','≈','±','·','×','→','π','ρ','Δ','∞'].map((v,i)=>button(v,hints[i],v)).join('')+choices+'</div></div><div class="qw-eq-tools eq-shelf" hidden></div><div class="eq-controls"><button type="button" data-eq-star aria-pressed="false" title="Включите, затем выберите команду">☆ В избранное</button><span data-eq-tip>Tab — следующее поле · Alt + щелчок — выделить</span><label>Масштаб редактора <select data-eq-zoom><option>75%</option><option selected>100%</option><option>125%</option><option>150%</option><option>200%</option></select></label></div><div class="qw-eq-panes"><section><strong>Выражение</strong><div data-eq-build></div></section><section><strong>Предпросмотр</strong><div data-eq-preview></div></section></div><div class="qw-eq-status"><div data-eq-rows hidden><button data-eq-more>Добавить строку системы</button> <button data-eq-less>Убрать последнюю строку</button></div><p data-eq-error role="status"></p></div><details data-eq-code><summary>Исходный код LaTeX</summary><textarea maxlength="600" aria-label="Исходный код формулы"></textarea></details>','<button data-eq-undo title="Отменить действие">↶</button><button data-eq-redo title="Повторить действие">↷</button><button data-eq-cancel>Отмена</button><button class="qw-primary" data-eq-apply>Применить</button>',false,null,'qw-formula-dialog');
  d.classList.add('qw-equation-editor');
  for(const menu of d.querySelectorAll('[data-eq-symbol]'))menu.title=menu.getAttribute('aria-label');
  const find=s=>d.querySelector(s),build=find('[data-eq-build]'),preview=find('[data-eq-preview]'),error=find('[data-eq-error]'),code=find('textarea'),details=find('details'),apply=find('[data-eq-apply]');
+ const layout=format?qwEquationSettings(d,format,refresh):null;
  const shelf=find('.eq-shelf'),star=find('[data-eq-star]'),zoom=find('[data-eq-zoom]');
  const storeKey='qo.formula.palette.v1',prefs={recent:[],stars:[]};
  try{const saved=JSON.parse(localStorage.getItem(storeKey));for(const key in prefs)if(Array.isArray(saved?.[key]))prefs[key]=saved[key].filter(k=>typeof k==='string').slice(0,40)}catch{}
@@ -202,6 +266,7 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
   let sample=draft,rendered;
   try{
    if(!raw)source(root,true);
+   layout?.value();
    qwCheckEquation(draft);
    rendered=validate(dirty?draft:initial,colorField?.value);
    error.textContent=raw?'После ввода сверните исходный код для возврата к полям':'';apply.disabled=false;
@@ -215,9 +280,10 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
     preview.innerHTML=rendered.markup;
     const svg=preview.firstElementChild;
     svg.style.width=(rendered.box[2]/32)+'em';svg.style.height=(rendered.box[3]/32)+'em';
-   }else{qwMath(sample);preview.innerHTML=qwRichMath(sample,true);}
+   }else{qwMath(sample);preview.innerHTML=qwRichMath(sample,true,true);}
   }catch{preview.textContent=sample||'□'}
   if(colorField){preview.style.background='#fff';preview.style.color=colorField.value;preview.style.setProperty('--qw-math-ink',colorField.value)}
+  if(layout)find('[data-eq-png]').disabled=apply.disabled;
   qwBalanceEquation(build);
   if(!raw)code.value=draft;
   const system=last?.closest('[data-node=cases],[data-node=aligned]');
@@ -328,14 +394,18 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
  code.onbeforeinput=remember;code.oninput=()=>{raw=true;build.hidden=true;refresh();};
  details.ontoggle=()=>{if(!details.open&&raw)load(code.value);};
  function cancel(){d.close();}
- d.qwDirty=()=>dirty&&(code.value!==initial||colorField&&colorField.value!==inkColor);
+ if(layout)find('[data-eq-png]').onclick=async()=>{
+  try{await qwEquationPNG(code.value,layout.value().size)}catch(e){error.textContent=e.message}
+ };
+ d.qwDirty=()=>layout?.changed()||dirty&&(code.value!==initial||colorField&&colorField.value!==inkColor);
  function leave(){if(!d.qwDirty()||confirm('Отменить несохранённые изменения формулы?'))cancel();}
  find('[data-qw-close]').onclick=leave;
  d.addEventListener('cancel',e=>{e.preventDefault();leave();});
  find('[data-eq-cancel]').onclick=cancel;
  d.addEventListener('close',()=>{if(!applied)onCancel();},{once:true});
  find('[data-eq-undo]').onclick=()=>step(undo,redo);find('[data-eq-redo]').onclick=()=>step(redo,undo);
- apply.onclick=()=>{if(apply.disabled)return;const value=dirty?code.value:initial;applied=true;d.close();onApply(value,colorField?.value);};
+ apply.onclick=()=>{if(apply.disabled)return;const value=dirty?code.value:initial;try{layout?.commit()}catch{error.textContent='Не удалось сохранить настройку. Снимите отметку «Для новых».';return}
+  applied=true;d.close();onApply(value,colorField?.value,layout?.value());};
  d.addEventListener('keydown',e=>{
   e.stopPropagation();const ctrl=e.ctrlKey||e.metaKey,key=e.key.toLowerCase(),f=e.target;
   if(ctrl&&['KeyZ','KeyY'].includes(e.code)){e.preventDefault();if(e.code==='KeyY'||e.shiftKey)step(redo,undo);else step(undo,redo);return;}
@@ -444,9 +514,10 @@ function qwEquationEditor(initial,onApply,display=false,onCancel=()=>{},validate
 // The parent owns the one modal and returns an immutable Ink vector entry.
 function qwInkEquation(prior){
  return new Promise((resolve,reject)=>{
+  const version=prior?.version||2;
   qwEquationEditor(prior?.source||'',(source,color)=>{
-   inkStageVector('equation',{version:1,source,color}).then(resolve,reject);
-  },true,()=>resolve(null),(source,color)=>qwEquationVector({version:1,source,color}),prior?.color||'#17395d');
+   inkStageVector('equation',{version,source,color}).then(resolve,reject);
+  },true,()=>resolve(null),(source,color)=>qwEquationVector({version,source,color}),prior?.color||'#17395d');
  });
 }
 

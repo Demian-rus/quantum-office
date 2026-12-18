@@ -147,13 +147,33 @@
 .qw-equation-editor [data-eq-error]{font-size:12px;margin:0;color:var(--qo-muted)}
 .qw-equation-editor details textarea{width:100%;margin-top:6px;font:14px/1.6 Consolas,monospace;min-height:72px;resize:vertical}
 .qw-equation-editor summary{cursor:pointer;color:var(--qo-accent);font-weight:600}
+.qw-eq-layout,.qw-eq-layout label,.qw-eq-layout .eq-options,.qw-eq-layout .eq-number{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px}
+.qw-eq-layout{gap:10px;padding-block:9px;border-block:1px solid var(--qo-border)}
+.qw-eq-layout .eq-options,.qw-eq-layout .eq-number{flex-wrap:nowrap;gap:0;white-space:nowrap}
+.qw-eq-layout .eq-options[hidden]{display:none}
+.qw-eq-layout button{display:inline-flex;align-items:center;height:30px;padding:0 9px;font-size:12px}
+.qw-eq-layout .eq-options button{border-radius:0}
+.qw-eq-layout .eq-options button:first-child{border-radius:6px 0 0 6px}
+.qw-eq-layout .eq-options button:last-child{border-radius:0 6px 6px 0}
+.qw-eq-layout .eq-options button[aria-pressed=true]{color:var(--qo-accent);background:var(--eq-tint);border-color:var(--qo-accent);font-weight:600}
+.qw-eq-layout [data-step]{min-width:30px}
+.ms-text [data-qw-live-atom][role=button]{cursor:pointer}
+.ms-text [data-qw-live-atom][role=button]:focus-visible{outline:2px solid var(--qo-accent);outline-offset:3px}
+.qw-eq-layout label:first-of-type{margin-left:auto}
+.qw-eq-layout .eq-number input{width:3.3em;padding:3px;text-align:right;appearance:textfield;border:0;background:transparent;color:inherit}
+.qw-eq-layout input::-webkit-inner-spin-button{appearance:none}
+.qw-eq-layout input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--qo-accent)}
+.qw-eq-layout .eq-number select{width:23px;padding:0;border:0;cursor:pointer;margin-right:3px;font-size:12px;color:transparent;appearance:none;background:var(--qo-muted);clip-path:polygon(25% 35%,75% 35%,50% 67%);height:22px}
+.qw-eq-layout .eq-number select option{color:var(--qo-text);background:var(--qo-surface)}
+.qw-eq-layout .eq-number {border:1px solid var(--qo-border);border-radius:6px}
+.qw-eq-layout .eq-number button{font-size:17px;border:none;background:var(--qo-surface-alt)}
 .qw-eq-panes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .qw-eq-panes section{min-width:0}
 .qw-eq-panes strong{font-size:12px;color:var(--qo-muted)}
 .qw-eq-panes section>div{display:flex;align-items:safe center;justify-content:safe center;box-sizing:border-box;height:clamp(182px,26vh,254px);overflow:auto;overscroll-behavior:contain;scroll-padding:14px;margin-top:6px;padding:16px;border:1px solid var(--qo-border-strong);border-radius:8px;font-size:calc(24px * var(--eq-zoom));scrollbar-width:thin}
 .qw-eq-panes section>div>*{flex:none}
 .qw-eq-panes [data-eq-build]:focus-within{border-color:var(--qo-accent)}
-.qw-eq-panes [data-eq-preview]{font-size:calc(31px * var(--eq-zoom));background:var(--qo-surface-alt);border-color:var(--qo-border)}
+.qw-eq-panes [data-eq-preview]{font-size:calc(25px * var(--eq-zoom) * var(--eq-result,1.24));background:var(--qo-surface-alt);border-color:var(--qo-border)}
 .qw-equation-editor [data-eq-preview] math{font:400 1em var(--qw-math-family);line-height:normal;white-space:nowrap;display:math;math-style:normal}
 .qw-equation-editor .qw-eq-hole{color:var(--qo-muted);opacity:.62}
 .qw-eq-slot{display:inline-flex;position:relative;align-items:flex-start;justify-content:center;flex:none;gap:1px}
@@ -163,7 +183,7 @@
 .qw-equation-editor .qw-eq-slot input:focus{outline:2px solid var(--qo-accent);outline-offset:0;min-width:.75em;background:var(--eq-tint)}
 .qw-eq-node{display:inline-grid;flex:none;justify-items:center;position:relative;padding:.08em .06em;border-radius:3px;line-height:1;font-family:Georgia,serif}
 .qw-eq-node.qw-eq-selected,.eq-all>.qw-eq-slot{outline:2px solid var(--qo-accent);background:var(--eq-tint)}
-.qw-eq-node:is([data-node=frac],[data-node=binom])>.qw-eq-slot{font-size:max(14px,.86em);padding:.11em .18em}
+.qw-eq-node:is([data-node=frac],[data-node=binom])>.qw-eq-slot{font-size:max(calc(19px * var(--eq-zoom)),.95em);padding:.19em .18em}
 .qw-eq-node[data-node=frac]>.qw-eq-slot:first-child{width:100%;border-bottom:.065em solid currentColor}
 .qw-eq-node:is([data-node=sqrt],[data-node=root]){grid-template-columns:auto auto}
 .qw-eq-node:is([data-node=sqrt],[data-node=root])::before{content:"";grid-column:1;grid-row:1;width:.75em;align-self:stretch;background:currentColor;clip-path:polygon(0 60%,19% 51%,43% 85%,84% 0,100% 0,100% .065em,90% .065em,48% 100%,40% 100%,15% 59%,3% 65%)}

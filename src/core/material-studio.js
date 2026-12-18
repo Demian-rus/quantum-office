@@ -195,6 +195,7 @@ async function materialAction(run,afterDraw,redraw=true){
  afterDraw?.();
 }
 async function materialMount(){
+ qwStudyFonts();
  const root=materialRoot(),s=materialSession;
  if(!root)return;
  if(s.ready){materialDraw();return;}
@@ -458,8 +459,20 @@ function materialContent(root,doc){
     const sel=getSelection();sel.removeAllRanges();sel.addRange(r);typing=null;save(el,true);remember(el);
    };
    el.oninput=e=>{save(el,['insertText','deleteContentBackward','deleteContentForward'].includes(e.inputType));remember(el);};el.onkeyup=()=>remember(el);el.onfocus=()=>{remember(el);materialMarkSection(block.id);};
+   el.oncopy=e=>{
+    const range=qwLiveRange(el);
+    if(!range||range.collapsed)return;
+    const part=range.cloneContents();
+    if(!part.querySelector('[data-qw-live-atom]'))return;
+    e.preventDefault();
+    e.clipboardData.setData('text/plain',getSelection().toString());
+    e.clipboardData.setData('application/x-quantum-task-markdown',qwLiveSource(part));
+   };
    el.onpaste=e=>{if([...e.clipboardData.items].some(i=>i.kind==='file')){s.active=entry.id;s.bookmark=qwLiveBookmark(el);return;}
-    e.preventDefault();document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));};
+    e.preventDefault();
+    const rich=e.clipboardData.getData('application/x-quantum-task-markdown');
+    if(rich&&rich.length<=100000)document.execCommand('insertHTML',false,qwLiveHTML(rich));
+    else document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));};
    el.ondrop=e=>e.preventDefault();
    return wrap;
   }

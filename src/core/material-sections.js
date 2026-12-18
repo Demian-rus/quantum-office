@@ -94,7 +94,7 @@ function materialStaticItem(item,images=true,notes=false){
  const widthStyle=(width)=>'width:'+width+'%;'+(item.layoutGroup?.mode==='row'?'flex:'+materialLayoutWeight(item)+' 1 0;':'');
  if(['graph','diagram'].includes(item.kind)){const width=materialFigureWidth(item);return images?'<figure class="ms-scientific" data-align="'+(item.align||'center')+'"'+(Number.isFinite(width)?' style="'+widthStyle(width)+'"':'')+'>'+materialScienceSVG(item)+(item.caption?'<figcaption>'+esc(item.caption)+'</figcaption>':'')+'</figure>':'';}
  if(item.kind==='image')return images?'<figure data-align="'+item.align+'" style="'+widthStyle(materialFigureWidth(item))+'"><img alt="'+esc(item.caption)+'" src="'+item.data+'"><figcaption>'+esc(item.caption)+'</figcaption></figure>':'';
- const html=qwRichMarkdownHTML(item.source);
+ const html=qwRichMarkdownHTML(item.source,null,0,true);
  const tag=item.kind==='quote'?'blockquote':item.kind==='note'?'aside':'div';
  return '<'+tag+' class="ms-static-text"'+(item.style?' style="'+qwTextStyleCSS(item.style,true)+'"':'')+'>'+html+'</'+tag+'>';
 }

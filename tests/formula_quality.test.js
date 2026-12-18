@@ -32,7 +32,7 @@ test('Reject unresolved fields, invalid notation and invalid Ink models',()=>{
  for(const v of ['x+','(a+b','x)','\\frac{x}{}','{}_{2}','\\sqrt[]{}','\\left(x','\\unknown{y}','x^','\\begin{bad}x\\end{bad}','\\begin{cases}a\\end{cases}','x'.repeat(601)]){
   assert.throws(()=>qwCheckEquation(v),undefined,v);
  }
- for(const override of [{version:2},{color:'red'},{source:'□'}])assert.throws(()=>qwEquationVector({...model('x'),...override}));
+ for(const override of [{version:3},{color:'red'},{source:'□'}])assert.throws(()=>qwEquationVector({...model('x'),...override}));
 });
 test('Ink equation is a reproducible immutable resource, including after JSON transport',async()=>{
  const source=String.raw`\begin{cases}\vec{a}_x=\frac{a}{b}\\y=\sqrt[3]{\frac{c}{d}}\end{cases}`;

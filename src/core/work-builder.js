@@ -1762,19 +1762,20 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   rememberLive(surface);recordText(input,before);
  }
  function editEquation(value){
-  equationDialog=qwEquationEditor(value,next=>finishEquation(true,next),formula.display,()=>finishEquation(false),next=>{
+  equationDialog=qwEquationEditor(value,(next,color,layout)=>finishEquation(true,next,layout),formula.display,()=>finishEquation(false),next=>{
    const field=formula?.target;
    if(field&&field.maxLength>=0&&field.value.length+next.length+4-field.selectionEnd+field.selectionStart>field.maxLength)
     throw Error('Формула превышает длину поля');
-  });
+  },'',formula.target?null:qwLiveEquationFormat(formula.atom,formula.display));
  }
  function openEquation(surface,value,display=false,atom=null){
   rememberLive(surface);formula={surface,display,atom,initial:value};editEquation(value);
  }
- function finishEquation(apply,value){
+ function finishEquation(apply,value,layout){
   if(!formula)return;
   const {surface,display,atom,target,initial}=formula;
-  if((atom||formula.preserveSource)&&value===initial)apply=false;
+  const same=atom&&qwLiveEquationFormat(atom);
+  if(value===initial&&(formula.preserveSource||same&&same.size===layout?.size&&same.mode===layout?.mode))apply=false;
   formula=null;equationDialog=null;
   if(target){
    if(apply&&target.isConnected){
@@ -1792,17 +1793,10 @@ function qwTaskEditor(draft,{id=null,stored,creating=false,active=()=>true,origi
   if(!apply)return;
   const input=fieldInput(surface.dataset.bankLive),history=historyFor(input);
   history.before=currentSnapshot(input,surface);
-  if(atom||!display){
-   const replacement=document.createElement('template');
-   replacement.innerHTML=qwLiveHTML(display?'$$\n'+value+'\n$$':'\\('+value+'\\)');
-   const next=replacement.content.querySelector('[data-qw-live-atom]');
-   qwLivePlaceFormula(surface,next,atom);
-   commitLive(surface);
-  }else{
-   const html=qwLiveHTML(display?'$$\n'+value+'\n$$':'\\('+value+'\\)');
-   document.execCommand('insertHTML',false,html+'<p><br></p>');
-   if(history.before)commitLive(surface);
-  }
+  const replacement=document.createElement('template');
+  replacement.innerHTML=qwLiveHTML(qwEquationSource(value,layout));
+  qwLivePlaceFormula(surface,replacement.content.querySelector('[data-qw-live-atom]'),atom);
+  commitLive(surface);
  }
  function matchEquation(target,selectedValue){
   if(formula)return;

@@ -25,7 +25,8 @@ function inkRenderVector(kind,model){
  if(kind==='equation')return qwEquationVector(model);
  const normalized=kind==='graph'?qwValidateGraph(model):kind==='diagram'?qwValidateDiagram(model):null;
  if(!normalized)throw Error('Неизвестный вид векторного ресурса');
- const markup=kind==='graph'?qwGraphSVG(normalized,false,{publishing:true,axisFont:21,titleFont:22}):qwDiagramSVG(normalized);
+ // Graph and diagram v1 witnesses include label metrics. Preserve their original layout.
+ const markup=kind==='graph'?qwGraphSVG(normalized,false,{publishing:true,axisFont:21,titleFont:22,mathVersion:1}):qwDiagramSVG(normalized,false,false,1);
  const box=/<svg\b[^>]*\bviewBox="([^"]+)"/.exec(markup)?.[1]?.trim().split(/\s+/).map(Number);
  if(!box||box.length!==4||!box.every(Number.isFinite)||box[2]<=0||box[3]<=0)throw Error('Некорректная область векторного ресурса');
  return {normalized,markup,box};

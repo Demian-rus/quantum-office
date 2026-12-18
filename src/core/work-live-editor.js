@@ -1,7 +1,7 @@
 // The visual surface projects the existing task source through the shared renderer.
 function qwLiveMount(surface, source) {
  const blocks=[];
- surface.innerHTML=qwRichMarkdownHTML(source,block=>blocks.push(block));
+ surface.innerHTML=qwRichMarkdownHTML(source,block=>blocks.push(block),0,surface.hasAttribute("data-ms-text"));
  qwLiveMarkAtoms(surface);
  surface.qwSourceBlocks=new WeakMap([...surface.children].map((element,index)=>
   [element,{source:blocks[index],html:element.outerHTML}]));
@@ -11,8 +11,9 @@ function qwLiveMount(surface, source) {
 function qwLiveMarkAtoms(surface) {
  for(const node of surface.querySelectorAll('math,.qw-formula-error,.qw-inline-blank')){
   if(node.closest('[data-qw-live-atom]'))continue;
-  const atom=document.createElement('span');
-  const display=node.closest('.qw-rich-equation');
+  const framed=node.closest('[data-qw-eq-size]');
+  const atom=framed||document.createElement('span');
+  const display=node.closest('.qw-rich-equation')||(framed&&framed.dataset.qwEqMode!=='inline');
   const kind=node.matches('.qw-inline-blank')?'blank':
    node.matches('.qw-plain-math')?'plain':display?'display':'formula';
   atom.dataset.qwLiveAtom=kind;
@@ -24,7 +25,7 @@ function qwLiveMarkAtoms(surface) {
    atom.setAttribute('role','button');
    atom.title='Изменить формулу';
   }
-  node.replaceWith(atom);atom.append(node);
+  if(!framed){node.replaceWith(atom);atom.append(node);}
  }
 }
 
@@ -43,6 +44,7 @@ function qwLiveEscape(text) {
 
 function qwLiveAtomSource(node) {
  const value=node.dataset.qwLiveValue||'';
+ if(node.dataset.qwEqSize)return qwEquationSource(value,qwLiveEquationFormat(node));
  switch(node.dataset.qwLiveAtom){
   case 'formula':return '\\('+value+'\\)';
   case 'display':return '$$\n'+value+'\n$$';
@@ -152,9 +154,16 @@ function qwLiveRange(surface) {
  return null;
 }
 
+function qwLiveEquationFormat(atom,display=false){
+ if(!atom)return {mode:display?'center':'inline'};
+ return qwEquationFormat(atom.dataset.qwEqSize||100,atom.dataset.qwEqMode||(atom.dataset.qwLiveAtom==='display'?'center':'inline'));
+}
 function qwLivePlaceFormula(surface,next,atom){
  const range=qwLiveRange(surface);
- if(atom)atom.replaceWith(next);
+ const oldBlock=atom?.closest('.qw-rich-equation');
+ if(oldBlock&&next.dataset.qwEqMode){
+  const paragraph=document.createElement('p');paragraph.append(next);oldBlock.replaceWith(paragraph);
+ }else if(atom)atom.replaceWith(next);
  else{
   // A bookmark at the end of the editor belongs inside its last text paragraph.
   if(range.collapsed&&range.startContainer===surface){

@@ -84,8 +84,10 @@ function materialFormula(el,atom=null,afterId=null){
  const s=materialSession,mark=s.bookmark;
  const display=atom?.dataset.qwLiveAtom==='display';
  const initial=atom?.querySelector('math')?.dataset.qwMathSource||atom?.dataset.qwLiveValue||'';
- qwEquationEditor(initial,value=>{
-  const source=display?'$$\n'+value+'\n$$':'\\('+value+'\\)';
+ const format=qwLiveEquationFormat(atom,display);
+ qwEquationEditor(initial,(value,color,layout)=>{
+  if(atom&&value===initial&&layout.size===format.size&&layout.mode===format.mode)return;
+  const source=qwEquationSource(value,layout);
   if(afterId){materialInsert([{...materialText(),source}],afterId);return;}
   qwLiveRestore(el,mark);
   const temp=document.createElement('template');temp.innerHTML=qwLiveHTML(source);
@@ -93,7 +95,7 @@ function materialFormula(el,atom=null,afterId=null){
   if(!next)return;
   qwLivePlaceFormula(el,next,atom);
   el.dispatchEvent(new Event('input',{bubbles:true}));
- },display,()=>{if(el?.isConnected&&!afterId)qwLiveRestore(el,mark);});
+ },display,()=>{if(el?.isConnected&&!afterId)qwLiveRestore(el,mark);},undefined,'',format);
 }
 function materialRichInsert(kind,afterId=null){
  const s=materialSession,el=materialRoot().querySelector('[data-ms-text="'+s.active+'"]');

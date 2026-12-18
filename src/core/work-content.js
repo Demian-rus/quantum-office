@@ -140,7 +140,19 @@ function qwMathIsUnary(list,index){
  let previous=index-1;while(previous>=0&&list[previous].t==='text'&&/^\s+$/.test(list[previous].v))previous--;
  return previous<0||(list[previous].t==='text'&&/^[([{=+−\-×÷·<>≤≥≠,;:]$/.test(list[previous].v));
 }
-function qwMathML(n,upright=false,unary=false){
+function qwMathChildScale(scale,kind){
+ return kind==='fraction'?Math.max(Math.min(scale,.80),scale*.95):Math.max(.66,scale*.74);
+}
+// Use a single root-relative scale. Native MathML still positions the axis,
+ // accents, scripts and stretchy delimiters. Only the child style is reset.
+function qwMathML(n,upright=false,unary=false,scale=null){
+ const render=(child,roman=false,sign=false)=>qwMathML(child,roman,sign,scale);
+ const child=(node,kind,side='')=>{
+  if(scale===null)return render(node,upright);
+  const target=qwMathChildScale(scale,kind);
+  const pad=side?'padding-inline:.12em;padding-'+side+':.14em;':'';
+  return '<mrow style="math-depth:0;math-style:normal;font-size:'+(target/scale).toFixed(5)+'em;'+pad+'">'+qwMathML(node,upright,false,target)+'</mrow>';
+ };
  const tag=(k,v)=>'<'+k+'>'+v+'</'+k+'>';
  if(n.t==='row'){
   const variable=node=>{
@@ -154,27 +166,27 @@ function qwMathML(n,upright=false,unary=false){
     let a=i-1,b=i+1;while(a>=0&&n.list[a].t==='text'&&/^\s+$/.test(n.list[a].v))a--;while(b<n.list.length&&n.list[b].t==='text'&&/^\s+$/.test(n.list[b].v))b++;
     if(operator(n.list[a])||operator(n.list[b])||variable(n.list[a])&&variable(n.list[b]))return '';
    }
-   return qwMathML(v,upright,qwMathIsUnary(n.list,i));
+   return render(v,upright,qwMathIsUnary(n.list,i));
   }).join(''));
  }
  if(n.t==='upright'){
   const name=n.a.v??n.a.list?.map(x=>x.v||'').join('');
-  return '<mstyle mathvariant="normal">'+qwMathML(n.a,true)+(QW_MATH_FUNCTIONS.includes(name)?'<mspace width="0.14em"/>':'')+'</mstyle>';
+  return '<mstyle mathvariant="normal">'+render(n.a,true)+(n.a.v&&QW_MATH_FUNCTIONS.includes(name)?'<mspace width="0.14em"/>':'')+'</mstyle>';
  }
- if(n.t==='bar')return '<mover accent="true">'+qwMathML(n.a,upright)+'<mo stretchy="true">¯</mo></mover>';
- if(n.t==='binom')return '<mrow><mo stretchy="true">(</mo><mfrac linethickness="0">'+qwMathML(n.a,upright)+qwMathML(n.b,upright)+'</mfrac><mo stretchy="true">)</mo></mrow>';
- if(n.t==='root')return tag('mroot',qwMathML(n.a,upright)+qwMathML(n.b,upright));
- if(n.t==='fence')return tag('mrow','<mo fence="true" stretchy="true">'+qwEsc(n.left)+'</mo>'+qwMathML(n.a,upright)+'<mo fence="true" stretchy="true">'+qwEsc(n.right)+'</mo>');
- if(n.t==='sub'&&n.a?.t==='upright'&&n.a.a?.v==='lim')return tag('munder',qwMathML(n.a)+qwMathML(n.b));
- if(n.t==='subsup'&&n.a?.v==='∑')return tag('munderover','<mo>∑</mo>'+qwMathML(n.b)+qwMathML(n.c));
- if(n.t==='subsup')return tag('msubsup',qwMathML(n.a,upright)+qwMathML(n.b,upright)+qwMathML(n.c,upright));
- if(n.t==='frac')return tag('mfrac',qwMathML(n.a,upright)+qwMathML(n.b,upright));
+ if(n.t==='bar')return '<mover accent="true">'+render(n.a,upright)+'<mo stretchy="true">¯</mo></mover>';
+ if(n.t==='binom')return '<mrow><mo stretchy="true">(</mo><mfrac linethickness="0">'+child(n.a,'fraction','bottom')+child(n.b,'fraction','top')+'</mfrac><mo stretchy="true">)</mo></mrow>';
+ if(n.t==='root')return tag('mroot',render(n.a,upright)+child(n.b,'script'));
+ if(n.t==='fence')return tag('mrow','<mo fence="true" stretchy="true">'+qwEsc(n.left)+'</mo>'+render(n.a,upright)+'<mo fence="true" stretchy="true">'+qwEsc(n.right)+'</mo>');
+ if(n.t==='sub'&&n.a?.t==='upright'&&n.a.a?.v==='lim')return tag('munder',render(n.a)+child(n.b,'script'));
+ if(n.t==='subsup'&&n.a?.v==='∑')return tag('munderover','<mo>∑</mo>'+child(n.b,'script')+child(n.c,'script'));
+ if(n.t==='subsup')return tag('msubsup',render(n.a,upright)+child(n.b,'script')+child(n.c,'script'));
+ if(n.t==='frac')return tag('mfrac',child(n.a,'fraction','bottom')+child(n.b,'fraction','top'));
  // Keep MathML semantics and use the measured radicand for the outline.
- if(n.t==='sqrt')return '<msqrt class="qw-radical"><mrow class="qw-radicand"><mrow>'+qwMathML(n.a,upright)+'</mrow><mspace class="qw-radical-ink" aria-hidden="true"></mspace></mrow></msqrt>';
- if(n.t==='vec')return '<mover accent="true">'+qwMathML(n.a,upright)+'<mo stretchy="true">→</mo></mover>';
+ if(n.t==='sqrt')return '<msqrt class="qw-radical"><mrow class="qw-radicand"><mrow>'+render(n.a,upright)+'</mrow><mspace class="qw-radical-ink" aria-hidden="true"></mspace></mrow></msqrt>';
+ if(n.t==='vec')return '<mover accent="true">'+render(n.a,upright)+'<mo stretchy="true">→</mo></mover>';
  if(n.t==='cases'||n.t==='aligned')return tag('mrow','<mo fence="true" stretchy="true">'+(n.t==='aligned'?'[':'{')+'</mo><mtable columnalign="left">'+
-  n.rows.map(row=>tag('mtr',tag('mtd',qwMathML(row,upright)))).join('')+'</mtable>');
- if(n.t==='sup'||n.t==='sub')return tag(n.t==='sup'?'msup':'msub',qwMathML(n.a,upright)+qwMathML(n.b,upright));
+  n.rows.map(row=>tag('mtr',tag('mtd',render(row,upright)))).join('')+'</mtable>');
+ if(n.t==='sup'||n.t==='sub')return tag(n.t==='sup'?'msup':'msub',render(n.a,upright)+child(n.b,'script'));
  const value=n.v==='-'?'−':n.v;
  if(value==='□')return '<mtext class="qw-eq-hole">□</mtext>';
  if(upright)return tag('mtext',qwEsc(value));
@@ -184,6 +196,7 @@ function qwMathML(n,upright=false,unary=false){
  return tag(/[0-9]/.test(value)?'mn':/[A-Za-zα-ωΑ-Ω]/.test(value)?'mi':'mo',qwEsc(value));
 }
 function qwMathBox(ctx,n,size=12,upright=false,unary=false){
+ const childSize=(kind,old)=>ctx.mathRoot?ctx.mathRoot*qwMathChildScale(size/ctx.mathRoot,kind):size*old;
  const text=source=>{const v=source==='-'?'−':source,font=(!upright&&/^[A-Za-zα-ωΑ-Ω]$/.test(v)?'italic ':'')+size+'px "Times New Roman",serif',pad=!upright&&!unary&&/^[=+−×÷·±<>≤≥≠]$/.test(v)?size*.28:0;ctx.font=font;const m=ctx.measureText(v);return {w:m.width+pad*2,a:Math.max(size*.7,m.actualBoundingBoxAscent||0),d:Math.max(size*.2,m.actualBoundingBoxDescent||0),draw:(x,y)=>{ctx.font=font;ctx.fillText(v,x+pad,y);}};};
  if(ctx.portable&&n.t==='text'&&n.v.length>1&&/^[a-zA-Z]+$/.test(n.v)){
   return qwMathBox(ctx,{t:'row',list:Array.from(n.v,v=>({t:'text',v}))},size,upright);
@@ -191,7 +204,7 @@ function qwMathBox(ctx,n,size=12,upright=false,unary=false){
  if(n.t==='text')return text(n.v);
  if(ctx.portable&&((n.t==='subsup'&&n.a.v==='∑')||(n.t==='sub'&&n.a.t==='upright'&&n.a.a.v==='lim'))){
   const core=qwMathBox(ctx,n.a,n.t==='sub'?size:size*1.25,upright);
-  const lo=qwMathBox(ctx,n.b,size*.65,upright),hi=n.c&&qwMathBox(ctx,n.c,size*.65,upright);
+  const lo=qwMathBox(ctx,n.b,childSize('script',.65),upright),hi=n.c&&qwMathBox(ctx,n.c,childSize('script',.65),upright);
   const w=Math.max(core.w,lo.w,hi?.w||0),gap=size*.07;
   return {w,a:core.a+(hi?hi.a+hi.d+gap:0),d:core.d+lo.a+lo.d+gap,draw(x,y){
    core.draw(x+(w-core.w)/2,y);lo.draw(x+(w-lo.w)/2,y+core.d+gap+lo.a);
@@ -199,11 +212,11 @@ function qwMathBox(ctx,n,size=12,upright=false,unary=false){
   }};
  }
  if(n.t==='root'){
-  const radical=qwMathBox(ctx,{t:'sqrt',a:n.a},size,upright),index=qwMathBox(ctx,n.b,size*.55,upright);
+  const radical=qwMathBox(ctx,{t:'sqrt',a:n.a},size,upright),index=qwMathBox(ctx,n.b,childSize('script',.55),upright);
   return {w:index.w+radical.w,a:Math.max(radical.a,index.a+size*.45),d:radical.d,draw(x,y){index.draw(x,y-size*.45);radical.draw(x+index.w,y);}};
  }
  if(n.t==='subsup'){
-  const base=qwMathBox(ctx,n.a,size,upright),sub=qwMathBox(ctx,n.b,size*.66,upright),sup=qwMathBox(ctx,n.c,size*.66,upright);
+  const base=qwMathBox(ctx,n.a,size,upright),sub=qwMathBox(ctx,n.b,childSize('script',.66),upright),sup=qwMathBox(ctx,n.c,childSize('script',.66),upright);
   return {w:base.w+Math.max(sub.w,sup.w),a:Math.max(base.a,size*.58+sup.a),d:Math.max(base.d,size*.34+sub.d),draw(x,y){base.draw(x,y);sub.draw(x+base.w,y+size*.34);sup.draw(x+base.w,y-size*.58);}};
  }
  if(n.t==='fence'){
@@ -229,9 +242,9 @@ function qwMathBox(ctx,n,size=12,upright=false,unary=false){
   }};
  }
  if(n.t==='binom')return qwMathBox(ctx,{t:'fence',left:'(',right:')',a:{...n,t:'frac',noRule:true}},size,upright);
- if(ctx.portable&&n.t==='frac'){
-  const a=qwMathBox(ctx,n.a,size*.84,upright),b=qwMathBox(ctx,n.b,size*.84,upright);
-  const w=Math.max(a.w,b.w)+size*.34,gap=.15*size,axis=size*.25;
+ if((ctx.portable||ctx.mathRoot)&&n.t==='frac'){
+  const a=qwMathBox(ctx,n.a,childSize('fraction',.84),upright),b=qwMathBox(ctx,n.b,childSize('fraction',.84),upright);
+  const w=Math.max(a.w,b.w)+size*.34,gap=(ctx.mathRoot ? .25:.15)*size,axis=size*(ctx.mathRoot ? .275:.25);
   return {w,a:a.a+a.d+gap+axis,d:b.a+b.d+gap-axis,draw(x,y){
    const line=y-axis;
    a.draw(x+(w-a.w)/2,line-gap-a.d);b.draw(x+(w-b.w)/2,line+gap+b.a);
@@ -263,11 +276,11 @@ function qwMathBox(ctx,n,size=12,upright=false,unary=false){
    for(const row of rows){row.draw(x+brace,top+row.a);top+=row.a+row.d+gap;}
   }};
  }
- const a=qwMathBox(ctx,n.a,size,upright),b=qwMathBox(ctx,n.b,size*.66,upright),dy=n.t==='sup'?-size*.58:size*.34;return {w:a.w+b.w,a:Math.max(a.a,b.a-dy),d:Math.max(a.d,b.d+dy),draw:(x,y)=>{a.draw(x,y);b.draw(x+a.w,y+dy);}};
+ const a=qwMathBox(ctx,n.a,size,upright),b=qwMathBox(ctx,n.b,childSize('script',.66),upright),dy=n.t==='sup'?-size*.58:size*.34;return {w:a.w+b.w,a:Math.max(a.a,b.a-dy),d:Math.max(a.d,b.d+dy),draw:(x,y)=>{a.draw(x,y);b.draw(x+a.w,y+dy);}};
 }
 // The same layout feeds labels and Ink. Archived Ink hashes the entire SVG,
 // so use bundled glyph metrics, never OS-dependent canvas measurements.
-function qwMathSVG(node,x,y,size,align='middle',portable=false){
+function qwMathSVG(node,x,y,size,align='middle',portable=false,version=1){
  const glyph=(font,v)=>{
   const em=Number(font.match(/([\d.]+)px/)[1]);
   const [advance,up,down,path]=QW_INK_GLYPHS[(font.startsWith('italic ')?'i':'')+v]||QW_INK_GLYPHS[v]||[/\s/.test(v)?185:680,800,230,''];
@@ -280,7 +293,7 @@ function qwMathSVG(node,x,y,size,align='middle',portable=false){
  const point=(px,py)=>round(tx+px*sx)+' '+round(ty+py*sy);
  const ink={
   font:'16px serif',lineWidth:1,lineJoin:'miter',lineCap:'butt',textBaseline:'alphabetic',
-  portable,
+  portable,mathRoot:version===2?size:0,
   measureText(value){if(portable)return glyph(this.font,value);if(canvas){canvas.font=this.font;return canvas.measureText(value);}
    return {width:Array.from(value).length*(parseFloat(this.font.match(/[\d.]+px/)?.[0])||size)*.55};},
   fillText(value,px,py){
@@ -311,12 +324,12 @@ function qwMathSVG(node,x,y,size,align='middle',portable=false){
  return parts.join('');
 }
 function qwEquationVector(model){
- if(model?.version!==1||typeof model.source!=='string'||typeof model.color!=='string'||!/^#[\da-f]{6}$/i.test(model.color))throw Error('Повреждена формула Ink');
+ if(![1,2].includes(model?.version)||typeof model.source!=='string'||typeof model.color!=='string'||!/^#[\da-f]{6}$/i.test(model.color))throw Error('Повреждена формула Ink');
  const {source,color}=model,tree=qwCheckEquation(source);
- const {w,h,body}=qwMathSVG(tree,0,0,32,'start',true);
+ const {w,h,body}=qwMathSVG(tree,0,0,32,'start',true,model.version);
  if(!(w>0&&h>0&&w<=100000&&h<=100000))throw Error('Проверьте размер формулы');
  const markup='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" data-ink-equation="1" fill="'+color+'" aria-label="'+qwEsc(source)+'">'+body.replaceAll('stroke="#000"','stroke="'+color+'"')+'</svg>';
- return {normalized:{version:1,source,color},markup,box:[0,0,w,h]};
+ return {normalized:{version:model.version,source,color},markup,box:[0,0,w,h]};
 }
 function qwScienceExpression(value,vector=false){
  const text=String(value??'').trim();
@@ -342,14 +355,30 @@ function qwScienceExpression(value,vector=false){
   return units?{ast:{t:'row',list:[ast,{t:'upright',a:{t:'text',v:units}}]},source:source+units}:{ast,source};
  }catch{return null;}
 }
-function qwScienceLabel(value,x,y,size=18,anchor='middle',vector=false,ink='#000'){
+function qwScienceLabel(value,x,y,size=18,anchor='middle',vector=false,ink='#000',mathVersion=2){
  const math=qwScienceExpression(value,vector);
  if(math)return '<g data-qw-science-math="'+qwEsc(math.source)+'" aria-label="'+qwEsc(math.source)+'">'+
-  qwMathSVG(math.ast,x,y,size,anchor).replace(/(fill|stroke)="#000"/g,'$1="'+ink+'"')+'</g>';
+  qwMathSVG(math.ast,x,y,size,anchor,false,mathVersion).replace(/(fill|stroke)="#000"/g,'$1="'+ink+'"')+'</g>';
  return '<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="'+size+
   '" fill="'+ink+'" stroke="white" stroke-width="4" paint-order="stroke" stroke-linejoin="round">'+qwEsc(value)+'</text>';
 }
-function qwTokens(text){const tokens=[];let start=0;const re=/\\\(([\s\S]*?)\\\)|\[\[blank:(\d{1,2})\]\]/g;let m;while((m=re.exec(text))){if(m.index>start)tokens.push({t:'text',v:text.slice(start,m.index)});if(m[1]!==undefined){try{tokens.push({t:'math',v:m[1],ast:qwMath(m[1])});}catch(e){tokens.push({t:'error',v:m[1],error:e.message});}}else tokens.push({t:'blank',size:Math.max(1,Math.min(30,Number(m[2])))});start=re.lastIndex;}if(start<text.length)tokens.push({t:'text',v:text.slice(start)});return tokens;}
+function qwTokens(text){
+ const tokens=[];let start=0,m;
+ const re=/(?:\[\[eq:(\d{2,3}):(inline|left|center|right)\]\])?\\\(([\s\S]*?)\\\)|\[\[blank:(\d{1,2})\]\]/g;
+ while((m=re.exec(text))){
+  if(m.index>start)tokens.push({t:'text',v:text.slice(start,m.index)});
+  if(m[3]!==undefined){
+   try{
+    const token={t:'math',v:m[3],ast:qwMath(m[3])};
+    if(m[1])token.format=qwEquationFormat(m[1],m[2]);
+    tokens.push(token);
+   }catch(e){tokens.push({t:'error',v:m[3],error:e.message});}
+  }else tokens.push({t:'blank',size:Math.max(1,Math.min(30,Number(m[4])))});
+  start=re.lastIndex;
+ }
+ if(start<text.length)tokens.push({t:'text',v:text.slice(start)});
+ return tokens;
+}
 // Only standalone, unambiguous numeric and single-symbol mathematical
 // expressions are typeset. Original user text and code/URL tokens stay intact.
 function qwPlainMathHTML(value){
@@ -418,7 +447,7 @@ function qwContentHTML(text){
  if(typeof text==='string'&&text.includes('\n')&&!text.includes('\\(')){
   return text.split(/\r?\n/).map(line=>qwContentHTML(line)).join('<br>');
  }
- return qwLegacyMathHTML(text)||qwTokens(text).map(t=>t.t==='math'?'<math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="'+qwEsc(t.v)+'">'+qwMathML(t.ast)+'</math>':t.t==='blank'?'<span class="qw-inline-blank" style="width:'+t.size+'ch" aria-label="Место для ответа"></span>':t.t==='error'?'<span class="qw-formula-error" title="'+qwEsc(t.error)+'">'+qwEsc(t.v)+'</span>':qwPlainMathHTML(t.v).replace(/\n/g,'<br>')).join('');}
+ return qwLegacyMathHTML(text)||qwTokens(text).map(t=>t.format?qwRichMath(t.v,false,true,t.format):t.t==='math'?'<math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="'+qwEsc(t.v)+'">'+qwMathML(t.ast)+'</math>':t.t==='blank'?'<span class="qw-inline-blank" style="width:'+t.size+'ch" aria-label="Место для ответа"></span>':t.t==='error'?'<span class="qw-formula-error" title="'+qwEsc(t.error)+'">'+qwEsc(t.v)+'</span>':qwPlainMathHTML(t.v).replace(/\n/g,'<br>')).join('');}
 /* Safe, bounded Markdown-style rendering shared by the bank and print.
    Explicit syntax is rendered as known elements. User HTML is escaped. */
 function qwRichInlineText(input,depth=0){
@@ -441,14 +470,33 @@ function qwRichInlineText(input,depth=0){
  }
  return html+qwPlainMathHTML(source.slice(pos));
 }
-function qwRichMath(value,display=false){
+// The optional presentation marker lives outside LaTeX. The expression,
+ // clipboard and aria-label retain the author's actual mathematical source.
+function qwEquationFormat(size,mode){
+ const percent=Number(size);
+ if(!Number.isInteger(percent)||percent<50||percent>400||!['inline','left','center','right'].includes(mode))throw Error('Проверьте размер и выравнивание формулы');
+ return {size:percent,mode};
+}
+function qwEquationSource(value,format){
+ const {size,mode}=qwEquationFormat(format.size,format.mode);
+ return '[[eq:'+size+':'+mode+']]\\('+value+'\\)';
+}
+function qwRichMath(value,display=false,modern=false,format=null){
  try{
-  return '<math xmlns="http://www.w3.org/1998/Math/MathML" display="'+(display?'block':'inline')+'" aria-label="'+qwEsc(value)+'">'+qwMathML(qwMath(value))+'</math>';
+  const tree=qwMath(value);
+  const enhanced=modern||!!format;
+  const block=format?format.mode!=='inline':display;
+  const style=enhanced?' style="font-family:var(--qw-math-family);font-weight:400;font-synthesis:none;math-style:normal;math-depth:0;line-height:normal;vertical-align:baseline;font-size:1em;white-space:nowrap;max-width:none"':'';
+  const math='<math xmlns="http://www.w3.org/1998/Math/MathML" display="'+(display&&!format?'block':'inline')+'" aria-label="'+qwEsc(value)+'"'+style+'>'+qwMathML(enhanced?qwEquationFences(tree):tree,false,false,enhanced?1:null)+'</math>';
+  if(!format)return math;
+  const {size,mode}=qwEquationFormat(format.size,format.mode);
+  const layout=block?'display:block;break-inside:avoid;text-align:'+mode+';padding-block:.42em;line-height:normal;':'vertical-align:baseline;';
+  return '<span data-qw-eq-size="'+size+'" data-qw-eq-mode="'+mode+'" style="'+layout+'font-size:'+size+'%">'+math+'</span>';
  }catch(error){
   return '<span class="qw-formula-error" title="'+qwEsc(error.message)+'">'+qwEsc(value)+'</span>';
  }
 }
-function qwRichInline(source){
+function qwRichInline(source,modern=false){
  const legacy=qwLegacyMathHTML(source);if(legacy)return legacy;
  // Keep formulas and blanks atomic inside styles such as **F = \(ma\)**.
  // Literal NUL would be replaced by the HTML parser anyway.
@@ -456,12 +504,12 @@ function qwRichInline(source){
  const marker=html=>'\0'+(atoms.push(html)-1)+'\0';
  const render=text=>qwRichInlineText(text).replace(/\0(\d+)\0/g,(_,index)=>atoms[Number(index)]);
  const text=String(source||'').replace(/\0/g,'�').replace(
-  /(\x60[^\x60\n]+\x60)|\\\(([\s\S]*?)\\\)|\[\[blank:(\d{1,2})\]\]|\$([^$\n]{1,600})\$|\\([\\*_~^+\x60$|#>[\].!:()-])/g,
-  (match,code,formula,blank,alternate,escaped)=>{
+  /(\x60[^\x60\n]+\x60)|(?:\[\[eq:(\d{2,3}):(inline|left|center|right)\]\])?\\\(([\s\S]*?)\\\)|\[\[blank:(\d{1,2})\]\]|\$([^$\n]{1,600})\$|\\([\\*_~^+\x60$|#>[\].!:()-])/g,
+  (match,code,size,mode,formula,blank,alternate,escaped)=>{
    if(code)return marker(qwRichInlineText(code));
    const html=escaped!==undefined?qwEsc(escaped):blank!==undefined?
     '<span class="qw-inline-blank" style="width:'+Math.max(1,Math.min(30,Number(blank)))+'ch" aria-label="Место для ответа"></span>':
-    qwRichMath(formula??alternate);
+    qwRichMath(formula??alternate,false,modern,size?{size,mode}:null);
    return marker(html);
   });
  const stack=[{text:''}];let offset=0;
@@ -482,7 +530,7 @@ function qwRichInline(source){
    text path. Only explicit Markdown syntax opts an individual field in. */
 function qwHasRichSyntax(value){
  const text=String(value??'');
- return /\[\[style |^::format /m.test(text)||/(^|\n)\s{0,3}(?:#{1,4}\s+|[-*+]\s+|\d{1,3}[.)]\s+|>\s?|`{3}|(?:-{3,}|\*{3,}|_{3,})[ \t]*$|\${2}\s*$|\\\[\s*$|::(?:left|center|right|justify)[ \t]+)/m.test(text)||
+ return /\[\[eq:|\[\[style |^::format /m.test(text)||/(^|\n)\s{0,3}(?:#{1,4}\s+|[-*+]\s+|\d{1,3}[.)]\s+|>\s?|`{3}|(?:-{3,}|\*{3,}|_{3,})[ \t]*$|\${2}\s*$|\\\[\s*$|::(?:left|center|right|justify)[ \t]+)/m.test(text)||
   /\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|(^|[^\w])(?:\*[^*\n]+\*|_[^_\n]+_)|`[^`\n]+`|\$[^$\n]{1,600}\$/.test(text)||
   /\\\\/.test(text)||(/[\\+^~]/.test(text)&&qwTokens(text).some(token=>token.t==='text'&&/\\[\\*_~^+\x60$|#>[\].!:-]|\+\+[^+\n]+\+\+|[\^~]\{[^{}\n]+\}/.test(token.v)))||
   /(^|\n)\s*\|?[^\n]*\|[^\n]*\n\s*\|?\s*:?-{3,}/.test(text);
@@ -490,7 +538,8 @@ function qwHasRichSyntax(value){
 function qwPrintFieldHTML(value){
  return qwHasRichSyntax(value)?qwRichMarkdownHTML(value):qwContentHTML(value);
 }
-function qwRichMarkdownHTML(value,onBlock,depth=0){
+function qwRichMarkdownHTML(value,onBlock,depth=0,modern=false){
+ const inline=text=>qwRichInline(text,modern);
  const lines=String(value??'').replace(/\r\n?/g,'\n').split('\n');
  const result=[];
  const bullet=line=>/^\s{0,3}[-*+]\s+/.test(line);
@@ -527,16 +576,16 @@ function qwRichMarkdownHTML(value,onBlock,depth=0){
    const end=line.trim().charCodeAt(0)===36?String.fromCharCode(36,36):'\\]',body=[];
    i++;while(i<lines.length&&lines[i].trim()!==end)body.push(lines[i++]);
    if(i<lines.length)i++;
-   emit('<div class="qw-rich-equation">'+qwRichMath(body.join(' ').trim(),true)+'</div>');
+   emit('<div class="qw-rich-equation">'+qwRichMath(body.join(' ').trim(),true,modern)+'</div>');
    continue;
   }
   if(heading(line)){
    const m=line.match(/^\s{0,3}(#{1,4})\s+(.*)$/),level=m[1].length+2;
-   i++;emit('<h'+level+'>'+qwRichInline(m[2])+'</h'+level+'>');continue;
+   i++;emit('<h'+level+'>'+inline(m[2])+'</h'+level+'>');continue;
   }
   const aligned=alignment(line);
   if(aligned){
-   i++;emit('<p style="text-align:'+aligned[1]+'">'+qwRichInline(aligned[2])+'</p>');continue;
+   i++;emit('<p style="text-align:'+aligned[1]+'">'+inline(aligned[2])+'</p>');continue;
   }
   if(ruler(line)){i++;emit('<hr>');continue;}
   if(quote(line)){
@@ -548,30 +597,30 @@ function qwRichMarkdownHTML(value,onBlock,depth=0){
     const type=callout[1],look=qwCalloutLook(type,options);
     emit('<aside class="qw-callout" data-qw-callout="'+type+'" data-qw-callout-options="'+qwCalloutOptionSource(options)+'" style="'+look.css+'">'+
      '<div class="qw-callout-title">'+(look.icon?'<span class="qw-callout-icon" aria-hidden="true" contenteditable="false">'+look.icon+'</span>':'')+
-     '<span data-qw-callout-title>'+qwRichInline(callout[3]||look.label)+'</span></div><div class="qw-callout-body">'+
-     (qwRichMarkdownHTML(chunk.slice(1).join('\n'),null,depth+1)||'<p><br></p>')+'</div></aside>');
-   }else emit('<blockquote><p>'+chunk.map(qwRichInline).join('<br>')+'</p></blockquote>');
+     '<span data-qw-callout-title>'+inline(callout[3]||look.label)+'</span></div><div class="qw-callout-body">'+
+     (qwRichMarkdownHTML(chunk.slice(1).join('\n'),null,depth+1,modern)||'<p><br></p>')+'</div></aside>');
+   }else emit('<blockquote><p>'+chunk.map(inline).join('<br>')+'</p></blockquote>');
    continue;
   }
   if(bullet(line)||numbered(line)){
    const ordered=numbered(line),items=[],regex=ordered?/^\s{0,3}\d{1,3}[.)]\s+/:/^\s{0,3}[-*+]\s+/;
-   while(i<lines.length&&regex.test(lines[i]))items.push('<li>'+qwRichInline(lines[i++].replace(regex,''))+'</li>');
+   while(i<lines.length&&regex.test(lines[i]))items.push('<li>'+inline(lines[i++].replace(regex,''))+'</li>');
    emit((ordered?'<ol>':'<ul>')+items.join('')+(ordered?'</ol>':'</ul>'));continue;
   }
   if(i+1<lines.length&&line.includes('|')&&tableSep(lines[i+1])){
    const head=cells(line);i+=2;const rows=[];
    while(i<lines.length&&lines[i].trim()&&lines[i].includes('|')&&!startBlock(lines[i])){
-    const row=cells(lines[i++]);rows.push('<tr>'+head.map((_,j)=>'<td>'+qwRichInline(row[j]||'')+'</td>').join('')+'</tr>');
+    const row=cells(lines[i++]);rows.push('<tr>'+head.map((_,j)=>'<td>'+inline(row[j]||'')+'</td>').join('')+'</tr>');
    }
-   if(head.length<=12)emit('<div class="qw-rich-table-scroll"><table><thead><tr>'+head.map(c=>'<th>'+qwRichInline(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>');
-   else emit('<p>'+qwRichInline(lines.slice(blockStart,i).join(' '))+'</p>');
+   if(head.length<=12)emit('<div class="qw-rich-table-scroll"><table><thead><tr>'+head.map(c=>'<th>'+inline(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>');
+   else emit('<p>'+inline(lines.slice(blockStart,i).join(' '))+'</p>');
    continue;
   }
   const paragraph=[line];i++;
   while(i<lines.length&&lines[i].trim()&&!startBlock(lines[i])&&!(lines[i].includes('|')&&tableSep(lines[i+1]||''))){
    paragraph.push(lines[i++]);
   }
-  emit('<p>'+paragraph.map(qwRichInline).join('<br>')+'</p>');
+  emit('<p>'+paragraph.map(inline).join('<br>')+'</p>');
  }
  return result.join('');
 }
@@ -682,7 +731,7 @@ function qwGraphSVG(g,interactive=false,typography={}){
  const titleFont=typography.titleFont||style.title,gap=6;
  const title=(axis,x,y,anchor,value,tipX,tipY)=>{
   const attrs=' class="qw-axis-title" data-axis="'+axis+'" data-axis-tip-x="'+tipX+'" data-axis-tip-y="'+tipY+'"';
-  if(qwScienceExpression(value))return '<g'+attrs+' font-size="'+titleFont+'" transform="translate('+x+' '+y+')"><g data-qw-axis-art>'+qwScienceLabel(value,0,0,titleFont,anchor)+'</g></g>';
+  if(qwScienceExpression(value))return '<g'+attrs+' font-size="'+titleFont+'" transform="translate('+x+' '+y+')"><g data-qw-axis-art>'+qwScienceLabel(value,0,0,titleFont,anchor,false,'#000',typography.mathVersion)+'</g></g>';
   return '<text'+attrs+' x="'+x+'" y="'+y+'" font-size="'+titleFont+'" text-anchor="'+anchor+'" fill="#000">'+qwEsc(value)+'</text>';
  };
  // Final placement uses actual glyph bounds (including descenders and subscripts).
@@ -735,9 +784,9 @@ function qwGraphSVG(g,interactive=false,typography={}){
    const gap=10;best={x:p.x+(outward.x<-.1?-w-gap:outward.x>.1?gap:-w/2),y:p.y+(outward.y<-.1?-h-gap/2:outward.y>.1?gap:-h/2),w,h};
   }
   occupied.push(best);
-  parts.push(qwLabelSVG('g:p:'+i,p,g.points[i].labelPosition,qwScienceLabel(label,best.x,best.y+17,19,'start',false,g.points[i].style?.text||'#000'),{plot:true,contour,outward}));
+  parts.push(qwLabelSVG('g:p:'+i,p,g.points[i].labelPosition,qwScienceLabel(label,best.x,best.y+17,19,'start',false,g.points[i].style?.text||'#000',typography.mathVersion),{plot:true,contour,outward}));
  });
- parts.push(qwGraphElementsSVG(g,interactive));
+ parts.push(qwGraphElementsSVG(g,interactive,typography));
  return qwPlaceSVGLabels(qwSVG(parts.join(''),'Координатный график'));
 }
 function qwSVGKey(value){let hash=2166136261;for(const c of JSON.stringify(value)){hash^=c.charCodeAt(0);hash=Math.imul(hash,16777619);}return (hash>>>0).toString(36);}
@@ -751,7 +800,7 @@ function qwEffectiveObjectPaint(object,kind){
 function qwGraphTemplateStroke(graph,key,publishing=false){
  return graph[key]?.stroke||(key==='curveStyle'&&!publishing?'#186ba3':'#222222');
 }
-function qwGraphElementsSVG(g,interactive=false){
+function qwGraphElementsSVG(g,interactive=false,typography={}){
  const key=qwSVGKey(g),b=QW_PLOT,clip='<defs><clipPath id="qw-plot-clip"><rect x="'+b.left+'" y="'+b.top+'" width="'+(b.right-b.left)+'" height="'+(b.bottom-b.top)+'"/></clipPath></defs>';
  return clip+(g.elements||[]).map((o,i)=>{
   const {stroke:color,width,text}=qwEffectiveObjectPaint(o,'graph-element');
@@ -763,7 +812,7 @@ function qwGraphElementsSVG(g,interactive=false){
   else if(['line','polyline','function'].includes(o.kind)){
    shape='<path d="'+ps.map((p,n)=>(n?'L':'M')+p.x.toFixed(3)+' '+p.y.toFixed(3)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
   }else if(o.kind==='point')shape='<circle cx="'+ps[0].x+'" cy="'+ps[0].y+'" r="4" fill="'+color+'"/>';
-  if(o.label&&ps.length){const p=ps[Math.floor((ps.length-1)/2)];label=qwLabelSVG('g:e:'+i,p,o.labelPosition,qwScienceLabel(o.label,p.x+(o.kind==='text'?0:8),p.y+(o.kind==='text'?0:-10),18,'start',false,text),{plot:true,free:o.kind==='text'});}
+  if(o.label&&ps.length){const p=ps[Math.floor((ps.length-1)/2)];label=qwLabelSVG('g:e:'+i,p,o.labelPosition,qwScienceLabel(o.label,p.x+(o.kind==='text'?0:8),p.y+(o.kind==='text'?0:-10),18,'start',false,text,typography.mathVersion),{plot:true,free:o.kind==='text'});}
   return '<g '+(interactive?'data-qw-element="'+i+'"':'')+' clip-path="url(#qw-plot-clip)">'+shape+label+'</g>';
  }).join('');
 }
@@ -823,7 +872,7 @@ function qwFrameDiagram(markup,mode){
   return svg.outerHTML;
  }finally{host.remove();}
 }
-function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
+function qwDiagramSVG(objects,interactive=false,showGuides=interactive,mathVersion=2){
  objects=qwResolveDiagram(objects);
  if(!interactive)objects=objects.filter(o=>o.kind!=='rightAngleMark'||o.angleValid!==false);
  const key=qwSVGKey(objects);
@@ -852,7 +901,7 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
   }else if(item.kind==='point')allPoints.push({x:item.x,y:item.y});
  }
  const numeric=v=>Number(v.toFixed(3));
- const label=(value,x,y,size=18,anchor='middle',vector=false)=>qwScienceLabel(value,numeric(x),numeric(y),size,anchor,vector);
+ const label=(value,x,y,size=18,anchor='middle',vector=false)=>qwScienceLabel(value,numeric(x),numeric(y),size,anchor,vector,'#000',mathVersion);
  const markup=qwPlaceSVGLabels(qwSVG(guides+objects.map((o,i)=>{
   const paint=o.style?qwValidateStyle(o.style):{}, {stroke,width}=qwEffectiveObjectPaint(o,'diagram'),fill=paint.fill||'none';
   const a=' stroke="'+stroke+'" stroke-width="'+width+'" fill="none"',
@@ -1011,4 +1060,4 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
  }).join('')));
  return interactive?markup:qwFrameDiagram(markup,objects[0]?.canvasFrame||(objects.some(o=>qwIsSolid(o.kind))?'pad':null));
 }
-export {qwEquationVector,qwCheckEquation,qwLegacyFormula,qwEffectiveObjectPaint,qwGraphTemplateStroke,qwMath,qwMathML,qwMathBox,qwTokens,qwContentHTML,qwHasRichSyntax,qwPrintFieldHTML,qwRichMarkdownHTML,qwAxisLayout,qwGraphSVG,qwDiagramSVG,qwPlotXY,qwEsc};
+export {qwEquationFormat,qwEquationSource,qwEquationVector,qwCheckEquation,qwLegacyFormula,qwEffectiveObjectPaint,qwGraphTemplateStroke,qwMath,qwMathML,qwMathBox,qwTokens,qwContentHTML,qwHasRichSyntax,qwPrintFieldHTML,qwRichMarkdownHTML,qwAxisLayout,qwGraphSVG,qwDiagramSVG,qwPlotXY,qwEsc};
