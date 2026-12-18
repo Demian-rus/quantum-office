@@ -13,7 +13,9 @@
     const ink = layer('ink-strokes'), preview = layer('ink-preview');
     const page = () => notebook.model.pages.find(p => p.id === pageId);
     const paper=notebook.paper.studio?QuantumInkPaper.size(page(),notebook.paper):notebook.paper;
-    let active = null, frame = 0;
+    let active = null, frame = 0, lastPen = null;
+    const doc=svg.ownerDocument, view=doc.defaultView;
+    const owns=e=>active && e.pointerId===active.pointerId && (!e.pointerType || e.pointerType===active.type);
     const editor = globalThis.QuantumInkShapeSurface?.bind({svg,ink,page,notebook,pageId,appendStroke,settings});
     function appendStroke(stroke) {
       const group = document.createElementNS(ns, 'g');
@@ -91,9 +93,14 @@
       active.last = point;
     }
     function consume(event) {
-      if (event.pointerId !== active?.pointerId) return;
+      if (!owns(event)) return;
+      // A pen in hover after a missing up is not a continuation of the stroke.
+      if(event.type==='pointermove' && !event.buttons && !event.pressure && active.type!=='touch')return stop(false);
+      if(active.type==='pen')lastPen=event;
       active.pointer=event;
-      const inverse=svg.getScreenCTM().inverse();
+      const matrix=svg.getScreenCTM();
+      if(!matrix)return stop(false);
+      const inverse=matrix.inverse();
       for (const p of QuantumInkBoard.normalizePointerSamples(event, active.pointerId)) sample(position(p,inverse), event);
     }
     function stop(commit) {
@@ -101,7 +108,8 @@
       cancelAnimationFrame(frame); frame = 0;
       const {pointerId, gesture, hidden, editShape} = active;
       active = null;
-      if (svg.hasPointerCapture(pointerId)) svg.releasePointerCapture(pointerId);
+      try { if (svg.hasPointerCapture(pointerId)) svg.releasePointerCapture(pointerId); }
+      catch { /* The device may already have been removed. Still restore the preview. */ }
       preview.replaceChildren();
       if (editShape) editor.finish(commit);
       else if (commit && gesture) {
@@ -120,35 +128,66 @@
     }
     const controller = new AbortController();
     const listen = (target, type, fn) => target.addEventListener(type, fn, {signal: controller.signal});
+    // Windows can send a compatibility mouse contextmenu even after pen-up.
+    // Leave ordinary mouse context actions on condition illustrations intact.
+    listen(svg,'contextmenu',e=>{
+      const recent=lastPen && e.timeStamp-lastPen.timeStamp<900 &&
+        Math.hypot(e.clientX-lastPen.clientX,e.clientY-lastPen.clientY)<12;
+      if(e.pointerType==='pen'||active?.type==='pen'||recent){
+        e.preventDefault();e.stopPropagation();
+      }
+    });
     listen(svg, 'pointerdown', event => {
-      if (active || !event.isPrimary || event.button !== 0 || !['pen','mouse','touch'].includes(event.pointerType)) return;
+      const {pointerId,pointerType:type}=event;
+      if(type==='mouse' && active?.type!=='pen')lastPen=null;
+      // isPrimary is per device class. A secondary pen can be the only
+      // tip writing here after Windows interrupts a previous contact.
+      if (event.button!==0 || !['pen','mouse','touch'].includes(type) || (!event.isPrimary && type!=='pen'))return;
+      if(active){
+        if(type==='touch' || (active.type==='pen' && type==='mouse' && svg.hasPointerCapture(active.pointerId)))return;
+        if(type==='pen' && active.type==='pen' && !event.isPrimary && !owns(event) && svg.hasPointerCapture(active.pointerId))return;
+        stop(false);
+      }
+      event.preventDefault();
       onFocus(pageId);
       svg.setAttribute('tabindex','-1');svg.focus({preventScroll:true});
-      const matrix = svg.getScreenCTM();
-      const scale = Math.hypot(matrix.a,matrix.b);
-      const style = settings();
-      const {tool, color, widthMm, eraserPx} = style;
-      active = {pointerId:event.pointerId, hidden:new Set(), radius:eraserPx/(2*scale),eraseShapes:style.eraseShapes===true,eraseImages:style.eraseImages===true};
-      active.last = position(event,matrix.inverse());
-      active.editShape = tool === 'shape' || tool === 'select';
-      if(active.editShape) editor.begin(event,active.last,style);
-      else if (tool !== 'eraser') {active.gesture = new Gesture(tool,color,widthMm,scale,active.last,paper);if(tool==='marker')active.gesture.style.opacity=style.opacity??.5;
-        if(active.gesture.pro)Object.assign(active.gesture.style,{opacity:style.opacity??1,angle:style.angle??45});}
-      svg.setPointerCapture(event.pointerId);
-      sample(active.last,event);
-      event.preventDefault();
+      const matrix=svg.getScreenCTM(), scale=matrix && Math.hypot(matrix.a,matrix.b);
+      if(!scale)return;
+      const style=settings(),{tool,color,widthMm,eraserPx}=style;
+      if(type==='pen')lastPen=event;
+      const last=position(event,matrix.inverse());
+      active={pointerId,type,last,hidden:new Set(),radius:eraserPx/(2*scale),eraseShapes:style.eraseShapes===true,eraseImages:style.eraseImages===true};
+      try {
+        active.editShape=tool==='shape'||tool==='select';
+        if(active.editShape) editor.begin(event,last,style);
+        else if(tool!=='eraser'){
+          active.gesture=new Gesture(tool,color,widthMm,scale,last,paper);
+          if(tool==='marker')active.gesture.style.opacity=style.opacity??.5;
+          if(active.gesture.pro)Object.assign(active.gesture.style,{opacity:style.opacity??1,angle:style.angle??45});
+        }
+        // Capture is best effort. Document-level terminal events also cover
+        // unsupported capture and a release outside the SVG.
+        try { svg.setPointerCapture(pointerId); } catch { /* document fallback */ }
+        sample(last,event);
+      } catch(error){stop(false);throw error;}
     });
-    listen(svg, 'pointermove', consume);
-    listen(svg.ownerDocument.defaultView,'scroll',()=>{
+    listen(svg,'pointermove',consume);
+    listen(view,'scroll',()=>{
       if(active?.pointer&&editor?.marquee)sample(position(active.pointer,svg.getScreenCTM().inverse()),active.pointer);
     });
-    listen(svg, 'pointerup', event => {
-      if (event.pointerId === active?.pointerId) { consume(event); stop(true); }
+    const up=event=>{
+      if(!owns(event))return;
+      try {consume(event);stop(true);} finally {stop(false);}
+    };
+    listen(svg,'pointerup',up);
+    listen(doc,'pointerup',up);
+    listen(doc,'pointercancel',event=>{if(owns(event))stop(false);});
+    listen(svg,'lostpointercapture',event=>{if(event.target===svg && owns(event))stop(false);});
+    listen(doc,'pointerout',event=>{
+      if(owns(event) && !event.relatedTarget && !svg.hasPointerCapture(event.pointerId))stop(false);
     });
-    for (const type of ['pointercancel','lostpointercapture']) listen(svg,type,event => {
-      if (event.pointerId === active?.pointerId) stop(false);
-    });
-    listen(svg.ownerDocument.defaultView,'blur',()=>stop(false));
+    for(const name of ['blur','pagehide'])listen(view,name,()=>stop(false));
+    listen(doc,'visibilitychange',()=>{if(doc.hidden)stop(false);});
     for (const type of ['keydown','keyup']) listen(svg.ownerDocument.defaultView,type,event => {
       if ((active?.gesture || active?.editShape) && ['Shift','Alt'].includes(event.key)) {
         event.preventDefault(); sample(active.last,event);
