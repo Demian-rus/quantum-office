@@ -341,7 +341,7 @@ function qwMathSVG(node,x,y,size,align='middle',portable=false,version=1,pinnedR
   },
   beginPath(){path='';},moveTo(px,py){path+='M'+point(px,py);},lineTo(px,py){path+='L'+point(px,py);},
   closePath(){path+='Z';},
-  fill(){parts.push('<path data-qw-radical="" d="'+path+'" stroke="none"/>');},
+  fill(){parts.push('<path data-qw-radical="" d="'+path+'" stroke="none" data-qw-math-rule=""/>');},
   stroke(){parts.push('<path data-qw-math-rule d="'+path+'" fill="none" stroke="#000" stroke-width="'+round(this.lineWidth)+'" stroke-linejoin="'+this.lineJoin+'" stroke-linecap="'+this.lineCap+'"/>');},
   save(){stack.push([tx,ty,sx,sy,this.font,this.lineWidth,this.lineJoin,this.lineCap,this.textBaseline]);},
   restore(){[tx,ty,sx,sy,this.font,this.lineWidth,this.lineJoin,this.lineCap,this.textBaseline]=stack.pop();},

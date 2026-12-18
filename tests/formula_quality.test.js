@@ -120,6 +120,7 @@ test('STIX radical is one filled path per root, with the original b9002e7 resour
   const {markup,box}=qwEquationVector(m);
   assert.deepEqual(box,qwEquationVector(m,true).box);
   assert.equal((markup.match(/<path data-qw-radical="" d="M[^"]+Z" stroke="none"/g)||[]).length,count);
+  assert.equal((markup.match(/data-qw-radical=""[^>]*data-qw-math-rule=""/g)||[]).length,count);
   const html=qwPrintFieldHTML(qwEquationSource(source,{size:100,mode:'inline',version:3}));
   assert.equal((html.match(/class="qw-radical-ink"/g)||[]).length,count);
  }
