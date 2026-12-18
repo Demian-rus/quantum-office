@@ -55,7 +55,7 @@
     }
     const token='Quantum Ink '+crypto.randomUUID();
     clipboard.value=clipboard.clone({objects,entries:[...entries.values()],token,bounds:source.selection.bounds(),
-      page:source.pageId,version:session.book.model.version,cut});
+      page:source.pageId,version:session.book.model.version,cut,localOnly:true});
     if(cut){source.removeSelected();history();}
     message((cut?'Вырезано объектов: ':'Скопировано объектов: ')+objects.length);
     return token;
@@ -113,10 +113,18 @@
   function acceptsClipboard(e){
     return session&&!busy&&!creative?.editing&&!e.defaultPrevented&&!isTextTarget(e.target)&&!document.querySelector('dialog[open]');
   }
+  function writeToken(event,token){
+    event.preventDefault();
+    if(!event.clipboardData)return;
+    try{
+      event.clipboardData.setData('text/plain',token);
+      clipboard.value.localOnly=false;
+    }catch{ /* Keep the application copy if clipboard writes are disabled. */ }
+  }
   function copy(event){
     if(!acceptsClipboard(event))return;
     const token=copySelection(event.type==='cut');
-    if(token){event.preventDefault();event.clipboardData?.setData('text/plain',token);}
+    if(token)writeToken(event,token);
   }
   window.addEventListener('copy',copy);
   window.addEventListener('cut',copy);
@@ -139,7 +147,7 @@
     if(!token)return true;
     // Synchronous copy under the original user gesture. Keep the in-app
     // snapshot even when the embedder denies access to the OS clipboard.
-    const write=event=>{event.preventDefault();event.clipboardData?.setData('text/plain',token);};
+    const write=event=>writeToken(event,token);
     doc.addEventListener('copy',write,true);
     try{doc.execCommand('copy');}catch{/* internal clipboard only */}
     finally{doc.removeEventListener('copy',write,true);}
@@ -391,7 +399,7 @@
     const files=[...(event.clipboardData?.items||[])].filter(item=>item.kind==='file'&&item.type.startsWith('image/')).map(item=>item.getAsFile()).filter(Boolean);
     if(files.length&&host?.images){event.preventDefault();const index=targetPage(event);run(()=>insertFiles(files,index));return;}
     const text=event.clipboardData?.getData('text/plain');
-    if(clipboard.value&&(!text||text===clipboard.value.token)){
+    if(clipboard.value&&(clipboard.value.localOnly||!text||text===clipboard.value.token)){
       event.preventDefault();run(()=>transfer(activeIndex(),false));
     }
   }
@@ -444,7 +452,7 @@
       if(bindings[i]||!sheets[i])return;
       const p=s.book.model.pages[i],svg=creative?creative.overlay(sheets[i],p):publisher.overlay(sheets[i],publisher.bottom(s.layout[i]));
       bindings[i]=QuantumInkSurface.bindSurface(svg,{notebook:s.book,pageId:p.id,settings:tools.settings,resources:s.resources,onFocus:id=>{
-        selectPage(i);bindings.forEach(b=>{if(b.pageId!==id)b.clearSelection();});
+        selectPage(i);bindings.forEach(b=>{if(b.pageId!==id){b.cancel();b.clearSelection();}});
       },onCommit:history});
     };
     if(s.book.model.pages.length>6)visibility=new doc.defaultView.IntersectionObserver((entries,observer)=>{

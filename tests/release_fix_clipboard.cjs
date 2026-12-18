@@ -50,12 +50,23 @@ async function clipboardTest(p){
  const values=arr=>arr.map(({id,groupId,...rest})=>rest);
  assert.deepEqual(values(list),values(original));assert.notEqual(list[0].groupId,original[0].groupId);
  assert.equal(first.resources.length,3);assert.equal(new Set(list.map(s=>s.groupId)).size,1);
- await key('v');await count(10);
+ // A denied system write must not lose the editable copy or paste stale text.
+ await layer().evaluate(el=>{
+  const doc=el.ownerDocument,original=doc.execCommand;
+  doc.execCommand=()=>false;
+  try{el.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,ctrlKey:true,key:'с',code:'KeyC'}));}
+  finally{doc.execCommand=original;}
+  const d=new DataTransfer();d.setData('text/plain','unrelated text');
+  el.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:d}));
+ });
+ await count(10);
  const second=await studioItem(),objects=second.model.pages[0].strokes;
  assert.equal(new Set(objects.map(s=>s.id)).size,10);assert.notEqual(objects[0].groupId,objects[5].groupId);
  assert.notDeepEqual(objects[0].points,objects[5].points);assert.equal(second.resources.length,3);
  await ru('KeyX','ч');await count(5);await ru('KeyV','м');await count(10);
  await key('z');await count(5);await key('y');await count(10);
+ await key('v');await count(15);await key('v');await count(20);
+ await key('z');await count(15);await key('z');await count(10);
  await click('ink-mode');await key('a');await ru('KeyC','с');
  await saved();const final=await studioItem();await click('back');
  await p.locator('[data-material-id]').filter({hasText:'Clipboard'}).first().click();await count(10);
