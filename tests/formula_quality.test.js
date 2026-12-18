@@ -106,3 +106,21 @@ test('Only marked text adopts the new face and explicit legacy sizes stay unmodi
  }
  assert.doesNotMatch(qwPrintFieldHTML('\\('+expr+'\\)'),/QO STIX/);
 });
+
+test('STIX radical is one filled path per root, with the original b9002e7 resource keys',async()=>{
+ for(const [source,hash] of [
+  [String.raw`\sqrt{x}`,'854516f375f9a6166fd49173946533f09ed8d70822d071980727e8ba6449304c'],
+  [String.raw`\sqrt[3]{\frac{x}{\sqrt{y}}}`,'ac42df0d7456ee5fd488f62e0cb0c4b023d554e4b5061fd38b24a604698840cc'],
+  [String.raw`\sqrt[n]{\sqrt{1+\frac{a}{b}}}`]
+ ]){
+  const m={...model(source),version:3},count=source.split('\\sqrt').length-1;
+  const entry=await inkStageVector('equation',m);
+  if(hash)assert.equal(entry.ref.sha256,hash);
+  await inkVerifyResource(structuredClone(entry));
+  const {markup,box}=qwEquationVector(m);
+  assert.deepEqual(box,qwEquationVector(m,true).box);
+  assert.equal((markup.match(/<path data-qw-radical="" d="M[^"]+Z" stroke="none"/g)||[]).length,count);
+  const html=qwPrintFieldHTML(qwEquationSource(source,{size:100,mode:'inline',version:3}));
+  assert.equal((html.match(/class="qw-radical-ink"/g)||[]).length,count);
+ }
+});

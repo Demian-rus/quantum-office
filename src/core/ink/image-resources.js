@@ -21,18 +21,20 @@ function inkResourceBase64(s){
  if(bankAssetB64(bytes)!==s)throw Error('Неканонический Base64 ресурса Ink');
  return bytes;
 }
-function inkRenderVector(kind,model){
- if(kind==='equation')return qwEquationVector(model);
+// The stored renderer witness is part of the content address. Keep its exact
+// original paths for both staging and verification. Views paint the new contour.
+function inkRenderVector(kind,model,pinnedRadicals=false){
+ if(kind==='equation')return qwEquationVector(model,pinnedRadicals);
  const normalized=kind==='graph'?qwValidateGraph(model):kind==='diagram'?qwValidateDiagram(model):null;
  if(!normalized)throw Error('Неизвестный вид векторного ресурса');
  // Graph and diagram v1 witnesses include label metrics. Preserve their original layout.
- const markup=kind==='graph'?qwGraphSVG(normalized,false,{publishing:true,axisFont:21,titleFont:22,mathVersion:1}):qwDiagramSVG(normalized,false,false,1);
+ const markup=kind==='graph'?qwGraphSVG(normalized,false,{publishing:true,axisFont:21,titleFont:22,mathVersion:1,pinnedRadicals}):qwDiagramSVG(normalized,false,false,1,pinnedRadicals);
  const box=/<svg\b[^>]*\bviewBox="([^"]+)"/.exec(markup)?.[1]?.trim().split(/\s+/).map(Number);
  if(!box||box.length!==4||!box.every(Number.isFinite)||box[2]<=0||box[3]<=0)throw Error('Некорректная область векторного ресурса');
  return {normalized,markup,box};
 }
 async function inkStageVector(kind,model){
- const rendered=inkRenderVector(kind,model);
+ const rendered=inkRenderVector(kind,model,true);
  const payload={kind,model:rendered.normalized,renderer:'qo-vector-v1',viewBox:rendered.box,witness:await bankAssetSHA(inkResourceBytes(rendered.markup))};
  const json=inkResourceCanonical(payload),bytes=inkResourceBytes(json),sha256=await bankAssetSHA(bytes);
  const ref={kind:'vector',key:'ink-vector:'+sha256,sha256,size:bytes.length,width:rendered.box[2],height:rendered.box[3],renderer:'qo-vector-v1'};
@@ -112,7 +114,7 @@ async function inkVerifyResource(entry,{decode=bankAssetValidateRaster}={}){
   if(bytes.length!==ref.size||await bankAssetSHA(bytes)!==ref.sha256)throw Error('Контрольная сумма векторного ресурса не совпадает');
   const p=JSON.parse(data);
   if(!p||Object.keys(p).length!==5||p.renderer!==ref.renderer||!Array.isArray(p.viewBox)||! /^[a-f0-9]{64}$/.test(p.witness)||inkResourceCanonical(p)!==data)throw Error('Некорректная модель векторного ресурса');
-  const r=inkRenderVector(p.kind,p.model);
+  const r=inkRenderVector(p.kind,p.model,true);
   if(!inkResourceEqual(r.normalized,p.model)||!inkResourceEqual(r.box,p.viewBox)||r.box[2]!==ref.width||r.box[3]!==ref.height||await bankAssetSHA(inkResourceBytes(r.markup))!==p.witness)
    throw Error('Несовместимый издатель векторного ресурса Ink');
  }

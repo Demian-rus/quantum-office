@@ -148,11 +148,11 @@ function qwMathChildScale(scale,kind){
  // accents, scripts and stretchy delimiters. Only the child style is reset.
 function qwMathML(n,upright=false,unary=false,scale=null,stix=false){
  const render=(child,roman=false,sign=false)=>qwMathML(child,roman,sign,scale,stix);
- const child=(node,kind,side='')=>{
+ const child=(node,kind,side='',style='')=>{
   if(scale===null)return render(node,upright);
   const target=qwMathChildScale(scale,kind);
   const pad=side?'padding-inline:.12em;padding-'+side+':.14em;':'';
-  return '<mrow style="math-depth:0;math-style:normal;font-size:'+(target/scale).toFixed(5)+'em;'+pad+'">'+qwMathML(node,upright,false,target,stix)+'</mrow>';
+  return '<mrow style="math-depth:0;math-style:normal;font-size:'+(target/scale).toFixed(5)+'em;'+pad+style+'">'+qwMathML(node,upright,false,target,stix)+'</mrow>';
  };
  const tag=(k,v)=>'<'+k+'>'+v+'</'+k+'>';
  if(n.t==='row'){
@@ -176,6 +176,17 @@ function qwMathML(n,upright=false,unary=false,scale=null,stix=false){
  }
  if(n.t==='bar')return '<mover accent="true">'+render(n.a,upright)+'<mo stretchy="true">¯</mo></mover>';
  if(n.t==='binom')return '<mrow><mo stretchy="true">(</mo><mfrac linethickness="0">'+child(n.a,'fraction','bottom')+child(n.b,'fraction','top')+'</mfrac><mo stretchy="true">)</mo></mrow>';
+ // Keep native radical metrics and the degree slot. The existing pinned
+ // print rules hide the native sign only where clip-path is supported.
+ if(stix&&(n.t==='sqrt'||n.t==='root')){
+  const degree=n.t==='root',tagName=degree?'mroot':'msqrt';
+  const hook=degree?'.19em 72%,.28em 66%,.365em 86%':'0 60%,.15em 53%,.32em 85%';
+  const foot=degree?'.338em 100%,.259em 74%,.205em 76%':'.295em 100%,.125em 61%,.02em 64%';
+  const base='<mrow class="qw-radicand" style="padding:'+(degree?'0':'.08em 0')+'">'+render(n.a,upright)+
+   '<mspace class="qw-radical-ink" aria-hidden="true" style="left:-.73em;top:-.16em;width:calc(100% + .73em);height:calc(100% + .26em);outline:none;clip-path:polygon('+hook+',.61em 0,100% 0,100% .065em,.655em .065em,'+(degree?'.41':'.365')+'em 100%,'+foot+')"></mspace></mrow>';
+  const index=degree?child(n.b,'script','','color:var(--qw-math-ink,var(--qw-bank-ink,var(--qo-text,#111)))'):'';
+  return '<'+tagName+' class="qw-radical">'+base+index+'</'+tagName+'>';
+ }
  if(n.t==='root')return tag('mroot',render(n.a,upright)+child(n.b,'script'));
  if(n.t==='fence')return tag('mrow','<mo fence="true" stretchy="true">'+qwEsc(n.left)+'</mo>'+render(n.a,upright)+'<mo fence="true" stretchy="true">'+qwEsc(n.right)+'</mo>');
  if(n.t==='sub'&&n.a?.t==='upright'&&n.a.a?.v==='lim')return tag('munder',render(n.a)+child(n.b,'script'));
@@ -183,8 +194,6 @@ function qwMathML(n,upright=false,unary=false,scale=null,stix=false){
  if(n.t==='subsup')return tag('msubsup',render(n.a,upright)+child(n.b,'script')+child(n.c,'script'));
  if(n.t==='frac')return tag('mfrac',child(n.a,'fraction','bottom')+child(n.b,'fraction','top'));
  // Keep MathML semantics and use the measured radicand for the outline.
- // Allow descent and accents inside the MATH radical to clear the next size boundary.
- if(stix&&n.t==='sqrt')return tag('msqrt','<mrow style="padding-block:.08em">'+render(n.a,upright)+'</mrow>');
  if(n.t==='sqrt')return '<msqrt class="qw-radical"><mrow class="qw-radicand"><mrow>'+render(n.a,upright)+'</mrow><mspace class="qw-radical-ink" aria-hidden="true"></mspace></mrow></msqrt>';
  if(n.t==='vec')return '<mover accent="true">'+render(n.a,upright)+'<mo stretchy="true">→</mo></mover>';
  if(n.t==='cases'||n.t==='aligned')return tag('mrow','<mo fence="true" stretchy="true">'+(n.t==='aligned'?'[':'{')+'</mo><mtable columnalign="left">'+
@@ -261,10 +270,23 @@ function qwMathBox(ctx,n,size=12,upright=false,unary=false){
  }
  if(n.t==='frac'){const a=qwMathBox(ctx,n.a,size*.78,upright),b=qwMathBox(ctx,n.b,size*.78,upright),w=Math.max(a.w,b.w)+8;return {w,a:a.a+a.d+size*.35,d:b.a+b.d+size*.25,draw:(x,y)=>{a.draw(x+(w-a.w)/2,y-size*.35-a.d);ctx.beginPath();ctx.lineWidth=.7;ctx.moveTo(x,y-size*.18);ctx.lineTo(x+w,y-size*.18);if(!n.noRule)ctx.stroke();b.draw(x+(w-b.w)/2,y+b.a+2);}};}
  if(n.t==='sqrt'){
+  const contour=ctx.stix&&!ctx.pinnedRadicals;
   const radicand=qwMathBox(ctx,n.a,size,upright),rule=Math.max(.55,size*.055),lead=size*.79;
   const bar=radicand.a+size*.12+rule/2,depth=Math.max(size*.14,radicand.d),width=lead+radicand.w+size*.09;
   return {w:width,a:bar+rule,d:depth+rule,draw:(x,y)=>{
    radicand.draw(x+lead,y);
+   if(contour){
+    // One closed outline: the two ends of the rising edge terminate
+    // directly on the outer and inner edges of the vinculum.
+    const top=y-bar-rule/2,bottom=y+depth+rule/2,h=bottom-top;
+    ctx.beginPath();
+    ctx.moveTo(x,top+.60*h);ctx.lineTo(x+.15*size,top+.53*h);
+    ctx.lineTo(x+.32*size,top+.85*h);ctx.lineTo(x+.61*size,top);
+    ctx.lineTo(x+width,top);ctx.lineTo(x+width,top+rule);
+    ctx.lineTo(x+.655*size,top+rule);ctx.lineTo(x+.365*size,bottom);
+    ctx.lineTo(x+.295*size,bottom);ctx.lineTo(x+.125*size,top+.61*h);
+    ctx.lineTo(x+.02*size,top+.64*h);ctx.closePath();ctx.fill();return;
+   }
    ctx.save();ctx.beginPath();ctx.lineWidth=rule;ctx.lineJoin='round';ctx.lineCap='butt';
    ctx.moveTo(x+rule/2,y-size*.08);ctx.lineTo(x+size*.16,y-size*.16);
    ctx.lineTo(x+size*.35,y+depth);ctx.lineTo(x+size*.67,y-bar);ctx.lineTo(x+width,y-bar);
@@ -288,7 +310,7 @@ function qwMathBox(ctx,n,size=12,upright=false,unary=false){
 }
 // The same layout feeds labels and Ink. Archived Ink hashes the entire SVG,
 // so use bundled glyph metrics, never OS-dependent canvas measurements.
-function qwMathSVG(node,x,y,size,align='middle',portable=false,version=1){
+function qwMathSVG(node,x,y,size,align='middle',portable=false,version=1,pinnedRadicals=false){
  const stix=version===3,table=stix?QW_STIX_GLYPHS:QW_INK_GLYPHS;
  const glyph=(font,v)=>{
   const em=Number(font.match(/([\d.]+)px/)[1]);
@@ -302,7 +324,7 @@ function qwMathSVG(node,x,y,size,align='middle',portable=false,version=1){
  const point=(px,py)=>round(tx+px*sx)+' '+round(ty+py*sy);
  const ink={
   font:'16px serif',lineWidth:1,lineJoin:'miter',lineCap:'butt',textBaseline:'alphabetic',
-  stix,portable:portable||stix,mathRoot:version>=2?size:0,
+  stix,pinnedRadicals,portable:portable||stix,mathRoot:version>=2?size:0,
   measureText(value){if(this.portable)return glyph(this.font,value);if(canvas){canvas.font=this.font;return canvas.measureText(value);}
    return {width:Array.from(value).length*(parseFloat(this.font.match(/[\d.]+px/)?.[0])||size)*.55};},
   fillText(value,px,py){
@@ -318,6 +340,8 @@ function qwMathSVG(node,x,y,size,align='middle',portable=false,version=1){
    parts.push('<text x="'+round(px)+'" y="'+round(py)+'" transform="translate('+round(tx)+' '+round(ty)+') scale('+round(sx)+' '+round(sy)+')" fill="#000" font-family="Times New Roman,serif" font-size="'+n+'"'+(this.font.startsWith('italic ')?' font-style="italic"':'')+middle+'>'+qwEsc(value)+'</text>');
   },
   beginPath(){path='';},moveTo(px,py){path+='M'+point(px,py);},lineTo(px,py){path+='L'+point(px,py);},
+  closePath(){path+='Z';},
+  fill(){parts.push('<path data-qw-radical="" d="'+path+'" stroke="none"/>');},
   stroke(){parts.push('<path data-qw-math-rule d="'+path+'" fill="none" stroke="#000" stroke-width="'+round(this.lineWidth)+'" stroke-linejoin="'+this.lineJoin+'" stroke-linecap="'+this.lineCap+'"/>');},
   save(){stack.push([tx,ty,sx,sy,this.font,this.lineWidth,this.lineJoin,this.lineCap,this.textBaseline]);},
   restore(){[tx,ty,sx,sy,this.font,this.lineWidth,this.lineJoin,this.lineCap,this.textBaseline]=stack.pop();},
@@ -332,10 +356,10 @@ function qwMathSVG(node,x,y,size,align='middle',portable=false,version=1){
  box.draw(x-(align==='middle'?box.w/2:align==='end'?box.w:0),y);
  return parts.join('');
 }
-function qwEquationVector(model){
+function qwEquationVector(model,pinnedRadicals=false){
  if(![1,2,3].includes(model?.version)||typeof model.source!=='string'||typeof model.color!=='string'||!/^#[\da-f]{6}$/i.test(model.color))throw Error('Повреждена формула Ink');
  const {source,color}=model,tree=qwCheckEquation(source);
- const {w,h,body}=qwMathSVG(tree,0,0,32,'start',true,model.version);
+ const {w,h,body}=qwMathSVG(tree,0,0,32,'start',true,model.version,pinnedRadicals);
  if(!(w>0&&h>0&&w<=100000&&h<=100000))throw Error('Проверьте размер формулы');
  const markup='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" data-ink-equation="1" fill="'+color+'" aria-label="'+qwEsc(source)+'">'+body.replaceAll('stroke="#000"','stroke="'+color+'"')+'</svg>';
  return {normalized:{version:model.version,source,color},markup,box:[0,0,w,h]};
@@ -364,10 +388,10 @@ function qwScienceExpression(value,vector=false){
   return units?{ast:{t:'row',list:[ast,{t:'upright',a:{t:'text',v:units}}]},source:source+units}:{ast,source};
  }catch{return null;}
 }
-function qwScienceLabel(value,x,y,size=18,anchor='middle',vector=false,ink='#000',mathVersion=2){
+function qwScienceLabel(value,x,y,size=18,anchor='middle',vector=false,ink='#000',mathVersion=2,pinnedRadicals=false){
  const math=qwScienceExpression(value,vector);
  if(math&&mathVersion===3)return '<g data-qw-font="3" data-qw-science-math="'+qwEsc(math.source)+'" aria-label="'+qwEsc(math.source)+'" fill="'+ink+'" stroke="none">'+
-  qwMathSVG(qwEquationFences(math.ast),x,y,size,anchor,false,3).replaceAll('stroke="#000"','stroke="'+ink+'"')+'</g>';
+  qwMathSVG(qwEquationFences(math.ast),x,y,size,anchor,false,3,pinnedRadicals).replaceAll('stroke="#000"','stroke="'+ink+'"')+'</g>';
  if(math)return '<g data-qw-science-math="'+qwEsc(math.source)+'" aria-label="'+qwEsc(math.source)+'">'+
   qwMathSVG(math.ast,x,y,size,anchor,false,mathVersion).replace(/(fill|stroke)="#000"/g,'$1="'+ink+'"')+'</g>';
  return '<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="'+size+
@@ -745,7 +769,7 @@ function qwGraphSVG(g,interactive=false,typography={}){
  const titleFont=typography.titleFont||style.title,gap=6;
  const title=(axis,x,y,anchor,value,tipX,tipY)=>{
   const attrs=' class="qw-axis-title" data-axis="'+axis+'" data-axis-tip-x="'+tipX+'" data-axis-tip-y="'+tipY+'"';
-  if(qwScienceExpression(value))return '<g'+attrs+' font-size="'+titleFont+'" transform="translate('+x+' '+y+')"><g data-qw-axis-art>'+qwScienceLabel(value,0,0,titleFont,anchor,false,'#000',g[axis+'labelMath']||typography.mathVersion)+'</g></g>';
+  if(qwScienceExpression(value))return '<g'+attrs+' font-size="'+titleFont+'" transform="translate('+x+' '+y+')"><g data-qw-axis-art>'+qwScienceLabel(value,0,0,titleFont,anchor,false,'#000',g[axis+'labelMath']||typography.mathVersion,typography.pinnedRadicals)+'</g></g>';
   return '<text'+attrs+' x="'+x+'" y="'+y+'" font-size="'+titleFont+'" text-anchor="'+anchor+'" fill="#000">'+qwEsc(value)+'</text>';
  };
  // Final placement uses actual glyph bounds (including descenders and subscripts).
@@ -798,7 +822,7 @@ function qwGraphSVG(g,interactive=false,typography={}){
    const gap=10;best={x:p.x+(outward.x<-.1?-w-gap:outward.x>.1?gap:-w/2),y:p.y+(outward.y<-.1?-h-gap/2:outward.y>.1?gap:-h/2),w,h};
   }
   occupied.push(best);
-  parts.push(qwLabelSVG('g:p:'+i,p,g.points[i].labelPosition,qwScienceLabel(label,best.x,best.y+17,19,'start',false,g.points[i].style?.text||'#000',g.points[i].mathVersion||typography.mathVersion),{plot:true,contour,outward}));
+  parts.push(qwLabelSVG('g:p:'+i,p,g.points[i].labelPosition,qwScienceLabel(label,best.x,best.y+17,19,'start',false,g.points[i].style?.text||'#000',g.points[i].mathVersion||typography.mathVersion,typography.pinnedRadicals),{plot:true,contour,outward}));
  });
  parts.push(qwGraphElementsSVG(g,interactive,typography));
  return qwPlaceSVGLabels(qwSVG(parts.join(''),'Координатный график'));
@@ -826,7 +850,7 @@ function qwGraphElementsSVG(g,interactive=false,typography={}){
   else if(['line','polyline','function'].includes(o.kind)){
    shape='<path d="'+ps.map((p,n)=>(n?'L':'M')+p.x.toFixed(3)+' '+p.y.toFixed(3)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
   }else if(o.kind==='point')shape='<circle cx="'+ps[0].x+'" cy="'+ps[0].y+'" r="4" fill="'+color+'"/>';
-  if(o.label&&ps.length){const p=ps[Math.floor((ps.length-1)/2)];label=qwLabelSVG('g:e:'+i,p,o.labelPosition,qwScienceLabel(o.label,p.x+(o.kind==='text'?0:8),p.y+(o.kind==='text'?0:-10),18,'start',false,text,o.mathVersion||typography.mathVersion),{plot:true,free:o.kind==='text'});}
+  if(o.label&&ps.length){const p=ps[Math.floor((ps.length-1)/2)];label=qwLabelSVG('g:e:'+i,p,o.labelPosition,qwScienceLabel(o.label,p.x+(o.kind==='text'?0:8),p.y+(o.kind==='text'?0:-10),18,'start',false,text,o.mathVersion||typography.mathVersion,typography.pinnedRadicals),{plot:true,free:o.kind==='text'});}
   return '<g '+(interactive?'data-qw-element="'+i+'"':'')+' clip-path="url(#qw-plot-clip)">'+shape+label+'</g>';
  }).join('');
 }
@@ -886,7 +910,7 @@ function qwFrameDiagram(markup,mode){
   return svg.outerHTML;
  }finally{host.remove();}
 }
-function qwDiagramSVG(objects,interactive=false,showGuides=interactive,mathVersion=2){
+function qwDiagramSVG(objects,interactive=false,showGuides=interactive,mathVersion=2,pinnedRadicals=false){
  objects=qwResolveDiagram(objects);
  if(!interactive)objects=objects.filter(o=>o.kind!=='rightAngleMark'||o.angleValid!==false);
  const key=qwSVGKey(objects);
@@ -916,7 +940,7 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive,mathVersi
  }
  const numeric=v=>Number(v.toFixed(3));
  const markup=qwPlaceSVGLabels(qwSVG(guides+objects.map((o,i)=>{
-  const label=(value,x,y,size=18,anchor='middle',vector=false)=>qwScienceLabel(value,numeric(x),numeric(y),size,anchor,vector,'#000',o.mathVersion||mathVersion);
+  const label=(value,x,y,size=18,anchor='middle',vector=false)=>qwScienceLabel(value,numeric(x),numeric(y),size,anchor,vector,'#000',o.mathVersion||mathVersion,pinnedRadicals);
   const paint=o.style?qwValidateStyle(o.style):{}, {stroke,width}=qwEffectiveObjectPaint(o,'diagram'),fill=paint.fill||'none';
   const a=' stroke="'+stroke+'" stroke-width="'+width+'" fill="none"',
    vertices=['triangle','rightTriangle','quadrilateral','regularPolygon'].includes(o.kind)?qwGeometryVertices(o):null;
