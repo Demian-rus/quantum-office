@@ -163,7 +163,7 @@
 .qw-eq-layout .eq-number input{width:3.3em;padding:3px;text-align:right;appearance:textfield;border:0;background:transparent;color:inherit}
 .qw-eq-layout input::-webkit-inner-spin-button{appearance:none}
 .qw-eq-layout input[type=checkbox]{width:15px;height:15px;margin:0;accent-color:var(--qo-accent)}
-.qw-eq-layout .eq-number select{width:23px;padding:0;border:0;cursor:pointer;margin-right:3px;font-size:12px;color:transparent;appearance:none;background:var(--qo-muted);clip-path:polygon(25% 35%,75% 35%,50% 67%);height:22px}
+.qw-eq-layout .eq-number select{width:23px;padding:0;border:0;cursor:pointer;margin-right:3px;font-size:12px;color:transparent;appearance:none;background:linear-gradient(45deg,transparent 50%,var(--qo-muted) 50%) 6px center/6px 6px no-repeat,linear-gradient(-45deg,transparent 50%,var(--qo-muted) 50%) 12px center/6px 6px no-repeat;height:24px}
 .qw-eq-layout .eq-number select option{color:var(--qo-text);background:var(--qo-surface)}
 .qw-eq-layout .eq-number {border:1px solid var(--qo-border);border-radius:6px}
 .qw-eq-layout .eq-number button{font-size:17px;border:none;background:var(--qo-surface-alt)}

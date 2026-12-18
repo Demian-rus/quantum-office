@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {qwEquationCatalogue} from '../src/core/work-equation.js';
-import {qwEquationVector,qwCheckEquation,qwMathML} from '../src/core/work-content.js';
+import {qwEquationFormat,qwEquationSource,qwTokens,qwPrintFieldHTML,qwEquationVector,qwCheckEquation,qwMathML} from '../src/core/work-content.js';
 import {inkStageVector,inkVerifyResource} from '../src/core/ink/image-resources.js';
 
 const model=source=>({version:1,color:'#156a54',source});
@@ -42,4 +42,32 @@ test('Ink equation is a reproducible immutable resource, including after JSON tr
  await inkVerifyResource(JSON.parse(JSON.stringify(entry)));
  assert.ok(qwEquationVector(model(source)).markup.includes('<path'));
  await assert.rejects(inkVerifyResource({...entry,data:entry.data.replace('156a54','156a55')}));
+});
+
+test('Formula size and alignment round-trip independently of the expression',()=>{
+ const source='\\frac{\\sin\\alpha}{\\cos\\alpha}';
+ for(const size of [50,75,100,110,125,137,150,175,200,400]){
+  for(const mode of ['inline','left','center','right']){
+   const format=qwEquationFormat(size,mode),text=qwEquationSource(source,format);
+   const [token]=qwTokens(text);
+   assert.equal(token.v,source);
+   assert.deepEqual(token.format,format);
+   const printed=qwPrintFieldHTML(text);
+   assert.ok(printed.includes('data-qw-eq-mode="'+mode+'"')&&printed.includes('font-size:'+size+'%'));
+  }
+ }
+ for(const bad of [49,401,NaN,125.5])assert.throws(()=>qwEquationFormat(bad,'inline'));
+ assert.throws(()=>qwEquationFormat(100,'justify'));
+});
+test('Explicit roman letters keep author spacing before parentheses in EXAM-01',()=>{
+ const render=s=>qwMathML(qwCheckEquation(s));
+ assert.doesNotMatch(render('A\\mathrm{cos}(x)'),/<mspace/);
+ assert.match(render('A\\cos(x)'),/<mspace width="0.14em"/);
+});
+test('Reopening a V1 Ink fraction preserves its original resource alongside V2',async()=>{
+ const v1=model('\\frac{a}{b}'),v2={...v1,version:2};
+ const old=await inkStageVector('equation',v1),current=await inkStageVector('equation',v2);
+ assert.ok(qwEquationVector(v2).box[3]>qwEquationVector(v1).box[3]);
+ for(const entry of [old,current])await inkVerifyResource(JSON.parse(JSON.stringify(entry)));
+ assert.deepEqual(old,await inkStageVector('equation',v1));
 });

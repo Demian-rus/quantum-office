@@ -22,13 +22,17 @@ jobs:
       - run: node scripts/formula-quality-demo.mjs
       - run: npx playwright install --with-deps chromium
       - run: node tests/formula_quality_browser.cjs
+      - run: node scripts/formula-quality-demo.mjs --typography
+      - run: node tests/formula_readability_browser.cjs
       - run: node tests/math02_polish.cjs
       - run: node tests/equation_navigation.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Quantum-Office-FORMULA-QUALITY-01
-          path: evidence/formula-quality/
+          path: |
+            evidence/formula-quality/
+            evidence/formula-readability/
   ink-resource:
     runs-on: windows-2025
     timeout-minutes: 30

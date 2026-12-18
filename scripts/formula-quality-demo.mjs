@@ -1,13 +1,14 @@
 // Isolated acceptance build, synthetic material only. No seeds in production.
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
-const out='evidence/formula-quality';
+const proof=process.argv.includes('--typography');
+const out=proof?'evidence/formula-readability':'evidence/formula-quality';
 const source=readFileSync('Quantum-Office.html','utf8');
 const common=readFileSync('demos/studio-07a/examples.js','utf8').split(' const forces=start(');
-async function examples(){
+async function examples(typography=false){
 
  const doc=start('Формулы на листе','Механика и алгебра',['формулы','рукопись']);
  const formula=async(source,x,y,w,color=navy)=>{
-  const entry=await inkStageVector('equation',{version:1,source,color});
+  const entry=await inkStageVector('equation',{version:typography?2:1,source,color});
   insert(entry,x,y,w);
  };
  const sheet=(x,y,width,height,background)=>{
@@ -56,10 +57,34 @@ async function examples(){
  lecture.blocks[0].items.push({id:materialId(),kind:'graph',width:54,align:'center',model:qwValidateGraph({...qwGraphDefault(),xlabel:'\\(t\\), с',ylabel:'\\(v_x\\), м/с',points:[{x:0,y:2},{x:3,y:8}]})});
  const script=materialNew('script');script.title='Как читать график скорости';
  script.blocks=[chapter('00–10 с · Вопрос',['Что означает наклон графика \\(v_x(t)\\)?']),chapter('10–30 с · Расчёт',['Выберем две точки на прямой. Проекция ускорения равна \\(a_x=\\frac{v_{2x}-v_{1x}}{t_2-t_1}\\).']),chapter('30–40 с · Вывод',['Чем больше модуль наклона при одинаковом масштабе, тем больше \\(|a_x|\\).'])];
+ if(typography){
+  const notes=materialNew('lecture');
+  notes.title='Математика и физика · Размер формул';
+  const lines=[
+   ['Тригонометрия','\\tg α=\\frac{\\sin α}{\\cos α}','при \\(\\cos α≠0\\).',125],
+   ['Вложенная дробь','1+\\frac{1}{1+\\frac{1}{x}}','при \\(x>0\\).',150],
+   ['Маятник','T=2π\\sqrt{\\frac{l}{g}}','при малых углах отклонения.',110],
+   ['Изменение скорости','Δ\\vec{v}=\\vec{v}_{2}-\\vec{v}_{1}','за промежуток времени.',100],
+   ['Корни квадратного уравнения','x_{1,2}=\\frac{-b±\\sqrt{b^2-4ac}}{2a}','при \\(a≠0\\) и \\(D≥0\\).',125],
+   ['Логарифм','\\log_{2}8=3','поскольку \\(2^3=8\\).',175],
+   ['Система уравнений','\\begin{cases}x+y=7\\\\x-y=1\\end{cases}','с решением \\((4;3)\\).',125],
+   ['Производная','f′(x)=2x','для \\(f(x)=x^2\\).',75],
+   ['Определённый интеграл','\\int_{0}^{1}x^2\\,\\mathrm{d}x=\\frac{1}{3}','даёт площадь под параболой.',137],
+   ['Ускорение','a_x=\\frac{12-4}{4}\\,\\mathrm{м/с^{2}}=2\\,\\mathrm{м/с^{2}}','при равномерном изменении проекции скорости.',200]
+  ];
+  notes.blocks=lines.map(([title,source,tail,size],i)=>{
+   const eq=(n,mode)=>qwEquationSource(source,{size:n,mode});
+   return chapter(title,[
+    'В строке · '+Math.max(size,100)+' % — '+eq(Math.max(size,100),'inline')+' '+tail,
+    eq(size,['center','left','right'][i%3])
+   ]);
+  });
+  return [notes,doc,lecture,script].map(materialValidate);
+ }
  return [doc,lecture,script].map(materialValidate);
 }
 if(common.length!==2)throw Error('Missing fixture helpers');
-const seed=common[0]+examples.toString()+'\nreturn examples();\n}';
+const seed=common[0]+examples.toString()+'\nreturn examples('+proof+');\n}';
 const entry='s.mounting=(async()=>{';
 if(source.split(entry).length!==2)throw Error('Missing Studio entry');
 const html=source.replaceAll('quantum-ink.tools.v2','qo-fq01.tools').replaceAll('quantum-office-materials','qo-fq01-materials')
@@ -68,4 +93,5 @@ const html=source.replaceAll('quantum-ink.tools.v2','qo-fq01.tools').replaceAll(
  .replace(entry,()=>entry+'\n'+seed+'\nif(!localStorage.getItem("qo-fq01-seeded")){if(!(await materialStore("list",{scope:"all"})).length)await materialStore("restore",{documents:await studioInkExamples()});localStorage.setItem("qo-fq01-seeded","1")}\n');
 const end=html.lastIndexOf('</body>');
 mkdirSync(out,{recursive:true});
-writeFileSync(out+'/Quantum-Office-FORMULA-QUALITY-01.html',html.slice(0,end)+'<script>route("studio")</script>'+html.slice(end));
+const result=html.slice(0,end)+'<script>route("studio")</script>'+html.slice(end);
+writeFileSync(out+'/Quantum-Office-FORMULA-QUALITY-01'+(proof?'.1':'')+'.html',proof?result.replaceAll('qo-fq01-','qo-fq011-').replaceAll('qo-fq01.','qo-fq011.').replaceAll('qo.formula.percent.v1','qo-fq011.percent'):result);
