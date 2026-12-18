@@ -21,7 +21,7 @@ jobs:
       - run: node scripts/native-icon.mjs
       - run: cargo test --locked
         working-directory: src-tauri
-      - run: cargo build --locked --features tauri/custom-protocol
+      - run: cargo build --locked --features tauri/custom-protocol,storage-integration
         working-directory: src-tauri
       - run: ./scripts/ink-quality023-native.ps1 -ReleaseFix
         shell: pwsh

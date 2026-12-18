@@ -13,7 +13,7 @@ const {pathToFileURL}=require('node:url');
   await p.waitForFunction(()=>typeof qwOpenInk==='function'&&typeof qwBankRepository!=='undefined');
   await p.evaluate(async native=>{
    await qwBankRepository.open();
-   if(native&&!(qwBankRepository instanceof SQLiteBankRepository))throw Error('Expected native storage');
+   if(native&&(!(qwBankRepository instanceof SQLiteBankRepository)||!qwBankRepository.binaryInk||!qwBankRepository.compactRecovery||!qwBankRepository.archiveEnabled))throw Error('Expected production SQLite v4 and binary Ink');
    const task=qwTask('short');task.prompt='Ink regression';
    await qwBankRepository.createTask({id:'pen01',subject:'physics',task});
    await qwOpenInk({id:'pen01'});
