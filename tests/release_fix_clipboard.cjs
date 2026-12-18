@@ -28,7 +28,9 @@ async function clipboardTest(p){
   const r=await layer().boundingBox(),x=r.x+r.width*.38+dx,y=r.y+r.height*.33;
   await p.mouse.move(x,y);await p.mouse.down();await p.mouse.move(x+42,y+29,{steps:6});await p.mouse.up();
  };
- await drag(0);await click('shape');await frame.locator('[data-kind=rectangle]').click();await drag(56);await count(2);
+ await drag(0);await click('shape');
+ if(await button('options').isHidden())await click('dismiss');
+ await frame.locator('[data-kind=rectangle]').click();await drag(56);await count(2);
  await click('select');await click('image-copy');await count(3);
  const png=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=50;c.height=30;return c.toDataURL().split(',')[1]});
  await button('image-picker').setInputFiles({name:'test.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});await count(4);
