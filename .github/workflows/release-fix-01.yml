@@ -1,7 +1,7 @@
 name: Release fix Ink WebView2
 on:
   push:
-    branches: [codex/release-fix-01]
+    branches: [codex/release-fix-01, codex/office-stability-01-integration]
     paths: ['src/**', 'demos/ink-bank/**', 'tests/release_fix*', '.github/workflows/release-fix-01.yml']
   workflow_dispatch:
 permissions:

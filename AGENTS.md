@@ -16,3 +16,5 @@ Apply [Product Standard 01](docs/PRODUCT_STANDARD_01.md) to every Quantum Office
 8. Never store signing private keys, user documents or credentials in git.
 
 Use the synthetic installed-upgrade workflow for 0.4.8. Keep owner inventories, review sheets, exports, backups and screenshots outside Git and CI artifacts. See [release and recovery](docs/RELEASE-0.4.8.md).
+
+Apply [UI Accessibility Standard 01](docs/UI_ACCESSIBILITY_STANDARD_01.md) to all interface changes. Preserve AutomationIds and verify focus, keyboard, dialogs and editor-specific save/reopen behavior on isolated data.

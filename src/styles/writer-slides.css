@@ -1457,3 +1457,19 @@ body:has(.qo-document-workspace) .qo-editor-foot {
 .qo-writer-paragraph-metrics button{height:28px;min-width:27px;box-sizing:border-box;border-radius:5px;border:1px solid var(--qo-border);background:var(--qo-surface);color:var(--qo-text);cursor:pointer}
 .qo-writer-paragraph-metrics button:hover{background:var(--qo-hover)}
 @media(max-width:640px){.qo-writer-paragraph-metrics{grid-template-columns:repeat(2,minmax(112px,1fr)) 30px;max-width:100%}}
+
+/* A table in an older QDOC may still be wrapped in styled content. */
+#qo-writer-page table {
+  font: normal 400 var(--qo-writer-size,16px)/var(--qo-writer-line,1.55) var(--qo-writer-font,Georgia),serif;
+  text-indent: 0;
+  text-align: left;
+}
+#qo-writer-page [data-qo-equation]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+@media print {
+  body:has(#qo-writer-page) #toast { display: none !important; }
+  #qo-writer-page, #qo-writer-page * { caret-color: transparent; }
+  #qo-writer-page [data-qo-equation]:focus { outline: none; }
+}
