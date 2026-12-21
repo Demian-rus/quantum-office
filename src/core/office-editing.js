@@ -26,13 +26,28 @@ function qoWriterEditFormula(node){
  const restore=()=>{if(bookmark?.startContainer.isConnected)qoWriterSetRange(bookmark);};
  const format=qwEquationFormat(node?.dataset.size||100,node?.dataset.mode||'inline');
  qwStudyFonts();
- qwEquationEditor(node?.dataset.qoEquation||'',(value,color,layout)=>{
+ const dialog=qwEquationEditor(node?.dataset.qoEquation||'',(value,color,layout)=>{
   const next=qoWriterFormula(value,layout.size,layout.mode);
   if(node)node.replaceWith(next);
   else if(bookmark){bookmark.deleteContents();bookmark.insertNode(next);}
   else document.getElementById('qo-writer-page').append(next);
   qoWriterCaret(next,true);qoPersistWriter();
  },false,restore,value=>{qwCheckEquation(value);qwMath(value);},null,format);
+ dialog.setAttribute("aria-label","Редактор формулы");
+}
+// Chromium may wrap lists and the first paragraph after a list in a P.
+// Lift these children before a block insertion so reparsing QDOC stays stable.
+function qoWriterLiftBlocks(editor){
+ for(const p of editor.querySelectorAll('p')){
+  if(!p.querySelector(':scope > ul,:scope > ol,:scope > p'))continue;
+  const group=document.createDocumentFragment();let part=null;
+  for(const child of [...p.childNodes]){
+   if(child.matches?.('ul,ol,p')){group.append(child);part=null;continue;}
+   if(!part){part=p.cloneNode(false);group.append(part);}
+   part.append(child);
+  }
+  p.replaceWith(group);
+ }
 }
 function qoWriterInsertTable(rows){
  qoWriterFocusSelection();
@@ -52,9 +67,13 @@ function qoWriterInsertTable(rows){
   block.after(table);
   const meaningful=n=>n.textContent.length||n.querySelector?.('img,table,[data-qo-equation],[data-qo-break]');
   if(meaningful(rest))table.after(rest);
+  const placeholder=block.querySelector?.(':scope > p:last-child');
+  if(placeholder&&!meaningful(placeholder))placeholder.remove();
   if(!meaningful(block))block.remove();
+  else if(block.matches?.('ol,ul')){const last=block.lastElementChild;if(last&&!meaningful(last))last.remove();}
  }
  if(!table.nextElementSibling?.matches('p')||table.nextSibling!==table.nextElementSibling)table.after(para);
+ qoWriterLiftBlocks(editor);
  qoWriterCaret(table.rows[0].cells[0]);qoPersistWriter();
 }
 function qoWriterHandleKey(e){
@@ -83,6 +102,12 @@ function qoWriterHandleKey(e){
  e.preventDefault();
  const r=sel.getRangeAt(0);r.deleteContents();r.setEnd(heading,heading.childNodes.length);
  const p=document.createElement('p');p.append(r.extractContents());
+ if(!heading.textContent&&!heading.querySelector('img,[data-qo-equation]')){
+  if(p.textContent||p.querySelector('img,[data-qo-equation]')){
+   heading.replaceChildren(...p.childNodes);p.innerHTML='<br>';heading.before(p);qoWriterCaret(heading);
+  }else{p.innerHTML='<br>';heading.replaceWith(p);qoWriterCaret(p);}
+  qoPersistWriter();return;
+ }
  if(!p.textContent&&!p.querySelector('img,[data-qo-equation]'))p.innerHTML='<br>';
  heading.after(p);qoWriterCaret(p);qoPersistWriter();
 }
@@ -94,16 +119,13 @@ function qoWriterSyncCommands(){
   button.setAttribute('aria-pressed',String(document.queryCommandState(button.dataset.command)));
  }
 }
-function qoPhotoHistoryState(){
- return {...qoPhotoState(),selected:[...qoPhotoSelectedIds]};
-}
 function qoPhotoStep(redo){
  if(qoPhotoDrag||qoPhotoActiveStroke||qoCropSession)return;
  const from=redo?qoPhotoRedo:qoPhotoHistory,to=redo?qoPhotoHistory:qoPhotoRedo;
  const state=from.at(-1);if(!state)return;
- const current=qoPhotoHistoryState();
+ const current=qoPhotoState();
  qoPhotoApplyState(state);from.pop();to.push(current);
- qoPhotoSetSelection(state.selected||[]);qoPhotoRefresh();
+ qoPhotoRefresh();
 }
 // Keep live inputs and the pointer target mounted while change fires on blur.
 function qoPhotoSyncFields(){
@@ -126,11 +148,16 @@ function qoPhotoSyncFields(){
   const button=document.querySelector('[data-action="photo-'+name+'"]');if(button)button.disabled=!stack.length;
  }
 }
-function qoOfficeSave(asNew=false){
+let qoOfficeSaving=false;
+async function qoOfficeSave(asNew=false){
+ if(qoOfficeSaving)return;
+ qoOfficeSaving=true;
+ try{
  if(page==='photo'){
-  const field=document.activeElement;
-  if(field?.matches('.qs-inspector input,.qs-inspector textarea,.qs-inline-text'))field.blur();
-  return qoPhotoExportProject(asNew);
+   const field=document.activeElement;
+   if(field?.matches('.qs-inspector input,.qs-inspector textarea,.qs-inline-text'))field.blur();
+   return await qoPhotoExportProject(asNew);
  }
- return qoWriterExport('qdoc',asNew);
+  return await qoWriterExport('qdoc',asNew);
+ }finally{qoOfficeSaving=false;}
 }

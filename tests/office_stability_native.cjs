@@ -3,6 +3,14 @@ const assert=require('node:assert/strict');
  if(process.platform!=='win32'||process.env.GITHUB_ACTIONS!=='true'||process.env.RUNNER_ENVIRONMENT!=='github-hosted')throw Error('Hosted only');
  const phase=process.argv[2],{browser,page:p}=await require('./task1664_cdp.cjs').connectNative('office-'+phase);
  try{
+  const fs=require('node:fs/promises'),path=require('node:path');
+  async function save(name,keys){
+   await p.evaluate(()=>document.querySelector('#toast').textContent='');
+   await p.keyboard.press(keys);
+   await require('node:util').promisify(require('node:child_process').execFile)('powershell.exe',['-NoProfile','-File','scripts/office-save-dialog.ps1',name],{timeout:40000});
+   await p.waitForFunction(message=>document.querySelector('#toast').textContent===message,name==='cancel'?'Сохранение отменено':'Файл сохранён');
+   if(name!=='cancel')return JSON.parse(await fs.readFile(path.join(process.env.RUNNER_TEMP,name),'utf8'));
+  }
   await p.waitForFunction(()=>typeof qoWriterFormula==='function'&&qoNativeDesktop);
   await p.evaluate(()=>route('writer'));
   const ed=p.locator('#qo-writer-page');
@@ -15,12 +23,22 @@ const assert=require('node:assert/strict');
   }
   assert.equal(await ed.locator('h1').innerText(),'Квант');
   assert.equal(await ed.locator('p math').count(),1);
+  if(phase==='create'){
+   const doc=await save('sample1.qdoc','Control+s');
+   assert.match(doc.html,/data-qo-equation="x\^2"/);
+   await save('cancel','Control+s');
+   assert.equal((await save('sample2.qdoc','Control+Shift+s')).html,doc.html);
+  }
   await p.evaluate(()=>route('photo'));
   if(phase==='create'){
    await p.evaluate(()=>{qoPhotoAdd('text',{text:'Ядро'});qoPhotoAdd('ellipse')});
    await p.keyboard.press('Control+z');assert.equal(await p.evaluate(()=>qoPhotoStrokes.length),1);
    await p.keyboard.press('Control+y');
-   await p.waitForTimeout(3000);
+   const project=await save('sample1.qstudio','Control+s');
+   assert.equal(project.strokes.length,2);
+   await save('cancel','Control+Shift+s');
+   assert.deepEqual(await save('sample2.qstudio','Control+Shift+s'),project);
+   await p.waitForTimeout(1500);
   }
   assert.deepEqual(await p.evaluate(()=>qoPhotoStrokes.map(o=>o.tool)),['text','ellipse']);
   console.log('PASS WebView2',phase);

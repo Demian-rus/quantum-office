@@ -25,3 +25,18 @@ jobs:
       - run: cargo build --locked --features tauri/custom-protocol,storage-integration
         working-directory: src-tauri
       - run: ./scripts/office-stability-native.ps1
+  editor-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/office_stability_browser.cjs
+      - run: node tests/task095_browser.cjs
+      - run: node tests/task097_browser.cjs
+      - run: node tests/task098_browser.cjs

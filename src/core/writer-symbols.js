@@ -6,13 +6,13 @@ const QO_WRITER_SYMBOLS={
  'Стрелки':['→','←','↑','↓','↔','⇒','⇔','↗','↘','⇑','⇓'],
  'Знаки':['«','»','—','–','…','§','№','©','®','™','‰','′','″','•','✓','✕']
 };
-function qoWriterCloseSymbols(){document.getElementById('qo-writer-symbols-dialog')?.remove();}
+function qoWriterCloseSymbols(){const dialog=document.getElementById('qo-writer-symbols-dialog');if(dialog){dialog.remove();qoWriterFocusSelection();}}
 function qoWriterOpenSymbols(){
  if(page!=='writer')return;
  qoWriterCloseSymbols();qoWriterRememberSelection();
  const node=document.createElement('div');node.id='qo-writer-symbols-dialog';node.className='qo-writer-symbols-backdrop';
  node.innerHTML='<section class="qo-writer-symbols-panel" role="dialog" aria-modal="true" aria-label="Вставка символа">'+
- '<header><strong>Вставить символ</strong><button type="button" data-symbol-close title="Закрыть">×</button></header>'+
+ '<header><strong>Вставить символ</strong><button type="button" data-symbol-close aria-label="Закрыть каталог символов" title="Закрыть">×</button></header>'+
  '<div class="qo-writer-symbols-tabs" role="tablist" aria-label="Категории"></div>'+
  '<div class="qo-writer-symbols-grid" role="group" aria-label="Символы"></div>'+
  '<footer>Символ вставляется в положение курсора в документе</footer></section>';
@@ -39,6 +39,7 @@ function qoWriterOpenSymbols(){
  node.querySelector('[data-symbol-close]').addEventListener('click',qoWriterCloseSymbols);
  node.addEventListener('pointerdown',event=>{if(event.target===node)qoWriterCloseSymbols();});
  node.addEventListener('keydown',event=>{
+  if(event.key==='Tab'){const buttons=[...node.querySelectorAll('button:not(:disabled)')];if(event.shiftKey&&event.target===buttons[0]){event.preventDefault();buttons.at(-1).focus();}else if(!event.shiftKey&&event.target===buttons.at(-1)){event.preventDefault();buttons[0].focus();}}
   if(event.key==='Escape'){event.preventDefault();event.stopPropagation();qoWriterCloseSymbols();}
  });
  document.body.append(node);show(categories[0]);node.querySelector('[data-symbol-close]').focus();
