@@ -1303,6 +1303,12 @@ function qoSafeRich(html){
    if(!allow.has(node.tagName)){copyChildren(node,dest);continue;}
    if(['STYLE','SCRIPT','HEAD','META','LINK','TITLE','NOSCRIPT','IFRAME','OBJECT','EMBED'].includes(node.tagName))continue;
    const next=document.createElement(node.tagName==='FONT'?'span':node.tagName.toLowerCase());
+   if(node.tagName==='SPAN'&&node.hasAttribute('data-qo-equation')){
+    const source=node.dataset.qoEquation;
+    try{dest.append(qoWriterFormula(source,node.dataset.size,node.dataset.mode));}
+    catch{dest.append(document.createTextNode(source));}
+    continue;
+   }
    if(node.tagName==='IMG'){
     const src=node.getAttribute('src')||'';
     if(!/^data:image\/(?:png|jpeg|gif|webp);base64,[a-z0-9+/=]+$/i.test(src)||src.length>2700000)continue;
@@ -1406,7 +1412,7 @@ function qoWriterPage(){
  <button class="qo-icon-tile" data-action="writer-cmd" data-command="justifyRight" title="По правому краю">${qoWorkIcon('align-right')}</button>
  <button class="qo-icon-tile" data-action="writer-cmd" data-command="justifyFull" title="По ширине">${qoWorkIcon('align-full')}</button>
  <span class="qo-mini-divider"></span><button class="qo-icon-tile" data-action="writer-indent-less" title="Уменьшить отступ слева на 5 мм" aria-label="Уменьшить отступ">⇤</button><button class="qo-icon-tile" data-action="writer-indent-more" title="Увеличить отступ слева на 5 мм" aria-label="Увеличить отступ">⇥</button></div></div>`);
- const insert=qoWorkGroup('Объекты',qoWorkButton('writer-table','Таблица','table')+qoWorkButton('writer-image','Рисунок','image')+qoWorkButton('writer-link','Ссылка','link')+qoWorkButton('writer-symbols','Символы','sigma')+qoWorkButton('writer-break','Разрыв','break'));
+ const insert=qoWorkGroup('Объекты',qoWorkButton('writer-table','Таблица','table')+qoWorkButton('writer-image','Рисунок','image')+qoWorkButton('writer-link','Ссылка','link')+qoWorkButton('writer-formula','Формула','sigma','aria-haspopup="dialog"')+qoWorkButton('writer-symbols','Символы','sigma')+qoWorkButton('writer-break','Разрыв','break'));
  const tocTools=qoWorkGroup('Оглавление',qoWorkButton('writer-toc-insert','Создать оглавление','list')+qoWorkButton('writer-toc-update','Обновить оглавление','refresh-cw')+qoWorkButton('writer-toc-remove','Убрать оглавление','trash'));
  const tabtools=qoWorkGroup('Работа с таблицей',qoWorkButton('writer-add-row','Строка +','plus')+qoWorkButton('writer-add-col','Столбец +','plus')+qoWorkButton('writer-delete-row','Убрать строку','minus')+qoWorkButton('writer-delete-table','Удалить таблицу','trash'));
  const imagetools=qoWorkGroup('Выбранное изображение',`<label class="qo-work-field"><span>Ширина изображения</span><select id="qo-writer-img-width" class="qo-writer-small" disabled title="Нажмите на изображение в документе">${sel([[25,'25%'],[50,'50%'],[75,'75%'],[100,'100%']],100)}</select></label>`+qoWorkButton('writer-remove-image','Удалить фото','trash','id="qo-writer-remove-image" disabled'));
@@ -1419,7 +1425,7 @@ function qoWriterPage(){
  <button type="button" data-action="writer-para-reset" title="Сбросить отступы и интервалы выбранных абзацев" aria-label="Сбросить настройки абзаца">${qoWorkIcon('undo')}</button>
  </div>`,'qo-writer-para-group');
  const runningHeads=qoWorkGroup('Колонтитулы',`<div class="qo-work-stack qo-writer-running-head"><div class="qo-work-inline"><label class="qo-work-field"><span>Верхний</span><input id="qo-writer-header" type="text" maxlength="120" aria-label="Текст верхнего колонтитула" placeholder="Текст сверху" value="${esc(f.header)}"></label><label class="qo-work-field"><span>Нижний</span><input id="qo-writer-footer" type="text" maxlength="120" aria-label="Текст нижнего колонтитула" placeholder="Текст снизу" value="${esc(f.footer)}"></label></div><label class="qo-writer-page-numbers"><input id="qo-writer-page-number" type="checkbox" ${f.pageNumber?'checked':''}> Номера страниц при печати</label></div>`,'qo-writer-running-head');
- const files=qoWorkGroup('Документ',qoWorkButton('writer-new','Создать','new')+qoWorkButton('writer-import','Открыть','folder')+qoWorkButton('writer-export-qdoc','Сохранить QDOC','save','','qo-accent-tool'));
+ const files=qoWorkGroup('Документ',qoWorkButton('writer-new','Создать','new')+qoWorkButton('writer-import','Открыть','folder')+qoWorkButton('writer-export-qdoc','Сохранить QDOC','save','','qo-accent-tool')+qoWorkButton('save-as','Сохранить как','save'));
  const navigator=qoWriterNavigationTools();
  const exporttools=qoWorkGroup('Экспорт и печать',qoWorkButton('writer-export-docx','Word DOCX','file-text')+qoWorkButton('writer-export-html','HTML','file-text')+qoWorkButton('writer-export-txt','TXT','file-text')+qoWorkButton('writer-print','Печать / PDF','printer'));
  return `<main class="qo-document-workspace" aria-label="Текстовый редактор">
@@ -1465,17 +1471,19 @@ function qoReplaceWriter(next){
 }
 function qoWriterRememberSelection(){
  const sel=window.getSelection(),node=sel?.anchorNode,editor=document.getElementById('qo-writer-page');
- if(editor&&node&&editor.contains(node)&&sel.rangeCount)qoWriterSelectionRange=sel.getRangeAt(0).cloneRange();
+ if(editor&&node&&editor.contains(node)&&sel.rangeCount&&editor.contains(sel.focusNode))qoWriterSelectionRange=sel.getRangeAt(0).cloneRange();
 }
 function qoWriterFocusSelection(){
  const editor=document.getElementById('qo-writer-page');if(!editor)return;
+ const current=getSelection();
+ if(document.activeElement===editor&&current.rangeCount&&editor.contains(current.getRangeAt(0).commonAncestorContainer))return;
  editor.focus();
  if(qoWriterSelectionRange&&editor.contains(qoWriterSelectionRange.commonAncestorContainer)){
   const sel=window.getSelection();sel.removeAllRanges();sel.addRange(qoWriterSelectionRange);
  }
 }
 function qoWriterCommand(command){
- qoWriterFocusSelection();document.execCommand(command,false,null);qoWriterRememberSelection();qoPersistWriter();
+ qoWriterFocusSelection();document.execCommand(command,false,null);qoWriterRememberSelection();qoWriterSyncCommands();qoPersistWriter();
 }
 function qoWriterInsert(html){
  qoWriterFocusSelection();document.execCommand('insertHTML',false,qoSafeRich(html));
@@ -1521,7 +1529,7 @@ function qoWriterImageSelect(img){
 }
 function qoWriterHTMLDocument(){
  const f=qoWriterLayout(),safe=qoSafeRich(qoWriter.html),[width,height]=qoWriterPaperSize(f);
- const style=`${qoWriterPageRules(f)}body{margin:0;font:${f.size}px/${f.line} '${f.font}',serif;color:#142a1d}main{max-width:${width}mm;margin:0 auto}h1,h2,h3{font-family:Arial,sans-serif;break-after:avoid}table{width:100%;table-layout:fixed;border-collapse:collapse;margin:14px 0}td,th{padding:7px;border:1px solid #9caea1}th{background:#edf5ef}img{display:block;max-width:100%;height:auto;margin:12px auto}div[data-qo-break="true"]{break-after:page;page-break-after:always;height:0}a{color:#176f58}div[data-qo-toc="true"]{border-left:3px solid #3c9876;padding:12px 16px;margin:15px 0 19px;background:#f6faf7}div[data-qo-toc="true"] p{margin:5px 0}div[data-qo-toc="true"] p:first-child{font-size:17px;margin-bottom:10px}@media screen{body{background:#edf2ee;padding:28px}main{min-height:${height}mm;background:white;padding:${f.margin}mm;box-shadow:0 3px 18px #0002}.document-running-head{max-width:${width}mm;box-sizing:border-box;padding:10px ${f.margin}mm;margin:0 auto;background:white;color:#547363;font:11px Arial,sans-serif;text-align:center}.document-running-foot{display:flex;justify-content:space-between;max-width:${width}mm;box-sizing:border-box;padding:8px ${f.margin}mm;margin:0 auto;background:white;color:#547363;font:11px Arial,sans-serif}}@media print{.document-running-head,.document-running-foot{display:none!important}body{background:white!important}main{max-width:none;width:100%;padding:0!important}}`;
+ const style=`${safe.includes('data-qo-equation')?QW_MATH_FONT_CSS:''}${qoWriterPageRules(f)}body{margin:0;font:${f.size}px/${f.line} '${f.font}',serif;color:#142a1d}main{max-width:${width}mm;margin:0 auto}h1,h2,h3{font-family:Arial,sans-serif;break-after:avoid}table{width:100%;table-layout:fixed;border-collapse:collapse;margin:14px 0}td,th{padding:7px;border:1px solid #9caea1}th{background:#edf5ef}img{display:block;max-width:100%;height:auto;margin:12px auto}div[data-qo-break="true"]{break-after:page;page-break-after:always;height:0}a{color:#176f58}div[data-qo-toc="true"]{border-left:3px solid #3c9876;padding:12px 16px;margin:15px 0 19px;background:#f6faf7}div[data-qo-toc="true"] p{margin:5px 0}div[data-qo-toc="true"] p:first-child{font-size:17px;margin-bottom:10px}@media screen{body{background:#edf2ee;padding:28px}main{min-height:${height}mm;background:white;padding:${f.margin}mm;box-shadow:0 3px 18px #0002}.document-running-head{max-width:${width}mm;box-sizing:border-box;padding:10px ${f.margin}mm;margin:0 auto;background:white;color:#547363;font:11px Arial,sans-serif;text-align:center}.document-running-foot{display:flex;justify-content:space-between;max-width:${width}mm;box-sizing:border-box;padding:8px ${f.margin}mm;margin:0 auto;background:white;color:#547363;font:11px Arial,sans-serif}}@media print{.document-running-head,.document-running-foot{display:none!important}body{background:white!important}main{max-width:none;width:100%;padding:0!important}}`;
  return '<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>'+esc(qoWriter.name)+'</title><style>'+style+'</style></head><body>'+ (f.header?'<div class="document-running-head">'+esc(f.header)+'</div>':'')+'<main>'+safe+'</main>'+(f.footer||f.pageNumber?'<div class="document-running-foot"><span>'+esc(f.footer)+'</span><span>'+(f.pageNumber?'Стр. 1':'')+'</span></div>':'')+'</body></html>';
 }
 async function qoWriterExportDocx(){
@@ -1532,14 +1540,16 @@ async function qoWriterExportDocx(){
   if(!qoNativeDesktop)status('DOCX подготовлен к скачиванию. Проверьте загрузки.');
  }catch(error){status('Не удалось создать DOCX: '+error.message,true);}
 }
-async function qoWriterExport(format){
+async function qoWriterExport(format,asNew=false){
  qoPersistWriter();
  if(format==='txt'){
   const clone=document.createElement('div');clone.innerHTML=qoSafeRich(qoWriter.html);
   clone.querySelectorAll('[data-qo-break]').forEach(el=>el.replaceWith(document.createTextNode('\\n\\n--- Разрыв страницы ---\\n\\n')));
   await download(`${safeFile(qoWriter.name)}.txt`,clone.innerText||clone.textContent||'','text/plain;charset=utf-8');
  }else if(format==='qdoc'){
-  await download(`${safeFile(qoWriter.name)}.qdoc`,JSON.stringify({format:'quantum-writer',version:2,name:qoWriter.name,html:qoSafeRich(qoWriter.html),layout:qoWriterLayout(),diagnostic:qdWorkingDoc(),diagnosticMode:qoWriter.diagnosticMode||'builder',updated:Date.now()},null,2),'application/json;charset=utf-8');
+  const filename=asNew&&!qoNativeDesktop?prompt('Сохранить QDOC как',qoWriter.name):qoWriter.name;
+  if(!filename?.trim())return;
+  await download(safeFile(filename.replace(/\.qdoc$/i,''))+'.qdoc',JSON.stringify({format:'quantum-writer',version:2,name:qoWriter.name,html:qoSafeRich(qoWriter.html),layout:qoWriterLayout(),diagnostic:qdWorkingDoc(),diagnosticMode:qoWriter.diagnosticMode||'builder',updated:Date.now()},null,2),'application/json;charset=utf-8');
  }else await download(`${safeFile(qoWriter.name)}.html`,qoWriterHTMLDocument(),'text/html;charset=utf-8');
 }
 function qoWriterPrint(){
@@ -1693,7 +1703,7 @@ function qoPhotoPage(){
  const selection=qoWorkGroup('Выделение',qoPhotoButton('select-tool','mouse-pointer','Выделение',qoPhotoTool==='select'?'aria-pressed="true"':'')+qoPhotoButton('hand-tool','hand','Перемещение холста',qoPhotoTool==='hand'?'aria-pressed="true"':''));
  const drawing=qoWorkGroup('Рисование',qoPhotoButton('brush-tool','brush','Кисть',qoPhotoTool==='brush'?'aria-pressed="true"':'')+qoPhotoButton('picker-start','pipette','Пипетка'));
  const insert=qoWorkGroup('Вставка',qoPhotoButton('add-text','type','Текст')+qoPhotoButton('insert-image','image','Изображение'));
- const file=qoWorkGroup('Проект',qoPhotoButton('export-project','save','Сохранить QSTUDIO'));
+ const file=qoWorkGroup('Проект',qoPhotoButton('export-project','save','Сохранить QSTUDIO')+qoWorkButton('save-as','Сохранить как','save'));
  const output=qoWorkGroup('Экспорт',qoPhotoButton('export','download','Скачать PNG'));
  return `<main class="qo-photo-workspace qs-studio ${qoPhotoLeftOpen?'qs-left-open':''} ${qoPhotoRightOpen?'qs-right-open':''}" aria-label="Quantum Studio">
  <div class="qo-office-toolbar qs-office-toolbar">
@@ -1712,7 +1722,7 @@ function qoPhotoPage(){
  <input type="file" id="qs-image-file" hidden accept="image/png,image/jpeg,image/webp">
  </main>`;}
 function qoPhotoState(){return {...(!qoPhotoHasBackgroundOpacity&&qoPhotoBackgroundOpacity===1?{}:{backgroundOpacity:qoPhotoBackgroundOpacity}),version:1,name:qoPhotoFile,width:qoPhotoCanvasW,height:qoPhotoCanvasH,bg:qoPhotoBG,transparent:qoPhotoTransparent,strokes:structuredClone(qoPhotoStrokes),adjust:{...qoPhotoAdjust},imageSrc:qoPhotoImageSrc};}
-function qoPhotoSnapshot(){qoPhotoHistory.push(qoPhotoState());if(qoPhotoHistory.length>35)qoPhotoHistory.shift();qoPhotoRedo=[];}
+function qoPhotoSnapshot(){qoPhotoHistory.push(qoPhotoHistoryState());if(qoPhotoHistory.length>35)qoPhotoHistory.shift();qoPhotoRedo=[];}
 function qoPhotoLoadImageSrc(src){qoPhotoImageSrc=src||'';qoPhotoImage=null;if(src){const img=new Image();img.onload=()=>{if(qoPhotoImageSrc===src){qoPhotoImage=img;qoPhotoRender();}};img.src=src;}}
 function qoPhotoApplyState(v){v=validateStudioProject(v);qoPhotoCompare=false;qoPhotoStrokes=v.strokes||[];qoPhotoCanvasW=v.width||1100;qoPhotoCanvasH=v.height||650;qoPhotoBG=v.bg||'#ffffff';qoPhotoBackgroundOpacity=v.backgroundOpacity??1;qoPhotoHasBackgroundOpacity=Object.hasOwn(v,'backgroundOpacity');qoPhotoTransparent=!!v.transparent;qoPhotoAdjust=v.adjust||{brightness:100,contrast:100,saturation:100};qoPhotoFile=v.name||'Без названия';qoPhotoSelectedId=null;qoPhotoSelectedIds.clear();qoPhotoCounter=Math.max(qoPhotoCounter,...qoPhotoStrokes.map(o=>Number((o.id||'').split('-')[1])||0))+1;qoPhotoLoadImageSrc(v.imageSrc||'');}
 function qoPhotoPersist(){try{localStorage.setItem(qoPhotoStorageKey,JSON.stringify(qoPhotoState()));qoPhotoDraftSaved=true;}catch{qoPhotoDraftSaved=false;}const indicator=document.querySelector('.qs-saved-indicator');if(indicator)indicator.textContent=qoNativeDesktop&&globalThis.qoDraftStatus?(globalThis.qoDraftStatusSummary?.()||globalThis.qoDraftStatus()):qoPhotoDraftSaved?'Черновик в браузере':'Не записан в браузер';updateSaveIndicator();}
@@ -1740,18 +1750,20 @@ function qoPhotoHit(pos){for(let i=qoPhotoStrokes.length-1;i>=0;i--){if(qoPhotoS
 function qoPhotoMove(o,dx,dy){o.points.forEach(p=>{p[0]+=dx;p[1]+=dy;});}
 function qoPhotoResizeObject(o,w,h){w=Math.max(8,w);h=Math.max(8,h);const b=qoPhotoBounds(o);if(o.tool==='image'){o.w=w;o.h=h;}else if(o.tool==='text'){o.textBox={width:Math.min(4096,w),height:Math.min(10000,h)};}else{const fx=w/Math.max(1,b.w),fy=h/Math.max(1,b.h);o.points.forEach(p=>{p[0]=b.x+(p[0]-b.x)*fx;p[1]=b.y+(p[1]-b.y)*fy;});}}
 function qoPhotoRefresh(){if(!qoPhotoSelectedId)qoPhotoSelectedIds.clear();else if(!qoPhotoSelectedIds.has(qoPhotoSelectedId)){qoPhotoSelectedIds.clear();qoPhotoSelectedIds.add(qoPhotoSelectedId);}render();qoPhotoPersist();}
-function qoPhotoAdd(tool,options={}){qoPhotoSnapshot();const mid=[qoPhotoCanvasW/2,qoPhotoCanvasH/2];let o={id:qoPhotoId(),tool,color:qoPhotoColor,opacity:qoPhotoBrushOpacity,size:tool==='text'?options.size||42:Math.max(2,qoPhotoSize),fill:false,points:[[mid[0]-100,mid[1]-70],[mid[0]+100,mid[1]+70]]};
+function qoPhotoAdd(tool,options={}){if(!['brush','select'].includes(tool))qoPhotoSnapshot();const mid=[qoPhotoCanvasW/2,qoPhotoCanvasH/2];let o={id:qoPhotoId(),tool,color:qoPhotoColor,opacity:qoPhotoBrushOpacity,size:tool==='text'?options.size||42:Math.max(2,qoPhotoSize),fill:false,points:[[mid[0]-100,mid[1]-70],[mid[0]+100,mid[1]+70]]};
  if(tool==='text')o={...o,points:[[mid[0]-180,mid[1]]],text:options.text||'Ваш текст',bold:options.size>=60,textBox:{width:Math.min(360,qoPhotoCanvasW),height:80}};
  if(tool==='line')o.points=[[mid[0]-110,mid[1]],[mid[0]+110,mid[1]]];
- if(tool==='brush'){qoPhotoTool='brush';qoPhotoSidebar='elements';qoPhotoSelectedId=null;qoPhotoHistory.pop();qoPhotoRefresh();return;}
- if(tool==='select'){qoPhotoTool='select';qoPhotoHistory.pop();qoPhotoRefresh();return;}
+ if(tool==='brush'){qoPhotoTool='brush';qoPhotoSidebar='elements';qoPhotoSelectedId=null;qoPhotoRefresh();return;}
+ if(tool==='select'){qoPhotoTool='select';qoPhotoRefresh();return;}
  qoPhotoStrokes.push(o);qoPhotoSetSelection([o.id]);qoPhotoTool='select';qoPhotoRefresh();}
 function qoPhotoChangeSize(w,h){w=Math.round(Number(w));h=Math.round(Number(h));if(!Number.isFinite(w)||!Number.isFinite(h)||w<64||h<64||w>4096||h>4096){status('Размер: от 64 до 4096 px',true);return;}qoPhotoSnapshot();qoPhotoCanvasW=w;qoPhotoCanvasH=h;qoPhotoSelectedId=null;qoPhotoRefresh();qoPhotoFit();}
 function qoPhotoFit(){const stage=document.getElementById('qs-stage');if(!stage)return;qoPhotoZoom=Math.min(1.5,Math.max(.1,Math.min((stage.clientWidth-90)/qoPhotoCanvasW,(stage.clientHeight-90)/qoPhotoCanvasH)));qoPhotoRender();const r=document.getElementById('qs-zoom');if(r)r.value=Math.round(qoPhotoZoom*100);const l=document.getElementById('qs-zoom-label');if(l)l.textContent=Math.round(qoPhotoZoom*100)+'%';}
 function qoPhotoZoomTo(value){qoPhotoZoom=Math.max(.1,Math.min(2,Number(value)));qoPhotoRender();const r=document.getElementById('qs-zoom');if(r)r.value=Math.round(qoPhotoZoom*100);const l=document.getElementById('qs-zoom-label');if(l)l.textContent=Math.round(qoPhotoZoom*100)+'%';}
 function qoPhotoFileDownload(name,content,type){return download(name,content,type);}
 async function qoPhotoExport(){try{await qoPhotoWaitImages();}catch(error){status(error.message,true);return;}const c=document.createElement('canvas');c.width=qoPhotoCanvasW;c.height=qoPhotoCanvasH;const compare=qoPhotoCompare;qoPhotoCompare=false;try{qoPhotoPaint(c.getContext('2d'),false);}finally{qoPhotoCompare=compare;}const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));if(!blob)return status('Не удалось экспортировать PNG',true);await download(safeFile(qoPhotoFile.replace(/\.[^.]+$/,''))+'.png',blob,'image/png');}
-async function qoPhotoExportProject(){try{const data=JSON.stringify(validateStudioProject(qoPhotoState()));if(data.length>32000000)throw Error('Проект больше 32 МБ');await qoPhotoFileDownload(safeFile(qoPhotoFile.replace(/\.[^.]+$/,''))+'.qstudio',data,'application/json');}catch(error){status(error.message,true);}}
+async function qoPhotoExportProject(asNew=false){try{
+ const filename=asNew&&!qoNativeDesktop?prompt('Сохранить QSTUDIO как',qoPhotoFile):qoPhotoFile;
+ if(!filename?.trim())return;const data=JSON.stringify(validateStudioProject(qoPhotoState()));if(data.length>32000000)throw Error('Проект больше 32 МБ');await qoPhotoFileDownload(safeFile(filename.replace(/\.[^.]+$/,''))+'.qstudio',data,'application/json');}catch(error){status(error.message,true);}}
 async function qoPhotoReadImage(file){if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>8_000_000)throw Error('Изображение: PNG, JPEG или WebP до 8 МБ');return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Ошибка чтения файла'));r.readAsDataURL(file);});}
 async function qoPhotoFileLoad(file){if(file.name.toLowerCase().endsWith('.qstudio')){if(file.size>32000000)throw Error('Проект QSTUDIO ограничен 32 МБ');const v=JSON.parse(await file.text());if(!v||v.version!==1||!Array.isArray(v.strokes)||v.strokes.length>5000||v.width<64||v.width>4096||v.height<64||v.height>4096)throw Error('Некорректный проект QSTUDIO');const next=validateStudioProject(v);await Promise.all([...new Set([next.imageSrc,...next.strokes.filter(o=>o.tool==='image').map(o=>o.src)].filter(Boolean))].map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=resolve;img.onerror=()=>reject(Error('Не удалось прочитать фотографию в QSTUDIO'));img.src=src;})));qoPhotoApplyState(next);qoPhotoHistory=[];qoPhotoRedo=[];qoPhotoTool='select';qoPhotoRefresh();qoPhotoFit();return;}
  const src=await qoPhotoReadImage(file);qoPhotoSnapshot();qoPhotoLoadImageSrc(src);qoPhotoFile=file.name;qoPhotoAdjust={brightness:100,contrast:100,saturation:100};qoPhotoSelectedId=null;qoPhotoRefresh();}
@@ -1802,7 +1814,7 @@ function qoPhotoTextBounds(o){return qoPhotoTextLayout(o).bounds;}
 function qoPhotoDrawText(ctx,o){const layout=qoPhotoTextLayout(o),b=layout.bounds;ctx.font=qoPhotoFont(o);ctx.textBaseline='alphabetic';if(o.textBackground){ctx.save();ctx.globalAlpha*=o.textBackgroundOpacity??1;ctx.fillStyle=o.textBackgroundColor||'#ffffff';ctx.fillRect(b.x,b.y,b.w,b.h);ctx.restore();}ctx.fillStyle=o.color||'#137f5d';ctx.strokeStyle=o.outlineColor||'#000000';ctx.lineWidth=o.outlineWidth||0;ctx.lineJoin='round';if(o.shadow){ctx.shadowColor=o.shadowColor||'#000000';ctx.shadowBlur=o.shadowBlur??6;ctx.shadowOffsetX=o.shadowX??4;ctx.shadowOffsetY=o.shadowY??4;}for(const l of layout.lines){let x=l.x;for(const ch of l.chars){if(o.outlineWidth>0)ctx.strokeText(ch,x,l.y);ctx.fillText(ch,x,l.y);x+=ctx.measureText(ch).width+(Number(o.spacing)||0);}if(o.underline&&l.width){ctx.save();ctx.strokeStyle=o.color||'#137f5d';ctx.lineWidth=Math.max(1,(o.size||30)*.06);ctx.beginPath();ctx.moveTo(l.x,l.y+(o.size||30)*.12);ctx.lineTo(l.x+l.width,l.y+(o.size||30)*.12);ctx.stroke();ctx.restore();}}}
 function qoPhotoTextField(o,key,label,type='number',min='',max='',step='1',fallback=0){return `<label class="qs-inspector-label">${label}<input aria-label="${label}" data-qs-text="${key}" type="${type}" ${type==='number'?`min="${min}" max="${max}" step="${step}"`:''} value="${esc(o[key]??fallback)}" ${o.locked?'disabled':''}></label>`;}
 function qoPhotoTextInspector(o){const old=document.querySelector('.qs-text-properties details');if(old)qoTextEffectsOpen=old.open;return `<section class="qs-text-properties"><h4>Оформление текста</h4><label class="qs-inspector-label">Текст<textarea id="qs-object-text" rows="3" maxlength="10000" ${o.locked?'disabled':''}>${esc(o.text||'')}</textarea></label><label class="qs-inspector-label">Размер шрифта<input id="qs-object-size" type="number" min="8" max="300" value="${o.size}" ${o.locked?'disabled':''}></label><label class="qs-inspector-label">Шрифт<select data-qs-text="font" ${o.locked?'disabled':''}>${STUDIO_FONTS.map(f=>`<option ${(o.font||'Segoe UI')===f?'selected':''}>${f}</option>`).join('')}</select></label><div class="qs-text-toggles">${[['bold','Полужирный'],['italic','Курсив'],['underline','Подчёркивание'],['wrap','Перенос в рамке']].map(([k,t])=>`<label class="qs-toggle"><input type="checkbox" data-qs-text="${k}" ${(k==='wrap'?o.textBox:o[k])?'checked':''} ${o.locked?'disabled':''}>${t}</label>`).join('')}</div><div class="qs-dual">${qoPhotoTextField(o,'spacing','Межбуквенный','number',-3,30,.5)}${qoPhotoTextField(o,'lineHeight','Межстрочный','number',.7,3,.05,1.25)}</div><label class="qs-inspector-label">Выравнивание<select data-qs-text="align" ${o.locked?'disabled':''}>${[['left','Слева'],['center','Центр'],['right','Справа']].map(([id,t])=>`<option value="${id}" ${(o.align||'left')===id?'selected':''}>${t}</option>`).join('')}</select></label><p>Углы изменяют рамку, размер шрифта задаётся отдельно. Высота растёт по содержимому. Ctrl+Enter завершает редактирование на холсте.</p><details ${qoTextEffectsOpen?'open':''}><summary>Контур, тень и подложка</summary>${qoPhotoTextField(o,'outlineWidth','Толщина контура','number',0,20,.5)}${qoPhotoTextField(o,'outlineColor','Цвет контура','color','','','1','#000000')}<label class="qs-toggle"><input type="checkbox" data-qs-text="shadow" ${o.shadow?'checked':''} ${o.locked?'disabled':''}>Тень</label>${qoPhotoTextField(o,'shadowColor','Цвет тени','color','','','1','#000000')}<div class="qs-dual">${qoPhotoTextField(o,'shadowX','Сдвиг тени X','number',-100,100,1,4)}${qoPhotoTextField(o,'shadowY','Сдвиг тени Y','number',-100,100,1,4)}</div>${qoPhotoTextField(o,'shadowBlur','Размытие тени','number',0,50,1,6)}<label class="qs-toggle"><input type="checkbox" data-qs-text="textBackground" ${o.textBackground?'checked':''} ${o.locked?'disabled':''}>Подложка</label>${qoPhotoTextField(o,'textBackgroundColor','Цвет подложки','color','','','1','#ffffff')}${qoPhotoTextField(o,'textBackgroundOpacity','Непрозрачность подложки','number',0,1,.05,1)}</details></section>`;}
-function qoPhotoChangeText(t){const o=qoPhotoObject();if(!o||o.tool!=='text'||o.locked)return;const key=t.dataset.qsText,next=structuredClone(o),ranges={spacing:[-3,30],lineHeight:[.7,3],outlineWidth:[0,20],shadowX:[-100,100],shadowY:[-100,100],shadowBlur:[0,50],textBackgroundOpacity:[0,1]};if(key==='wrap'){if(t.checked){const b=qoPhotoBounds(o);next.textBox={width:Math.max(80,Math.min(qoPhotoCanvasW,b.w)),height:Math.max(8,Math.min(10000,b.h))};}else delete next.textBox;}else if(t.type==='checkbox')next[key]=t.checked;else if(ranges[key]){const n=Number(t.value),[min,max]=ranges[key];if(!Number.isFinite(n)||n<min||n>max){status('Недопустимый параметр текста',true);qoPhotoRefresh();return;}next[key]=n;}else if(['font','align','outlineColor','shadowColor','textBackgroundColor'].includes(key))next[key]=t.value;else return;if(JSON.stringify(o)!==JSON.stringify(next)){qoPhotoSnapshot();Object.assign(o,next);if(!next.textBox)delete o.textBox;}qoPhotoRefresh();}
+function qoPhotoChangeText(t){const o=qoPhotoObject();if(!o||o.tool!=='text'||o.locked)return;const key=t.dataset.qsText,next=structuredClone(o),ranges={spacing:[-3,30],lineHeight:[.7,3],outlineWidth:[0,20],shadowX:[-100,100],shadowY:[-100,100],shadowBlur:[0,50],textBackgroundOpacity:[0,1]};if(key==='wrap'){if(t.checked){const b=qoPhotoBounds(o);next.textBox={width:Math.max(80,Math.min(qoPhotoCanvasW,b.w)),height:Math.max(8,Math.min(10000,b.h))};}else delete next.textBox;}else if(t.type==='checkbox')next[key]=t.checked;else if(ranges[key]){const n=Number(t.value),[min,max]=ranges[key];if(!Number.isFinite(n)||n<min||n>max){status('Недопустимый параметр текста',true);qoPhotoRefresh();return;}next[key]=n;}else if(['font','align','outlineColor','shadowColor','textBackgroundColor'].includes(key))next[key]=t.value;else return;if(JSON.stringify(o)!==JSON.stringify(next)){qoPhotoSnapshot();Object.assign(o,next);if(!next.textBox)delete o.textBox;}qoPhotoSyncFields();}
 
 function qoPhotoColorScope(){const o=qoPhotoObject();return qoColorTarget==='object'&&(!o||o.tool==='image')?'tool':qoColorTarget;}
 function qoPhotoCurrentColor(){const scope=qoPhotoColorScope(),o=qoPhotoObject();return scope==='background'?{hex:qoPhotoBG,alpha:qoPhotoTransparent?0:qoPhotoBackgroundOpacity}:scope==='object'?{hex:o.color||'#137f5d',alpha:o.opacity??1}:{hex:qoPhotoColor,alpha:qoPhotoBrushOpacity};}
@@ -2637,7 +2649,13 @@ function render(){
  app.innerHTML=topbar()+(page==='home'?homepage():page==='templates'?templatesPage():page==='sheet'&&book()?sheetpage():page==='illustrations'?'<main class="qo-document-workspace qo-education-workspace qo-illustration-workspace" data-workspace="illustrations" aria-label="Банк иллюстраций"><div class="qo-education-body"><section id="qo-illustration-library"></section></div></main>':page==='studio'?'<main id="material-studio"></main>':page==='writer'?qoWriterPage():['diagnostics','work','bank'].includes(page)?qoEducationPage(page):page==='slides'?qoSlidesPage():page==='photo'?qoPhotoPage():placeholder(page))+`<input id="file-picker" type="file" accept=".qbook,.qbackup,.csv,.xlsx" hidden><div id="toast" class="toast" role="status"></div>`;
  globalThis.qoDraftAttachToast?.(app.querySelector('#toast'));
  // Keep the filter dialog inside the scrollable worksheet frame, below the ribbon.
- if(page==='writer'){qoWriterStats();qoWriterNavRefresh();}
+ if(page==='writer'){
+  qwStudyFonts();qoWriterStats();qoWriterNavRefresh();
+  const editor=document.getElementById('qo-writer-page');
+  editor.addEventListener('keydown',qoWriterHandleKey);
+  editor.addEventListener('focus',()=>document.execCommand('defaultParagraphSeparator',false,'p'));
+  editor.addEventListener('dblclick',e=>{const eq=e.target.closest('[data-qo-equation]');if(eq)qoWriterEditFormula(eq);});
+ }
  if(page==='diagnostics')qoDiagnosticMount();
  if(page==='work')qwRender();
  if(page==='bank')void qwBank();
@@ -2974,8 +2992,7 @@ app.addEventListener('click',async e=>{const target=e.target.closest('[data-acti
   if(action==='photo-lock'||action==='photo-unlock'){qoPhotoSetLock(action==='photo-lock');return;}
   if(action==='photo-align-center'||action==='photo-align-middle'||action==='photo-canvas-center'||action==='photo-canvas-middle'){qoPhotoAlign(action==='photo-align-center'?'center':action==='photo-align-middle'?'middle':action==='photo-canvas-center'?'canvas-center':'canvas-middle');return;}
   if(action==='photo-add-text'){qoPhotoAdd('text');return;}
-  if(action==='photo-undo'){const snap=qoPhotoHistory.pop();if(snap){qoPhotoRedo.push(qoPhotoState());qoPhotoApplyState(snap);qoPhotoRefresh();}return;}
-  if(action==='photo-redo'){const snap=qoPhotoRedo.pop();if(snap){qoPhotoHistory.push(qoPhotoState());qoPhotoApplyState(snap);qoPhotoRefresh();}return;}
+  if(action==='photo-undo'||action==='photo-redo'){qoPhotoStep(action==='photo-redo');return;}
   if(action==='photo-duplicate'){qoPhotoDuplicateSelection();return;}
   if(action==='photo-delete'){qoPhotoRemoveSelection();return;}
   if(action==='photo-front'||action==='photo-back'){const chosen=qoPhotoSelection(),ids=new Set(chosen.map(o=>o.id)),forward=action==='photo-front',index=forward?Math.max(...chosen.map(o=>qoPhotoStrokes.indexOf(o))):Math.min(...chosen.map(o=>qoPhotoStrokes.indexOf(o))),target=qoPhotoStrokes[index+(forward?1:-1)];if(target)qoPhotoReorder([...ids],target.id,forward);return;}
@@ -2983,7 +3000,7 @@ app.addEventListener('click',async e=>{const target=e.target.closest('[data-acti
   if(action==='photo-zoom-out'||action==='photo-zoom-in'){qoPhotoZoomTo(qoPhotoZoom+(action==='photo-zoom-in'?.1:-.1));return;}
   if(action==='photo-fit'){qoPhotoFit();return;}
   if(action==='photo-export'){qoPhotoExport();return;}
-  if(action==='photo-export-project'){qoPhotoExportProject();return;}
+  if(action==='photo-export-project'){qoOfficeSave();return;}
   return;
  }
  if(action.startsWith('writer-')&&!action.startsWith('writer-diag-')&&page!=='writer')return;
@@ -2991,6 +3008,7 @@ app.addEventListener('click',async e=>{const target=e.target.closest('[data-acti
  if(action==='writer-indent-more'){qoWriterParagraphIndent(5);return;}
  if(action==='writer-para-reset'){qoWriterParagraphApply('reset');return;}
  if(action==='writer-cmd'){qoWriterCommand(target.dataset.command);return;}
+ if(action==='writer-formula'){qoWriterEditFormula();return;}
  if(action==='writer-symbols'){qoWriterOpenSymbols();return;}
  if(action==='writer-toc-insert'){qoWriterTocInsert();return;}
  if(action==='writer-toc-update'){qoWriterTocUpdate();return;}
@@ -3012,7 +3030,7 @@ app.addEventListener('click',async e=>{const target=e.target.closest('[data-acti
  if(action==='writer-export-html'){qoWriterExport('html');return;}
  if(action==='writer-export-txt'){qoWriterExport('txt');return;}
  if(action==='writer-print'){qoWriterPrint();return;}
- if(action==='writer-export-qdoc'){qoWriterExport('qdoc');return;}
+ if(action==='writer-export-qdoc'){qoOfficeSave();return;}
  if(action==='writer-break'){qoWriterInsertBreak();return;}
  if(action==='writer-table'){
   const raw=prompt('Размер таблицы: строки × столбцы (например, 3x4)','3x3');if(raw===null)return;
@@ -3020,7 +3038,7 @@ app.addEventListener('click',async e=>{const target=e.target.closest('[data-acti
   if(!match){status('Укажите строки и столбцы в формате 3x4',true);return;}
   const count=Math.min(20,+match[1]),cols=Math.min(12,+match[2]);if(count<1||cols<1){status('Недопустимый размер таблицы',true);return;}
   const tr=Array.from({length:count},(_,i)=>`<tr>${Array.from({length:cols},()=>`<${i===0?'th':'td'}><br></${i===0?'th':'td'}>`).join('')}</tr>`).join('');
-  qoWriterInsert('<table><tbody>'+tr+'</tbody></table><p><br></p>');return;
+  qoWriterInsertTable(tr);return;
  }
  if(['writer-add-row','writer-add-col','writer-delete-row','writer-delete-table'].includes(action)){qoWriterTableAction(action);return;}
  if(action==='writer-image'){document.getElementById('qo-writer-image-file')?.click();return;}
@@ -3061,6 +3079,7 @@ app.addEventListener('click',async e=>{const target=e.target.closest('[data-acti
  if(target.closest('.global-bar')&&educationMode&&action==='import'){status('Сначала вернитесь из текущего редактора');return;}
  if(target.closest('.global-bar')&&educationMode==='visual'&&action==='save'){status('Сначала примените изменения рисунка');return;}
  if(target.closest('.global-bar')&&educationMode==='bank-edit'&&action==='save'){document.querySelector('[data-qw-action="bank-edit-save"]')?.click();return;}
+ if(['writer','photo'].includes(page)&&['save','save-as'].includes(action)){await qoOfficeSave(action==='save-as');return;}
  switch(action){case 'templates':templateKind=target.dataset.kind||'sheet';page='templates';render();break;case 'template-create':{
  const t=target.dataset.template;
  if(t.startsWith('writer-')){qoReplaceWriter(qoNewWriter());if(t==='writer-lesson')qoWriter.html='<h1>Конспект занятия</h1><h2>Цель занятия</h2><p>Описание цели.</p><h2>Материалы</h2><ul><li>Материал 1</li></ul><h2>Ход занятия</h2><p>План работы.</p>';if(t==='writer-letter')qoWriter.html='<p>Дата</p><h2>Тема письма</h2><p>Уважаемые коллеги!</p><p>Текст письма.</p><p>С уважением,</p>';page='writer';render();qoPersistWriter();break;}
@@ -3260,9 +3279,11 @@ window.addEventListener('keydown',e=>{
 },true);
 window.addEventListener('keydown',e=>{
  if(page==='photo'&&qoCropSession&&e.key==='Escape'){qoPhotoCancelCrop();e.preventDefault();e.stopImmediatePropagation();return;}
- if(page!=='photo'||document.getElementById('qo-appearance-menu')||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+ if(page!=='photo'||e.defaultPrevented||document.querySelector('dialog[open]:modal')||document.getElementById('qo-appearance-menu')||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
  if(qoCropSession){if(e.key==='Escape')qoPhotoCancelCrop();else if(e.key==='Enter')qoPhotoCommitCrop();else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){const step=e.shiftKey?10:1;qoCropSession.crop=movePhotoCrop(qoCropSession.crop,(e.key==='ArrowRight'?step:e.key==='ArrowLeft'?-step:0)/qoCropSession.full.w,(e.key==='ArrowDown'?step:e.key==='ArrowUp'?-step:0)/qoCropSession.full.h);qoPhotoRender();}e.preventDefault();e.stopImmediatePropagation();return;}
- if((e.ctrlKey||e.metaKey)&&['z','y'].includes(e.key.toLowerCase())){e.preventDefault();document.querySelector('[data-action="photo-'+(e.key.toLowerCase()==='y'||e.shiftKey?'redo':'undo')+'"]')?.click();return;}
+ if((e.ctrlKey||e.metaKey)&&!e.altKey&&(['KeyZ','KeyY'].includes(e.code)||['z','y'].includes(e.key.toLowerCase()))){
+  e.preventDefault();qoPhotoStep(e.code==='KeyY'||e.key.toLowerCase()==='y'||e.shiftKey);return;
+ }
  if((e.key==='Delete'||e.key==='Backspace')&&qoPhotoSelection().length){e.preventDefault();qoPhotoRemoveSelection();return;}
  if(e.key==='Escape'&&(qoPhotoDrag||qoPhotoActiveStroke||qoPhotoMarquee)){qoPhotoCancelPointer();e.preventDefault();e.stopPropagation();return;}
  if(e.key==='Escape'&&qoPhotoSelection().length){qoPhotoSetSelection([]);qoPhotoRefresh();e.preventDefault();}
@@ -3349,10 +3370,16 @@ app.addEventListener('change',async e=>{const t=e.target;
  if(page==='photo'&&t.id==='qs-image-file'){const f=t.files?.[0];if(f)try{await qoPhotoInsertImage(f);}catch(error){status(error.message,true);}t.value='';return;}
  if(page==='photo'&&t.id==='qs-background-color'){qoPhotoSnapshot();qoPhotoBG=t.value;qoPhotoTransparent=false;qoPhotoRefresh();return;}
  if(page==='photo'&&t.id==='qs-transparent'){qoPhotoSnapshot();qoPhotoTransparent=t.checked;qoPhotoRefresh();return;}
- if(page==='photo'&&t.id.startsWith('qs-object-')){const o=qoPhotoObject();if(!o||o.locked)return;const key=t.id.slice('qs-object-'.length),b=qoPhotoBounds(o);qoPhotoSnapshot();
+ if(page==='photo'&&t.id.startsWith('qs-object-')){const current=qoPhotoObject();if(!current||current.locked)return;const o=structuredClone(current),key=t.id.slice('qs-object-'.length),b=qoPhotoBounds(o);
+  if(t.type==='number'&&(!t.value||!t.validity.valid)){qoPhotoSyncFields();return;}
+  const original=current;
   if(key==='opacity')o.opacity=Number(t.value)/100;else if(key==='rotation')o.rotation=Math.max(-360,Math.min(360,Number(t.value)||0));else if(key==='color')o.color=t.value;else if(key==='text')o.text=t.value.slice(0,10000);else if(key==='size')o.size=Math.max(1,Math.min(300,Number(t.value)||1));else if(key==='filled')o.fill=t.checked;
   else if(key==='x')qoPhotoMove(o,Number(t.value)-b.x,0);else if(key==='y')qoPhotoMove(o,0,Number(t.value)-b.y);else if(key==='w')qoPhotoResizeObject(o,Number(t.value),b.h);else if(key==='h')qoPhotoResizeObject(o,b.w,Number(t.value));
-  qoPhotoRefresh();return;
+  if(JSON.stringify(o)!==JSON.stringify(original)){
+   qoPhotoSnapshot();
+   Object.assign(current,o);
+  }
+  qoPhotoSyncFields();return;
  }
  if(t.id==='qo-photo-color'){qoPhotoColor=t.value;return;}
  if(t.id==='qo-photo-file'){const file=t.files?.[0];if(file)try{await qoPhotoFileLoad(file);}catch(error){status(error.message,true);}t.value='';return;}
@@ -3428,7 +3455,7 @@ window.addEventListener('pointerup',()=>{if(!resizeDrag)return;const d=resizeDra
  if(d.value!==null&&d.value!==d.original){transact(()=>{if(d.axis==='col')setColumnWidth(sheet(),d.index,d.value);else setRowHeight(sheet(),d.index,d.value);});status(`Размер: ${d.value} px`);}drawGrid();});
 window.addEventListener('pointercancel',()=>{if(!resizeDrag)return;const d=resizeDrag;resizeDrag=null;document.body.classList.remove('is-resizing');if(sheet()?.id===d.sheetId){if(d.axis==='col')setColumnWidth(sheet(),d.index,d.original);else setRowHeight(sheet(),d.index,d.original);drawGrid();}});
 app.addEventListener('dblclick',e=>{const handle=e.target.closest('[data-resize]');if(!handle)return;e.preventDefault();e.stopPropagation();if(handle.dataset.resize==='col')autoFitColumn(Number(handle.dataset.index));else resetRowHeight(Number(handle.dataset.index));},true);
-document.addEventListener('selectionchange',()=>{if(page==='writer'){qoWriterRememberSelection();qoWriterParagraphSync();}});
+document.addEventListener('selectionchange',()=>{if(page==='writer'){qoWriterRememberSelection();qoWriterParagraphSync();qoWriterSyncCommands();}});
 app.addEventListener('click',e=>{
  if(page!=='writer')return;
  if(e.target.matches('#qo-writer-page img'))qoWriterImageSelect(e.target);
@@ -3586,6 +3613,13 @@ window.addEventListener('keydown',e=>{if(page!=='sheet'||!sheet())return;
  if(steps[e.key]){e.preventDefault();moveSelection(...steps[e.key],e.shiftKey&&e.key.startsWith('Arrow'));return;}
  if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();editCell(e.key);}
 });
+window.addEventListener('keydown',e=>{
+ if(!['writer','photo'].includes(page)||e.defaultPrevented||e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;
+ if(e.code!=='KeyS'&&e.key.toLowerCase()!=='s')return;
+ e.preventDefault();
+ if(e.repeat||document.querySelector('dialog:modal,#qo-writer-symbols-dialog')||qoCropSession)return;
+ qoOfficeSave(e.shiftKey);
+},true);
 // Education shortcuts must never invoke a command of another editor.
 window.addEventListener('keydown',e=>{
  if(e.defaultPrevented||e.isComposing||!(e.ctrlKey||e.metaKey)||e.altKey||!['diagnostics','work','bank','studio'].includes(page))return;
