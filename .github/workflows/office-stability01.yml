@@ -22,6 +22,8 @@ jobs:
       - run: node scripts/native-icon.mjs
       - run: cargo test --locked --features tauri/custom-protocol,storage-integration materials::tests
         working-directory: src-tauri
+      - run: cargo test --locked --features tauri/custom-protocol,storage-integration save_file::tests
+        working-directory: src-tauri
       - run: cargo build --locked --features tauri/custom-protocol,storage-integration
         working-directory: src-tauri
       - run: ./scripts/office-stability-native.ps1
