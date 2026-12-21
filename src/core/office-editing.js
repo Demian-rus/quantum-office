@@ -38,12 +38,12 @@ function qoWriterEditFormula(node){
 // Chromium may wrap lists and the first paragraph after a list in a P.
 // Lift these children before a block insertion so reparsing QDOC stays stable.
 function qoWriterLiftBlocks(editor){
- for(const p of editor.querySelectorAll('p')){
-  if(!p.querySelector(':scope > ul,:scope > ol,:scope > p'))continue;
-  const group=document.createDocumentFragment();let part=null;
+ for(const p of editor.querySelectorAll('p,h1,h2,h3')){
+  if(!p.querySelector(':scope > ul,:scope > ol,:scope > p,:scope > table'))continue;
+  const group=document.createDocumentFragment();let part=null,first=true;
   for(const child of [...p.childNodes]){
-   if(child.matches?.('ul,ol,p')){group.append(child);part=null;continue;}
-   if(!part){part=p.cloneNode(false);group.append(part);}
+   if(child.matches?.('ul,ol,p,table')){group.append(child);part=null;continue;}
+   if(!part){part=p.cloneNode(false);if(!first)part.removeAttribute('id');first=false;group.append(part);}
    part.append(child);
   }
   p.replaceWith(group);

@@ -48,6 +48,8 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{pathT
   assert.equal(await ed.locator('td').last().innerText(),'31');
   assert.equal(await ed.locator('[data-qo-equation]').first().getAttribute('data-qo-equation'),'E=mc^2');
   assert.match(await p.evaluate(()=>qoWriterHTMLDocument()),/@font-face/);
+  await formula('E=mc^2+0',true);
+  assert.equal(await ed.locator('[data-qo-equation]').first().getAttribute('data-qo-equation'),'E=mc^2+0');
   console.log('PASS Writer QDOC');
   // Preserve data on cancellation and malformed import. A second save uses live edits.
   let downloads=0;p.on('download',()=>downloads++);
@@ -58,13 +60,21 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{pathT
   await l('#qo-writer-file').setInputFiles({...file,buffer:Buffer.from('{"format":')});
   await p.waitForFunction(()=>document.querySelector('#toast').textContent.includes('Не удалось открыть'));
   assert.equal(await ed.innerHTML(),old);
+  await p.evaluate(()=>{window.print=()=>{};qoWriterPrint();status('Служебное уведомление',true);});
   await p.emulateMedia({media:'print'});
+  assert.equal(await l('#toast').isVisible(),false);
   assert.equal(await ed.locator('math:visible').count(),2);
   assert.ok(await p.evaluate(async()=>{await document.fonts.ready;return [...document.fonts].some(f=>f.family.includes('QO STIX')&&f.status==='loaded')}));
   const pdf=await p.pdf({preferCSSPageSize:true});
   assert.equal(pdf.subarray(0,4).toString(),'%PDF');
   if(process.env.QO_PRINT_SAMPLE)await fs.writeFile(process.env.QO_PRINT_SAMPLE,pdf);
   await p.emulateMedia({media:'screen'});
+  const legacy=await ed.evaluate(el=>{
+   el.innerHTML=qoSafeRich('<h1>Заголовок<table><tr><td>12</td></tr></table><p>Абзац</p></h1>');
+   const cell=getComputedStyle(el.querySelector('td')),body=getComputedStyle(el);
+   return [el.children.length,cell.fontSize===body.fontSize,cell.fontWeight===body.fontWeight,el.querySelector('p').parentNode===el];
+  });
+  assert.deepEqual(legacy,[3,true,true,true]);
   reply='4x3';
   await tab('insert');
   for(const [html,selector,start,end,expected] of [
@@ -85,6 +95,11 @@ const assert=require('node:assert/strict'),fs=require('node:fs/promises'),{pathT
   await action('writer-symbols');await key('Escape');assert.equal(await p.evaluate(()=>document.activeElement.id),'qo-writer-page');
   const clean=await p.evaluate(()=>qoSafeRich('<span data-qo-equation="x" onclick="bad()"><img src="bad"><script>bad()</script></span>'));
   assert.doesNotMatch(clean,/bad\(|onclick|<img/);
+  await tab('home');
+  await ed.fill('x');await key('Control+End');await click('[data-command=superscript]');await type('2');
+  await click('[data-command=superscript]');await type(' H2');await key('Shift+ArrowLeft');await click('[data-command=subscript]');
+  const scripts=JSON.parse((await save(()=>click('.global-bar [data-action=save]'))).buffer);
+  assert.match(scripts.html,/<sup>2<\/sup>/);assert.match(scripts.html,/<sub>2<\/sub>/);
   console.log('PASS cancellation, corrupt QDOC, STIX print, nine table positions and symbol dialog');
   await p.evaluate(()=>route('photo'));await click('[data-panel=elements]');
   const prop=async(id,v)=>{await l('#qs-object-'+id).fill(String(v));await key('Tab')};
