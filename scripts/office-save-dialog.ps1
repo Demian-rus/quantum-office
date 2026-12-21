@@ -49,7 +49,11 @@ public static class OfficeSaveTest {
       State=info.ToString();
       if(button==IntPtr.Zero||field==IntPtr.Zero||!IsWindowEnabled(button))continue;
       if(!cancel){
-        SendMessage(field,12,IntPtr.Zero,new StringBuilder(dest));
+        // Type into the filename edit so the shell updates its internal item as well.
+        System.Threading.Thread.Sleep(450);
+        SendMessage(field,12,IntPtr.Zero,new StringBuilder(""));
+        foreach(char ch in dest)SendMessage(field,258,(IntPtr)(int)ch,null);
+        System.Threading.Thread.Sleep(650);
         if(TextOf(field)!=dest)throw new Exception("File name did not match test path");
       }
       return PostMessage(button,245,IntPtr.Zero,IntPtr.Zero);

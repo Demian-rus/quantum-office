@@ -9,7 +9,19 @@ const assert=require('node:assert/strict');
    await p.keyboard.press(keys);
    await require('node:util').promisify(require('node:child_process').execFile)('powershell.exe',['-NoProfile','-File','scripts/office-save-dialog.ps1',name],{timeout:40000});
    await p.waitForFunction(message=>document.querySelector('#toast').textContent===message,name==='cancel'?'Сохранение отменено':'Файл сохранён');
-   if(name!=='cancel')return JSON.parse(await fs.readFile(path.join(process.env.RUNNER_TEMP,name),'utf8'));
+   if(name==='cancel'){console.log('PASS cancellation',keys);return}
+   const dest=path.join(process.env.RUNNER_TEMP,name);
+   try{
+    const data=await fs.readFile(dest,'utf8');
+    console.log('Read',name,data.length);
+    return JSON.parse(data);
+   }catch(error){
+    for(const dir of [process.env.RUNNER_TEMP,...['Documents','Desktop','Downloads'].map(folder=>path.join(process.env.USERPROFILE,folder))]){
+     const files=await fs.readdir(dir).catch(()=>[]);
+     console.log('Test exports',path.basename(dir),files.filter(f=>/sample[12]|qdoc|qstudio/i.test(f)));
+    }
+    throw error;
+   }
   }
   await p.waitForFunction(()=>typeof qoWriterFormula==='function'&&qoNativeDesktop);
   await p.evaluate(()=>route('writer'));
