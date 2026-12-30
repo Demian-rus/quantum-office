@@ -27,4 +27,10 @@ async function selectDiagramObject(page, index) {
   await section.locator('[data-object-select="' + index + '"]').click();
 }
 
-module.exports = { editPromptFigure, toolbarControl, selectDiagramObject };
+async function selectGraphObject(page,index) {
+ const item=page.locator(`[data-graph-object="${index}"]`);
+ const section=page.locator('.qw-objects-section').filter({has:item});
+ if(await section.count()&&!await section.evaluate(e=>e.open))await section.locator('summary').click();
+ await item.click();
+}
+module.exports = { editPromptFigure, toolbarControl, selectDiagramObject, selectGraphObject };
