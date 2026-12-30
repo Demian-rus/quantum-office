@@ -24,8 +24,16 @@ async function checkBankLifecycle(p,id,dialogDecision){
  if(await p.locator('#qw-graph-preset').isVisible()===false)await p.locator('[data-visual-panel="tools"]').click();
  await p.locator('#qw-graph-preset').selectOption('v');await action('visual-apply').click();await prompt.waitFor();
  const previewToggle=p.locator('[data-bank-preview-toggle="prompt"]');await previewToggle.click();
- const rendered=p.frameLocator('[data-bank-publish-frame]').locator('.qw-print-document');await rendered.locator('svg[viewBox]').first().waitFor();
- const preview=await rendered.innerHTML();await sameEditor();assert.equal(await rendered.innerHTML(),preview,'applied graph remains in working copy');
+ // An SVG also exists in the temporary unpaginated source. Compare only settled
+ // layouts, keeping exact preview HTML, graph SVG, and render identity checks.
+ const frame=p.frameLocator('[data-bank-publish-frame]');
+ const rendered=frame.locator('body[data-qw-layout-ready="true"] .qw-print-document');
+ const settledPreview=async()=>{
+  await rendered.waitFor();await rendered.locator('svg[viewBox]:has([data-qw-grid-line])').first().waitFor();
+  assert.equal(await rendered.locator('.qw-print-source').count(),0,'temporary print source must be removed');
+  return await rendered.evaluate(el=>({html:el.innerHTML,render:el.ownerDocument.documentElement.dataset.qwRender,graph:el.querySelector('svg[viewBox]:has([data-qw-grid-line])').outerHTML,error:el.ownerDocument.defaultView.__qwPrintError||null}));
+ };
+ const preview=await settledPreview();assert.equal(preview.error,null);await sameEditor();assert.deepEqual(await settledPreview(),preview,'applied graph remains in working copy');
  await previewToggle.click();
  dialogDecision.accept=false;count=dialogDecision.count;await route('diagnostics');assert.equal(dialogDecision.count,count+1);assert.ok(await prompt.isVisible());await unchanged();
  await prompt.fill('TASK167.3 explicitly saved bank condition');dialogDecision.accept=true;await action('bank-edit-save').click();await p.locator('[data-bank-view="'+id+'"]').waitFor();
