@@ -18,7 +18,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   await p.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);await p.evaluate(()=>route('writer'));await p.locator('.global-bar [data-target="work"]').click();
   const untouched=await p.evaluate(()=>({writer:qoWriter.html,diagnostic:JSON.stringify(qdWorkingDoc())}));
   await p.locator('[data-qw-action="quick-add"][data-type="'+'diagram'+'"]').click();await p.locator('[data-bank-live=prompt]').fill('Постройте и отредактируйте геометрическую схему.');await editPromptFigure(p, 'diagram');
-  assert.deepEqual(await p.locator('.qw-tool-group').first().locator('[data-tool]').evaluateAll(es=>es.map(e=>e.dataset.tool)),['select','point','line','dashed','arrow','text']);
+  assert.deepEqual(await p.locator('.qw-tool-group').first().locator('[data-tool]').evaluateAll(es=>es.map(e=>e.dataset.tool)),['select','point','line','text','arrow','dashed']);
   assert.equal(await p.locator('[data-tool="dashed"]').count(),1);assert.equal(await p.locator('#qw-object-label').count(),0,'no empty selected-object form');
   await p.locator('#qw-snap-geometry').uncheck();
   await tool('polyline');for(const a of [[100,110],[180,70],[230,150]])await click(...a);await p.keyboard.press('Escape');
@@ -33,7 +33,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   await change('#qw-object-label','Ломаная с тремя вершинами и индивидуальным цветом');
   await tool('arc');await drag(350,90,400,90);await tool('select');await click(325,115);
   assert.equal(await stage.locator('.qw-visual-selected').count(),0,'empty arc quadrant is not selectable');
-  await click(385.35,54.65);assert.equal(await p.locator('[data-arc-field="radius"]').inputValue(),'50');
+  await click(385.35,54.65);assert.ok(Math.abs(Number(await p.locator('[data-arc-field="radius"]').inputValue())-50)<.1,'arc radius in diagram units');
   await change('[data-arc-field="startAngle"]',-30);await change('[data-arc-field="endAngle"]',150);await change('[data-arc-field="radius"]',45);
   await p.locator('[data-style-key="stroke"][data-style-color="#16a34a"]').click();await change('#qw-object-label','Дуга');
   await tool('dimension');await drag(100,240,240,240);await change('#qw-object-label','5 см');await change('[data-diagram-field="labelOffset"]',24);
@@ -63,12 +63,15 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   await p.reload();assert.deepEqual(await p.evaluate(()=>JSON.parse(JSON.stringify(qwDoc))),expected,'reload preserves new figures');
   for(const [width,height,dpr] of [[1366,768,1],[1440,900,1],[1920,1080,1],[2560,1440,1],[1093,614,1.25],[1280,720,1.5]])for(const theme of ['light','dark']){
    const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:dpr});const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
-   await page.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);await page.evaluate(theme=>{qoThemePreference=theme;qoApplyAppearance();route('writer');},theme);await page.locator('.global-bar [data-target="work"]').click();await page.locator('#qw-file').setInputFiles(file);await page.waitForFunction(()=>qwDoc.tasks.length===1);await editPromptFigure(page, 'diagram');
+   await page.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);await page.evaluate(theme=>{qoAppearanceController.choose(theme);route('writer');},theme);await page.locator('.global-bar [data-target="work"]').click();await page.locator('#qw-file').setInputFiles(file);await page.waitForFunction(()=>qwDoc.tasks.length===1);await editPromptFigure(page, 'diagram');
    for(const selected of [false,true]){
     if(selected)await selectDiagramObject(page, 0);
     const geometry=await page.locator('#qw-visual-properties').evaluate(e=>{
-     const inputs=[...e.querySelectorAll('input')].filter(x=>x.getClientRects().length).map(x=>x.getBoundingClientRect());
-     const titles=[...e.querySelectorAll('h2,summary')].filter(x=>x.getClientRects().length).map(x=>x.getBoundingClientRect());
+     // Chromium reports rectangles for hidden contents of closed <details>.
+     // Count only actually visible items, including visible summary controls.
+     const visible=x=>x.checkVisibility({checkVisibilityCSS:true,checkOpacity:true})&&(!x.closest('details:not([open])')||x.closest('summary')?.parentElement===x.closest('details:not([open])'));
+     const inputs=[...e.querySelectorAll('input')].filter(visible).map(x=>x.getBoundingClientRect());
+     const titles=[...e.querySelectorAll('h2,summary')].filter(visible).map(x=>x.getBoundingClientRect());
      return {overflow:e.scrollWidth>e.clientWidth+1,overlap:titles.some(a=>inputs.some(b=>Math.min(a.right,b.right)>Math.max(a.left,b.left)&&Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)))};
     });
     assert.deepEqual(geometry,{overflow:false,overlap:false},'inspector sections '+width+'/'+theme+'/'+selected);

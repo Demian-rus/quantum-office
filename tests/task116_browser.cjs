@@ -1,3 +1,4 @@
+const {diagnosticSample,revealPane,listCards}=require('./diagnostic-workspace-controls.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
@@ -9,7 +10,7 @@ const {pathToFileURL}=require('node:url');
  await page.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);
  await page.evaluate(()=>route('writer'));
  await page.locator('.global-bar [data-target="diagnostics"]').click();
- await page.locator('[data-qd-action="sample"]').click();
+ await diagnosticSample(page);
  await page.evaluate(()=>{
    const d=qdDoc(),topic=(name,percent,rated=3)=>({name,percent,rated,total:3});
    const make=(id,studentId,date,percent,topics)=>({

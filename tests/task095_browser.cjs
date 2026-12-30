@@ -79,6 +79,6 @@ const url=pathToFileURL(path.join(root,'Quantum-Office.html')).href;
    await p.screenshot({path:path.join(out,`${module}_${theme}_${width}.png`)});
   }assert.equal(new Set(heights).size,1);
  }
- if(!await p.locator('.qs-inspector').isVisible())await action('photo-show-properties');assert.equal(await p.locator('.qs-inspector').isVisible(),true);assert.ok((await p.locator('.qs-inspector').boundingBox()).x>=0);check('32-screen layout matrix, fixed shell geometry and 768px inspector accessibility',{screens:matrix.length});
+ if(!await p.locator('.qs-inspector').isVisible())await p.locator('[data-action="photo-toggle-right"]:visible').first().click();assert.equal(await p.locator('.qs-inspector').isVisible(),true);assert.ok((await p.locator('.qs-inspector').boundingBox()).x>=0);check('32-screen layout matrix, fixed shell geometry and 768px inspector accessibility',{screens:matrix.length});
  assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({results,matrix,errors},null,2));await b.close();console.log('COMPLETE',results.length,'checks,',matrix.length,'screens');
 })().catch(e=>{console.error((e.stack||String(e)).split('\n').slice(0,8).join('\n'));process.exit(1)});

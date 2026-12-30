@@ -22,18 +22,18 @@ with sync_playwright() as p:
  page.get_by_role('tab',name='Вставка').click()
  page.locator('[data-action=chart-scatter]').click()
  assert page.locator('#chart-trendline').count()==1
- assert page.locator('#grid-charts-layer svg .qo-xy-trendline').count()==0
+ assert page.locator('#grid-charts-layer svg.qo-chart-svg .qo-xy-trendline').count()==0
  page.locator('#chart-trendline').check()
  assert page.evaluate('sheet().charts[0].options.trendline') is True
- assert page.locator('#grid-charts-layer svg .qo-xy-trendline').count()==2
+ assert page.locator('#grid-charts-layer svg.qo-chart-svg .qo-xy-trendline').count()==2
  assert 'y = 2x + 3' in page.locator('.chart-regression-results').inner_text()
  page.locator('#chart-trend-equation').check()
  page.locator('#chart-trend-r2').check()
- assert 'R² = 1' in page.locator('#grid-charts-layer svg').text_content()
+ assert 'R² = 1' in page.locator('#grid-charts-layer svg.qo-chart-svg').text_content()
  first=page.evaluate('linearRegression(chartData(book(),sheet(),sheet().charts[0]).series[0].points).slope')
  assert abs(first-2)<1e-12,first
  page.locator('[data-chart-color="0"]').fill('#aa2244')
- assert page.locator('#grid-charts-layer svg .qo-xy-trendline[stroke="#aa2244"]').count()==1
+ assert page.locator('#grid-charts-layer svg.qo-chart-svg .qo-xy-trendline[stroke="#aa2244"]').count()==1
  page.evaluate("setCell(sheet(),'B5','15');changed()")
  changed=page.evaluate('linearRegression(chartData(book(),sheet(),sheet().charts[0]).series[0].points).slope')
  assert abs(changed-first)>0.1,(first,changed)
@@ -66,11 +66,11 @@ with sync_playwright() as p:
  }""")
  assert roundtrip['importedCharts']==1
  page.locator('#chart-trendline').uncheck()
- assert page.locator('#grid-charts-layer svg .qo-xy-trendline').count()==0
+ assert page.locator('#grid-charts-layer svg.qo-chart-svg .qo-xy-trendline').count()==0
  page.locator('#grid-scroll').focus()
  page.keyboard.press('Control+z')
  assert page.evaluate('sheet().charts[0].options.trendline') is True
- assert page.locator('#grid-charts-layer svg .qo-xy-trendline').count()==2
+ assert page.locator('#grid-charts-layer svg.qo-chart-svg .qo-xy-trendline').count()==2
  page.locator('#chart-panel [data-action=chart-type][data-type=bar]').click()
  assert page.evaluate('sheet().charts[0].options.trendline') is False
  assert page.locator('#chart-trendline').count()==0

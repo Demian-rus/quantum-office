@@ -41,7 +41,7 @@ with sync_playwright() as p:
  page.get_by_role('button',name='Шаблоны текстов').click()
  assert page.get_by_role('heading',name='Шаблоны текстов').is_visible()
  assert all(c.is_enabled() for c in page.locator('.template-card').all())
- page.get_by_role('button',name='На главную').click()
+ page.locator('button.templates-back[data-target="home"]').click()
  page.get_by_role('button',name='Шаблоны презентаций').click()
  assert page.get_by_role('heading',name='Шаблоны презентаций').is_visible()
  assert not errors,errors

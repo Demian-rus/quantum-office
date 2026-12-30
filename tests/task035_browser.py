@@ -77,7 +77,7 @@ with sync_playwright() as p:
  page.locator('#grid-scroll').evaluate('(el)=>{el.scrollTop=600;el.dispatchEvent(new Event("scroll"))}')
  assert abs(header.bounding_box()['y']-y)<1.1
  status=page.evaluate("""()=>{const el=document.querySelector('.sheet-status');
-  return {text:el.innerText,spans:el.querySelectorAll('span').length,
+  return {text:el.innerText,spans:el.querySelectorAll('#selection-info,#selection-stats').length,
     color:getComputedStyle(document.getElementById('selection-stats')).color,
     px:parseFloat(getComputedStyle(el).fontSize)};
  }""")
