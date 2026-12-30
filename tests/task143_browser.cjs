@@ -1,3 +1,4 @@
+const {openBuilderMenu,revealPane}=require('./diagnostic-workspace-controls.cjs');
 /* TASK143: actual three-zone layout and existing teacher workflows. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -13,9 +14,9 @@ const seed=require('./task142_fixture.cjs');
  assert.equal(await p.locator('.qd-eyebrow,.qo-diag-guide-group').count(),0,'obsolete copy removed from DOM');
  assert.equal(await p.locator('.qd-top p').count(),0);assert.equal(await p.locator('.qd-workbench-main .qd-top [data-qd-action="mode"]').count(),3);
  // Empty authoring, navigation, real inspector controls, save/reopen and copy.
- await action('blank').first().click();assert.equal(await p.evaluate(()=>qdQuestionList().length),0);
+ await openBuilderMenu(p);await action('blank').first().click();assert.equal(await p.evaluate(()=>qdQuestionList().length),0);
  await p.locator('.qd-topic-navigator [data-qd-action="add-section"]').click();await p.locator('.qd-topic-navigator [data-qd-action="quick-question"]').click();
- await p.locator('[data-qd-field="title"]').fill('Собственная TASK143');assert.equal(await p.locator('.qd-top h1').innerText(),'Собственная TASK143');
+ await revealPane(p,'precision-settings');await p.locator('[data-qd-field="title"]').fill('Собственная TASK143');assert.equal(await p.locator('.qd-top h1').innerText(),'Собственная TASK143');
  await p.locator('[data-qd-field="prompt"]').fill('Что переносится при теплопроводности?');await p.locator('[data-qd-field="answer"]').fill('Энергия');
  await p.locator('#qd-question-properties [data-qd-field="points"]').fill('4');await p.locator('#qd-question-properties [data-qd-field="points"]').dispatchEvent('change');
  await p.locator('#qd-question-properties [data-qd-field="criteria"]').fill('Указать передачу энергии');assert.equal(await p.locator('[data-qd-field="points"]').count(),1);
@@ -57,7 +58,7 @@ const seed=require('./task142_fixture.cjs');
   if(width===390&&view==='run'){await p.evaluate(()=>qdScrollToQuestion());const y=await p.evaluate(()=>document.querySelector('.qd-guided').getBoundingClientRect().top-document.querySelector('.qd-workbench-main').getBoundingClientRect().top);assert.ok(y>=0&&y<=15,'phone question navigation must not reserve space for a nonsticky header');}
   const m=await p.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth,escaped:[...document.querySelectorAll('#qo-diag-root textarea,#qo-diag-root input,#qo-diag-root select,#qo-diag-root .qd-card,#qo-diag-root .qd-library-card')].filter(e=>e.getClientRects().length).filter(e=>{const b=e.getBoundingClientRect();return b.left<0||b.right>innerWidth+2;}).length}));assert.ok(m.scroll<=width+2);assert.equal(m.escaped,0,view+' controls outside '+width);metrics.push({view,width,...m});
  }
- await p.setViewportSize({width:1440,height:1000});await mode('builder');await p.locator('.qd-outline-question').first().click();await p.evaluate(async()=>{qoThemePreference='dark';qoApplyAppearance();await new Promise(requestAnimationFrame);await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));});await snapshot('after_dark');
+ await p.setViewportSize({width:1440,height:1000});await mode('builder');await p.locator('.qd-outline-question').first().click();await p.evaluate(async()=>{qoAppearanceController.choose('dark');await new Promise(requestAnimationFrame);await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));});await snapshot('after_dark');
  assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'result.json'),JSON.stringify({status:'PASS',metrics,jsErrors:errors},null,2));console.log('PASS TASK143: three pinned zones, full remaining center, scroll/focus, clean copy, authoring/save/copy, library filters, isolated conduct/reload and 9 responsive layouts');
  }finally{await b.close();}
 })().catch(e=>{console.error(e.stack);process.exit(1)});

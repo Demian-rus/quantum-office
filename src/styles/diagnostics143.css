@@ -154,9 +154,19 @@
 #qo-diag-root.qd-layout143 .qd-section-index>button{display:flex;align-items:center;text-align:start;gap:8px;width:100%;padding:6px;border:0;border-bottom:1px solid var(--qd-rule);background:transparent}
 #qo-diag-root.qd-layout143 .qd-section-index>button span{flex:1;overflow-wrap:anywhere}
 @media(min-width:1200px){
- #qo-diag-root.qd-layout143.qd-desk-builder .qd-workbench:not(.qw-dock-layout){grid-template-columns:var(--qo-workbench-nav,clamp(13rem,16vw,17rem)) minmax(0,1fr) var(--qo-workbench-inspector,clamp(15rem,19vw,19rem))}
+ #qo-diag-root.qd-layout143.qd-desk-builder:not(.qd-desk-wide) .qd-workbench:not(.qw-dock-layout){grid-template-columns:var(--qo-workbench-nav,clamp(13rem,16vw,17rem)) minmax(0,1fr) var(--qo-workbench-inspector,clamp(15rem,19vw,19rem))}
  #qo-diag-root.qd-layout143.qd-desk-builder .qd-workbench>.qd-workbench-main{padding:0 clamp(12px,1.2vw,24px) 16px}
 }
 @media(max-width:700px){#qo-diag-root.qd-layout143 .qd-name-editor{flex-basis:100%}#qo-diag-root.qd-layout143 .qd-main-commands #qd-builder-save-state{margin:0;max-width:100%}}
 
 .qd-desk-outline summary>.di02-question-count{flex:0 0 auto;white-space:nowrap;line-height:1.35;font-variant-numeric:tabular-nums}
+
+/* Compact cards now contain a single disclosure for item actions instead of
+   four legacy grid buttons. Let the actual controls wrap on narrow screens. */
+@media(max-width:650px){
+ #qo-diag-root.qd-layout143 .qd-edit-card.is-compact .qd-card-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;grid-template:none}
+ #qo-diag-root.qd-layout143 .qd-edit-card.is-compact .qd-card-head .qd-card-preview{flex:1 1 160px;min-width:0;width:auto}
+ #qo-diag-root.qd-layout143 .qd-edit-card.is-compact .qd-card-head :is(button,select,.qd-item-tools){flex:0 0 auto;min-width:0;width:auto;max-width:100%;white-space:normal}
+ #qo-diag-root.qd-layout143 .qd-edit-card.is-compact .qd-card-head .qd-item-tools>summary{white-space:normal;overflow-wrap:anywhere}
+ #qo-diag-root.qd-layout143 .qd-edit-card.is-compact:has(.qd-item-tools[open]){overflow:visible;position:relative;z-index:8}
+}

@@ -1,3 +1,4 @@
+const {revealPane,listCards,fieldsInCard,openBuilderMenu}=require('./diagnostic-workspace-controls.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
@@ -10,11 +11,11 @@ const {pathToFileURL}=require('node:url');
  await page.goto(file);
  await page.evaluate(()=>route('writer'));
  await page.locator('.global-bar [data-target="diagnostics"]').click();
- await page.locator('#qd-template-pick').selectOption('physics8');
- await page.locator('[data-qd-action="use-template"]').click();
+ await revealPane(page,'precision-settings');await page.locator('#qd-template-pick').selectOption('physics8');
+ await page.locator('[data-qd-action="use-template"]').click();await listCards(page);await fieldsInCard(page);
  const count=await page.evaluate(()=>qdQuestionList().length);
  assert.ok(count>=20);
- await page.locator('[data-qd-action="compact-mode"]').click();
+ await openBuilderMenu(page);await page.locator('[data-qd-action="compact-mode"]').click();
  assert.equal(await page.locator('.qd-edit-card.is-compact').count(),count);
  const bounds=async()=>page.evaluate(()=>{
    const cards=[...document.querySelectorAll('.qd-edit-card.is-compact')];
