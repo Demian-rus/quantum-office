@@ -17,7 +17,11 @@ async function editPromptFigure(page, kind) {
 
 async function toolbarControl(panel, selector) {
   const control = panel.locator(selector);
-  if (!await control.isVisible()) await panel.getByRole('button', { name: 'Ещё ▾', exact: true }).click();
+  if(!await control.isVisible()){
+    const disclosure=panel.locator('.di02-type-tools').filter({has:control});
+    if(await disclosure.count()&&!await disclosure.evaluate(e=>e.open))await disclosure.locator(':scope > summary').click();
+    else await panel.getByRole('button',{name:'Ещё ▾',exact:true}).click();
+  }
   return control;
 }
 

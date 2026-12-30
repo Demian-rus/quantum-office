@@ -46,15 +46,17 @@ jobs:
           ("upload_windows=$($version -ne '0.4.22')").ToLowerInvariant() >> $env:GITHUB_OUTPUT
       - name: Build Windows x64 installer
         run: npx --yes @tauri-apps/cli@2.11.4 build --target x86_64-pc-windows-msvc --bundles nsis -- --locked
-      - name: Package separate Windows and browser candidates
-        if: steps.candidate_policy.outputs.upload_windows == 'true'
+      - name: Prepare temporary portable EXE for isolated smoke
         shell: pwsh
         run: |
           $release = "src-tauri/target/x86_64-pc-windows-msvc/release"
           New-Item -ItemType Directory -Force portable | Out-Null
           Copy-Item "$release/quantum-office.exe" portable/
           @("Quantum Office Windows x64", "Requires Microsoft Edge WebView2 Evergreen Runtime.", "Run quantum-office.exe. Bank data is stored in the application data folder, not beside the EXE.", "Unsigned candidate; use a disposable test profile until acceptance.") | Set-Content portable/README.txt -Encoding utf8
-          Compress-Archive -Path portable/* -DestinationPath Quantum-Office-Windows-x64-Portable.zip
+      - name: Package publishable portable candidate
+        if: steps.candidate_policy.outputs.upload_windows == 'true'
+        shell: pwsh
+        run: Compress-Archive -Path portable/* -DestinationPath Quantum-Office-Windows-x64-Portable.zip
       - uses: actions/upload-artifact@v4
         if: steps.candidate_policy.outputs.upload_windows == 'true'
         with:
