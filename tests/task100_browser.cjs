@@ -1,3 +1,4 @@
+const {diagnosticSample,revealPane,listCards,fieldsInCard}=require('./diagnostic-workspace-controls.cjs');
 
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
@@ -13,17 +14,18 @@ const {pathToFileURL}=require('node:url');
   await page.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);
   await page.evaluate(()=>route('writer'));
   await page.locator('.global-bar [data-target="diagnostics"]').click();
-  await page.locator('[data-qd-action="sample"]').click();
+  await diagnosticSample(page);
   assert.equal(await page.locator('.qd-edit-card').count(),8);
 
   const ids=await page.evaluate(()=>qdQuestionList().map(q=>q.id));
-  await page.locator('[data-qd-action="duplicate-question"]').first().click();
+  await page.locator('.qd-edit-card').first().locator('.qd-item-tools > summary').click();await page.locator('[data-qd-action="duplicate-question"]').first().click();
   assert.equal(await page.locator('.qd-edit-card').count(),9);
   const copies=await page.evaluate(()=>qdQuestionList().map(q=>q.id));
   assert.equal(copies[0],ids[0]);assert.notEqual(copies[1],ids[0]);
-  await page.locator('[data-qd-action="question-down"]').first().click();
+  await page.locator('.qd-edit-card').first().locator('.qd-item-tools > summary').click();await page.locator('[data-qd-action="question-down"]').first().click();
   assert.equal(await page.evaluate(()=>qdDoc().sections[0].questions[1].id),ids[0]);
 
+  await fieldsInCard(page);
   await page.locator('.qd-edit-card').first().locator('[data-qd-field="points"]').fill('10');
   await page.locator('.qd-edit-card').first().locator('[data-qd-field="points"]').dispatchEvent('change');
   await page.locator('.qd-edit-card').first().locator('[data-qd-field="partialCredit"]').fill('25');
@@ -37,12 +39,12 @@ const {pathToFileURL}=require('node:url');
   const after=await page.evaluate(()=>qdDoc().sections[0].questions.map(q=>q.id));
   assert.notDeepEqual(before,after,'drag and drop must reorder actual model');
 
-  const moved=after[0];
+  const moved=after[0];await fieldsInCard(page);
   await page.locator('.qd-edit-card').first().locator('[data-qd-field="move-section"]').selectOption(
     await page.evaluate(()=>qdDoc().sections[1].id));
   assert.equal(await page.evaluate(q=>qdDoc().sections[1].questions.some(x=>x.id===q),moved),true);
 
-  await page.locator('#qd-student-new').fill('Ученица А');
+  await revealPane(page,'precision-roster');await page.locator('#qd-student-new').fill('Ученица А');
   await page.locator('[data-qd-action="add-student"]').click();
   assert.equal(await page.locator('.qd-student-row').count(),1);
   await page.locator('[data-qd-action="mode"][data-mode="run"]').first().click();
@@ -64,7 +66,7 @@ const {pathToFileURL}=require('node:url');
   await page.locator('.global-bar [data-target="diagnostics"]').click();
   assert.equal(await page.evaluate(()=>qdDoc().students.length),1);
   assert.equal(await page.evaluate(()=>qdDoc().history.length),1);
-  assert.equal(await page.locator('.qd-card[data-qid]').count(),9);
+  await listCards(page);assert.equal(await page.locator('.qd-card[data-qid]').count(),9);
 
   const pending=page.waitForEvent('download');
   await page.locator('[data-action="writer-diag-export"]').click();

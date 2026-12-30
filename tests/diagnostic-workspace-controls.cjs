@@ -15,4 +15,8 @@ async function diagnosticSample(page, kind='sample') {
  await page.locator('.qd-precision-header [data-qd-action="precision-view"]').waitFor();
  await listCards(page);
 }
-module.exports={revealPane,listCards,diagnosticSample};
+async function fieldsInCard(page) {
+ const toggle=page.locator('.qd-inspector-toggle[data-qd-action="properties"]');
+ if(await toggle.count()&&await toggle.getAttribute('aria-expanded')==='true')await toggle.click();
+}
+module.exports={revealPane,listCards,diagnosticSample,fieldsInCard};
