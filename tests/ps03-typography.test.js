@@ -1,0 +1,18 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync as read} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {ps03FontOnLayer,psTypeLoadFor,studioTextFont} from '../src/core/studio-text.js';
+const src=p=>read(new URL('../'+p,import.meta.url),'utf8'),sum=b=>createHash('sha256').update(b).digest('hex');
+test('32 distinct new faces retain independently hashed OFL, data and unique internal derivative family',()=>{
+ const ms=JSON.parse(src('docs/licenses/photo-fonts-03/manifest.json')),old=new Set(Object.values(JSON.parse(src('docs/licenses/photo-fonts/fontsource-lock.json'))).map(x=>x.name)),css=src('src/styles/ps03-typefaces.css'),matches=new Map([...css.matchAll(/@font-face\{font-family:"QXPS ([^"]+)";[^}]*?src:url\(data:font\/(?:woff|ttf);base64,([^)]*)\)/g)].map(m=>[m[1],Buffer.from(m[2],'base64')]));
+ assert.equal(ms.length,32);assert.equal(matches.size,32);assert.equal(new Set(ms.map(m=>m.webFamily)).size,32);
+ for(const m of ms){assert.ok(!old.has(m.name));const b=matches.get(m.name);if(m.reservedName){assert.equal(m.webFormat,'ttf');assert.equal(m.webFamily,m.originalFamily);assert.equal(m.webSHA256,m.originalSHA256);assert.equal(b.readUInt32BE(),0x00010000);}else{assert.match(m.webFamily,/^QX Letterpress QC[A-F0-9]{10}$/);assert.equal(b.subarray(0,4).toString(),'wOFF');}assert.equal(sum(b),m.webSHA256);assert.equal(b.length,m.webBytes);const lic=src('docs/licenses/photo-fonts-03/'+m.slug+'.txt').replace(/\r\n/g,'\n');assert.match(lic,/SIL OPEN FONT LICENSE/i);assert.equal(sum(lic),m.licenseSHA256);assert.match(m.originalSHA256,/^[a-f0-9]{64}$/);assert.equal(m.originalEmbeddingFlags&0x302,0);}
+ assert.deepEqual(ms.filter(m=>m.missingPunctuation).map(m=>[m.name,m.missingPunctuation]),[['CAT Hohenzollern','№'],['Alice','№'],['Vollkorn SC','№'],['Viaoda Libre','№']]);assert.equal(ms.filter(m=>m.group==='Готические').length,2);assert.equal(ms.filter(m=>m.reservedName).length,10);
+});
+test('partial font application splits runs while retaining unrelated attributes, text and base family; previews never mutate input',()=>{
+ const o={tool:'text',font:'Manrope',text:'Свет и тень',size:36,color:'#214331',runs:[{start:0,end:7,bold:true},{start:7,end:11,italic:true,color:'#889911'}]},snapshot=structuredClone(o),next=ps03FontOnLayer(o,'Germanica',[5,8]);
+ assert.deepEqual(o,snapshot);assert.equal(next.font,'Manrope');assert.deepEqual(next.runs,[{start:0,end:5,bold:true},{start:5,end:7,bold:true,font:'Germanica'},{start:7,end:8,italic:true,color:'#889911',font:'Germanica'},{start:8,end:11,italic:true,color:'#889911'}]);assert.match(studioTextFont(next,next.runs[1]),/QXPS Germanica/);
+ const global=ps03FontOnLayer(next,'Bitter');assert.equal(global.font,'Bitter');assert.deepEqual(global.runs,o.runs);assert.deepEqual(o,snapshot);
+});
+test('export font preflight never ignores a missing referenced partial family',async()=>{const before=Object.getOwnPropertyDescriptor(globalThis,'document');try{Object.defineProperty(globalThis,'document',{configurable:true,value:{fonts:{load:async f=>f.includes('Germanica')?[]:[{}]}}});let o={tool:'text',text:'Щётка',font:'Manrope',size:30,runs:[{start:0,end:2,font:'Germanica'}]};assert.deepEqual(await psTypeLoadFor([o]),['Germanica']);document.fonts.load=async()=>[{}];assert.deepEqual(await psTypeLoadFor([o]),[]);}finally{if(before)Object.defineProperty(globalThis,'document',before);else delete globalThis.document;}});

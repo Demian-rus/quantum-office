@@ -1,0 +1,99 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "c4410f01-d186-489e-a2c2-68efb3db0001",
+  "type": "mini",
+  "title": "Семейство парабол",
+  "tags": [
+    "Scientific Workspace 02",
+    "Интерактивный график",
+    "Параметр"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "subject": "Математика",
+  "topic": "Свойства функций",
+  "grade": "9–11",
+  "blocks": [
+    {
+      "id": "c4410f01-d186-489e-a2c2-68efb3db0002",
+      "title": "Как параметр меняет число точек встречи?",
+      "items": [
+        {
+          "id": "c4410f01-d186-489e-a2c2-68efb3db0003",
+          "kind": "text",
+          "source": "Для каких a график y = ax² − 1 пересекает прямую y = 1? Найдите абсциссы при a = 2. Сравните с рисунком и объясните случай a = 0."
+        },
+        {
+          "id": "c4410f01-d186-489e-a2c2-68efb3db0004",
+          "kind": "graph",
+          "width": 92,
+          "align": "center",
+          "caption": "Параметр a изменяет коэффициент при x². Закраска ограничена вертикалями x = −1 и x = 1.",
+          "model": {
+            "xmin": -4,
+            "xmax": 4,
+            "ymin": -4,
+            "ymax": 4,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "y",
+            "coordinateMode": "math",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "a*x^2-1",
+                  "label": "Семейство: ax² − 1"
+                },
+                {
+                  "expr": "1",
+                  "label": "Прямая: y = 1",
+                  "color": "#91520c",
+                  "dash": true
+                }
+              ],
+              "zeros": false,
+              "crossings": true,
+              "tangent": false,
+              "pro": {
+                "v": 1,
+                "a": 2,
+                "min": -3,
+                "max": 3,
+                "legend": true,
+                "extrema": true,
+                "shade": {
+                  "from": -1,
+                  "to": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "c4410f01-d186-489e-a2c2-68efb3db0005",
+          "kind": "text",
+          "source": "При a > 0 две точки с x = ±√(2/a); при a ≤ 0 решений нет. При a = 2 абсциссы −1 и 1. Закрашенная область изображена только на [−1; 1]."
+        }
+      ]
+    }
+  ]
+}

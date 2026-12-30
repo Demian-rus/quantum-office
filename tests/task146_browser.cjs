@@ -1,3 +1,4 @@
+const { selectDiagramObject } = require('./work_editor_controls.cjs');
 /* TASK146: verify fixed dialog geometry and legible mathematical drawings in Chromium. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -36,7 +37,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   assert.notEqual(current,previous,'vertex drag must persist rather than reset on pointerup');
   await page.locator('[data-construction="median"]').click();
   assert.equal(await stage.locator('[data-qw-object]').count(),2);
-  await page.locator('[data-object-select="0"]').click();
+  await selectDiagramObject(page, 0);
   await page.locator('[data-construction="altitude"]').click();
   assert.equal(await stage.locator('[data-qw-object]').count(),3);
   await page.screenshot({path:path.join(out,'geometry_labels.png')});

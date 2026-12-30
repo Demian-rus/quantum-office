@@ -61,7 +61,11 @@ function qdStartRun(root=qdWorkingDoc(),fresh=true){
   document.students=root.students;document.history=root.history;
   return document;
 }
+function qdForgetAuthorPosition(){
+ if(typeof qdResetAuthorDesk==='function')qdResetAuthorDesk();
+}
 function qdBlank(root=qdWorkingDoc()){
+  qdForgetAuthorPosition();
   root.title='Новая диагностика';root.description='';root.subject='physics';root.grade='';root.purpose='diagnostic';
   root.sections=[];root.session={student:'',studentId:'',marks:{},responses:{},comments:{},scores:{}};
   root.display={mode:'focus',activeId:''};
@@ -168,10 +172,18 @@ function qdNormalize(raw,allowRun=true){
   }
   return data;
 }
+// Leaving a projected or live lesson hides private overlays, never erases scores or run data.
+function qdLeaveAudienceView(){
+ if(qdMode==='run')qdMode='builder';
+ qdRevealed.clear();qdStudentFilter='';
+ if(typeof qdDeskHintRevealed!=='undefined')qdDeskHintRevealed.clear();
+ if(typeof qdPrecision!=='undefined')qdPrecision.roster=false;
+ if(typeof qdDesk!=='undefined')qdDesk.inspector=false;
+}
 function qdWorkingDoc(){
   if(!qdVerified.has(qoWriter)){
     qoWriter.diagnostic=qdNormalize(qoWriter.diagnostic);
-    qdMode=qoWriter.diagnosticMode==='run'?'run':'builder';
+    qdMode='builder'; // Opening a draft must not resume a live audience presentation.
     qdVerified.add(qoWriter);
     qdRevealed.clear();qdStudentFilter='';
     qdBuilderLinkedTemplateId=qoWriter.diagnostic.author?.templateId||'';
@@ -371,13 +383,13 @@ function qdStore(){
 function qdToolbar(){
   const d=qdDoc(),desk=typeof qdDesk==='undefined'?{}:qdDesk;
   return `<div class="qd-top">
-    <h1>${qdEsc(d.title)}</h1>
-    <div class="qd-actions" role="group" aria-label="Режим работы">
-      <button type="button" data-qd-action="mode" data-mode="library" class="${qdMode==='library'?'active':''}"
+    <h1 class="${qdMode==='builder'?'qd-name-sr':''}">${qdEsc(d.title)}</h1>${qdMode==='builder'?`<label class="qd-name-editor"><span>Название диагностики</span><input data-qd-field="title" maxlength="120" value="${qdEsc(d.title)}"></label>`:''}
+    <div class="qd-actions" data-qo-command-group="modes" role="group" aria-label="Режим работы">
+      <button data-qo-command="mode" type="button" data-qd-action="mode" data-mode="library" class="${qdMode==='library'?'active':''}"
         aria-pressed="${qdMode==='library'}">Шаблоны</button>
-      <button type="button" data-qd-action="mode" data-mode="builder" class="${qdMode==='builder'?'active':''}" aria-pressed="${qdMode==='builder'}">Конструктор</button>
-      <button type="button" data-qd-action="mode" data-mode="run" class="${qdMode==='run'?'active':''}" aria-pressed="${qdMode==='run'}">Проведение</button>
-    </div><div class="qd-mobile-panels"><button type="button" data-qd-action="navigation" aria-expanded="${!!desk.navigation}">${qdMode==='library'?'Фильтры':'Разделы'}</button><button type="button" data-qd-action="inspector" aria-expanded="${qdMode==='builder'?!!desk.properties:!!desk.inspector}">${qdMode==='builder'?'Параметры':qdMode==='library'?'Сохранить шаблон':'Обзор занятия'}</button></div></div>`;
+      <button data-qo-command="mode" type="button" data-qd-action="mode" data-mode="builder" class="${qdMode==='builder'?'active':''}" aria-pressed="${qdMode==='builder'}">Конструктор</button>
+      <button data-qo-command="mode" type="button" data-qd-action="mode" data-mode="run" class="${qdMode==='run'?'active':''}" aria-pressed="${qdMode==='run'}">Проведение</button>
+    </div><div class="qd-mobile-panels"><button data-qo-command="command" type="button" data-qd-action="navigation" aria-expanded="${!!desk.navigation}">${qdMode==='library'?'Фильтры':'Разделы'}</button><button data-qo-command="command" type="button" data-qd-action="inspector" aria-expanded="${qdMode==='builder'&&typeof qdPrecision!=='undefined'&&qdPrecision.level!=='section'?!!desk.properties:!!desk.inspector}">${qdMode==='builder'?'Параметры':qdMode==='library'?'Сохранить шаблон':'Обзор занятия'}</button></div></div>`;
 }
 
 const QD_BULK_MAX_CHARS=24000;
@@ -496,7 +508,7 @@ function qdBulkPreview(d){
     '<span>Новых разделов: '+(plan.newSections||0)+' · Пропущено: '+plan.skipped+'</span></div>'+
     (plan.issues.length?'<ul class="qd-bulk-warnings">'+plan.issues.slice(0,8).map(x=>'<li>'+qdEsc(x)+'</li>').join('')+'</ul>':'')+
     (plan.ok?'<div class="qd-bulk-items">'+plan.items.slice(0,4).map(x=>'<p><strong>'+qdEsc(x.prompt)+'</strong><small>'+qdEsc(x.answer||'Ответ не задан')+'</small></p>').join('')+'</div>':'')+
-    '<button type="button" data-qd-action="bulk-commit" class="qd-primary" '+(plan.ok?'':'disabled')+'>Добавить '+(plan.ok?plan.items.length:0)+' заданий</button>';
+    '<button data-qo-command="primary" type="button" data-qd-action="bulk-commit" class="qd-primary" '+(plan.ok?'':'disabled')+'>Добавить '+(plan.ok?plan.items.length:0)+' заданий</button>';
 }
 
 let qdSearch='',qdFilterKind='all',qdSelected=new Set();
@@ -751,9 +763,9 @@ function qdVariantsMarkup(d){
         Array.from({length:12},(_,i)=>i+1).map(n=>
           '<option value="'+n+'" '+(opts.perSection===n?'selected':'')+'>'+n+'</option>').join('')+
       '</select></label><label>Ключ вариантов<input type="text" maxlength="40" id="qd-var-seed" value="'+qdEsc(opts.seed)+
-      '" placeholder="Например, ноябрь-2026"></label><label class="qd-variant-checkbox">'+
+      '" placeholder="Например, ноябрь-2026"></label><label class="qo-choice qd-variant-checkbox">'+
       '<input type="checkbox" id="qd-var-choices" '+(opts.shuffleChoices?'checked':'')+'>'+
-      'Перемешивать варианты ответов</label></div>'+
+      '<span>Перемешивать варианты ответов</span></label></div>'+
       '<div id="qd-variant-preview" aria-live="polite">'+(qdVariantsOpen?qdVariantPreview(d):'<p class="qd-hint">Откройте панель для настройки вариантов.</p>')+'</div></div></details>';
 }
 function qdVariantPreviewRefresh(){
@@ -801,19 +813,19 @@ function qdApplyFilterUI(){
   for(const section of root.querySelectorAll('.qd-editor-section')){
     let shown=0;
     for(const card of section.querySelectorAll('.qd-edit-card')){
-      const show=visible.has(card.dataset.qid);
+      const show=typeof qdPrecision!=='undefined'&&qdPrecision.view==='focus'||visible.has(card.dataset.qid);
       card.hidden=!show;card.classList.toggle('qd-selected',qdSelected.has(card.dataset.qid));
       if(show)shown++;
     }
-    section.hidden=!shown&&(active||!!section.querySelector('.qd-edit-card'));
-    section.classList.toggle('qd-section-collapsed',!active&&qdCollapsedSections.has(section.dataset.section));
+    section.hidden=!(typeof qdPrecision!=='undefined'&&qdPrecision.view==='focus')&&!shown&&(active||!!section.querySelector('.qd-edit-card'));
+    section.classList.toggle('qd-section-collapsed',!(typeof qdPrecision!=='undefined'&&qdPrecision.view==='focus')&&!active&&qdCollapsedSections.has(section.dataset.section));
   }
   const count=root.querySelector('#qd-filter-count');
   if(count)count.textContent='Найдено '+visible.size+' из '+qdQuestionList(d).length;
   const countSelected=root.querySelector('#qd-selection-count');
   if(countSelected)countSelected.textContent=qdSelected.size+' выбрано';
   const empty=root.querySelector('#qd-no-matches');
-  if(empty)empty.hidden=visible.size>0||!active;
+  if(empty)empty.hidden=typeof qdPrecision!=='undefined'&&qdPrecision.view==='focus'||visible.size>0||!active;
   for(const button of root.querySelectorAll('[data-qd-action="batch-apply"],[data-qd-action="selection-clear"]'))
     button.disabled=!qdSelected.size;
 }
@@ -867,18 +879,12 @@ function qdBuilderSaveTemplate(d,mode,target,fields){
 }
 
 function qdBuilder(){
-  const d=qdDoc(),count=qdQuestionList(d).length;
+  const d=qdDoc(),count=qdQuestionList(d).length;const plan=typeof qdPreparePrecision==='function'?qdPreparePrecision(d):null;
   return `<div class="qd-editor">
     <div class="qd-builder-actionbar" role="toolbar" aria-label="Инструменты конструктора">
-      <div class="qd-command-row"><span id="qd-builder-save-state">${qdBuilderSavedSignature&&qdBuilderSavedSignature===qdBuilderSignature(d)?'Все изменения сохранены в шаблоне':qdIsDirty()?'Черновик · есть несохранённые изменения':'Пустой черновик'}</span>
-        <button data-qd-action="builder-quick-save" class="qd-primary" type="button">${qdBuilderLinkedTemplateId?'Сохранить изменения':'Сохранить шаблон'}</button>
-        <button data-qd-action="save-copy" type="button">Сохранить как новый шаблон</button></div>
-      <div class="qd-command-row">${typeof qdDeskTools==='function'?qdDeskTools():''}<button data-qd-action="blank" type="button">Создать с нуля</button>
-        <button data-qd-action="preview" type="button">Предпросмотр</button><button data-qd-action="bank-open" type="button">Банк вопросов</button><button data-qd-action="compact-mode" type="button">${qdCompact?'Развернуть карточки':'Компактный список'}</button>
-        </div>
+      <div class="qd-command-row qd-main-commands" data-qo-command-group="toolbar"><span id="qd-builder-save-state">${qdBuilderSavedSignature&&qdBuilderSavedSignature===qdBuilderSignature(d)?'Все изменения сохранены в шаблоне':qdIsDirty()?'Черновик · есть несохранённые изменения':'Пустой черновик'}</span><button data-qo-command="primary" data-qd-action="builder-quick-save" class="qd-primary" type="button">${qdBuilderLinkedTemplateId?'Сохранить изменения':'Сохранить шаблон'}</button><button data-qo-command="command" data-qd-action="preview" type="button" title="Открыть лист без ответов и критериев">Вид ученика</button>${typeof qdDeskTools==='function'?qdDeskTools():''}<details class="qd-command-menu"><summary data-qo-command="command">Ещё</summary><div><button data-qo-command="command" data-qd-action="preview-teacher" type="button">Лист с ответами и критериями</button><button data-qo-command="command" data-qd-action="export" type="button" title="Скачать отдельный файл диагностики на устройство">Скачать файл .qdiag</button><button data-qo-command="command" data-qd-action="save-copy" type="button">Сохранить как новый шаблон</button><button data-qo-command="command" data-qd-action="blank" type="button">Создать с нуля</button><button data-qo-command="command" data-qd-action="bank-open" type="button">Вопросы диагностики</button><button data-qo-command="command" data-qd-action="compact-mode" type="button">${qdCompact?'Развернуть карточки':'Компактный список'}</button></div></details></div>
     </div>
-    <div class="qd-panel qd-meta">
-      <label>Название диагностики<input data-qd-field="title" maxlength="120" value="${qdEsc(d.title)}"></label>
+    <details class="qd-panel qd-meta qd-global-options" data-qd-pane="precision-settings" ${typeof qdPrecision!=='undefined'&&qdPrecision.settings?'open':''}><summary>Параметры работы и шаблоны <span>${d.sections.length} разделов · ${count} заданий</span></summary>
       <div class="qd-author-metadata"><label>Предмет<select data-qd-field="subject" id="qd-builder-template-subject">${Object.entries(QD_SUBJECTS).map(([k,v])=>`<option value="${k}" ${qdBuilderTemplateDefaults(d).subject===k?'selected':''}>${v}</option>`).join('')}</select></label>
       <label>Класс<input data-qd-field="grade" id="qd-builder-template-grade" maxlength="18" value="${qdEsc(qdBuilderTemplateDefaults(d).grade)}" placeholder="Класс"></label>
       <label>Тип диагностики<select data-qd-field="purpose" id="qd-builder-template-purpose">${Object.entries(QD_PURPOSES).map(([k,v])=>`<option value="${k}" ${qdBuilderTemplateDefaults(d).purpose===k?'selected':''}>${v}</option>`).join('')}</select></label></div>
@@ -894,37 +900,32 @@ function qdBuilder(){
         <button data-qd-action="use-template" type="button">Создать из шаблона</button>
         <button data-qd-action="sample" type="button">Пример: физика</button>
         <button data-qd-action="sample-auto" type="button">+ Автоматические задания</button>
-      </div>
-
-    </div>
-    ${!d.sections.length?'<section class="qd-panel qd-blank-state"><h2>Пустой шаблон</h2><button type="button" data-qd-action="add-section" class="qd-primary">Добавить первый раздел</button></section>':''}
-    <details class="qd-author-advanced" data-qd-pane="author-tools" ${qdAuthorToolsOpen?'open':''}><summary>Дополнительные инструменты</summary>
-    ${qdBuilderUtilities(d)}
-    ${typeof qdBankMarkup==='function'?qdBankMarkup():''}
-    ${qdBatchToolbar(d)}</details>
+      </div></details>
+    ${plan?qdPrecisionHeader(plan):''}
+    ${!d.sections.length?'<section class="qd-panel qd-blank-state"><h2>Пустой шаблон</h2><button data-qo-command="command" type="button" data-qd-action="add-section" class="qd-primary">Добавить первый раздел</button></section>':''}
     <p id="qd-no-matches" class="qd-empty-filter" hidden>По вашему запросу ничего не найдено.</p>
-    ${d.sections.map((s,si)=>`<section class="qd-section qd-editor-section ${qdCollapsedSections.has(s.id)?'qd-section-collapsed':''}" data-section="${qdEsc(s.id)}">
-      <div class="qd-section-head">
+    ${d.sections.map((s,si)=>plan?.focus&&s!==plan.section?'':`<section class="qd-section qd-editor-section ${!plan?.focus&&qdCollapsedSections.has(s.id)?'qd-section-collapsed':''}" data-section="${qdEsc(s.id)}">
+      ${plan?.focus&&plan.question?'<details class="qd-section-options"><summary>Управление разделом</summary>':''}<div class="qd-section-head">
         <span class="qd-index">${si+1}</span>
         <label>Название раздела<input data-qd-field="section" data-sid="${qdEsc(s.id)}" maxlength="120" value="${qdEsc(s.title)}"></label>
-        <div class="qd-section-actions">
-          <button data-qd-action="section-up" data-sid="${qdEsc(s.id)}" type="button" ${si===0?'disabled':''} title="Раздел выше" aria-label="Раздел выше">${qoWorkIcon('arrow-up')}</button>
-          <button data-qd-action="section-down" data-sid="${qdEsc(s.id)}" type="button" ${si===d.sections.length-1?'disabled':''} title="Раздел ниже" aria-label="Раздел ниже">${qoWorkIcon('arrow-down')}</button>
+        <div class="qd-section-actions" data-qo-command-group="toolbar">
+          <button data-qo-command="tool" data-qd-action="section-up" data-sid="${qdEsc(s.id)}" type="button" ${si===0?'disabled':''} title="Раздел выше" aria-label="Раздел выше">${qoWorkIcon('arrow-up')}</button>
+          <button data-qo-command="tool" data-qd-action="section-down" data-sid="${qdEsc(s.id)}" type="button" ${si===d.sections.length-1?'disabled':''} title="Раздел ниже" aria-label="Раздел ниже">${qoWorkIcon('arrow-down')}</button>
           <button data-qd-action="section-collapse" data-sid="${qdEsc(s.id)}" type="button"
      aria-expanded="${!qdCollapsedSections.has(s.id)}">${qdCollapsedSections.has(s.id)?'Развернуть':'Свернуть'}</button>
-   <button data-qd-action="duplicate-section" data-sid="${qdEsc(s.id)}" type="button" title="Копировать раздел вместе с заданиями">Копия раздела</button>
-   <button data-qd-action="delete-section" data-sid="${qdEsc(s.id)}" type="button">Удалить</button>
+   <button data-qo-command="command" data-qd-action="duplicate-section" data-sid="${qdEsc(s.id)}" type="button" title="Копировать раздел вместе с заданиями">Копия раздела</button>
+   <button data-qo-command="danger" data-qd-action="delete-section" data-sid="${qdEsc(s.id)}" type="button">Удалить</button>
         </div>
       </div>
-      <div class="qd-question-list" data-qd-drop-section="${qdEsc(s.id)}">
-      ${s.questions.map((q,qi)=>`<article class="qd-card qd-edit-card ${qdCompact&&!qdCardExpanded.has(q.id)?'is-compact':''}" data-qid="${qdEsc(q.id)}" data-section-id="${qdEsc(s.id)}">
+      ${plan?.focus&&plan.question?'</details>':''}<div class="qd-question-list" data-qd-drop-section="${qdEsc(s.id)}">
+      ${s.questions.map((q,qi)=>plan?.focus&&q!==plan.question?'':`<article class="qd-card qd-edit-card ${!plan?.focus&&qdCompact&&!qdCardExpanded.has(q.id)?'is-compact':''}" data-qid="${qdEsc(q.id)}" data-section-id="${qdEsc(s.id)}">
         <div class="qd-card-head">
-          <span class="qd-drag-handle" data-qd-drag="${qdEsc(q.id)}" tabindex="0" title="Перетащите карточку" aria-label="Перетащить вопрос">${qoWorkIcon('grip-vertical')}</span>
+          ${!plan?.focus?`<span class="qd-drag-handle" data-qd-drag="${qdEsc(q.id)}" tabindex="0" title="Перетащите карточку" aria-label="Перетащить вопрос">${qoWorkIcon('grip-vertical')}</span>
           <input type="checkbox" class="qd-select-card" data-qd-select data-qid="${qdEsc(q.id)}"
-              aria-label="Выбрать вопрос ${qi+1}" ${qdSelected.has(q.id)?'checked':''}>
+              aria-label="Выбрать вопрос ${qi+1}" ${qdSelected.has(q.id)?'checked':''}>`:''}
           <button type="button" class="qd-counter qd-select-question" data-qd-action="editor-select" data-qid="${qdEsc(q.id)}" title="Параметры этого вопроса">Вопрос ${qi+1}</button>
            <span class="qd-card-preview" title="${qdEsc(q.prompt)}">${qdEsc(q.prompt||'Новый вопрос')}</span>
-           ${qdCompact?`<button type="button" data-qd-action="card-expand" data-qid="${qdEsc(q.id)}">${qdCardExpanded.has(q.id)?'Свернуть':'Редактировать'}</button>`:''}
+           ${!plan?.focus&&qdCompact?`<button type="button" data-qd-action="card-expand" data-qid="${qdEsc(q.id)}">${qdCardExpanded.has(q.id)?'Свернуть':'Редактировать'}</button>`:''}
           <select data-qd-field="type" data-qid="${qdEsc(q.id)}" aria-label="Тип задания">
             <option value="question" ${q.type==='question'?'selected':''}>Вопрос</option>
             <option value="practice" ${q.type==='practice'?'selected':''}>Практика</option>
@@ -932,15 +933,15 @@ function qdBuilder(){
             <option value="multiple" ${q.type==='multiple'?'selected':''}>Несколько ответов</option>
             <option value="numeric" ${q.type==='numeric'?'selected':''}>Число</option>
           </select>
-          <button type="button" data-qd-action="question-up" data-qid="${qdEsc(q.id)}" ${qi===0?'disabled':''} aria-label="Поднять вопрос" title="Поднять вопрос">${qoWorkIcon('arrow-up')}</button>
-          <button type="button" data-qd-action="question-down" data-qid="${qdEsc(q.id)}" ${qi===s.questions.length-1?'disabled':''} aria-label="Опустить вопрос" title="Опустить вопрос">${qoWorkIcon('arrow-down')}</button>
-          <button type="button" data-qd-action="duplicate-question" data-qid="${qdEsc(q.id)}" title="Создать копию">Копия</button>
-          <button type="button" data-qd-action="delete-question" data-qid="${qdEsc(q.id)}" data-sid="${qdEsc(s.id)}" title="Удалить вопрос" aria-label="Удалить вопрос">${qoWorkIcon('trash-2')}</button>
+          <details class="qd-item-tools"><summary>Действия с вопросом</summary><div><button data-qo-command="tool" type="button" data-qd-action="question-up" data-qid="${qdEsc(q.id)}" ${qi===0?'disabled':''} aria-label="Поднять вопрос" title="Поднять вопрос">${qoWorkIcon('arrow-up')}</button>
+          <button data-qo-command="tool" type="button" data-qd-action="question-down" data-qid="${qdEsc(q.id)}" ${qi===s.questions.length-1?'disabled':''} aria-label="Опустить вопрос" title="Опустить вопрос">${qoWorkIcon('arrow-down')}</button>
+          <button data-qo-command="command" type="button" data-qd-action="duplicate-question" data-qid="${qdEsc(q.id)}" title="Создать копию">Копия</button>
+          <button data-qo-command="danger" type="button" data-qd-action="delete-question" data-qid="${qdEsc(q.id)}" data-sid="${qdEsc(s.id)}" title="Удалить вопрос" aria-label="Удалить вопрос">${qoWorkIcon('trash-2')}</button></div></details>
         </div>
-        <label>Условие<textarea data-qd-field="prompt" data-qid="${qdEsc(q.id)}" maxlength="1600" rows="2" placeholder="Введите вопрос">${qdEsc(q.prompt)}</textarea></label>
-        <label>Ответ преподавателя<textarea data-qd-field="answer" data-qid="${qdEsc(q.id)}" maxlength="3500" rows="2" placeholder="Пояснение или решение">${qdEsc(q.answer)}</textarea></label>
-        <div class="qd-rich-actions"><button type="button" data-qd-action="rich-edit" data-kind="prompt" data-qid="${qdEsc(q.id)}">Оформить условие · таблица / формула</button>
-          <button type="button" data-qd-action="rich-edit" data-kind="answer" data-qid="${qdEsc(q.id)}">Оформить решение</button></div>
+        <label class="qd-prompt-field">Условие<textarea data-qd-field="prompt" data-qid="${qdEsc(q.id)}" maxlength="1600" rows="2" placeholder="Введите вопрос">${qdEsc(q.prompt)}</textarea></label>
+        <label class="qd-answer-field">Ответ преподавателя<textarea data-qd-field="answer" data-qid="${qdEsc(q.id)}" maxlength="3500" rows="2" placeholder="Пояснение или решение">${qdEsc(q.answer)}</textarea></label>
+        <div class="qd-rich-actions"><button data-qo-command="command" type="button" data-qd-action="rich-edit" data-kind="prompt" data-qid="${qdEsc(q.id)}">Оформить условие · таблица / формула</button>
+          <button data-qo-command="command" type="button" data-qd-action="rich-edit" data-kind="answer" data-qid="${qdEsc(q.id)}">Оформить решение</button></div>
         ${q.promptRich?'<details class="qd-rich-preview"><summary>Форматирование условия</summary>'+qdRichSafe(q.promptRich)+'</details>':''}
         <label>Подсказка ученику<textarea data-qd-field="hint" data-qid="${qdEsc(q.id)}" maxlength="1200" rows="2" placeholder="Показывается только по запросу">${qdEsc(q.hint||'')}</textarea></label>
         <label>Критерии оценивания<textarea data-qd-field="criteria" data-qid="${qdEsc(q.id)}" maxlength="2000" rows="2" placeholder="За что начисляются баллы">${qdEsc(q.criteria||'')}</textarea></label>
@@ -952,10 +953,10 @@ function qdBuilder(){
               title="Правильный вариант ${i+1}" aria-label="Правильный вариант ${i+1}">
             <input data-qd-field="choice-text" data-qid="${qdEsc(q.id)}" data-index="${i}" maxlength="240"
               value="${qdEsc(choice.text)}" placeholder="Вариант ${i+1}" aria-label="Текст варианта ${i+1}">
-            <button type="button" data-qd-action="remove-choice" data-qid="${qdEsc(q.id)}" data-index="${i}"
+            <button data-qo-command="danger" type="button" data-qd-action="remove-choice" data-qid="${qdEsc(q.id)}" data-index="${i}"
               ${q.choices.length<=2?'disabled':''} aria-label="Удалить вариант ${i+1}">${qoWorkIcon('trash-2')}</button>
           </div>`).join('')}
-          <button type="button" data-qd-action="add-choice" data-qid="${qdEsc(q.id)}"
+          <button data-qo-command="command" type="button" data-qd-action="add-choice" data-qid="${qdEsc(q.id)}"
             ${q.choices.length>=6?'disabled':''}>+ Вариант</button>
           <p class="qd-hint">Автопроверка работает, когда все варианты заполнены и указан правильный ответ.</p>
         </div>`:''}
@@ -965,12 +966,12 @@ function qdBuilder(){
           <label>Допустимая абсолютная погрешность<input data-qd-field="tolerance" data-qid="${qdEsc(q.id)}"
             type="number" min="0" max="1000000000" step="any" value="${qdTolerance(q.tolerance)}"></label>
         </div>`:''}
-        <div class="qd-card-bank-tools"><label>Сложность для банка<select data-qd-bank-save-difficulty
+        <div class="qd-card-bank-tools"><label>Сложность вопроса<select data-qd-bank-save-difficulty
           aria-label="Сложность сохраняемого вопроса"><option value="unknown">Не указана</option>
           <option value="easy">Лёгкая</option><option value="medium">Средняя</option>
           <option value="hard">Сложная</option></select></label>
           <button type="button" data-qd-action="bank-save-question"
-          data-qid="${qdEsc(q.id)}">Сохранить вопрос в банк</button></div>
+          data-qid="${qdEsc(q.id)}">Сохранить в личных вопросах</button><span data-qd-save-result role="status"></span></div>
         <div class="qd-settings">
           <label>Баллы за ответ<input data-qd-field="points" data-qid="${qdEsc(q.id)}" type="number" min="1" max="10" step="1" value="${qdPoints(q.points)}"></label>
           <label>За частичный ответ, %<input data-qd-field="partialCredit" data-qid="${qdEsc(q.id)}" type="number" min="0" max="100" step="5" value="${qdPartialCredit(q.partialCredit)}"></label>
@@ -978,23 +979,28 @@ function qdBuilder(){
           ${d.sections.filter(other=>other.id!==s.id).map(other=>`<option value="${qdEsc(other.id)}">${qdEsc(other.title)}</option>`).join('')}</select></label>
         </div>
       </article>`).join('')}</div>
-      ${qdQuickMarkup(s)}
-       <button type="button" data-qd-action="add-question" data-sid="${qdEsc(s.id)}">+ Пустая карточка</button></section>`).join('')}
-    <section class="qd-panel qd-roster">
+      ${plan?.focus&&!plan.question?qdPrecisionSectionIndex(s):''}
+      <details class="qd-fast-entry" data-qd-pane="precision-quick" ${!plan||typeof qdPrecision!=='undefined'&&qdPrecision.quick?'open':''}><summary>Быстрый ввод заданий</summary>${qdQuickMarkup(s)}</details>
+       <button data-qo-command="command" type="button" data-qd-action="add-question" data-sid="${qdEsc(s.id)}">+ Пустая карточка</button></section>`).join('')}
+    <details class="qd-author-advanced" data-qd-pane="author-tools" ${qdAuthorToolsOpen?'open':''}><summary>Дополнительные инструменты</summary>
+    ${qdBuilderUtilities(d)}
+    ${typeof qdBankMarkup==='function'?qdBankMarkup():''}
+    ${plan?.focus?'<div class="qd-batch-mode-note"><p>Для выбора нескольких заданий и изменения их баллов откройте список всех карточек.</p><button type="button" data-qd-action="precision-view">Открыть все карточки</button></div>':qdBatchToolbar(d)}</details>
+    <details class="qd-roster-group" data-qd-pane="precision-roster" ${typeof qdPrecision!=='undefined'&&qdPrecision.roster?'open':''}><summary>Ученики и список проведения · ${d.students.length}</summary><section class="qd-panel qd-roster">
       <div class="qd-row qd-wrap"><h2>Ученики</h2><span class="qd-muted">${d.students.length} / ${QD_LIMITS.students}</span></div>
 
       <div class="qd-add-student"><input id="qd-student-new" maxlength="100" placeholder="Имя или код ученика" aria-label="Новый ученик"><button type="button" data-qd-action="add-student">+ Добавить</button></div>
       <div class="qd-student-list">${d.students.map(student=>`<div class="qd-student-row">
         <input data-qd-field="student-name" data-student-id="${qdEsc(student.id)}" value="${qdEsc(student.name)}" maxlength="100" aria-label="Изменить имя ученика">
         <span>${qdStudentResults(d,student.id).length} занятий</span>
-        <button type="button" data-qd-action="remove-student" data-student-id="${qdEsc(student.id)}" aria-label="Удалить ученика">Удалить</button>
+        <button data-qo-command="danger" type="button" data-qd-action="remove-student" data-student-id="${qdEsc(student.id)}" aria-label="Удалить ученика">Удалить</button>
       </div>`).join('')||'<p class="qd-hint">Добавьте ученика, чтобы вести его историю.</p>'}</div>
-    </section>
+    </section></details>
     ${qdBuilderTemplateMarkup(d)}
     <div class="qd-panel qd-bottom-actions">
-      <button data-qd-action="add-section" type="button">+ Новый раздел</button>
+      <button data-qo-command="command" data-qd-action="add-section" type="button">+ Новый раздел</button>
       <button type="button" data-qd-action="preview-chat">Просмотреть карточки как в чате</button>
-      <button data-qd-action="mode" data-mode="run" class="qd-primary" type="button">Перейти к проведению</button>
+      <button data-qo-command="mode" data-qd-action="mode" data-mode="run" class="qd-primary" type="button">Перейти к проведению</button>
     </div>
   </div>`;
 }
@@ -1090,11 +1096,11 @@ function qdListQuestions(d){
 function qdGuidedQuestions(d,all,s){
   if(!all.length)return `<section class="qd-panel qd-guided-empty"><h2>Пока нет вопросов</h2>
     <p>Добавьте задания в конструкторе и вернитесь к проведению.</p>
-    <button type="button" data-qd-action="mode" data-mode="builder" class="qd-primary">Открыть конструктор</button></section>`;
+    <button data-qo-command="mode" type="button" data-qd-action="mode" data-mode="builder" class="qd-primary">Открыть конструктор</button></section>`;
   const index=qdCurrentIndex(d,all),q=all[index],progress=s.total?Math.round(s.rated/s.total*100):0;
   qdDisplay(d).activeId=q.id;
   return `<section class="qd-guided" aria-label="Пошаговая диагностика">
-    <div class="qd-guided-status">
+    <div class="qd-guided-status"><span class="qd-teacher-mode">Проведение с преподавателем</span>
       <div class="qd-guided-topline"><span class="qd-guided-section">${qdEsc(q.section)}</span>
         <strong>Вопрос ${index+1} из ${all.length}</strong></div>
       <div class="qd-guided-progress" role="progressbar" aria-label="Проверено вопросов"
@@ -1108,6 +1114,7 @@ function qdGuidedQuestions(d,all,s){
     </div>
     ${qdRunQuestion(q,index,d)}
     <div class="qd-guided-nav" role="group" aria-label="Перемещение по вопросам">
+      <button type="button" data-qd-action="student-project" title="Открыть только условие и варианты, без ключа и оценок">${qoWorkIcon('eye',16)} Показать ученику</button>
       <button type="button" data-qd-action="nav-prev" ${index===0?'disabled':''}>${qoWorkIcon('arrow-left')} Назад</button>
       <button type="button" data-qd-action="nav-next" class="qd-primary"
        ${index===all.length-1?'disabled':''}>Следующий ${qoWorkIcon('arrow-right')}</button>
@@ -1128,7 +1135,7 @@ function qdGuidedQuestions(d,all,s){
     </details>
     <div class="qd-guided-finish">
       <span>Оценено ${s.rated} из ${s.total}</span>
-      <button type="button" data-qd-action="save-result" class="qd-primary" ${!s.rated?'disabled':''}>Завершить и сохранить результат</button>
+      <button data-qo-command="primary" type="button" data-qd-action="save-result" class="qd-primary" ${!s.rated?'disabled':''}>Завершить и сохранить результат</button>
     </div>
     <p class="qd-shortcuts">Клавиши: 1 — знает, 2 — частично, 3 — не знает, ← → — переключение, R — ответ.</p>
   </section>`;
@@ -1147,11 +1154,11 @@ function qdRun(){
         <label>Из списка учеников<select data-qd-field="student-select" aria-label="Выбрать ученика">
         <option value="">Без привязки к профилю</option>${d.students.map(student=>`<option value="${qdEsc(student.id)}" ${student.id===d.session.studentId?'selected':''}>${qdEsc(student.name)}</option>`).join('')}</select></label>
         <label>Ученик<input type="text" data-qd-field="student" maxlength="100" value="${qdEsc(d.session.student)}" placeholder="Имя или код ученика"></label>
-        <button data-qd-action="remember-student" type="button" title="Создать профиль из введённого имени">+ В список</button>
+        <button data-qo-command="command" data-qd-action="remember-student" type="button" title="Создать профиль из введённого имени">+ В список</button>
       </div>
       <div class="qd-row qd-wrap">
-        <button type="button" data-qd-action="reset">Начать заново</button>
-        ${qdDisplay(d).mode==='list'?`<button type="button" data-qd-action="save-result" class="qd-primary" ${!s.rated?'disabled':''}>Завершить и сохранить результат</button>`:''}
+        <button data-qo-command="danger" type="button" data-qd-action="reset">Начать заново</button>
+        ${qdDisplay(d).mode==='list'?`<button data-qo-command="primary" type="button" data-qd-action="save-result" class="qd-primary" ${!s.rated?'disabled':''}>Завершить и сохранить результат</button>`:''}
       </div>
     </div>
     ${qdDisplay(d).mode==='focus'?'</details>':''}
@@ -1655,7 +1662,7 @@ function qdLibraryEditorMarkup(){
   return '<section class="qd-panel qd-library-editor" aria-label="Редактирование своего шаблона">'+
     '<div class="qd-library-editor-title"><div><h2>Изменить свой шаблон</h2>'+
     '<p>Название и настройки можно изменить отдельно от вопросов. Содержимое не затронется, пока вы явно не включите его замену.</p></div>'+
-    '<button type="button" data-qd-action="library-edit-cancel">Отмена</button></div>'+
+    '<button data-qo-command="command" type="button" data-qd-action="library-edit-cancel">Отмена</button></div>'+
     '<div class="qd-library-editor-fields">'+
     '<label>Название<input id="qd-library-edit-title" maxlength="120" value="'+qdEsc(item.title)+'"></label>'+
     '<label>Предмет<select id="qd-library-edit-subject">'+options(Object.entries(QD_SUBJECTS),item.subject)+'</select></label>'+
@@ -1663,12 +1670,12 @@ function qdLibraryEditorMarkup(){
     '<label>Цель<select id="qd-library-edit-purpose">'+options(Object.entries(QD_PURPOSES),item.purpose)+'</select></label>'+
     '<label class="qd-library-editor-description">Описание<textarea id="qd-library-edit-description" maxlength="600" rows="3">'+qdEsc(item.description)+'</textarea></label>'+
     '</div>'+
-    '<div class="qd-library-editor-refresh"><label>'+
+    '<div class="qd-library-editor-refresh"><label class="qo-choice">'+
     '<input type="checkbox" id="qd-library-edit-replace"><span>Обновить вопросы шаблона из текущей диагностики</span></label>'+
     '<p>По умолчанию сохраняются прежние вопросы ('+item.sections.reduce((s,t)=>s+t.questions.length,0)+
     '). Если включить замену, текущие вопросы скопируются в этот шаблон. Ученики, оценки и журнал не копируются.</p></div>'+
-    '<div class="qd-library-editor-actions"><button type="button" data-qd-action="library-edit-save" class="qd-primary">Сохранить изменения</button>'+
-    '<button type="button" data-qd-action="library-edit-cancel">Отменить</button></div></section>';
+    '<div class="qd-library-editor-actions" data-qo-command-group="toolbar"><button data-qo-command="primary" type="button" data-qd-action="library-edit-save" class="qd-primary">Сохранить изменения</button>'+
+    '<button data-qo-command="command" type="button" data-qd-action="library-edit-cancel">Отменить</button></div></section>';
 }
 function qdLibraryEditorRefresh(){
   const root=document.getElementById('qd-library-editor-slot');
@@ -1721,6 +1728,7 @@ function qdLibraryLoad(d,id,source){
     s.id=qdNewId();
     for(const q of s.questions)q.id=qdNewId();
   }
+  qdForgetAuthorPosition();
   d.title=model.title;d.description=model.description;d.sections=model.sections;
   d.subject=payload.subject||QD_PRESETS.find(p=>p.id===id)?.subject||'';
   d.grade=payload.grade||QD_PRESETS.find(p=>p.id===id)?.grade||'';d.purpose=payload.purpose||'diagnostic';
@@ -1813,15 +1821,15 @@ function qdLibraryPreviewMarkup(d=qdDoc()){
   return '<section class="qd-panel qd-library-preview" aria-label="Предпросмотр шаблона">'+
     '<div class="qd-library-preview-head"><div><p class="qd-eyebrow">ПРЕДПРОСМОТР ШАБЛОНА</p>'+
     '<h2>'+qdEsc(model.title)+'</h2><p>'+qdEsc(model.description)+'</p></div>'+
-    '<button type="button" data-qd-action="library-preview-close" aria-label="Закрыть предпросмотр">'+qoWorkIcon('x')+' Закрыть</button></div>'+
+    '<button data-qo-command="command" type="button" data-qd-action="library-preview-close" aria-label="Закрыть предпросмотр">'+qoWorkIcon('x')+' Закрыть</button></div>'+
     '<div class="qd-library-preview-options"><strong>'+numSelected+' из '+questions.length+' выбрано</strong>'+
-    '<button type="button" data-qd-action="library-preview-all">Выбрать все</button>'+
-    '<button type="button" data-qd-action="library-preview-none">Снять выделение</button></div>'+
+    '<button data-qo-command="command" type="button" data-qd-action="library-preview-all">Выбрать все</button>'+
+    '<button data-qo-command="command" type="button" data-qd-action="library-preview-none">Снять выделение</button></div>'+
     '<div class="qd-library-preview-sections">'+model.sections.map((section,si)=>
       '<section><div class="qd-library-preview-section-head"><h3>'+(si+1)+'. '+qdEsc(section.title)+'</h3>'+
       '<span>'+section.questions.length+' вопросов</span></div>'+
       section.questions.map((q,qi)=>
-        '<article class="qd-library-preview-question"><label>'+
+        '<article class="qd-library-preview-question"><label class="qo-choice">'+
         '<input type="checkbox" data-qd-template-select="'+qdEsc(q.id)+'" '+(selected.has(q.id)?'checked':'')+'>'+
         '<span class="qd-library-preview-question-text"><strong>'+qdEsc(q.prompt||'Пустой вопрос')+'</strong>'+
         '<small>'+qdEsc(qdTypeTitle(q.type))+' · '+qdPoints(q.points)+' балл(ов)</small></span></label>'+
@@ -1834,7 +1842,7 @@ function qdLibraryPreviewMarkup(d=qdDoc()){
       '<strong>'+qdEsc(plan.error||'Нет вопросов для добавления')+'</strong>')+
     '</div><div class="qd-library-preview-actions">'+
     '<button type="button" data-qd-action="library-open" data-source="'+qdEsc(source)+'" data-template="'+qdEsc(id)+'">Открыть вместо текущей</button>'+
-    '<button type="button" class="qd-primary" data-qd-action="library-preview-add" '+(plan.ok?'':'disabled')+
+    '<button data-qo-command="primary" type="button" class="qd-primary" data-qd-action="library-preview-add" '+(plan.ok?'':'disabled')+
       '>Добавить выбранные в текущую</button></div></div>'+
     '<p class="qd-hint">Добавление сохраняет текущих учеников и оценки. Совпадающие вопросы по формулировке пропускаются; новые разделы создаются только при необходимости.</p>'+
     '</section>';
@@ -1873,10 +1881,10 @@ function qdLibraryView(){
   const items=qdLibraryItems(),total=QD_PRESETS.length+qdLibraryRead().length;
   const options=(values,selected)=>values.map(([key,title])=>'<option value="'+key+'" '+(selected===key?'selected':'')+'>'+qdEsc(title)+'</option>').join('');
   return '<div class="qd-template-library">'+(typeof qdDeskLibraryWarning==='function'?qdDeskLibraryWarning():'')+
-    '<section class="qd-panel qd-library-heading"><div><h2>Библиотека диагностик</h2>'+
+    '<section class="qd-panel qd-library-heading"><div><h2>Библиотека диагностик</h2><p class="qd-library-journey">Выберите шаблон, отредактируйте копию и перейдите к проведению. Журнал ученика сохраняется отдельно от шаблона.</p>'+
       '</div>'+
       '<span class="qd-library-total">'+total+' шаблонов</span></section>'+
-    '<div class="qd-library-commandbar"><button type="button" data-qd-action="blank" class="qd-primary">Создать с нуля</button><button type="button" data-qd-action="library-import">Импорт QTPL / QTPLX</button><button type="button" data-qd-action="library-export">Экспорт библиотеки</button>'+
+    '<div class="qd-library-commandbar"><button data-qo-command="command" type="button" data-qd-action="blank" class="qd-primary">Создать с нуля</button><button data-qo-command="command" type="button" data-qd-action="library-import">Импорт QTPL / QTPLX</button><button data-qo-command="command" type="button" data-qd-action="library-export">Экспорт библиотеки</button>'+
     '<label>Библиотека<select id="qd-library-source">'+options([['all','Все шаблоны'],['built-in','Готовые'],['custom','Мои шаблоны']],qdLibrarySource)+'</select></label></div>'+
     '<section class="qd-panel qd-library-filter"><label>Название или тема<input id="qd-library-search" type="search" maxlength="120" value="'+qdEsc(qdLibraryQuery)+'" placeholder="Найти диагностику"></label>'+
       '<label>Предмет<select id="qd-library-subject">'+options([['all','Все предметы'],...Object.entries(QD_SUBJECTS)],qdLibrarySubject)+'</select></label>'+
@@ -1893,13 +1901,13 @@ function qdLibraryView(){
   '</div>';
 }
 function qdLibraryCards(items){
-  if(!items.length)return '<div class="qd-library-empty"><strong>Шаблоны не найдены</strong><p>Измените фильтры или создайте пустую диагностику кнопкой «Создать с нуля».</p><button type="button" data-qd-action="library-clear-filters">Сбросить фильтры</button></div>';
-  const control=(action,label,x,primary='')=>'<button type="button" class="'+primary+'" data-qd-action="'+action+'" data-source="'+x.source+'" data-template="'+qdEsc(x.id)+'">'+label+'</button>';
+  if(!items.length)return '<div class="qd-library-empty"><strong>Шаблоны не найдены</strong><p>Измените фильтры или создайте пустую диагностику кнопкой «Создать с нуля».</p><button data-qo-command="command" type="button" data-qd-action="library-clear-filters">Сбросить фильтры</button></div>';
+  const control=(action,label,x,primary='')=>'<button data-qo-command="'+(action==='library-delete'?'danger':action==='library-open'?'launch':'command')+'" type="button" class="'+primary+'" data-qd-action="'+action+'" data-source="'+x.source+'" data-template="'+qdEsc(x.id)+'">'+label+'</button>';
   return items.map(x=>{
     const sections=x.source==='custom'?qdLibraryRead().find(t=>t.id===x.id)?.sections:qdTemplate(x.id)?.sections;
     return '<article class="qd-library-card" data-template-id="'+qdEsc(x.id)+'"><div class="qd-library-tags"><span>'+qdEsc(x.source==='custom'?'Мой шаблон':'Готовый')+'</span><span>'+qdEsc(QD_SUBJECTS[x.subject]||'Другое')+' · '+qdEsc(x.grade)+' класс</span><span>'+qdEsc(QD_PURPOSES[x.purpose])+'</span></div>'+
     '<h3>'+qdEsc(x.label)+'</h3><p>'+qdEsc(x.description||'Собственный шаблон диагностики')+'</p><details class="qd-library-structure"><summary>'+x.count+' вопросов · '+sections.length+' разделов</summary>'+sections.map(s=>'<span>'+qdEsc(s.title)+' · '+s.questions.length+'</span>').join('')+'</details>'+
-    '<div class="qd-library-card-footer"><div>'+control('library-open',x.source==='custom'?'Редактировать':'Открыть',x,'qd-primary')+control('library-preview','Просмотреть',x)+'<details class="qd-library-menu"><summary aria-label="Другие действия с шаблоном" title="Другие действия">⋯</summary><div>'+control('library-from','Создать на основе',x)+
+    '<div class="qd-library-card-footer"><div>'+control('library-open',x.source==='custom'?'Редактировать':'Открыть',x)+control('library-preview','Просмотреть',x)+'<details class="qd-library-menu"><summary data-qo-command="tool" aria-label="Другие действия с шаблоном" title="Другие действия">⋯</summary><div>'+control('library-from','Создать на основе',x)+
     (x.source==='custom'?control('library-edit','Переименовать / свойства',x)+control('library-clone','Дублировать',x)+control('library-delete','Удалить',x):'')+'</div></details></div></div></article>';
   }).join('');
 }
@@ -2072,6 +2080,7 @@ function qdTemplate(key){
 }
 function qdApplyTemplate(d,key){
   const template=qdTemplate(key);if(!template)return false;
+  qdForgetAuthorPosition();
   d.title=template.title;d.description=template.description;d.sections=template.sections;
   d.session={student:'',studentId:'',marks:{},responses:{},comments:{},scores:{}};
   d.display={mode:'focus',activeId:''};qdStudentFilter='';qdRevealed.clear();
@@ -2085,6 +2094,7 @@ function qdReviewItems(d,marks=d.session.marks){
 }
 function qdSample(){
   const section=(title,pairs,type='question')=>({id:qdNewId(),title,questions:pairs.map(([prompt,answer])=>({id:qdNewId(),type,prompt,answer,points:2,partialCredit:50}))});
+  qdForgetAuthorPosition();
   const d=qdDoc();d.title='Физика · 8 класс · Осенняя диагностика';d.description='Проверка понимания тепловых явлений и расчётных навыков.';
   d.sections=[
     section('Температура и внутренняя энергия',[
@@ -2139,7 +2149,7 @@ function qdRibbonSync(){
 function qdSidebarTopics(d,mode){
   if(mode==='builder'&&typeof qdDeskOutline==='function')return qdDeskOutline(d);
   return '<nav class="qd-side-panel qd-topic-navigator" aria-label="Навигация по разделам">'+
-    '<button type="button" class="qd-drawer-close" data-qd-action="close-panel" aria-label="Закрыть навигацию">Закрыть</button><h2>Разделы</h2><p class="qd-side-caption">'+d.sections.length+' тем · '+qdQuestionList(d).length+' вопросов</p>'+    (mode==='builder'?'<button type="button" class="qd-side-toggle" data-qd-action="toggle-all-sections">'+      (qdCollapsedSections.size?'Развернуть все':'Свернуть все')+'</button>':'')+
+    '<button data-qo-command="command" type="button" class="qd-drawer-close" data-qd-action="close-panel" aria-label="Закрыть навигацию">Закрыть</button><h2>Разделы</h2><p class="qd-side-caption">'+d.sections.length+' тем · '+qdQuestionList(d).length+' вопросов</p>'+    (mode==='builder'?'<button type="button" class="qd-side-toggle" data-qd-action="toggle-all-sections">'+      (qdCollapsedSections.size?'Развернуть все':'Свернуть все')+'</button>':'')+
     '<div class="qd-side-topic-list">'+d.sections.map((section,i)=>{
       const graded=qdScores(section.questions,d.session.marks,d.session.scores);
       const share=graded.total?Math.round(graded.rated/graded.total*100):0;
@@ -2201,7 +2211,7 @@ function qdSidebarInsights(d,mode){
   }
   const queues=qdReviewQueues(d);
   return '<aside class="qd-side-panel qd-side-insights qd-review-sidebar" aria-label="Очередь вопросов">'+
-    '<button type="button" class="qd-drawer-close" data-qd-action="close-panel">Закрыть</button><h2>Очередь занятия</h2><p class="qd-side-caption">'+qdEsc(d.session.student||'Ученик не выбран')+'</p>'+
+    '<button data-qo-command="command" type="button" class="qd-drawer-close" data-qd-action="close-panel">Закрыть</button><h2>Очередь занятия</h2><p class="qd-side-caption">'+qdEsc(d.session.student||'Ученик не выбран')+'</p>'+
     '<div class="qd-side-stat"><span>Не проверено</span><strong>'+queues.pending.length+'</strong></div>'+
     '<div class="qd-side-stat"><span>К повторению</span><strong>'+queues.review.length+'</strong></div>'+
     '<h3>Следующие вопросы</h3>'+
@@ -2212,7 +2222,7 @@ function qdSidebarInsights(d,mode){
 }
 
 function qdWorkbench(d,mode,content){
-  const close='<button type="button" class="qd-drawer-close" data-qd-action="close-panel">Закрыть</button>';
+  const close='<button data-qo-command="command" type="button" class="qd-drawer-close" data-qd-action="close-panel">Закрыть</button>';
   const left=mode==='library'?'<aside class="qd-side-panel qd-topic-navigator qd-library-nav" aria-label="Фильтры библиотеки">'+close+'<h2>Фильтры</h2><div id="qd-library-filters-slot"></div></aside>':qdSidebarTopics(d,mode);
   const right=mode==='library'?'<aside class="qd-side-panel qd-side-insights qd-library-properties" aria-label="Сохранение шаблона">'+close+'<div id="qd-library-save-slot"></div></aside>':mode==='builder'&&typeof qdDeskInspector==='function'?qdDeskInspector(d):qdSidebarInsights(d,mode);
   return '<div class="qd-workbench">'+left+'<main class="qd-workbench-main" tabindex="-1" aria-label="Рабочая область диагностики">'+qdToolbar()+content+'</main>'+right+'</div>';
@@ -2267,6 +2277,7 @@ function qoDiagnosticMount(){
   qoDiagnosticVisibility();
 }
 function qdOnBuilderToggle(event){
+  if(typeof qdPrecision!=='undefined'){const fields={'precision-settings':'settings','precision-roster':'roster','precision-quick':'quick'};const key=fields[event.target.dataset?.qdPane];if(key)qdPrecision[key]=event.target.open;}
   if(event.target.dataset?.qdPane==='author-tools')qdAuthorToolsOpen=event.target.open;
   if(event.target.dataset?.qdPane==='audit')qdAuditOpen=event.target.open;
   if(event.target.dataset?.qdPane==='bulk')qdBulkOpen=event.target.open;
@@ -2280,7 +2291,7 @@ function qdJumpToEdit(qid,field='prompt'){
   if(!card)return;
   const scroll=qdScrollHost();
   if(scroll)scroll.scrollTop+=card.getBoundingClientRect().top-scroll.getBoundingClientRect().top-qdHeaderHeight()-12;
-  const input=[...card.querySelectorAll('[data-qd-field]')].find(el=>el.dataset.qdField===field);
+  const input=[...root.querySelectorAll('[data-qd-field]')].find(el=>el.dataset.qid===qid&&el.dataset.qdField===field);
   (input||card.querySelector('textarea'))?.focus({preventScroll:true});
 }
 function qdRefreshSideInsights(){
@@ -2334,13 +2345,27 @@ function qdOnClick(event){
       document.getElementById('qd-builder-template-subject')?.value||meta.subject,
       document.getElementById('qd-builder-template-grade')?.value||meta.grade,
       button.closest('.qd-edit-card')?.querySelector('[data-qd-bank-save-difficulty]')?.value||'unknown');
-    if(!result.ok){status(result.message,true);return;}
-    qdBankRefresh();status('Вопрос добавлен в личный банк');return;
+    if(result.id){
+      const host=button.parentElement.querySelector('[data-qd-save-result]');
+      if(host){
+        const open=document.createElement('button');open.type='button';open.dataset.qoCommand='command';
+        open.dataset.qdAction='show-personal-question';open.dataset.bankId=result.id;open.textContent='Открыть личный вопрос';
+        host.replaceChildren(open);
+      }
+    }
+    if(!result.ok){status(result.message,!result.id);return;}
+    qdBankRefresh();status('Сохранено в личных вопросах диагностики. В работе и Банке заданий копий не создано.');return;
+  }
+  if(action==='show-personal-question'){qdShowSavedQuestion(button.dataset.bankId);return;}
+  if(action==='personal-to-work'||action==='personal-to-bank'){
+    const item=qdBankRead().find(x=>x.id===button.dataset.bankId);
+    if(item)void qwDiagnosticTransfer([item],action==='personal-to-bank'?'bank':'work',button);
+    return;
   }
   if(action==='bank-remove'){
-    if(!confirm('Удалить свой вопрос из банка? В уже созданных диагностиках он останется.'))return;
+    if(!confirm('Удалить личный вопрос диагностики? Все ранее сделанные копии останутся.'))return;
     if(!qdBankRemove(button.dataset.bankId)){status('Не удалось удалить вопрос',true);return;}
-    qdBankRefresh();status('Вопрос удалён из банка');return;
+    qdBankRefresh();status('Личный вопрос удалён из коллекции диагностики');return;
   }
   if(action==='bank-export'){qdBankExport();return;}
   if(action==='bank-import'){document.getElementById('qd-bank-file')?.click();return;}
@@ -2647,7 +2672,7 @@ function qdOnClick(event){
   if(action==='duplicate-section'){
     const result=qdDuplicateSection(d,button.dataset.sid);
     if(!result.ok){status(result.message,true);return;}
-    qdCollapsedSections.delete(result.id);
+    qdCollapsedSections.delete(result.id);if(typeof qdPrecisionChoose==='function')qdPrecisionChoose(result.id);
     qdStore();qdRefresh();status('Раздел скопирован: '+result.count+' вопросов');return;
   }
   if(action==='quick-add'){
@@ -2675,7 +2700,7 @@ function qdOnClick(event){
   }
   if(action==='duplicate-question'){
     if(!qdDuplicateQuestion(d,button.dataset.qid))status('Не удалось скопировать: достигнут лимит или вопрос не найден',true);
-    else {qdStore();qdRefresh();}return;
+    else {const s=d.sections.find(s=>s.questions.some(q=>q.id===button.dataset.qid));if(s&&typeof qdPrecisionChoose==='function')qdPrecisionChoose(s.id,s.questions[s.questions.findIndex(q=>q.id===button.dataset.qid)+1].id);qdStore();qdRefresh();}return;
   }
   if(action==='add-student'||action==='remember-student'){
     const input=action==='add-student'?document.getElementById('qd-student-new'):document.querySelector('[data-qd-field="student"]');
@@ -2714,7 +2739,7 @@ function qdOnClick(event){
   }
   if(action==='add-section'){
     if(d.sections.length>=QD_LIMITS.sections){status('Максимум 24 раздела',true);return;}
-    d.sections.push({id:qdNewId(),title:`Раздел ${d.sections.length+1}`,questions:[]});qdStore();qdRefresh();return;
+    d.sections.push({id:qdNewId(),title:`Раздел ${d.sections.length+1}`,questions:[]});if(typeof qdPrecisionChoose==='function')qdPrecisionChoose(d.sections.at(-1).id);qdStore();qdRefresh();return;
   }
   if(action==='delete-section'){
     if(!confirm('Удалить раздел и все его вопросы?'))return;
@@ -2725,7 +2750,7 @@ function qdOnClick(event){
   if(action==='add-question'){
     if(qdQuestionList(d).length>=QD_LIMITS.questions){status('Максимум 240 вопросов',true);return;}
     const section=d.sections.find(x=>x.id===button.dataset.sid);if(!section)return;
-    section.questions.push({id:qdNewId(),type:'question',prompt:'',answer:'',points:2,partialCredit:50});qdStore();qdRefresh();return;
+    section.questions.push({id:qdNewId(),type:'question',prompt:'',answer:'',points:2,partialCredit:50});if(typeof qdPrecisionChoose==='function')qdPrecisionChoose(section.id,section.questions.at(-1).id);qdStore();qdRefresh();return;
   }
   if(action==='delete-question'){
     const question=qdQuestionList(d).find(q=>q.id===button.dataset.qid);
@@ -2947,6 +2972,7 @@ function qdOnInput(event){
     const preview=card?.querySelector('.qd-card-preview');
     if(preview)preview.textContent=value.trim()||'Новый вопрос';
   }
+  if(field==='section'&&typeof qdDeskRefreshInspector==='function')qdDeskRefreshInspector();
   if(['prompt','answer','choice-text','numericAnswer'].includes(field)){
     qdRefreshAudit();qdRefreshSideInsights();
   }
@@ -3144,7 +3170,7 @@ function qdOnChange(event){
     if(!parsed||parsed.format!=='quantum-diagnostic'||parsed.version!==1||!qdValidTemplateSections(parsed.sections)||parsed.run?.document&&!qdValidTemplateSections(parsed.run.document.sections))
       throw Error('Неверный формат');
     if(!confirm('Заменить текущую диагностику содержимым файла?'))return;
-    qoWriter.diagnostic=qdNormalize(parsed);qdVerified.add(qoWriter);
+    qoWriter.diagnostic=qdNormalize(parsed);qdVerified.add(qoWriter);qdForgetAuthorPosition();
     qdBuilderLinkedTemplateId='';qdBuilderSavedSignature='';
     qdMode='run';qoWriter.diagnosticMode='run';qdStudentFilter='';qdRevealed.clear();qdStore();qdRefresh();
   }).catch(()=>status('Не удалось открыть .qdiag: повреждённый или неподдерживаемый файл',true));
@@ -3167,7 +3193,7 @@ function qdRunSetup(d){
     '<p class="qd-run-version">Снимок'+(run?' · '+qdEsc(qdDateLabel(run.created)):'')+'</p>'+
     '<div class="qd-run-start-row"><label>Выбрать диагностику<select id="qd-run-template"><option value="">Текущий черновик конструктора</option>'+
     options.map(x=>'<option value="'+x.source+':'+qdEsc(x.id)+'">'+(x.source==='custom'?'Мой · ':'Готовый · ')+qdEsc(x.label)+'</option>').join('')+
-    '</select></label><button type="button" data-qd-action="run-start">Начать новое проведение</button>'+
+    '</select></label><button data-qo-command="primary" type="button" data-qd-action="run-start">Начать новое проведение</button>'+
     '<button type="button" data-qd-action="run-checkpoint" class="qd-primary">Сохранить незавершённое</button></div>'+
     '<p class="qd-hint">Резервная копия занятия — QDIAG / QDIAGX.</p></div></details>';
 }
@@ -3186,7 +3212,7 @@ function qdProfessionalAction(action,button,d){
     root.title=copy.title;qdBuilderLinkedTemplateId=result.id;qdBuilderSavedSignature=qdBuilderSignature(root);
     qdStore();qdRefresh();status('Новый шаблон сохранён');return true;
   }
-  if(action==='preview'||action==='preview-chat'){qdPreview();return true;}
+  if(action==='preview'||action==='preview-chat'||action==='preview-teacher'){qdPreview(action==='preview-teacher');return true;}
   if(action==='library-edit-content'){
     if(!qdConfirmReplace())return true;
     const root=qdWorkingDoc();
@@ -3226,18 +3252,19 @@ function qdProfessionalAction(action,button,d){
   if(action==='rich-edit'){qdRichEdit(button.dataset.qid,button.dataset.kind);return true;}
   return false;
 }
-function qdPreview(){
+function qdPreview(teacher=false){
   if(typeof qwStudyFonts==='function')qwStudyFonts();
   const d=qdWorkingDoc(),dialog=document.createElement('dialog');dialog.className='qd-professional-dialog';
-  dialog.innerHTML='<header><strong>Предпросмотр диагностики</strong><button type="button" data-close>Закрыть</button></header>'+
+  dialog.setAttribute('aria-label',teacher?'Лист преподавателя':'Лист ученика');
+  dialog.innerHTML='<header><strong>'+ (teacher?'Лист преподавателя · с ответами':'Лист ученика') +'</strong><button data-qo-command="command" type="button" data-close>Закрыть</button></header>'+
     '<article><h1>'+qdEsc(d.title)+'</h1><p>'+qdEsc(d.description)+'</p>'+
     d.sections.map(s=>'<section><h2>'+qdEsc(s.title)+'</h2>'+s.questions.map((q,i)=>
       '<div class="qd-preview-question"><strong>'+(i+1)+'. '+qdEsc(qdTypeTitle(q.type))+' · '+qdPoints(q.points)+' б.</strong>'+
       qdStudyContent(q.prompt,q.promptRich)+
       (typeof qdMediaRunHTML==='function'?qdMediaRunHTML(q.promptMedia,'prompt'):'')+
       (['single','multiple'].includes(q.type)?'<ul>'+qdChoices(q.choices).map(x=>'<li>'+qdEsc(x.text)+'</li>').join('')+'</ul>':'<div class="qd-preview-answer">Место для ответа ученика</div>')+
-      '<details><summary>Ответ и критерии преподавателя</summary>'+qdStudyContent(qdReference(q),q.answerRich)+
-      qdStudyContent(q.criteria||'Критерии не указаны')+'</details></div>').join('')+'</section>').join('')+
+      (teacher?'<details open><summary>Ответ и критерии преподавателя</summary>'+qdStudyContent(qdReference(q),q.answerRich)+
+      qdStudyContent(q.criteria||'Критерии не указаны')+'</details>':'')+'</div>').join('')+'</section>').join('')+
     (!d.sections.length?'<p>Пустой шаблон. Добавьте разделы и вопросы.</p>':'')+'</article>';
   dialog.querySelector('[data-close]').onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>dialog.remove());
@@ -3249,17 +3276,17 @@ function qdRichEdit(qid,kind){
   const q=qdWorkingDoc().sections.flatMap(s=>s.questions).find(q=>q.id===qid);if(!q)return;
   kind=kind==='answer'?'answer':'prompt';
   const dialog=document.createElement('dialog');dialog.className='qd-professional-dialog qd-rich-dialog';
-  dialog.innerHTML='<header><strong>'+(kind==='prompt'?'Условие':'Решение')+' · оформление</strong><button type="button" data-close>Отмена</button></header>'+
-    '<div class="qd-rich-toolbar" role="toolbar" aria-label="Оформление текста">'+
+  dialog.innerHTML='<header><strong>'+(kind==='prompt'?'Условие':'Решение')+' · оформление</strong><button data-qo-command="command" type="button" data-close>Отмена</button></header>'+
+    '<div class="qd-rich-toolbar" data-qo-command-group="toolbar" role="toolbar" aria-label="Оформление текста">'+
     [['bold','Жирный'],['italic','Курсив'],['subscript','Нижний индекс'],['superscript','Верхний индекс'],['insertUnorderedList','Список']].map(([cmd,label])=>
-      '<button type="button" data-rich-command="'+cmd+'">'+label+'</button>').join('')+
-    '<button type="button" data-rich-table>Таблица</button><button type="button" data-rich-math>Формула / символы</button></div>'+
+      '<button data-qo-command="tool" type="button" data-rich-command="'+cmd+'">'+label+'</button>').join('')+
+    '<button data-qo-command="command" type="button" data-rich-table>Таблица</button><button data-qo-command="command" type="button" data-rich-math>Формула / символы</button></div>'+
     '<div class="qd-rich-editor qo-paper" contenteditable="true" role="textbox" aria-label="Форматированный текст" aria-multiline="true">'+
       (qdRichSafe(q[kind+'Rich'])||'<p>'+qdEsc(q[kind]).replace(/\n/g,'<br>')+'</p>')+'</div>'+
     '<div class="qd-rich-inserts" hidden><label>Математическое выражение<input data-rich-expression maxlength="600" placeholder="Например: Q = cm(t₂ − t₁)"></label>'+
     '<div>'+['α','β','γ','Δ','π','ρ','λ','μ','Ω','Σ','√','∫','∞','≈','≠','≤','≥','×','÷','²','³','₀','₁','₂'].map(x=>'<button type="button" data-rich-symbol="'+x+'">'+x+'</button>').join('')+'</div><button type="button" data-rich-insert>Вставить выражение</button></div>'+
     '<div class="qd-rich-table-settings" hidden><label>Строки<input data-rich-rows type="number" min="1" max="12" value="3"></label><label>Столбцы<input data-rich-cols type="number" min="1" max="8" value="3"></label><button type="button" data-rich-table-insert>Вставить таблицу</button></div>'+
-    '<footer><span>Текст, таблицы, индексы и символы работают без интернета.</span><button type="button" data-rich-save class="qd-primary">Применить к вопросу</button></footer>';
+    '<footer><span>Текст, таблицы, индексы и символы работают без интернета.</span><button data-qo-command="primary" type="button" data-rich-save class="qd-primary">Применить к вопросу</button></footer>';
   const editor=dialog.querySelector('.qd-rich-editor');let range=null;
   function remember(){const selection=window.getSelection();if(selection.rangeCount&&editor.contains(selection.anchorNode))range=selection.getRangeAt(0).cloneRange();}
   function restore(){editor.focus();if(range){const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}}

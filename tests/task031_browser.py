@@ -42,15 +42,16 @@ with sync_playwright() as p:
  page.keyboard.press('Control+y')
  assert style('B2')['fill']=='rgb(255, 255, 255)',style('B2')
  page.get_by_role('button',name='Обзор').click()
- assert page.locator('.file-card').count()==1
- page.locator('.file-card [data-action=rename-book]').first.click()
+ assert page.locator('.d06-doc-row[data-d06-kind="sheet"]').count()==1
+ page.locator('.d06-doc-row[data-d06-kind="sheet"] .d06-doc-actions > summary').click()
+ page.locator('.d06-doc-row[data-d06-kind="sheet"] [data-action=rename-book]').click()
  rename=page.get_by_role('textbox',name='Новое название книги')
  assert rename.is_visible()
  rename.fill('Рабочий график — октябрь')
  rename.press('Enter')
- assert page.locator('.file-card-name').first.inner_text()=='Рабочий график — октябрь'
- assert page.locator('.file-card').count()==1
- page.locator('.file-card [data-action=open]').first.click()
+ assert page.locator('.d06-doc-title').first.inner_text()=='Рабочий график — октябрь'
+ assert page.locator('.d06-doc-row[data-d06-kind="sheet"]').count()==1
+ page.locator('.d06-doc-row[data-d06-kind="sheet"] [data-action=open]').first.click()
  assert page.locator('#book-name').input_value()=='Рабочий график — октябрь'
  page.get_by_role('button',name='Обзор').click()
  page.get_by_role('button',name='Шаблоны таблиц').click()

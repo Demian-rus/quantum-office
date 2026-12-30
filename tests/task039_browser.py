@@ -76,7 +76,7 @@ with sync_playwright() as p:
  assert page.evaluate('decodeBook(fakeDrive.b.raw).name')=='Внешний файл'
  page.get_by_role('tab',name='Файл').click()
  page.evaluate('fakeDrive.queue.push(fakeDrive.c)')
- page.get_by_role('button',name='Сохранить как').click()
+ page.locator('[data-action="save-as"]:visible').click()
  page.wait_for_function('fakeDrive.c.closed===1')
  assert page.evaluate("decodeBook(fakeDrive.c.raw).sheets[0].cells.B2.value")=='Меняю'
  assert page.evaluate('decodeBook(fakeDrive.b.raw).name')=='Внешний файл'

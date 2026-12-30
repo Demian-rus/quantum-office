@@ -1,0 +1,99 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-buoyancy",
+  "type": "mini",
+  "title": "Погружение призмы в воду",
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Архимедова сила до полного погружения",
+  "tags": [
+    "Физика",
+    "Гидростатика",
+    "Архимедова сила до полного погружения"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Может ли сила Архимеда продолжать расти после полного погружения призмы?"
+        },
+        {
+          "id": "model",
+          "kind": "graph",
+          "model": {
+            "xmin": 0,
+            "xmax": 2,
+            "ymin": 0,
+            "ymax": 10,
+            "step": 1,
+            "xlabel": "h/H",
+            "ylabel": "F, Н",
+            "coordinateMode": "first",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "a*(x+1-abs(x-1))/2",
+                  "color": "#087b71",
+                  "label": "Модель"
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": false,
+              "x": 2,
+              "pro": {
+                "v": 1,
+                "a": 5,
+                "min": 1,
+                "max": 8,
+                "legend": false,
+                "extrema": false,
+                "asymptotes": false,
+                "table": false
+              }
+            }
+          },
+          "width": 94,
+          "align": "center",
+          "caption": "Архимедова сила до полного погружения"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "До h/H = 1 вытесненный объём растёт линейно. После полного погружения он постоянен; плотность воды считаем неизменной."
+        }
+      ]
+    }
+  ]
+}

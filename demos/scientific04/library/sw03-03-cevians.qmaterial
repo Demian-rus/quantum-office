@@ -1,0 +1,229 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw3-03-cevians",
+  "type": "mini",
+  "title": "Три линии из вершины",
+  "tags": [
+    "Математика",
+    "Планиметрия",
+    "Динамическая геометрия",
+    "Высота, медиана и биссектриса"
+  ],
+  "subject": "Геометрия",
+  "grade": "8–9",
+  "topic": "Высота, медиана и биссектриса",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "sw3-03-cevians-b",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "sw3-03-cevians-p",
+          "kind": "text",
+          "source": "Как расположить A относительно BC, чтобы высота AH, медиана AM и биссектриса AL совпали?"
+        },
+        {
+          "id": "sw3-03-cevians-d",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "triangle",
+              "x": 117,
+              "y": 52,
+              "x2": 385,
+              "y2": 238,
+              "label": "",
+              "id": "tri",
+              "construction": {
+                "kind": "triangle3",
+                "reference": "A",
+                "other": "B",
+                "third": "C"
+              },
+              "rotation": 0,
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "vertices": [
+                {
+                  "x": 192,
+                  "y": 52,
+                  "label": ""
+                },
+                {
+                  "x": 117,
+                  "y": 238,
+                  "label": ""
+                },
+                {
+                  "x": 385,
+                  "y": 228,
+                  "label": ""
+                }
+              ]
+            },
+            {
+              "kind": "dashed",
+              "x": 192,
+              "y": 52,
+              "x2": 251,
+              "y2": 233,
+              "label": "",
+              "id": "am",
+              "construction": {
+                "kind": "median",
+                "reference": "tri",
+                "vertex": 0
+              },
+              "rotation": 0,
+              "style": {
+                "stroke": "#315e93",
+                "fill": "none",
+                "width": 1.75
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 192,
+              "y": 52,
+              "x2": 198.82637228185308,
+              "y2": 234.9467771536622,
+              "label": "",
+              "id": "ah",
+              "construction": {
+                "kind": "altitude",
+                "reference": "tri",
+                "vertex": 0
+              },
+              "rotation": 0,
+              "style": {
+                "stroke": "#a7532e",
+                "fill": "none",
+                "width": 1.75
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 192,
+              "y": 52,
+              "x2": 233.4001335489679,
+              "y2": 233.65671143474,
+              "label": "",
+              "id": "al",
+              "construction": {
+                "kind": "internalBisector",
+                "reference": "tri",
+                "vertex": 0
+              },
+              "rotation": 0,
+              "style": {
+                "stroke": "#795181",
+                "fill": "none",
+                "width": 1.75
+              }
+            },
+            {
+              "kind": "point",
+              "x": 251,
+              "y": 233,
+              "x2": 251,
+              "y2": 233,
+              "label": "M",
+              "id": "m",
+              "construction": {
+                "kind": "sideMidpoint",
+                "reference": "tri",
+                "vertex": 0
+              },
+              "rotation": 0,
+              "style": {
+                "stroke": "#315e93",
+                "fill": "none",
+                "width": 1.75
+              }
+            },
+            {
+              "kind": "point",
+              "x": 198.82637228185308,
+              "y": 234.9467771536622,
+              "x2": 198.82637228185308,
+              "y2": 234.9467771536622,
+              "label": "H",
+              "id": "h",
+              "construction": {
+                "kind": "altitudeFoot",
+                "reference": "tri",
+                "vertex": 0
+              },
+              "rotation": 0,
+              "style": {
+                "stroke": "#a7532e",
+                "fill": "none",
+                "width": 1.75
+              }
+            },
+            {
+              "kind": "point",
+              "x": 192,
+              "y": 52,
+              "x2": 192,
+              "y2": 52,
+              "label": "A",
+              "id": "A",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 117,
+              "y": 238,
+              "x2": 117,
+              "y2": 238,
+              "label": "B",
+              "id": "B",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 385,
+              "y": 228,
+              "x2": 385,
+              "y2": 228,
+              "label": "C",
+              "id": "C",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            }
+          ],
+          "caption": "Проверьте это перемещением зелёной вершины A. Синяя линия идёт к середине, медная перпендикулярна основанию, фиолетовая делит угол.",
+          "width": 94,
+          "align": "center",
+          "drawing": "geometry"
+        }
+      ]
+    },
+    {
+      "id": "sw3-03-cevians-solution",
+      "title": "Вывод",
+      "items": [
+        {
+          "kind": "text",
+          "id": "sw3-03-cevians-r",
+          "source": "В невырожденном треугольнике это происходит тогда и только тогда, когда AB = AC."
+        }
+      ]
+    }
+  ]
+}

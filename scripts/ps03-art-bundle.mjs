@@ -1,0 +1,4 @@
+// Build the offline original-image module from the two locally authored Blender stills.
+import fs from 'node:fs'; import path from 'node:path'; import {createHash} from 'node:crypto';
+const dir=process.argv[2];if(!dir)throw Error('Pass original-images directory');const assets={};for(const [id,width,height] of [['stairs',1200,1280],['paper',1500,1240]]){const b=fs.readFileSync(path.join(dir,id+'.jpg'));assets[id]={width,height,sha256:createHash('sha256').update(b).digest('hex'),src:'data:image/jpeg;base64,'+b.toString('base64')};}
+fs.writeFileSync('src/core/ps03-art-media.js','/** Original images rendered from scripts/ps03-art-scene.py, no external resources. */\nexport const PS03_MEDIA='+JSON.stringify(assets)+';\n');

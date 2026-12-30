@@ -1,0 +1,88 @@
+/* PHOTO STUDIO 02 — the project name, the editable sheet, and the layer each have their own place. */
+#app .qs-studio .ps02-projectbar{position:relative;z-index:calc(var(--qo-z-panel,12) + 2);display:flex;align-items:center;gap:12px;box-sizing:border-box;min-height:44px;height:44px;flex:0 0 44px;padding:4px 12px;border-bottom:1px solid var(--qo-border);background:var(--qo-surface);color:var(--qo-text)}
+#app .ps02-projectbar .ps-top-name{flex:0 1 auto;min-width:0;gap:10px;overflow:hidden}
+#app .ps02-projectbar .ps02-title{display:flex;align-items:center;gap:8px;min-width:0;max-width:clamp(16ch,34vw,60ch)}
+#app .ps02-projectbar .ps02-title small,.ps02-context-page>span,.ps02-property-heading>small,.ps02-papermeta>small,.ps02-file-menu>span{display:block;color:var(--qo-muted);font:650 10px/1.2 system-ui,sans-serif;letter-spacing:.065em;text-transform:uppercase;white-space:nowrap}
+#app .ps02-projectbar .ps02-title strong{margin:0;font:600 clamp(14px,1.15vw,19px)/1.2 Georgia,'Times New Roman',serif;color:var(--qo-text);max-width:100%;min-width:0;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#app .ps02-projectbar .ps-project-state{font:500 11px/1.2 system-ui,sans-serif;color:var(--qo-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app .ps02-projectbar .ps-project-tools{flex:0 0 auto;flex-wrap:nowrap;gap:5px;margin-inline-start:auto}
+#app .ps02-projectbar .ps-action,#app .ps02-projectbar summary{height:30px;min-height:30px;box-sizing:border-box}
+#app .ps02-projectbar .ps02-icon,#app .ps02-layer-tools .ps02-icon,#app .ps02-panel-show .ps02-icon{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:30px;width:30px;min-width:30px;min-height:30px;padding:0;border:1px solid transparent;border-radius:4px;line-height:1;background:transparent;color:var(--qo-text);cursor:pointer}
+#app .ps02-projectbar .ps02-icon svg,#app .ps02-panel-show .ps02-icon svg{width:17px;height:17px;flex:none}
+#app .ps02-projectbar .ps02-gallery{border-color:var(--qo-border);color:var(--qo-accent);background:var(--qo-surface-alt)}
+#app .ps02-projectbar .ps02-undo-pair{display:flex;align-items:center;gap:1px;padding-inline-start:10px;border-inline-start:1px solid var(--qo-border);flex:none}
+#app .ps02-icon:disabled,#app .ps02-layer-tools button:disabled{opacity:.42;cursor:default}
+#app .ps02-projectbar :is(button,summary):not(:disabled):hover,#app .ps02-layer-tools button:not(:disabled):hover,#app .ps02-dock-switch button:hover{background:var(--qo-hover,var(--qo-surface-alt));border-color:var(--qo-border)}
+#app .ps02-projectbar .ps-action[data-qo-command=primary]{background:var(--qo-accent);color:var(--qo-on-accent,#fff)}
+#app .ps02-file{position:relative;flex:none}
+#app .ps02-file>summary{display:flex;align-items:center;gap:5px;padding:2px 8px;list-style:none;border:1px solid var(--qo-border);border-radius:3px;cursor:pointer;font-size:12px}
+#app .ps02-file>summary::-webkit-details-marker{display:none}
+#app .ps02-file-menu{position:absolute;z-index:9;right:0;top:calc(100% + 7px);display:grid;gap:2px;padding:6px;min-width:210px;background:var(--qo-surface);border:1px solid var(--qo-border);border-radius:4px;box-shadow:var(--qo-shadow,0 6px 24px #0002)}
+#app .ps02-file-menu>button{display:flex;align-items:center;gap:7px;min-height:30px;padding:4px 8px;text-align:left;background:transparent;color:var(--qo-text);border:0}
+#app .ps02-file-menu>span{margin:4px 0 2px;padding:8px 8px 2px;border-top:1px solid var(--qo-border)}
+#app .qs-studio .qs-contextbar.ps02-context{min-height:30px;height:30px;box-sizing:border-box;display:flex;align-items:center;flex-wrap:nowrap;justify-content:flex-start;gap:12px;padding:2px 9px;border-block-end:1px solid var(--qo-border);background:var(--qo-surface-alt)}
+#app .ps02-context .ps02-context-page,#app .ps02-context .qs-context-object{display:flex;align-items:center;gap:6px;min-width:0;max-width:65%;overflow:hidden;margin:0;padding:0}
+#app .ps02-context :is(.ps02-context-page,.qs-context-object)>strong{margin:0;font:600 12px/1.25 system-ui,sans-serif;color:var(--qo-text);text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+#app .ps02-context .qs-context-object{border-inline-start:1px solid var(--qo-border);padding-inline-start:10px}
+#app .ps02-context .qs-context-object>span{font:500 11px/1.2 system-ui,sans-serif;color:var(--qo-muted);white-space:nowrap}
+#app .ps02-panel-show{margin-left:auto;display:flex;align-items:center}
+#app .ps02-panel-show .ps02-icon{height:26px;min-height:26px}
+#app .qs-studio .ps02-inspector{padding:0;max-height:100%;height:100%;box-sizing:border-box;overflow:hidden;min-height:0;background:var(--qo-surface);border-inline-start:1px solid var(--qo-border);isolation:isolate}
+#app .qs-right-open .ps02-inspector{display:flex;flex-direction:column}
+#app .ps02-inspector>section[hidden]{display:none!important}
+#app .ps02-inspector .ps02-properties{flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain}
+#app .ps02-inspector .ps02-property-heading{display:grid;gap:3px;padding:12px 12px 9px;height:auto;min-height:0;border-bottom:1px solid var(--qo-border);background:var(--qo-surface);position:static}
+#app .ps02-inspector .ps02-property-heading>small{margin:0;font-size:9px;color:var(--qo-accent)}
+#app .ps02-inspector .ps02-property-heading>strong{font:600 17px/1.16 Georgia,'Times New Roman',serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--qo-text)}
+#app .ps02-inspector .qs-inspector-body{padding:10px 12px;gap:9px}
+#app .ps02-inspector .ps02-papermeta{padding:4px 0 9px;border-bottom:1px solid var(--qo-border)}
+#app .ps02-inspector .ps02-papermeta strong{font:500 20px/1.45 Georgia,serif;color:var(--qo-text)}
+#app .ps02-papermeta strong span{font-size:12px;color:var(--qo-muted)}
+#app .ps02-pageactions{display:grid;gap:4px}
+#app .ps02-pageactions>.ps-action{justify-content:flex-start}
+#app .ps02-inspector .ps02-dock-switch{display:flex;align-items:stretch;gap:3px;padding:4px 5px;border-block:1px solid var(--qo-border);background:var(--qo-surface-alt);flex:none}
+#app .ps02-dock-switch button{display:flex;align-items:center;justify-content:center;gap:5px;flex:1 1 0;min-width:0;min-height:29px;font:600 11px/1.2 system-ui,sans-serif;background:transparent;border:1px solid transparent;border-radius:3px;color:var(--qo-text);padding:3px 4px;cursor:pointer}
+#app .ps02-dock-switch button[aria-expanded=true]{color:var(--qo-accent);background:var(--qo-surface);border-color:var(--qo-border-strong,var(--qo-border));box-shadow:inset 0 -2px var(--qo-accent)}
+#app .ps02-dock-switch button>small{font-variant-numeric:tabular-nums;color:var(--qo-muted);font-size:10px}
+#app .ps02-inspector .ps02-dock-content{display:flex;flex-direction:column;min-height:0;overflow:hidden;flex:1 1 0}
+#app .ps02-inspector[data-variant=tabs] .ps02-dock-switch button{gap:3px;padding:2px;font-size:11px}
+#app .ps02-inspector[data-variant=tabs] .ps02-dock-switch button>small{display:none}
+#app .ps02-layer-find{flex:none;display:flex;align-items:center;gap:6px;margin:6px 8px 4px;padding:0 6px;border:1px solid var(--qo-border);color:var(--qo-muted);border-radius:3px;min-height:28px}
+#app .ps02-layer-find input{width:100%;min-width:0;border:0;background:transparent;color:var(--qo-text);font:inherit;font-size:12px;outline-offset:0}
+#app .ps02-inspector .ps02-layer-list{display:block;flex:1 1 0;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain;margin:0;padding:2px 5px}
+#app .ps02-layer-list .qs-layer-row{display:flex;align-items:center;gap:1px;margin:0;padding:1px 2px;border:0;border-bottom:1px solid var(--qo-border);border-radius:0;min-height:30px;height:30px;box-sizing:border-box}
+#app .ps02-layer-list .qs-layer-row[data-selected=true]{background:var(--qo-selected,var(--qo-surface-alt));box-shadow:inset 2px 0 var(--qo-accent)}
+#app .ps02-layer-list .qs-layer-row[data-muted=true] .qs-layer-title{opacity:.65}
+#app .ps02-layer-list .qs-layer-row>.qs-layer,#app .ps02-layer-list .qs-layer-row:focus-within>.qs-layer{display:flex;align-items:center;position:relative;gap:6px;flex:1;min-width:0;min-height:26px;height:26px;border:0;background:transparent;padding:0 4px;overflow:hidden;box-shadow:none}
+#app .ps02-layer-list .qs-layer-title{position:static;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;text-align:start;font-size:12px;color:var(--qo-text)}
+#app .ps02-layer-list .qs-layer-row>.qs-layer:focus-visible::after{display:none}
+#app .ps02-layer-list .qs-layer-row>.qs-layer small{display:inline-flex;width:12px;flex:none;margin:0;padding:0;color:var(--qo-muted)}
+#app .ps02-layer-list .qs-layer-control{width:25px;height:26px;min-height:26px;min-width:25px;padding:0;display:grid;place-items:center;flex:0 0 25px;border:0;background:transparent;color:var(--qo-muted)}
+#app .ps02-mini{width:27px;height:23px;flex:none;object-fit:contain;box-sizing:border-box;border:1px solid var(--qo-border);border-radius:2px;background:repeating-conic-gradient(#e0e2e4 0 25%,#f8f8f7 0 50%) 0/6px 6px}
+#app .ps02-layer-tools{display:flex;gap:3px;padding:3px 5px;flex:none;border-top:1px solid var(--qo-border)}
+#app .ps02-layer-tools .ps02-icon{width:26px;height:26px;min-width:26px;min-height:26px}
+#app .ps02-history-note{margin:0;padding:8px 10px 6px;font-size:11px;color:var(--qo-muted);border-bottom:1px solid var(--qo-border)}
+#app .ps02-history-note span{float:right;font-variant-numeric:tabular-nums}
+#app .ps02-steps{list-style:none;padding:4px 6px;margin:0;overflow:auto;min-height:0;overscroll-behavior:contain}
+#app .ps02-steps button{display:flex;align-items:center;gap:9px;width:100%;padding:5px 7px;min-height:29px;text-align:left;color:var(--qo-text);background:transparent;border:1px solid transparent;border-radius:3px;font-size:12px}
+#app .ps02-steps small{font:500 10px ui-monospace,Consolas,monospace;color:var(--qo-muted)}
+#app .ps02-steps [aria-current=step]{background:var(--qo-selected,var(--qo-surface-alt));border-color:var(--qo-border);box-shadow:inset 2px 0 var(--qo-accent);font-weight:650}
+#app .ps02-steps [data-future=true]{color:var(--qo-muted)}
+#app .ps02-projectbar :is(button,summary):focus-visible,#app .ps02-inspector :is(button,summary,input):focus-visible,#app .ps02-context button:focus-visible{outline:2px solid var(--qo-focus,var(--qo-accent));outline-offset:-2px}
+@media(max-width:850px){#app .qs-studio .ps02-projectbar{gap:5px;padding-inline:5px}#app .ps02-projectbar .ps02-undo-pair{padding-inline-start:4px}#app .ps02-projectbar .ps02-title{gap:4px;max-width:32vw}#app .ps02-projectbar .ps02-title small{font-size:8px}#app .ps02-projectbar .ps-project-state{font-size:10px;min-width:4ch;max-width:16ch}#app .ps02-context .qs-context-object>span{display:none}}
+@media(max-width:560px){#app .ps02-projectbar .ps02-title{display:block}.ps02-projectbar summary span{display:none}#app .ps02-projectbar .ps-project-state{max-width:10ch}#app .ps02-dock-switch button>small{display:none}}
+
+#app .ps02-inspector .ps02-replace{margin:0 0 6px;padding:0;border:0}
+#app .ps02-inspector .ps02-replace button{justify-content:flex-start;min-height:28px}
+#app .ps02-inspector .ps02-property-heading>.qs-d5-eyebrow{display:none}
+
+/* At handset-equivalent browser zoom, a legacy wrapping project bar could place
+   Export over the right-panel trigger. One line retains both independent targets. */
+@media(max-width:650px){
+ #app .qs-studio .ps02-projectbar{display:flex;flex-flow:row nowrap;align-items:center}
+ #app .qs-studio .ps02-projectbar .ps-project-tools{display:flex;flex-flow:row nowrap;align-items:center;gap:3px;align-self:center;max-height:34px}
+ #app .ps02-projectbar .ps02-title{max-width:22vw}
+ #app .ps02-projectbar .ps-project-state{max-width:10ch}
+ #app .ps02-projectbar summary span{display:none}
+}
+

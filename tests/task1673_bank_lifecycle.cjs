@@ -24,14 +24,34 @@ async function checkBankLifecycle(p,id,dialogDecision){
  if(await p.locator('#qw-graph-preset').isVisible()===false)await p.locator('[data-visual-panel="tools"]').click();
  await p.locator('#qw-graph-preset').selectOption('v');await action('visual-apply').click();await prompt.waitFor();
  const previewToggle=p.locator('[data-bank-preview-toggle="prompt"]');await previewToggle.click();
- const rendered=p.frameLocator('[data-bank-publish-frame]').locator('.qw-print-document');await rendered.locator('svg[viewBox]').first().waitFor();
- const preview=await rendered.innerHTML();await sameEditor();assert.equal(await rendered.innerHTML(),preview,'applied graph remains in working copy');
+ // An SVG also exists in the temporary unpaginated source. Compare only settled
+ // layouts, keeping exact preview HTML, graph SVG, and render identity checks.
+ const frame=p.frameLocator('[data-bank-publish-frame]');
+ const rendered=frame.locator('body[data-qw-layout-ready="true"] .qw-print-document');
+ const settledPreview=async()=>{
+  await rendered.waitFor();await rendered.locator('svg[viewBox]:has([data-qw-grid-line])').first().waitFor();
+  assert.equal(await rendered.locator('.qw-print-source').count(),0,'temporary print source must be removed');
+  return await rendered.evaluate(el=>({html:el.innerHTML,render:el.ownerDocument.documentElement.dataset.qwRender,graph:el.querySelector('svg[viewBox]:has([data-qw-grid-line])').outerHTML,error:el.ownerDocument.defaultView.__qwPrintError||null}));
+ };
+ const preview=await settledPreview();assert.equal(preview.error,null);await sameEditor();assert.deepEqual(await settledPreview(),preview,'applied graph remains in working copy');
  await previewToggle.click();
  dialogDecision.accept=false;count=dialogDecision.count;await route('diagnostics');assert.equal(dialogDecision.count,count+1);assert.ok(await prompt.isVisible());await unchanged();
  await prompt.fill('TASK167.3 explicitly saved bank condition');dialogDecision.accept=true;await action('bank-edit-save').click();await p.locator('[data-bank-view="'+id+'"]').waitFor();
  const saved=await p.evaluate(async id=>JSON.parse(JSON.stringify(await qwBankRepository.getTask(id))),id);
- assert.equal(saved.revision,original.revision+1);assert.equal(saved.task.prompt,'TASK167.3 explicitly saved bank condition');assert.equal(saved.task.figure,'graph');assert.match(saved.task.graph.ylabel,/v/);
- await edit();count=dialogDecision.count;await route('diagnostics');assert.equal(dialogDecision.count,count);assert.ok(await p.locator('#qo-diag-root').isVisible());
+ assert.equal(saved.revision,original.revision+1);assert.equal(saved.task.prompt,'TASK167.3 explicitly saved bank condition');
+ const graphs=saved.task.illustrations.filter(item=>item.kind==='graph'&&item.part==='prompt');
+ assert.equal(graphs.length,1);assert.equal(graphs[0].model.ylabel,'v, м/с');
+ const points=[[0,0],[2,6],[6,6],[9,0]];
+ assert.deepEqual(graphs[0].model.points.map(({x,y})=>[x,y]),points);
+ await edit();await p.locator('[data-bank-source]').click();
+ await p.locator('[data-picture-list]').selectOption(graphs[0].id);await p.locator('[data-ill-action=edit]').click();
+ assert.equal(await p.locator('[data-graph-field=ylabel]').inputValue(),graphs[0].model.ylabel);
+ const reopened=await p.locator('[data-point-field=x]').evaluateAll(inputs=>inputs.map(input=>[
+  Number(input.value),Number(document.querySelector('[data-point-index="'+input.dataset.pointIndex+'"][data-point-field=y]').value)
+ ]));
+ assert.deepEqual(reopened,points);
+ await action('visual-cancel').click();
+ count=dialogDecision.count;await route('diagnostics');assert.equal(dialogDecision.count,count);assert.ok(await p.locator('#qo-diag-root').isVisible());
  return {status:'PASS',originalRevision:original.revision,savedRevision:saved.revision,confirmedRoutes:dialogDecision.count};
 }
 module.exports={checkBankLifecycle};

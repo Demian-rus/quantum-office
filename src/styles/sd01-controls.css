@@ -1,0 +1,76 @@
+/* Studio authoring chrome. This sheet does not style rich text, equations or printable material. */
+.material-studio .ms-outline-row{grid-template-columns:minmax(0,1fr) 28px;column-gap:6px;align-items:center}
+.material-studio :is(.ms-outline-menu,.ms-section-head details,.ms-object-menu,.ms-page .ms-section-head .ms-timing,.ms-flyout,.ms-reading-page>small){font-family:var(--qo-font-ui);line-height:1.4}
+.material-studio :is(.ms-outline-menu,.ms-section-head,.ms-object-menu) summary,.material-studio .ms-page .ms-section-head [data-block=collapse]{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:28px;padding:3px;gap:4px;vertical-align:middle;border:1px solid transparent;border-radius:var(--qo-radius,4px);color:var(--qo-muted);cursor:pointer}
+.material-studio .ms-outline-menu summary{width:28px}
+.material-studio .ms-page .ms-section-head [data-block=collapse]{width:24px;padding:2px;box-shadow:none;background:transparent}
+.material-studio .ms-page .ms-object-menu summary{width:clamp(24px,calc(var(--ms-inset) - 3px),30px);height:28px}
+.material-studio .ms-page .ms-section-head summary{padding-inline:6px;font-size:var(--qo-type-label,12px);font-weight:550}
+.material-studio .ms-section-head summary::after{content:none}
+.material-studio :is(.ms-outline-menu,.ms-section-head,.ms-object-menu) summary:is(:hover,:focus-visible),.material-studio :is(.ms-outline-menu,.ms-section-head,.ms-object-menu) details[open]>summary,.material-studio :is(.ms-outline-menu,.ms-object-menu)[open]>summary,.material-studio .ms-page .ms-section-head [data-block=collapse]:is(:hover,:focus-visible){background:var(--qo-hover);color:var(--qo-text)}
+.material-studio :is(.ms-outline-menu,.ms-section-head,.ms-object-menu) summary:focus-visible,.material-studio [data-block=collapse]:focus-visible,.material-studio .ms-properties :is(button,input,textarea,select):focus-visible,.material-studio .sd-reader-controls :is(button,select,input):focus-visible{outline:2px solid var(--qo-focus);outline-offset:-2px}
+.material-studio :is(.ms-outline-menu,.ms-section-head,.ms-object-menu) summary svg,.material-studio .ms-page .ms-section-head [data-block=collapse] svg{flex:none}
+.material-studio .ms-section-head .ms-timing input{min-block-size:28px}
+.material-studio .ms-properties{container:sd-inspector / inline-size;font-family:var(--qo-font-ui)}
+.material-studio .ms-properties .ms-panel-heading h2{min-inline-size:0;text-wrap:pretty;line-height:1.28}
+.material-studio .ms-properties .ms-property-group{row-gap:8px}
+.material-studio .ms-properties .ms-property-field{font-size:var(--qo-type-label,12px);line-height:1.4;min-inline-size:0}
+.material-studio .ms-properties :is(.ms-property-field,.ms-export-controls) :is(input,textarea,select){min-inline-size:0}
+.material-studio .ms-properties .ms-property-field>span,.material-studio .ms-properties .ms-property-field>label{overflow-wrap:normal;word-break:normal}
+.material-studio .ms-properties .ms-segmented{overflow:visible}
+.material-studio .ms-properties .ms-segmented button{min-block-size:30px;font-size:var(--qo-type-label,12px);line-height:1.25;word-break:normal;overflow-wrap:normal}
+.material-studio .ms-properties .ms-segmented button:first-child{border-start-start-radius:inherit;border-end-start-radius:inherit}
+.material-studio .ms-properties .ms-segmented button:last-child{border-start-end-radius:inherit;border-end-end-radius:inherit}
+.material-studio .ms-properties .ms-segmented button:not([aria-pressed=true]):enabled:hover{background:var(--qo-hover);color:var(--qo-text)}
+.material-studio .ms-properties :is(.ms-property-group>button,.ms-property-actions button,.ms-export-controls :is(button,select)){min-block-size:30px;line-height:1.3}
+.material-studio .ms-properties .ms-property-actions{align-items:stretch;flex-wrap:wrap}
+.material-studio .ms-properties [data-ms=delete]{color:var(--qo-danger);border-color:transparent;background:transparent}
+.material-studio .ms-properties [data-ms=delete]:enabled:hover{border-color:currentColor}
+@container sd-inspector (max-width:275px){
+ .material-studio .ms-properties .ms-property-field,.material-studio .ms-properties .ms-export-controls{grid-template-columns:minmax(0,1fr);gap:4px}
+ .material-studio .ms-properties .ms-property-actions{flex-direction:column;align-items:flex-start}
+ .material-studio .ms-properties .ms-property-actions button{flex:none}
+}
+@container sd-inspector (max-width:185px){
+ .material-studio .ms-properties .ms-segmented{flex-direction:column}
+ .material-studio .ms-properties .ms-segmented button{border:0;border-bottom:1px solid var(--qo-border)}
+ .material-studio .ms-properties .ms-segmented button:last-child{border:0}
+}
+.material-studio.ms-reading .sd-reader-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;border-block-end:1px solid var(--qo-border);font-family:var(--qo-font-ui);background:var(--qo-surface);color:var(--qo-text)}
+.sd-reader-controls :is(.sd-reader-chapters,.sd-reader-options,.sd-reader-zoom,.qo-choice){display:inline-flex;align-items:center;min-inline-size:0}
+.sd-reader-controls .sd-reader-chapters{gap:4px}
+.sd-reader-controls .sd-reader-options{gap:12px;flex-wrap:wrap;padding-inline-start:12px;border-inline-start:1px solid var(--qo-border)}
+.sd-reader-controls .sd-reader-zoom,.sd-reader-controls .qo-choice{gap:6px}
+.sd-reader-controls label{margin:0}
+.sd-reader-controls .qo-choice{min-block-size:30px;cursor:pointer}
+.sd-reader-controls .qo-choice input{margin:0;accent-color:var(--qo-accent)}
+.sd-reader-controls :is(button,select){min-height:30px;max-inline-size:100%}
+.sd-reader-controls [data-ms=chapter]{max-inline-size:clamp(12ch,28vw,36ch);text-overflow:ellipsis}
+.sd-reader-controls :is([data-ms=previous],[data-ms=next]){min-width:30px;min-height:30px;align-items:center;justify-content:center;display:inline-flex}
+.sd-reader-controls [data-ms=back]{display:inline-flex;align-items:center;gap:6px}
+.material-studio .ms-reading-page>small{font-size:.75rem;line-height:1.45;color:#455d56}
+@media (max-width:700px){.sd-reader-controls .sd-reader-options{padding-inline-start:0;border:0}}
+
+.material-studio .sd-command-hint:popover-open{position:fixed;inset:auto;margin:0;padding:5px 8px;max-inline-size:min(34ch,calc(100vw - 12px));width:max-content;border:1px solid var(--qo-border-strong);border-radius:var(--qo-radius,4px);background:var(--qo-surface);color:var(--qo-text);font:500 var(--qo-type-label,12px)/1.4 var(--qo-font-ui);text-align:start;overflow-wrap:anywhere;box-shadow:0 2px 6px #0002;pointer-events:none}
+
+/* Reading uses real chapter names; balance long Cyrillic headings rather than
+   leaving a single unit on a line. Full title remains on paper and in the native chooser. */
+.material-studio.ms-reading .sd-reader-chapters [data-ms=chapter]{field-sizing:content;max-inline-size:min(100%,clamp(16ch,45vw - 120px,64ch))}
+.material-studio .ms-reading-page h1{line-height:1.2;text-wrap:balance}
+.material-studio .ms-reading-page .sd-reading-time{display:flex;align-items:baseline;gap:8px;margin:.75em 0 1.3em;color:#455d56;font:500 .78em/1.5 var(--qo-font-ui);font-variant-numeric:tabular-nums}
+.material-studio .ms-reading-page .sd-reading-time span{font-weight:650}
+
+.material-studio .ms-page .ms-object>small{font-family:var(--qo-font-ui);line-height:1.4}
+
+/* Adapt to usable section content, not the window (both sidebars may be open). */
+.material-studio .ms-page .ms-section-head{container:sd-section / inline-size}
+@container sd-section (max-width:650px){
+ .material-studio .ms-page .ms-section-head .ms-timing{order:2;flex-basis:100%;margin:1px 0 5px}
+ .material-studio .ms-page .ms-section-head [data-block=title]{min-width:0}
+ .material-studio .ms-page .ms-section-head>details{align-self:flex-start;margin-block-start:5px}
+}
+
+/* Caption and contextual information are two lines of one locator, never competing columns. */
+.material-studio .ms-navigation [data-ms=outline] .ms-figure-results button{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;align-items:start;gap:2px;min-height:var(--qo-target-min,24px);padding:6px 5px;text-align:start}
+.material-studio .ms-navigation .ms-figure-results :is(strong,small){min-inline-size:0;max-inline-size:100%;margin:0;line-height:1.35;overflow-wrap:break-word}
+.material-studio .ms-navigation .ms-figure-results strong{text-wrap:pretty}

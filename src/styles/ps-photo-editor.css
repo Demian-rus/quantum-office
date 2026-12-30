@@ -1,0 +1,13 @@
+/* Studio inspector controls own the layout; Office owns colour and focus. */
+.ps-photo-controls{display:grid;gap:var(--qo-space-2,8px);padding-block:var(--qo-space-2,8px);min-inline-size:0}
+.ps-photo-controls>label{display:grid;gap:4px;line-height:1.35}
+.ps-photo-controls .qs-dual{align-items:end}.ps-photo-controls small{color:var(--qo-muted,var(--qo-text));line-height:1.48}
+.ps-photo-controls input:not([type=range]),.ps-photo-controls select{max-inline-size:100%;min-inline-size:0;width:100%}
+.ps-curve{display:block;width:100%;height:100px;border:1px solid var(--qo-border);background:var(--qo-paper,var(--qo-surface));touch-action:none;overflow:visible}
+.ps-hist{fill:none;stroke:var(--qo-muted,var(--qo-text));opacity:.38;stroke-width:3}
+.ps-curve-grid{fill:none;stroke:var(--qo-border);stroke-width:1}
+.ps-tone-line{fill:none;stroke:var(--qo-accent,var(--qo-text));stroke-width:2}
+.ps-curve circle{fill:var(--qo-surface);stroke:var(--qo-accent,var(--qo-text));stroke-width:1.7}.ps-curve circle.is-active{fill:var(--qo-accent,var(--qo-text))}
+.qs-layer-adjust>.ps-photo-numeric{grid-area:1/2;width:4.7em;min-width:0;padding:2px 3px;text-align:right;font-size:inherit}
+.qs-layer-adjust:has(>.ps-photo-numeric)>output{clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+

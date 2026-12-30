@@ -1,0 +1,150 @@
+html,body{height:100%}
+[hidden]{display:none!important}
+.offscreen{position:absolute;left:-2000px;top:0;width:810px;height:1140px;border:0;pointer-events:none}
+#workspace{position:relative;display:flex;flex:1;min-height:0;overflow:hidden}
+#workspace.editing{padding-left:60px;background:#e8edf1}
+#publication{width:100%;flex:1;min-width:0;background:white;border:0;min-height:0}
+#library{background:white;padding:20px;max-width:950px;margin:20px auto;width:calc(100% - 32px);border:1px solid var(--line);border-radius:8px}
+h2{font-size:20px;margin:0}.row,.commands,#edit,#bar,#colors{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.row{padding:10px 0;border-top:1px solid var(--line)}.row span{flex:1}.commands{margin-top:14px}
+#bar{background:white}#edit #print-option{padding:0}#message,#print-option{padding:4px 16px;margin:0}#message:empty{display:none}#save{background:#196d58;color:white}
+#workspace{--panel:#fff;--fg:#203b3d;--edge:#bfceca;--hover:#edf5f2;--active:#dcefe6;--accent:#17694f;--shadow:#19392d24}
+#workspace.editing{padding-right:216px}
+#dock,#properties{position:absolute;z-index:2;top:10px;background:var(--panel);color:var(--fg);border:1px solid var(--edge);border-radius:10px;box-shadow:0 3px 14px var(--shadow);max-height:calc(100% - 8px);overflow:auto;scrollbar-width:thin;font-size:13px}
+#dock{left:8px;width:44px;padding:4px}#properties{right:8px;width:196px;padding:8px}#properties.folded{width:42px;padding:4px}
+#dock svg,#properties button svg{width:20px;height:20px;vertical-align:middle}
+#dock button,#properties button{color:inherit;background:transparent;border:1px solid transparent;border-radius:5px}
+#dock button:hover:not(:disabled),#properties button:hover:not(:disabled){background:var(--hover);border-color:var(--edge)}
+#workspace button[aria-pressed=true]{color:var(--accent);background:var(--active);border-color:var(--edge)}
+#workspace button:disabled{opacity:.35}#tool-list,.rail{display:grid;gap:2px}.rail button{width:100%;height:33px;padding:0}
+#grip,#collapse{height:20px}#grip,#grip-right{cursor:grab;touch-action:none}#grip svg,#grip-right svg,#dismiss svg,#collapse svg{width:15px;height:15px}
+#undo{margin-top:5px}.property-head,#options label,#colors,#fill-option,#selection-actions{display:flex;align-items:center;gap:6px}
+.property-head button{padding:1px}.property-head strong{flex:1}.folded .property-head{flex-direction:column}.folded .property-head strong{display:none}
+#options>div,#options>label,#sample{margin-top:10px}#options label,#fill-option{justify-content:space-between}
+#shape-kind{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}#shape-kind button{height:31px;padding:0}#properties #shape-kind svg{width:25px;height:25px}
+#presets{display:flex;gap:4px;margin-top:5px}#presets button{border:1px solid var(--edge);flex:1;padding:2px}
+#options input,#options select{min-width:0;color:inherit;background:var(--panel);font:inherit;border:1px solid var(--edge);border-radius:4px}#width{width:55px;margin-left:auto}
+#colors{margin:4px 0 8px;padding:4px;box-sizing:border-box;gap:7px;flex-wrap:wrap;min-width:0}#colors button{flex:0 0 23px;width:23px;height:23px;border:1px solid var(--edge);padding:0;border-radius:50%}#colors button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}#bar #update-condition,#bar #confirm-condition{border:1px solid #17694f;color:#17694f;background:#e6f4ec;font-weight:600}
+#options input[type=color]{width:32px;height:24px;padding:1px}#opacity{width:65px}#alpha{min-width:28px}#sample{width:100%;background:#fafbf9;border-radius:5px;color:#29404c}#selection-count{flex:1}#selection-actions button{padding:3px}
+@media(max-width:1039px){#workspace.editing{padding-right:48px}#properties:not(.folded){width:185px}}
+@media(prefers-color-scheme:dark){#workspace:not([data-theme=light]){--panel:#233136;--fg:#e4eeea;--edge:#506460;--hover:#344b47;--active:#284f42;--accent:#ace7cd;--shadow:#101d2266;background:#182428}}
+#workspace[data-theme=dark]{--panel:#233136;--fg:#e4eeea;--edge:#506460;--hover:#344b47;--active:#284f42;--accent:#ace7cd;--shadow:#101d2266;background:#182428}
+
+#image-insert,#image-properties,#image-layers{display:grid;gap:6px;margin-bottom:8px}#image-insert[hidden],#image-properties[hidden],#image-layers[hidden]{display:none}#image-properties label,#image-insert label{display:flex;align-items:center;justify-content:space-between;gap:4px}#image-properties input{width:72px}#image-properties details{display:grid;gap:4px}#image-properties details label{margin:4px 0}#image-insert select{min-width:0;max-width:110px}#image-layers{grid-template-columns:1fr 1fr}#image-layers button{font-size:11px;padding:4px}
+
+#eraser-options{display:grid;gap:6px;margin:6px 0}#eraser-options[hidden],#image-condition[hidden],#image-choices[hidden],#image-copy[hidden]{display:none}#image-choices{display:grid;gap:4px;max-height:200px;overflow:auto}.ink-figure-choice{display:grid;grid-template-columns:58px 1fr;align-items:center;text-align:left;gap:6px;min-width:0;font-size:11px}.ink-figure-thumb{display:flex;width:58px;height:42px;background:white;align-items:center;justify-content:center;overflow:hidden}.ink-figure-thumb>img,.ink-figure-thumb>svg{max-width:100%;max-height:100%;object-fit:contain}.ink-figure-choice>span:last-child{overflow-wrap:anywhere}
+
+/* Embedded editor already has the Office title and task tabs. */
+body.embedded-solution>header{display:none}#workspace.editing:has(#properties.folded){padding-right:60px}#bar #remove-page:disabled{opacity:.5}
+
+/* A read-only publication uses the Office publisher's own toolbar. */
+body.publication-preview>header,body.publication-preview>#bar,body.publication-preview>#print-option,body.publication-preview>#message{display:none!important}
+body.publication-preview>#workspace{flex:1;min-height:0}
+
+body.publication-preview #publication{background:#e8edf2}
+
+/* Ink screen viewport owns the entire work area; floating panels overlay it. */
+#workspace.editing,#workspace.editing:has(#properties.folded){padding:0}
+#workspace.editing #publication{display:block;width:100%;height:100%;flex:1 1 auto;background:transparent}
+#workspace.editing #properties{right:24px}
+#dock #ink-mode{font:650 12px system-ui;height:28px;letter-spacing:-.3px}
+#properties #mode-label{width:100%;margin:6px 0 0;background:var(--hover);color:var(--accent);font:600 12px system-ui;min-height:27px}
+#properties #options details[id^=pro-]{margin:6px 0;font-size:12px}
+#properties summary{cursor:pointer;color:var(--accent);padding-block:3px}
+#properties #options .pro-row,#pro-styles{display:flex;align-items:center;gap:3px;margin:4px 0}
+#pro-styles{flex-wrap:wrap}
+#properties .pro-row button,#properties #pro-styles button,#properties #favorite{padding:4px 5px;background:var(--hover);min-height:27px;font-size:12px}
+#properties .pro-row>*{flex:1;min-width:0;overflow-wrap:anywhere}
+#properties :is(#style-add,#style-list button:last-child,#turn-angle){flex:0 0 auto}
+#properties #options [id^=pro-] input[type=number],#properties #options input[id^=pro-][type=number]{width:62px;padding:3px}
+#options input#turn-angle{width:52px}
+#properties #options [id^=pro-] label,#properties #options label:has(>[id^=pro-]){margin:6px 0;font-size:12px}
+#options select{max-width:107px;min-height:26px}
+#properties #options #snap-row{justify-content:flex-start;font-size:12px}
+#properties #options .pro-swatches{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0}
+#properties .pro-swatches button{height:22px;border-radius:6px;padding:0;border-color:var(--edge)}
+#properties #recent-colors:not(:empty)::before,#properties #favorite-colors:not(:empty)::before{grid-column:1/-1;color:var(--fg);content:"Недавние"}
+#properties #favorite-colors:not(:empty)::before{content:"Избранные"}
+#properties #pro-styles button{min-width:25px}
+#properties #pro-styles:empty{display:none}
+#properties #opacity-option{font-size:12px;gap:3px}
+#properties #opacity{flex:1;min-width:25px}
+#properties #options #shape-kind button{min-width:0}
+#properties #options #width-option,#properties #options #palette-option{margin-top:7px}
+#workspace.professional #tool-list{gap:3px}
+#workspace.professional #eraser,#workspace.professional #marker{margin-top:4px}
+#workspace.professional #tool-list button:not(#ink-mode){height:32px}
+@media(max-height:650px){#workspace.professional #tool-list button:not(#ink-mode){height:27px}}
+#properties details>summary{background:var(--hover);border-color:var(--edge);padding:4px 7px}
+#properties #options #pro-paint{width:111px;padding:4px 1px;font-size:12px}
+#properties #options #stroke-option{font-size:12px}
+#properties #options #line-style{padding:4px 2px}
+#properties #options #pro-head{padding:4px 2px}
+#properties .pro-row #style-name{width:0}
+#properties #options #snap-row input{accent-color:var(--accent)}
+#properties #options #vertices{margin-top:7px}
+
+#workspace #properties{display:flex;flex-direction:column;overflow:hidden;max-height:calc(100% - 13px)}
+#properties .property-head{flex:none}
+#properties #options{min-height:0;flex:0 1 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:var(--edge) transparent;margin-right:-5px;padding:0 5px 5px 0}
+#options::-webkit-scrollbar{width:7px}
+#options::-webkit-scrollbar-thumb{background:var(--edge);border-radius:8px}
+#options::-webkit-scrollbar-thumb:hover{background:var(--accent)}
+#properties #options .ink-group>summary{cursor:pointer;background:transparent;border:none;font-size:12px;font-weight:600;padding:4px 0;margin:3px 0}
+#properties #shape-kind{grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:2px}
+#properties #options #colors{column-gap:5px;padding:2px;justify-content:space-between}
+#properties #options :is(#pro-paint,#line-style,#pro-head){max-width:62%}
+#properties #options #sample{display:block}
+#properties #options label{flex-wrap:wrap}
+#properties #options #opacity-option{flex-wrap:nowrap}
+#properties #options #image-layers button{overflow-wrap:anywhere}
+
+#dock #ink-equation{font:italic 600 19px Georgia,serif;color:var(--accent)}
+#properties #edit-equation{width:100%;margin:5px 0;padding:6px;background:var(--active);color:var(--accent)}
+
+/* Standalone and embedded Ink. Never alter the publication frame or drawing coordinates. */
+#workspace.editing :is(#dock,#properties){border-radius:5px;box-shadow:0 2px 6px var(--shadow)}
+#workspace.editing :is(#dock,#options) button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#workspace.editing #tool-list button[aria-pressed=true]{box-shadow:inset 3px 0 var(--accent);background:var(--active);color:var(--accent)}
+#properties #options #mode-label{min-height:28px;border:1px solid var(--edge);text-align:left}
+#properties #options #colors button,#properties #options .pro-swatches button{min-height:24px;min-width:24px;border:1px solid var(--edge)}
+#properties #options .pro-swatches{grid-template-columns:repeat(auto-fit,minmax(24px,1fr))}
+#properties #options .ink-group>summary{min-height:24px;display:list-item;padding-block:4px}
+#properties .pro-swatches button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+
+#shape-kind [data-family-hidden]{display:none!important}.ink-family{display:grid;gap:3px;font-weight:600}.ink-family select{width:100%;min-height:26px}.ink-shape-status{font-size:12px;padding:4px 0}.ink-shape-status strong{font-weight:600}
+
+
+/* INK02: independent profile content and typed figure inspector.
+   Panel dimensions, anchoring and pinned header belong to workstation chrome. */
+#properties #options .qo-choice{display:flex;align-items:flex-start;justify-content:flex-start;flex-wrap:nowrap;gap:7px;line-height:1.35;min-width:0;padding:3px 0}
+#properties #options .qo-choice>input[type=checkbox]{flex:0 0 16px;box-sizing:border-box;width:16px;min-width:16px;height:16px;margin:1px 0 0;accent-color:var(--accent)}
+#properties #options .qo-choice>span{min-width:0;flex:0 1 auto;overflow-wrap:normal}
+#properties #options label:has(>select){display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;align-items:center;gap:4px}
+#properties #options label>select{min-width:0;width:100%;max-width:none;min-height:28px;padding:3px 6px}
+#properties #options label:has(>input[type=text]){display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+#properties #options label>input[type=text]{min-width:0;width:100%;padding:4px 6px}
+#properties #options #ink02-pen-properties{display:grid;gap:5px;margin:0 0 8px}
+#properties #options #ink02-pen-reset{color:var(--accent);min-height:29px;text-align:left;padding:4px 7px;border-color:var(--edge)}
+#properties #options.ink02-favorite-selected :is(#mode-label,#ink-default-profiles){display:none}
+#properties #options .ink-solid-inspector{display:grid;gap:12px;min-width:0}
+#properties #options .ink02-solid-section{display:grid;gap:7px;padding:0 0 10px;border-bottom:1px solid var(--edge);min-width:0}
+#properties #options .ink02-solid-section h3{margin:0;color:var(--fg);font:650 13px/1.35 var(--qo-font-ui,system-ui,sans-serif)}
+#properties #options .ink02-solid-section small{margin-top:-3px;color:var(--fg);opacity:.8}
+#properties #options .ink02-solid-section label.ink02-solid-field{margin:0;min-width:0;gap:6px;align-items:center}
+#properties #options .ink02-solid-section .ink02-solid-field:has(>input[type=number],>input[type=color]){display:grid;grid-template-columns:minmax(0,1fr) minmax(84px,42%);gap:8px;align-items:center}
+#properties #options .ink02-solid-section .ink02-solid-field>input[type=number]{box-sizing:border-box;width:100%;min-width:0;padding:4px 6px;min-height:28px;font-variant-numeric:tabular-nums}
+#properties #options .ink02-solid-section .ink02-solid-field>input[type=color]{justify-self:end;width:100%;height:28px}
+#properties #options .ink02-solid-section .ink02-solid-field>select{width:100%;max-width:none}
+#properties #options .ink02-solid-views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#properties #options :is(.ink02-solid-views button,[data-ink-solid-full]){min-height:32px;padding:5px 7px;white-space:normal;border:1px solid var(--edge);text-align:center;line-height:1.25}
+#properties #options .ink02-solid-views button[aria-pressed=true]{color:var(--accent);background:var(--active);border-color:var(--accent)}
+#properties #options .ink02-solid-section .qo-choice{margin:0}
+#properties #options .ink02-solid-section .qo-choice>input[type=checkbox]{width:16px;min-width:16px;height:16px;flex:0 0 16px}
+#properties #options [data-ink-solid-section-status]{display:block;min-width:0;overflow-wrap:anywhere;line-height:1.4;color:var(--accent)}
+#properties #options [data-ink-solid-full]{width:100%;margin-bottom:3px}
+#properties #options.ink02-solid-selected :is(#width-option,#palette-option,#stroke-option,#fill-option,#paint-options,#opacity-option,label:has(>#pro-angle)){display:none}
+#properties #options.ink02-solid-selected #ink01-geometry-inspector{margin-top:0;border-bottom:0}
+
+#properties #options #colors{justify-content:flex-start;gap:7px}
+#properties #options #colors button{box-sizing:border-box;flex:0 0 28px;width:28px;height:28px;min-width:28px;min-height:28px;max-width:28px;max-height:28px;border-radius:50%;padding:0}

@@ -1,0 +1,16 @@
+/* Stable formula reference popover; shared Appearance colors, no document styling. */
+@media screen {
+  .sheet-page .qo-formula-links {position:relative;flex:none;margin-inline-end:4px;z-index:80;}
+  .sheet-page .qo-formula-links[hidden],.sheet-page .qo-links-back[hidden] {display:none!important;}
+  .qo-links-toggle {display:flex;align-items:center;gap:4px;list-style:none;cursor:pointer;padding:2px 6px;min-height:22px;font:inherit;font-size:12px;border:1px solid var(--qo-border);border-radius:3px;color:var(--qo-text);background:var(--qo-surface);}
+  .qo-links-toggle::-webkit-details-marker{display:none;}
+  .qo-formula-links :is(summary,button):focus-visible{outline:2px solid var(--qo-accent);outline-offset:1px;}
+  .qo-formula-links[open] summary{border-color:var(--qo-accent);background:var(--qo-selection);}
+  .qo-links-panel{position:absolute;inset:auto 0 auto auto;top:calc(100% + 3px);width:min(270px,75vw);max-height:40vh;overflow:auto;padding:10px;display:grid;gap:7px;align-items:start;border:1px solid var(--qo-border);border-radius:4px;background:var(--qo-panel,var(--qo-surface));color:var(--qo-text);box-shadow:var(--qo-shadow);}
+  .qo-links-expression{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.35 Consolas,monospace;}
+  .qo-links-addresses{display:flex;flex-wrap:wrap;gap:4px;}
+  .qo-links-addresses button,.qo-links-back{padding:3px 7px;min-height:24px;border:1px solid var(--qo-border);border-radius:3px;color:var(--qo-text);background:var(--qo-surface);cursor:pointer;}
+  .qo-links-back{justify-self:start;}
+  .qo-formula-links button:hover {background:var(--qo-hover);}
+}
+@media print{.qo-formula-links{display:none!important;}}

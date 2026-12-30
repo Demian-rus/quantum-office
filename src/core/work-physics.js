@@ -1,7 +1,8 @@
 /* TASK161: pure physics/circuit symbols and connection-port geometry.
    This module has no DOM dependencies. Preview and print use the same SVG. */
 const QW_MECHANICS=['forceVector','velocityVector','accelerationVector','torque','dynamometer','weightSet'];
-const QW_ELECTRICS=['resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction'];
+const QW_CONSTRUCTION_SYMBOLS=['mirror','convergingLens','divergingLens','opticalAxis','focusMark','rightAngleMark','coordinateAxes'];
+const QW_ELECTRICS=['capacitor','inductor','resistor','rheostat','cell','battery','lamp','switchOpen','switchClosed','ammeter','voltmeter','wireOrth','junction'];
 const QW_ELECTRIC_TERMINALS=QW_ELECTRICS.filter(x=>!['wireOrth'].includes(x));
 function qwPhysicsPortPoint(o,port){
  const x=Math.min(o.x,o.x2),y=Math.min(o.y,o.y2),w=Math.abs(o.x2-o.x),h=Math.abs(o.y2-o.y),
@@ -55,7 +56,7 @@ function qwArrowSVG(points,stroke='#222222',width=2,options={}){
 }
 function qwPhysicsShape(o,interactive=false){
  const kind=o.kind;
- if(!QW_ELECTRICS.includes(kind)&&!QW_MECHANICS.includes(kind))return '';
+ if(!QW_ELECTRICS.includes(kind)&&!QW_MECHANICS.includes(kind)&&!QW_CONSTRUCTION_SYMBOLS.includes(kind))return '';
  const x=Math.min(o.x,o.x2),y=Math.min(o.y,o.y2),w=Math.max(1,Math.abs(o.x2-o.x)),
   h=Math.max(1,Math.abs(o.y2-o.y)),cx=x+w/2,cy=y+h/2,
   stroke=o.style?.stroke||'#222222',width=o.style?.width||2,
@@ -64,6 +65,32 @@ function qwPhysicsShape(o,interactive=false){
   path=d=>'<path d="'+d+'"'+a+'/>',
   circle=(px,py,r,fill='white')=>'<circle cx="'+n(px)+'" cy="'+n(py)+'" r="'+n(r)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+width+'"/>',
   rect=(rx,ry,rw,rh,fill='white')=>'<rect x="'+n(rx)+'" y="'+n(ry)+'" width="'+n(Math.max(1,rw))+'" height="'+n(Math.max(1,rh))+'" rx="1" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+width+'"/>';
+ if(kind==='opticalAxis')return '<line x1="'+o.x+'" y1="'+o.y+'" x2="'+o.x2+'" y2="'+o.y2+'"'+a+' stroke-dasharray="14 4 2 4"/>';
+ if(kind==='focusMark')return line(cx,y,cx,y+h)+circle(cx,cy,2,stroke);
+ if(kind==='rightAngleMark'){
+  if(o.angleRef||o.sideRefs){
+   if(!interactive&&!o.angleValid)return '';
+   if(!o.angleValid)return '<g data-angle-warning="true" aria-label="Угол больше не равен 90 градусам"><circle cx="'+n(o.x+5)+'" cy="'+n(o.y+5)+'" r="9" fill="#fff7ed" stroke="#b42318" stroke-width="2"/><text x="'+n(o.x+5)+'" y="'+n(o.y+9)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#b42318" stroke="none">!</text></g>';
+   const [start,corner,end]=o.markerPoints;return path('M'+n(start.x)+' '+n(start.y)+' L'+n(corner.x)+' '+n(corner.y)+' L'+n(end.x)+' '+n(end.y));
+  }
+  return path('M'+o.x+' '+o.y2+' H'+o.x2+' V'+o.y);
+ }
+ if(kind==='coordinateAxes')return qwArrowSVG([{x,y:cy},{x:x+w,y:cy}],stroke,width)+qwArrowSVG([{x:cx,y:y+h},{x:cx,y}],stroke,width);
+ if(kind==='convergingLens'||kind==='divergingLens'){
+  const tip=Math.max(2,Math.min(w/2,h/6,12));
+  if(kind==='divergingLens'){
+   const inset=Math.min(tip,h/3);
+   return line(cx,y+inset,cx,y+h-inset)+path('M'+(cx-tip)+' '+y+' l'+tip+' '+inset+' l'+tip+' '+(-inset))+
+    path('M'+(cx-tip)+' '+(y+h)+' l'+tip+' '+(-inset)+' l'+tip+' '+inset);
+  }
+  return line(cx,y,cx,y+h)+path('M'+(cx-tip)+' '+(y+tip)+' l'+tip+' '+(-tip)+' l'+tip+' '+tip)+
+   path('M'+(cx-tip)+' '+(y+h-tip)+' l'+tip+' '+tip+' l'+tip+' '+(-tip));
+ }
+ if(kind==='mirror'){
+  let mirror=line(cx,y,cx,y+h);
+  for(let offset=4;offset<h-4;offset+=12)mirror+=line(cx,y+offset,cx+Math.min(8,w/2),y+offset+5);
+  return mirror;
+ }
  if(['forceVector','velocityVector','accelerationVector'].includes(kind)){
   return qwArrowSVG([{x:o.x,y:o.y},{x:o.x2,y:o.y2}],stroke,width,{length:Math.min(13,Math.max(6,width*3.2))})+
    circle(o.x,o.y,Math.max(2,width*.9),stroke);
@@ -103,7 +130,13 @@ function qwPhysicsShape(o,interactive=false){
  // Circuit symbols keep a small lead on each side and connect at real ports.
  const bodyL=x+w*.29,bodyR=x+w*.71,bw=bodyR-bodyL,r=Math.min(h*.4,w*.2);
  let out=line(x,cy,bodyL,cy)+line(bodyR,cy,x+w,cy);
- if(kind==='resistor'||kind==='rheostat'){
+ if(kind==='capacitor'){
+  const halfGap=Math.min(5,w/8),top=cy-h*.34,bottom=cy+h*.34;
+  out=line(x,cy,cx-halfGap,cy)+line(cx-halfGap,top,cx-halfGap,bottom)+line(cx+halfGap,top,cx+halfGap,bottom)+line(cx+halfGap,cy,x+w,cy);
+ }else if(kind==='inductor'){
+  const rx=bw/8,ry=Math.min(h*.42,bw/5);
+  out+=path('M'+bodyL+' '+cy+(' a'+rx+' '+ry+' 0 0 1 '+(2*rx)+' 0').repeat(4));
+ }else if(kind==='resistor'||kind==='rheostat'){
   out+=rect(bodyL,cy-h*.23,bw,h*.46);
   if(kind==='rheostat')out+=qwArrowSVG([{x:bodyL+bw*.15,y:cy+h*.45},{x:bodyR-bw*.07,y:cy-h*.31}],stroke,width);
  }else if(kind==='cell'||kind==='battery'){
@@ -131,4 +164,4 @@ function qwPhysicsShape(o,interactive=false){
  }
  return out;
 }
-export {QW_MECHANICS,QW_ELECTRICS,QW_ELECTRIC_TERMINALS,qwDiagramPorts,qwPhysicsPortPoint,qwNearestDiagramPort,qwPhysicsShape,qwArrowGeometry,qwArrowSVG};
+export {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,QW_ELECTRIC_TERMINALS,qwDiagramPorts,qwPhysicsPortPoint,qwNearestDiagramPort,qwPhysicsShape,qwArrowGeometry,qwArrowSVG};

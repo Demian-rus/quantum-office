@@ -1,0 +1,247 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-physics02-hydrostatic",
+  "type": "mini",
+  "title": "Что именно измеряет датчик?",
+  "tags": [
+    "Физика",
+    "Гидростатическое давление",
+    "Параметрическая схема"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Гидростатическое давление",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-physics02-hydrostatic-task",
+      "title": "Задача",
+      "items": [
+        {
+          "id": "qx-physics02-hydrostatic-condition",
+          "kind": "text",
+          "source": "Датчик расположен на 20 см ниже свободной поверхности воды в открытом сосуде. Каково избыточное давление относительно атмосферного? Плотность 1000 кг/м³, g = 10 м/с²."
+        },
+        {
+          "id": "qx-physics02-hydrostatic-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 28,
+              "x2": 24,
+              "y2": 28,
+              "label": "09   /   ЖИДКОСТИ",
+              "physicsRecipe": {
+                "v": 1,
+                "key": "hydrostatic",
+                "parameter": 20
+              },
+              "labelSize": 12,
+              "id": "phy-hydrostatic-section",
+              "style": {
+                "text": "#00766f"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 55,
+              "x2": 24,
+              "y2": 55,
+              "label": "Избыточное давление под водой",
+              "labelSize": 20,
+              "id": "phy-hydrostatic-heading",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "rect",
+              "x": 127,
+              "y": 101,
+              "x2": 355,
+              "y2": 245,
+              "label": "",
+              "id": "phy-hydrostatic-water",
+              "style": {
+                "stroke": "#e4f0ef",
+                "fill": "#e4f0ef",
+                "width": 0.7
+              }
+            },
+            {
+              "kind": "polyline",
+              "x": 126,
+              "y": 84,
+              "x2": 356,
+              "y2": 246,
+              "label": "",
+              "id": "phy-hydrostatic-vessel",
+              "style": {
+                "stroke": "#253b4c",
+                "width": 2.4
+              },
+              "vertices": [
+                {
+                  "x": 126,
+                  "y": 84,
+                  "label": ""
+                },
+                {
+                  "x": 126,
+                  "y": 246,
+                  "label": ""
+                },
+                {
+                  "x": 356,
+                  "y": 246,
+                  "label": ""
+                },
+                {
+                  "x": 356,
+                  "y": 84,
+                  "label": ""
+                }
+              ]
+            },
+            {
+              "kind": "line",
+              "x": 127,
+              "y": 101,
+              "x2": 355,
+              "y2": 101,
+              "label": "",
+              "id": "phy-hydrostatic-surface",
+              "style": {
+                "stroke": "#00766f",
+                "width": 1.7
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 253,
+              "y": 170,
+              "x2": 303,
+              "y2": 170,
+              "label": "",
+              "id": "phy-hydrostatic-sensorLead",
+              "style": {
+                "stroke": "#627485",
+                "width": 1.1
+              }
+            },
+            {
+              "kind": "point",
+              "x": 253,
+              "y": 170,
+              "x2": 253,
+              "y2": 170,
+              "label": "",
+              "id": "phy-hydrostatic-sensor",
+              "style": {
+                "stroke": "#00766f",
+                "width": 1.7
+              }
+            },
+            {
+              "kind": "dimension",
+              "x": 310,
+              "y": 101,
+              "x2": 310,
+              "y2": 170,
+              "label": "",
+              "id": "phy-hydrostatic-depth",
+              "style": {
+                "stroke": "#a14e21",
+                "width": 1.1
+              }
+            },
+            {
+              "kind": "text",
+              "x": 158,
+              "y": 89,
+              "x2": 158,
+              "y2": 89,
+              "label": "Атмосферное давление",
+              "labelSize": 13,
+              "id": "phy-hydrostatic-atmosphere",
+              "style": {
+                "text": "#627485"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 369,
+              "y": 139.5,
+              "x2": 369,
+              "y2": 139.5,
+              "label": "h = 20 см",
+              "labelSize": 14,
+              "id": "phy-hydrostatic-h",
+              "style": {
+                "text": "#a14e21"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 143,
+              "y": 230,
+              "x2": 143,
+              "y2": 230,
+              "label": "Вода",
+              "labelSize": 13,
+              "id": "phy-hydrostatic-waterName",
+              "style": {
+                "text": "#00766f"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 24,
+              "y": 279,
+              "x2": 496,
+              "y2": 279,
+              "label": "",
+              "id": "phy-hydrostatic-baseline",
+              "style": {
+                "stroke": "#b0bdc4",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 302,
+              "x2": 24,
+              "y2": 302,
+              "label": "ρ = 1000 кг/м³     ·     g = 10 м/с²     ·     Δp = 2 кПа",
+              "labelSize": 14,
+              "id": "phy-hydrostatic-result",
+              "style": {
+                "text": "#253b4c"
+              }
+            }
+          ],
+          "caption": "Гидростатика · давление на глубине",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-physics02-hydrostatic-solution",
+      "title": "Разбор",
+      "items": [
+        {
+          "id": "qx-physics02-hydrostatic-answer",
+          "kind": "text",
+          "source": "Δp = ρgh = 2000 Па = 2 кПа. Для абсолютного давления нужно прибавить атмосферное. В расчёте пренебрегаем изменением плотности воды с глубиной."
+        }
+      ]
+    }
+  ]
+}

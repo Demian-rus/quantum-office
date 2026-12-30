@@ -1,156 +1,399 @@
 /* A bounded mathematical syntax shared by MathML preview and PDF canvas layout. */
+import {QS4_ART,qs4ArtGet,qs4ArtRole,qs4ArtPaint,qs4ArtGuard,qs4ArtChartModel,qs4ArtPaper} from './scientific-art.js';
+import {qgStudySVG} from './scientific-graph.js';
+import {qs3MetricText} from './scientific-geometry.js';
+import {QW_STIX_GLYPHS,QW_STIX_METRICS} from './ink/stix-glyphs.js';
+import {QW_INK_GLYPHS} from './ink/formula-glyphs.js';
+import {qwMeasureSVGInk} from './work-layout.js';
+import {qwIsSolid,qwSolidSVG} from './work-solids.js';
 import {qwGraphGridStep,qwEvaluateCurve,qwGeometryVertices,qwValidateStyle,qwResolveDiagram,QW_PLOT,qwPlotXY} from './work-model.js';
-import {qwArcPoints,qwLinearSegments,qwExtendedSegment} from './work-geometry.js';
-import {QW_MECHANICS,QW_ELECTRICS,qwPhysicsShape,qwArrowSVG} from './work-physics.js';
-import {qwLabelSVG,qwPlaceSVGLabels,qwClosedContour,qwContourOutward} from './work-labels.js';
+import {qwArcPoints,qwAngleGeometry,qwAngleArcPoints,qwLinearSegments,qwExtendedSegment} from './work-geometry.js';
+import {QW_CONSTRUCTION_SYMBOLS,QW_MECHANICS,QW_ELECTRICS,qwPhysicsShape,qwArrowSVG} from './work-physics.js';
+import {qwSVGMeasurementScale,qwLabelSVG,qwPlaceSVGLabels,qwClosedContour,qwContourOutward} from './work-labels.js';
 import {qwReadTextStyle,qwTextStyleAttrs,qwCalloutOptions,qwCalloutOptionSource,qwCalloutLook} from './work-text-style.js';
-const QW_GREEK={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',zeta:'ζ',eta:'η',iota:'ι',kappa:'κ',nu:'ν',xi:'ξ',tau:'τ',upsilon:'υ',chi:'χ',psi:'ψ',Gamma:'Γ',Theta:'Θ',Lambda:'Λ',Pi:'Π',Sigma:'Σ',Phi:'Φ',Psi:'Ψ',Delta:'Δ',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',sigma:'σ',phi:'φ',omega:'ω',Omega:'Ω',cdot:'·',times:'×',pm:'±',le:'≤',ge:'≥',neq:'≠',infty:'∞'};
-function qwEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-function qwMath(source){
- const s=String(source);if(!s.trim()||s.length>600)throw Error('Формула должна содержать 1–600 символов');let i=0;
- if(s.trimStart().startsWith('\\begin{cases}')){
-  const body=s.trim().match(/^\\begin\{cases\}([\s\S]+)\\end\{cases\}$/)?.[1];
-  const rows=body?.split(/\\\\/).map(row=>row.trim());
-  if(!rows||rows.length<2||rows.length>8||rows.some(row=>!row||/\\(?:begin|end)\b/.test(row)))
-   throw Error('Система должна содержать от 2 до 8 строк');
-  return {t:'cases',rows:rows.map(row=>qwMath(row.replace(/&/g,'')))};
+const QW_GREEK={alpha:'α',beta:'β',gamma:'γ',delta:'δ',epsilon:'ε',zeta:'ζ',eta:'η',iota:'ι',kappa:'κ',nu:'ν',xi:'ξ',tau:'τ',upsilon:'υ',chi:'χ',psi:'ψ',Gamma:'Γ',Theta:'Θ',Lambda:'Λ',Pi:'Π',Sigma:'Σ',Phi:'Φ',Psi:'Ψ',Delta:'Δ',theta:'θ',lambda:'λ',mu:'μ',pi:'π',rho:'ρ',sigma:'σ',phi:'φ',varphi:'ϕ',omega:'ω',Omega:'Ω',cdot:'·',times:'×',pm:'±',le:'≤',ge:'≥',neq:'≠',infty:'∞'};
+const QW_MATH_FUNCTIONS='sin cos tg ctg tan cot arcsin arccos arctg arcctg arctan arccot ln log lg lim max min exp'.split(' ');
+const QW_MATH_SIGNS={angle:'∠',triangle:'△',parallel:'∥',perp:'⊥',sim:'∼',cong:'≅',equiv:'≡',in:'∈',notin:'∉',subset:'⊂',cup:'∪',cap:'∩',emptyset:'∅',partial:'∂',nabla:'∇',prime:'′',vartheta:'ϑ',varrho:'ϱ',varpi:'ϖ',varsigma:'ς',varkappa:'ϰ',Xi:'Ξ',Upsilon:'Υ',omicron:'ο',mp:'∓',degree:'°',cdots:'⋯',ldots:'…',Rightarrow:'⇒',Leftrightarrow:'⇔',leqslant:'≤',geqslant:'≥'};
+const QW_MATH_COMMANDS=new Set([...Object.keys(QW_GREEK),...Object.keys(QW_MATH_SIGNS),...QW_MATH_FUNCTIONS,
+ ...'frac dfrac tfrac binom sqrt vec overrightarrow overline mathrm mathbb operatorname text left right begin end circ varepsilon approx propto to rightarrow leftarrow leftrightarrow div leq geq ne sum int'.split(' '),',',';','!',' ']);
+// In (a+b)^2 the parser attaches the script to the closing glyph. Group
+// the pair before editing or measuring so that the script belongs to the
+// complete expression. Keep archived diagram rendering on its original path.
+function qwEquationFences(n){
+ for(const child of n.rows||[])qwEquationFences(child);
+ for(const child of [n.a,n.b,n.c])if(child)qwEquationFences(child);
+ if(n.t!=='row')return n;
+ const stack=[],out=[];
+ for(const item of n.list){
+  const script=['sup','sub','subsup'].includes(item.t);
+  const base=script?item.a:item;
+  const ch=base.t==='text'?base.v:'';
+  if(ch==='('||ch==='['){
+   if(stack.length>=12)throw Error('Слишком много вложенных скобок');
+   stack.push(out.length);
+  }else if(stack.length&&(ch===')'||ch===']')){
+   const start=stack.pop(),inside=out.splice(start),left=inside.shift().v;
+   const pair={t:'fence',left,right:ch,a:{t:'row',list:inside}};
+   out.push(script?{...item,a:pair}:pair);continue;
+  }
+  out.push(qwEquationFences(item));
  }
+ n.list=out;return n;
+}
+function qwCheckEquation(value,frozen=false){
+ const bad=[...value.replaceAll('\\\\','  ').matchAll(/\\([A-Za-z]+|.|$)/g)].find(m=>!QW_MATH_COMMANDS.has(m[1]));
+ if(bad)throw Error('Неизвестная команда «'+bad[0]+'» в позиции '+(bad.index+1));
+ if(/\\[()]|\$\$/.test(value))throw Error('Введите только содержимое формулы без внешних разделителей');
+ if(/\\(?:begin|end)(?!\{(?:aligned|cases)\})/.test(value))throw Error('Проверьте название системы или совокупности');
+ if(/\\(?:begin|end)\{/.test(value)&&!value.includes('\\begin{'))throw Error('Отсутствует начало системы');
+ const tree=qwEquationFences(qwMath(value,frozen));
+ function check(n,name='выражение'){
+  if(n.t==='row'){
+   for(const v of n.list){
+    const part=['sup','sub','subsup'].includes(v.t)?v.a:v;
+    if(part.t==='text'&&['(', '[', ')', ']'].includes(part.v))throw Error('Проверьте скобки в поле «'+name+'»');
+   }
+   const parts=n.list.filter(x=>x.t!=='text'||x.v.trim()),last=parts.at(-1);
+   if(parts.length>1&&last.t==='text'&&/^[=+−\-×÷·<>≤≥≠≈∝]$/.test(last.v))
+    throw Error('Допишите выражение после «'+last.v+'» в поле «'+name+'»');
+  }
+  if(n.t==='row'&&(!n.list.length||n.list.every(v=>v.t==='text'&&!v.v.trim()))||n.t==='text'&&n.v==='')throw Error('Заполните поле «'+name+'»');
+  if(n.t==='text'&&n.v==='□')throw Error('Заполните поле «'+name+'»');
+  for(const v of n.list||[])check(v,name);
+  for(const [i,v] of (n.rows||[]).entries())check(v,'Строка '+(i+1));
+  if(n.a)check(n.a,n.t==='frac'?'Числитель':n.t==='sqrt'?'Подкоренное выражение':'Основание');
+  if(n.b)check(n.b,n.t==='frac'?'Знаменатель':n.t==='sup'?'Показатель':'Индекс');
+  if(n.c)check(n.c,'Показатель');
+ }
+ check(tree);
+ return tree;
+}
+function qwEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function qwMath(source,frozen=false){
+ const digits='⁰¹²³⁴⁵⁶⁷⁸⁹',lower='₀₁₂₃₄₅₆₇₈₉';
+ const script=(value,alphabet)=>Array.from(value,c=>c==='⁻'?'-':c==='⁺'?'+':alphabet.indexOf(c)).join('');
+ const s=String(source)
+  .replace(/[⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g,m=>'^{' +script(m,digits)+'}')
+  .replace(/[₀-₉]+/g,m=>'_{'+script(m,lower)+'}');
+ if(!s.trim()||s.length>600)throw Error('Формула должна содержать 1–600 символов');
+ // Frozen Ink witnesses describe the bytes produced by the historical UTF-16 parser.
+ if(!frozen&&/[\uD800-\uDFFF]/u.test(s))throw Error('Повреждён символ Unicode в формуле');
+ let i=0,textDepth=0;const optionalSpaces=new WeakSet();
+ function scalar(){if(i>=s.length)return undefined;const ch=frozen?s[i]:String.fromCodePoint(s.codePointAt(i));i+=ch.length;return ch;}
  const plain=n=>n.t==='text'?n.v:n.t==='row'?n.list.map(plain).join(''):'';
  function command(depth){
-  const match=s.slice(i).match(/^[A-Za-z]+/);if(!match)return {t:'text',v:s[i++]||''};
+  const match=s.slice(i).match(/^[A-Za-z]+/);if(!match){const ch=scalar();return {...(!frozen&&[' ',',',';','!'].includes(ch)?{explicitSpace:true}:{}),t:'text',v:ch==='!'?'\u200b':[',',';'].includes(ch)?'\u2009':ch||''};}
   i+=match[0].length;const key=match[0];
-  if(key==='frac')return {t:'frac',a:atom(depth),b:atom(depth)};
-  if(key==='sqrt')return {t:'sqrt',a:atom(depth)};
-  if(key==='vec')return {t:'vec',a:atom(depth)};
-  if(key==='mathrm'||key==='text')return {t:'upright',a:atom(depth)};
+  if(Object.hasOwn(QW_MATH_SIGNS,key))return {t:'text',v:QW_MATH_SIGNS[key]};
+  if(key==='mathbb'){
+   const letter=plain(atom(depth)),v=({N:'ℕ',Z:'ℤ',R:'ℝ',Q:'ℚ',C:'ℂ'})[letter];
+   if(typeof v!=='string')throw Error('Укажите N, Z, R, Q или C для множества');
+   return {t:'text',v};
+  }
+  if(['frac','tfrac','dfrac','binom'].includes(key))return {t:key==='binom'?'binom':'frac',a:atom(depth),b:atom(depth)};
+  if(key==='begin'&&(s.startsWith('{cases}',i)||s.startsWith('{aligned}',i))){
+   const union=s.startsWith('{aligned}',i),closing=union?'\\end{aligned}':'\\end{cases}';
+   i+=union?9:7;const rows=[];
+   while(true){
+    const row=group(depth+1,'cases');if(!row.list.length)throw Error('Система содержит пустую строку');rows.push(row);
+    if(s.startsWith(closing,i)){i+=closing.length;break;}
+    if(!s.startsWith('\\\\',i)||rows.length>=8)throw Error('Система должна содержать от 2 до 8 строк');i+=2;
+   }
+   if(rows.length<2)throw Error('Система должна содержать вторую строку');return {t:union?'aligned':'cases',rows};
+  }
+  if(key==='sqrt'){
+   if(s[i]!=='[')return {t:'sqrt',a:atom(depth)};
+   i++;const b=group(depth+1,']');if(s[i++]!==']')throw Error('Закройте степень корня');return {t:'root',a:atom(depth),b};
+  }
+  if(key==='left'){
+   const left=s[i++];if(!'([|'.includes(left))throw Error('Недопустимая открывающая скобка');
+   const a=group(depth+1,'fence'),right=s[i+6];
+   if(!s.startsWith('\\right',i)||!(left==='|'?right==='|':[')',']'].includes(right)))throw Error('Закройте скобки выражения');i+=7;return {t:'fence',left,right,a};
+  }
+  if(QW_MATH_FUNCTIONS.includes(key))return {t:'upright',a:{t:'text',v:key}};
+  if(['approx','propto','to','rightarrow','leftarrow','leftrightarrow','div','leq','geq','ne'].includes(key))return {t:'text',v:({approx:'≈',propto:'∝',to:'→',rightarrow:'→',leftarrow:'←',leftrightarrow:'↔',div:'÷',leq:'≤',geq:'≥',ne:'≠'})[key]};
+  if(key==='sum'||key==='int')return {t:'text',v:key==='sum'?'∑':'∫'};
+  if(['vec','overrightarrow','overline'].includes(key))return {t:key==='overline'?'bar':'vec',a:atom(depth)};
+  if(key==='text'){textDepth++;try{return {t:'upright',a:atom(depth)};}finally{textDepth--;}}
+  if(key==='mathrm'||key==='operatorname')return {t:'upright',a:atom(depth)};
   return {t:'text',v:key==='circ'?'°':key==='varepsilon'?'ε':QW_GREEK[key]||key};
  }
  function group(depth=0,end=''){
   if(depth>12)throw Error('Слишком глубокая формула');const list=[];
-  while(i<s.length&&s[i]!==end){let node;const c=s[i++];
+  while(i<s.length&&s[i]!==end){
+   if(end==='cases'&&(s.startsWith('\\\\',i)||s.startsWith('\\end{cases}',i)||s.startsWith('\\end{aligned}',i)))break;
+   if(end==='fence'&&s.startsWith('\\right',i))break;
+   if(end==='cases'&&s[i]==='&'){i++;continue;}
+   let node;const c=scalar();
    if(c==='{'){node=group(depth+1,'}');if(s[i++]!=='}')throw Error('Закройте скобку формулы');}
    else if(c==='\\')node=command(depth+1);
    else if(c==='^'||c==='_'){
+    // Literal source-space separates tokens. Explicit TeX spacing and text-mode atoms are real content.
+    if(!frozen)while(list.length&&optionalSpaces.has(list.at(-1)))list.pop();
     const prior=list.pop()||{t:'text',v:''},arg=atom(depth+1);
-    node=c==='^'&&plain(arg)==='°'?{t:'row',list:[prior,{t:'text',v:'°'}]}:{t:c==='^'?'sup':'sub',a:prior,b:arg};
-   }else if(c==='}')throw Error('Лишняя скобка формулы');else node={t:'text',v:c};list.push(node);
+    if((c==='^'&&prior.t==='sub')||(c==='_'&&prior.t==='sup'))node={t:'subsup',a:prior.a,b:c==='^'?prior.b:arg,c:c==='^'?arg:prior.b};
+    else node=c==='^'&&plain(arg)==='°'?{t:'row',list:[prior,{t:'text',v:'°'}]}:{t:c==='^'?'sup':'sub',a:prior,b:arg};
+   }else if(c==='}')throw Error('Лишняя скобка формулы');else {node={t:'text',v:c};if(!frozen&&!textDepth&&/^[ \t\r\n]$/.test(c))optionalSpaces.add(node);}list.push(node);
   }return {t:'row',list};
  }
  function atom(depth){
   if(depth>12)throw Error('Слишком глубокая формула');while(s[i]===' ')i++;
   if(s[i]==='{'){i++;const n=group(depth,'}');if(s[i++]!=='}')throw Error('Закройте скобку формулы');return n;}
-  if(i>=s.length)throw Error('Заполните аргумент формулы');if(s[i]==='\\'){i++;return command(depth+1);}return {t:'text',v:s[i++]};
+  if(i>=s.length)throw Error('Заполните аргумент формулы');if(s[i]==='\\'){i++;return command(depth+1);}return {t:'text',v:scalar()};
  }
- const result=group();if(i<s.length)throw Error('Некорректная формула');return result;
+ const result=group();
+ if(i<s.length)throw Error('Некорректная формула');
+ return result.list.length===1&&result.list[0].t==='cases'?result.list[0]:result;
 }
 function qwMathIsUnary(list,index){
  const node=list[index];if(node.t!=='text'||!/^[-−+±]$/.test(node.v))return false;
  let previous=index-1;while(previous>=0&&list[previous].t==='text'&&/^\s+$/.test(list[previous].v))previous--;
  return previous<0||(list[previous].t==='text'&&/^[([{=+−\-×÷·<>≤≥≠,;:]$/.test(list[previous].v));
 }
-function qwMathML(n,upright=false,unary=false){
+function qwMathChildScale(scale,kind){
+ return kind==='fraction'?Math.max(Math.min(scale,.80),scale*.95):Math.max(.66,scale*.74);
+}
+// Use a single root-relative scale. Native MathML still positions the axis,
+ // accents, scripts and stretchy delimiters. Only the child style is reset.
+function qwMathML(n,upright=false,unary=false,scale=null,stix=false){
+ const render=(child,roman=false,sign=false)=>qwMathML(child,roman,sign,scale,stix);
+ const child=(node,kind,side='',style='')=>{
+  if(scale===null)return render(node,upright);
+  const target=qwMathChildScale(scale,kind);
+  const pad=side?'padding-inline:.12em;padding-'+side+':.14em;':'';
+  return '<mrow style="math-depth:0;math-style:normal;font-size:'+(target/scale).toFixed(5)+'em;'+pad+style+'">'+qwMathML(node,upright,false,target,stix)+'</mrow>';
+ };
  const tag=(k,v)=>'<'+k+'>'+v+'</'+k+'>';
  if(n.t==='row'){
+  const variable=node=>{
+   while(node&&['sup','sub','subsup'].includes(node.t))node=node.a;
+   if(node?.t==='row'&&node.list.length===1)return variable(node.list[0]);
+   return node?.t==='text'&&/^[A-Za-zα-ωΑ-Ω]$/.test(node.v);
+  };
   const operator=v=>v?.t==='text'&&/^[=+−\-×÷·±<>≤≥≠→←↔]$/.test(v.v);
   return tag('mrow',n.list.map((v,i)=>{
-   if(!upright&&v.t==='text'&&/^\s+$/.test(v.v)){
+   if(!upright&&!v.explicitSpace&&v.t==='text'&&/^[ \t\r\n]+$/.test(v.v)){
     let a=i-1,b=i+1;while(a>=0&&n.list[a].t==='text'&&/^\s+$/.test(n.list[a].v))a--;while(b<n.list.length&&n.list[b].t==='text'&&/^\s+$/.test(n.list[b].v))b++;
-    if(operator(n.list[a])||operator(n.list[b]))return '';
+    if(operator(n.list[a])||operator(n.list[b])||variable(n.list[a])&&variable(n.list[b]))return '';
    }
-   return qwMathML(v,upright,qwMathIsUnary(n.list,i));
+   return render(v,upright,qwMathIsUnary(n.list,i));
   }).join(''));
  }
- if(n.t==='upright')return '<mstyle mathvariant="normal">'+qwMathML(n.a,true)+'</mstyle>';
- if(n.t==='frac')return tag('mfrac',qwMathML(n.a,upright)+qwMathML(n.b,upright));
+ if(n.t==='upright'){
+  const name=n.a.v??n.a.list?.map(x=>x.v||'').join('');
+  return '<mstyle mathvariant="normal">'+render(n.a,true)+(n.a.v&&QW_MATH_FUNCTIONS.includes(name)?'<mspace width="0.14em"/>':'')+'</mstyle>';
+ }
+ if(n.t==='bar')return '<mover accent="true">'+render(n.a,upright)+'<mo stretchy="true">¯</mo></mover>';
+ if(n.t==='binom')return '<mrow><mo stretchy="true">(</mo><mfrac linethickness="0">'+child(n.a,'fraction','bottom')+child(n.b,'fraction','top')+'</mfrac><mo stretchy="true">)</mo></mrow>';
+ // Keep native radical metrics and the degree slot. The existing pinned
+ // print rules hide the native sign only where clip-path is supported.
+ if(stix&&(n.t==='sqrt'||n.t==='root')){
+  const degree=n.t==='root',tagName=degree?'mroot':'msqrt';
+  const hook=degree?'.19em 72%,.28em 66%,.365em 86%':'0 60%,.15em 53%,.32em 85%';
+  const foot=degree?'.338em 100%,.259em 74%,.205em 76%':'.295em 100%,.125em 61%,.02em 64%';
+  const base='<mrow class="qw-radicand" style="padding:'+(degree?'0':'.08em 0')+'">'+render(n.a,upright)+
+   '<mspace class="qw-radical-ink" aria-hidden="true" style="left:-.73em;top:-.16em;width:calc(100% + .73em);height:calc(100% + .26em);outline:none;clip-path:polygon('+hook+',.61em 0,100% 0,100% .065em,.655em .065em,'+(degree?'.41':'.365')+'em 100%,'+foot+')"></mspace></mrow>';
+  const index=degree?child(n.b,'script','','color:var(--qw-math-ink,var(--qw-bank-ink,var(--qo-text,#111)))'):'';
+  return '<'+tagName+' class="qw-radical">'+base+index+'</'+tagName+'>';
+ }
+ if(n.t==='root')return tag('mroot',render(n.a,upright)+child(n.b,'script'));
+ if(n.t==='fence')return tag('mrow','<mo fence="true" stretchy="true">'+qwEsc(n.left)+'</mo>'+render(n.a,upright)+'<mo fence="true" stretchy="true">'+qwEsc(n.right)+'</mo>');
+ if(n.t==='sub'&&n.a?.t==='upright'&&n.a.a?.v==='lim')return tag('munder',render(n.a)+child(n.b,'script'));
+ if(n.t==='subsup'&&n.a?.v==='∑')return tag('munderover','<mo>∑</mo>'+child(n.b,'script')+child(n.c,'script'));
+ if(n.t==='subsup')return tag('msubsup',render(n.a,upright)+child(n.b,'script')+child(n.c,'script'));
+ if(n.t==='frac')return tag('mfrac',child(n.a,'fraction','bottom')+child(n.b,'fraction','top'));
  // Keep MathML semantics and use the measured radicand for the outline.
- if(n.t==='sqrt')return '<msqrt class="qw-radical"><mrow class="qw-radicand"><mrow>'+qwMathML(n.a,upright)+'</mrow><mspace class="qw-radical-ink" aria-hidden="true"></mspace></mrow></msqrt>';
- if(n.t==='vec')return '<mover accent="true">'+qwMathML(n.a,upright)+'<mo stretchy="true">→</mo></mover>';
- if(n.t==='cases')return tag('mrow','<mo fence="true" stretchy="true">{</mo><mtable columnalign="left">'+
-  n.rows.map(row=>tag('mtr',tag('mtd',qwMathML(row,upright)))).join('')+'</mtable>');
- if(n.t==='sup'||n.t==='sub')return tag(n.t==='sup'?'msup':'msub',qwMathML(n.a,upright)+qwMathML(n.b,upright));
+ if(n.t==='sqrt')return '<msqrt class="qw-radical"><mrow class="qw-radicand"><mrow>'+render(n.a,upright)+'</mrow><mspace class="qw-radical-ink" aria-hidden="true"></mspace></mrow></msqrt>';
+ if(n.t==='vec')return '<mover accent="true">'+render(n.a,upright)+'<mo stretchy="true">→</mo></mover>';
+ if(n.t==='cases'||n.t==='aligned')return tag('mrow','<mo fence="true" stretchy="true">'+(n.t==='aligned'?'[':'{')+'</mo><mtable columnalign="left">'+
+  n.rows.map(row=>tag('mtr',tag('mtd',render(row,upright)))).join('')+'</mtable>');
+ if(n.t==='sup'||n.t==='sub')return tag(n.t==='sup'?'msup':'msub',render(n.a,upright)+child(n.b,'script'));
  const value=n.v==='-'?'−':n.v;
+ if(value==='□')return '<mtext class="qw-eq-hole">□</mtext>';
  if(upright)return tag('mtext',qwEsc(value));
- if(value==='°'||/^[()[\]{},.]$/.test(value)||unary)return '<mo lspace="0" rspace="0">'+qwEsc(value)+'</mo>';
- if(/[=+−\-×÷·±<>≤≥≠→←↔]/.test(value))return '<mo lspace="0.28em" rspace="0.28em">'+qwEsc(value)+'</mo>';
+ if(value==='′'||value==='″'||value==='°'||/^[()[\]{},.]$/.test(value)||unary)return '<mo lspace="0" rspace="0">'+qwEsc(value)+'</mo>';
+ if(/[=+−\-×÷·±<>≤≥≠→←↔≈∝∥⊥∼≅≡∈∉⊂∪∩⇒⇔]/.test(value))return '<mo lspace="0.28em" rspace="0.28em">'+qwEsc(value)+'</mo>';
  if(/^\s+$/.test(value))return '<mspace width="0.18em"/>';
- return tag(/[0-9]/.test(value)?'mn':/[A-Za-zα-ωΑ-Ω]/.test(value)?'mi':'mo',qwEsc(value));
+ return tag(/^\p{Nd}$/u.test(value)?'mn':/^\p{L}$/u.test(value)?'mi':'mo',qwEsc(value));
 }
 function qwMathBox(ctx,n,size=12,upright=false,unary=false){
- const text=source=>{const v=source==='-'?'−':source,font=(!upright&&/^[A-Za-zα-ωΑ-Ω]$/.test(v)?'italic ':'')+size+'px "Times New Roman",serif',pad=!upright&&!unary&&/^[=+−×÷·±<>≤≥≠]$/.test(v)?size*.28:0;ctx.font=font;const m=ctx.measureText(v);return {w:m.width+pad*2,a:Math.max(size*.7,m.actualBoundingBoxAscent||0),d:Math.max(size*.2,m.actualBoundingBoxDescent||0),draw:(x,y)=>{ctx.font=font;ctx.fillText(v,x+pad,y);}};};
+ const childSize=(kind,old)=>ctx.mathRoot?ctx.mathRoot*qwMathChildScale(size/ctx.mathRoot,kind):size*old;
+ const text=source=>{
+  const v=source==='-'?'−':source,variable=!upright&&/^[A-Za-zα-ωΑ-Ω]$/.test(v);
+  const font=ctx.stix&&!ctx.portable?size+'px '+(variable?'"QO STIX Input",':'')+'"QO STIX","QO Print Serif",serif':
+   (variable?'italic ':'')+size+'px "Times New Roman",serif';
+  const pad=!upright&&!unary&&/^[=+−×÷·±<>≤≥≠]$/.test(v)?size*.28:0;ctx.font=font;const m=ctx.measureText(v);return {w:m.width+pad*2,a:Math.max(size*.7,m.actualBoundingBoxAscent||0),d:Math.max(size*.2,m.actualBoundingBoxDescent||0),draw:(x,y)=>{ctx.font=font;ctx.fillText(v,x+pad,y);}};};
+ if(ctx.portable&&n.t==='text'&&n.v.length>1&&(ctx.stix||/^[a-zA-Z]+$/.test(n.v))&&Array.from(n.v).length>1){
+  return qwMathBox(ctx,{t:'row',list:Array.from(n.v,v=>({t:'text',v}))},size,upright);
+ }
  if(n.t==='text')return text(n.v);
- if(n.t==='upright')return qwMathBox(ctx,n.a,size,true);
+ if(ctx.portable&&((n.t==='subsup'&&n.a.v==='∑')||(n.t==='sub'&&n.a.t==='upright'&&n.a.a.v==='lim'))){
+  const core=qwMathBox(ctx,n.a,n.t==='sub'?size:size*1.25,upright);
+  const lo=qwMathBox(ctx,n.b,childSize('script',.65),upright),hi=n.c&&qwMathBox(ctx,n.c,childSize('script',.65),upright);
+  const w=Math.max(core.w,lo.w,hi?.w||0),gap=size*.07;
+  return {w,a:core.a+(hi?hi.a+hi.d+gap:0),d:core.d+lo.a+lo.d+gap,draw(x,y){
+   core.draw(x+(w-core.w)/2,y);lo.draw(x+(w-lo.w)/2,y+core.d+gap+lo.a);
+   if(hi)hi.draw(x+(w-hi.w)/2,y-core.a-gap-hi.d);
+  }};
+ }
+ if(n.t==='root'){
+  const radical=qwMathBox(ctx,{t:'sqrt',a:n.a},size,upright),index=qwMathBox(ctx,n.b,childSize('script',.55),upright);
+  return {w:index.w+radical.w,a:Math.max(radical.a,index.a+size*.45),d:radical.d,draw(x,y){index.draw(x,y-size*.45);radical.draw(x+index.w,y);}};
+ }
+ if(n.t==='subsup'){
+  const base=qwMathBox(ctx,n.a,size,upright),sub=qwMathBox(ctx,n.b,childSize('script',.66),upright),sup=qwMathBox(ctx,n.c,childSize('script',.66),upright);
+  let up=size*.58,down=size*.34;
+  if(ctx.stix&&!ctx.frozenLayout){
+   // The denominator of the superscript and numerator of the subscript can
+   // extend beyond the nominal baselines. Separate their measured boxes.
+   const extra=Math.max(0,size*QW_STIX_METRICS.subSupGap-(up+down-sup.d-sub.a));
+   up+=extra/2;down+=extra/2;
+  }
+  return {w:base.w+Math.max(sub.w,sup.w),a:Math.max(base.a,up+sup.a),d:Math.max(base.d,down+sub.d),draw(x,y){base.draw(x,y);sub.draw(x+base.w,y+down);sup.draw(x+base.w,y-up);}};
+ }
+ if(n.t==='fence'){
+  const core=qwMathBox(ctx,n.a,size,upright),h=Math.max(size,core.a+core.d),pad=size*.38;
+  return {w:core.w+2*pad,a:core.a,d:core.d,draw(x,y){core.draw(x+pad,y);for(const [offset,ch] of [[0,n.left],[core.w+pad,n.right]]){ctx.save();ctx.translate(x+offset,y+(core.d-core.a)/2);ctx.font=h+'px serif';ctx.scale(pad/Math.max(1,ctx.measureText(ch).width),1);ctx.textBaseline='middle';ctx.fillText(ch,0,0);ctx.restore();}}};
+ }
+ if(n.t==='upright'){
+  const base=qwMathBox(ctx,n.a,size,true);
+  const name=n.a.v??n.a.list?.map(x=>x.v||'').join('');
+  if(!QW_MATH_FUNCTIONS.includes(name)||name==='lim')return base;
+  const gap=size/6;
+  return {...base,w:base.w+2*gap,draw:(x,y)=>base.draw(x+gap,y)};
+ }
  if(n.t==='row'){const bs=n.list.map((v,i)=>qwMathBox(ctx,v,size,upright,qwMathIsUnary(n.list,i)));return {w:bs.reduce((s,b)=>s+b.w,0),a:Math.max(size*.8,...bs.map(b=>b.a)),d:Math.max(size*.24,...bs.map(b=>b.d)),draw:(x,y)=>{for(const b of bs){b.draw(x,y);x+=b.w;}}};}
- if(n.t==='vec'){
+ if(n.t==='vec'||n.t==='bar'){
   const base=qwMathBox(ctx,n.a,size,upright),width=Math.max(base.w+.08*size,.55*size),arrowY=base.a+.09*size;
   return {w:width,a:arrowY+.16*size,d:base.d,draw:(x,y)=>{
    base.draw(x+(width-base.w)/2,y);
-   const start=x+.07*size,end=x+width-.04*size,top=y-arrowY,head=Math.min(.16*size,(end-start)/3);
+   const start=x+.055*size,end=x+width-.055*size,top=y-arrowY,head=Math.min(.16*size,(end-start)/3);
    ctx.save();ctx.beginPath();ctx.lineWidth=Math.max(.7,size*.055);
-   ctx.moveTo(start,top);ctx.lineTo(end,top);ctx.moveTo(end-head,top-head*.65);ctx.lineTo(end,top);ctx.lineTo(end-head,top+head*.65);
+   ctx.moveTo(start,top);ctx.lineTo(end,top);if(n.t==='vec'){ctx.moveTo(end-head,top-head*.65);ctx.lineTo(end,top);ctx.lineTo(end-head,top+head*.65);}
    ctx.stroke();ctx.restore();
   }};
  }
- if(n.t==='frac'){const a=qwMathBox(ctx,n.a,size*.78,upright),b=qwMathBox(ctx,n.b,size*.78,upright),w=Math.max(a.w,b.w)+8;return {w,a:a.a+a.d+size*.35,d:b.a+b.d+size*.25,draw:(x,y)=>{a.draw(x+(w-a.w)/2,y-size*.35-a.d);ctx.beginPath();ctx.lineWidth=.7;ctx.moveTo(x,y-size*.18);ctx.lineTo(x+w,y-size*.18);ctx.stroke();b.draw(x+(w-b.w)/2,y+b.a+2);}};}
+ if(n.t==='binom')return qwMathBox(ctx,{t:'fence',left:'(',right:')',a:{...n,t:'frac',noRule:true}},size,upright);
+ if((ctx.portable||ctx.mathRoot)&&n.t==='frac'){
+  const a=qwMathBox(ctx,n.a,childSize('fraction',.84),upright),b=qwMathBox(ctx,n.b,childSize('fraction',.84),upright);
+  const w=Math.max(a.w,b.w)+size*.34,gap=(ctx.mathRoot ? .25:.15)*size,axis=size*(ctx.stix?QW_STIX_METRICS.axis:ctx.mathRoot ? .275:.25);
+  const rule=size*(ctx.stix?QW_STIX_METRICS.rule:.046);
+  return {w,a:a.a+a.d+gap+axis,d:b.a+b.d+gap-axis,draw(x,y){
+   const line=y-axis;
+   a.draw(x+(w-a.w)/2,line-gap-a.d);b.draw(x+(w-b.w)/2,line+gap+b.a);
+   if(!n.noRule){ctx.beginPath();ctx.lineWidth=rule;ctx.moveTo(x,line);ctx.lineTo(x+w,line);ctx.stroke();}
+  }};
+ }
+ if(n.t==='frac'){const a=qwMathBox(ctx,n.a,size*.78,upright),b=qwMathBox(ctx,n.b,size*.78,upright),w=Math.max(a.w,b.w)+8;return {w,a:a.a+a.d+size*.35,d:b.a+b.d+size*.25,draw:(x,y)=>{a.draw(x+(w-a.w)/2,y-size*.35-a.d);ctx.beginPath();ctx.lineWidth=.7;ctx.moveTo(x,y-size*.18);ctx.lineTo(x+w,y-size*.18);if(!n.noRule)ctx.stroke();b.draw(x+(w-b.w)/2,y+b.a+2);}};}
  if(n.t==='sqrt'){
+  const contour=ctx.stix&&!ctx.pinnedRadicals;
   const radicand=qwMathBox(ctx,n.a,size,upright),rule=Math.max(.55,size*.055),lead=size*.79;
   const bar=radicand.a+size*.12+rule/2,depth=Math.max(size*.14,radicand.d),width=lead+radicand.w+size*.09;
   return {w:width,a:bar+rule,d:depth+rule,draw:(x,y)=>{
    radicand.draw(x+lead,y);
+   if(contour){
+    // One closed outline: the two ends of the rising edge terminate
+    // directly on the outer and inner edges of the vinculum.
+    const top=y-bar-rule/2,bottom=y+depth+rule/2,h=bottom-top;
+    ctx.beginPath();
+    ctx.moveTo(x,top+.60*h);ctx.lineTo(x+.15*size,top+.53*h);
+    ctx.lineTo(x+.32*size,top+.85*h);ctx.lineTo(x+.61*size,top);
+    ctx.lineTo(x+width,top);ctx.lineTo(x+width,top+rule);
+    ctx.lineTo(x+.655*size,top+rule);ctx.lineTo(x+.365*size,bottom);
+    ctx.lineTo(x+.295*size,bottom);ctx.lineTo(x+.125*size,top+.61*h);
+    ctx.lineTo(x+.02*size,top+.64*h);ctx.closePath();ctx.fill();return;
+   }
    ctx.save();ctx.beginPath();ctx.lineWidth=rule;ctx.lineJoin='round';ctx.lineCap='butt';
    ctx.moveTo(x+rule/2,y-size*.08);ctx.lineTo(x+size*.16,y-size*.16);
    ctx.lineTo(x+size*.35,y+depth);ctx.lineTo(x+size*.67,y-bar);ctx.lineTo(x+width,y-bar);
    ctx.stroke();ctx.restore();
   }};
  }
- if(n.t==='cases'){
+ if(n.t==='cases'||n.t==='aligned'){
+  const braceChar=n.t==='aligned'?'[':'{';
   const rows=n.rows.map(row=>qwMathBox(ctx,row,size,upright));
   const gap=size*.15,height=rows.reduce((sum,row)=>sum+row.a+row.d+gap,-gap);
   const a=height/2+size*.25,d=height-a,brace=size*.8;
   return {w:brace+Math.max(...rows.map(row=>row.w)),a,d,draw:(x,y)=>{
    ctx.font=height+'px "Times New Roman",serif';
-   ctx.save();ctx.translate(x,y+(d-a)/2);ctx.scale(brace/Math.max(1,ctx.measureText('{').width),1);
-   ctx.textBaseline='middle';ctx.fillText('{',0,0);ctx.restore();
+   ctx.save();ctx.translate(x,y+(d-a)/2);ctx.scale(brace/Math.max(1,ctx.measureText(braceChar).width),1);
+   ctx.textBaseline='middle';ctx.fillText(braceChar,0,0);ctx.restore();
    let top=y-a;
    for(const row of rows){row.draw(x+brace,top+row.a);top+=row.a+row.d+gap;}
   }};
  }
- const a=qwMathBox(ctx,n.a,size,upright),b=qwMathBox(ctx,n.b,size*.66,upright),dy=n.t==='sup'?-size*.58:size*.34;return {w:a.w+b.w,a:Math.max(a.a,b.a-dy),d:Math.max(a.d,b.d+dy),draw:(x,y)=>{a.draw(x,y);b.draw(x+a.w,y+dy);}};
+ const a=qwMathBox(ctx,n.a,size,upright),b=qwMathBox(ctx,n.b,childSize('script',.66),upright),dy=n.t==='sup'?-size*.58:size*.34;return {w:a.w+b.w,a:Math.max(a.a,b.a-dy),d:Math.max(a.d,b.d+dy),draw:(x,y)=>{a.draw(x,y);b.draw(x+a.w,y+dy);}};
 }
-function qwMathSVG(node,x,y,size,align='middle'){
- const canvas=typeof document!=='undefined'?document.createElement('canvas').getContext('2d'):null;
+// The same layout feeds labels and Ink. Archived Ink hashes the entire SVG,
+// so use bundled glyph metrics, never OS-dependent canvas measurements.
+function qwMathSVG(node,x,y,size,align='middle',portable=false,version=1,pinnedRadicals=false,frozenLayout=false){
+ const stix=version===3,table=stix?QW_STIX_GLYPHS:QW_INK_GLYPHS;
+ const glyph=(font,v)=>{
+  const em=Number(font.match(/([\d.]+)px/)[1]);
+  const entry=frozenLayout&&v.codePointAt(0)>0xffff?null:table[(font.startsWith('italic ')?'i':'')+v]||table[v];
+  const [advance,up,down,path]=entry||[/\s/.test(v)?185:680,800,230,''];
+  return {em,path,width:advance*em/1000,actualBoundingBoxAscent:up*em/1000,actualBoundingBoxDescent:down*em/1000};
+ };
+ const canvas=!portable&&!stix&&typeof document!=='undefined'?document.createElement('canvas').getContext('2d'):null;
  const parts=[],stack=[];
  let path='',tx=0,ty=0,sx=1,sy=1;
  const round=n=>Number(n.toFixed(3));
  const point=(px,py)=>round(tx+px*sx)+' '+round(ty+py*sy);
  const ink={
   font:'16px serif',lineWidth:1,lineJoin:'miter',lineCap:'butt',textBaseline:'alphabetic',
-  measureText(value){if(canvas){canvas.font=this.font;return canvas.measureText(value);}
+  stix,pinnedRadicals,frozenLayout,portable:portable||stix,mathRoot:version>=2?size:0,
+  measureText(value){if(this.portable)return glyph(this.font,value);if(canvas){canvas.font=this.font;return canvas.measureText(value);}
    return {width:Array.from(value).length*(parseFloat(this.font.match(/[\d.]+px/)?.[0])||size)*.55};},
   fillText(value,px,py){
+   if(this.portable){
+    const g=glyph(this.font,value),k=g.em/1000;
+    const dy=this.textBaseline==='middle'?(g.actualBoundingBoxAscent-g.actualBoundingBoxDescent)/2:0;
+    if(g.path)parts.push('<path transform="translate('+point(px,py+dy)+') scale('+(sx*k)+' '+(-sy*k)+')" d="'+g.path+'"/>');
+    else if(value.trim())parts.push('<text transform="translate('+round(tx)+' '+round(ty)+') scale('+round(sx)+' '+round(sy)+')" x="'+round(px)+'" y="'+round(py+dy)+'" font-size="'+g.em+'" font-family="serif" textLength="'+round(g.width)+'" lengthAdjust="spacingAndGlyphs">'+qwEsc(value)+'</text>');
+    return;
+   }
    const [,n]=this.font.match(/([\d.]+)px/)||[];
    const middle=this.textBaseline==='middle'?' dominant-baseline="central"':'';
    parts.push('<text x="'+round(px)+'" y="'+round(py)+'" transform="translate('+round(tx)+' '+round(ty)+') scale('+round(sx)+' '+round(sy)+')" fill="#000" font-family="Times New Roman,serif" font-size="'+n+'"'+(this.font.startsWith('italic ')?' font-style="italic"':'')+middle+'>'+qwEsc(value)+'</text>');
   },
   beginPath(){path='';},moveTo(px,py){path+='M'+point(px,py);},lineTo(px,py){path+='L'+point(px,py);},
+  closePath(){path+='Z';},
+  fill(){parts.push('<path data-qw-radical="" d="'+path+'" stroke="none" data-qw-math-rule=""/>');},
   stroke(){parts.push('<path data-qw-math-rule d="'+path+'" fill="none" stroke="#000" stroke-width="'+round(this.lineWidth)+'" stroke-linejoin="'+this.lineJoin+'" stroke-linecap="'+this.lineCap+'"/>');},
   save(){stack.push([tx,ty,sx,sy,this.font,this.lineWidth,this.lineJoin,this.lineCap,this.textBaseline]);},
   restore(){[tx,ty,sx,sy,this.font,this.lineWidth,this.lineJoin,this.lineCap,this.textBaseline]=stack.pop();},
   translate(px,py){tx+=px*sx;ty+=py*sy;},scale(px,py){sx*=px;sy*=py;}
  };
  const box=qwMathBox(ink,node,size);
+ if(portable){
+  const gap=size*.16;
+  box.draw(gap,box.a+gap);
+  return {w:round(box.w+2*gap),h:round(box.a+box.d+2*gap),body:parts.join('').replaceAll('data-qw-math-rule ','data-qw-math-rule="" ')};
+ }
  box.draw(x-(align==='middle'?box.w/2:align==='end'?box.w:0),y);
  return parts.join('');
 }
-function qwScienceExpression(value,vector=false){
+function qwEquationVector(model,pinnedRadicals=false){
+ if(![1,2,3].includes(model?.version)||typeof model.source!=='string'||typeof model.color!=='string'||!/^#[\da-f]{6}$/i.test(model.color))throw Error('Повреждена формула Ink');
+ const {source,color,layoutVersion}=model;
+ if(layoutVersion!==undefined&&(layoutVersion!==2||model.version!==3))throw Error('Неизвестный профиль формулы Ink');
+ const frozen=pinnedRadicals&&layoutVersion!==2;
+ const tree=qwCheckEquation(source,frozen);
+ const {w,h,body}=qwMathSVG(tree,0,0,32,'start',true,model.version,pinnedRadicals,frozen);
+ if(!(w>0&&h>0&&w<=100000&&h<=100000))throw Error('Проверьте размер формулы');
+ const markup='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+w+' '+h+'" data-ink-equation="1" fill="'+color+'" aria-label="'+qwEsc(source)+'">'+body.replaceAll('stroke="#000"','stroke="'+color+'"')+'</svg>';
+ return {normalized:{version:model.version,source,color,...(layoutVersion===2?{layoutVersion}: {})},markup,box:[0,0,w,h]};
+}
+function qwScienceExpression(value,vector=false,frozen=false){
  const text=String(value??'').trim();
  const explicit=[...text.matchAll(/\\\((.+?)\\\)/g)];
  try{
   if(explicit.length){
-   if(explicit.length===1&&explicit[0][0]===text)return {ast:qwMath(explicit[0][1]),source:explicit[0][1]};
+   if(explicit.length===1&&explicit[0][0]===text)return {ast:qwMath(explicit[0][1],frozen),source:explicit[0][1]};
    const list=[];let offset=0;
    for(const match of explicit){
     if(match.index>offset)list.push({t:'upright',a:{t:'text',v:text.slice(offset,match.index)}});
-    list.push(qwMath(match[1]));offset=match.index+match[0].length;
+    list.push(qwMath(match[1],frozen));offset=match.index+match[0].length;
    }
    if(offset<text.length)list.push({t:'upright',a:{t:'text',v:text.slice(offset)}});
    return {ast:{t:'row',list},source:text};
@@ -161,18 +404,36 @@ function qwScienceExpression(value,vector=false){
   if(!source&&vector&&/^[A-Za-zα-ωΑ-Ω]$/.test(formula))source='\\vec{'+formula+'}';
   if(!source&&vector&&formula==='Fтр')source='\\vec{F}_{\\mathrm{тр}}';
   if(!source)return null;
-  const ast=qwMath(source);
+  const ast=qwMath(source,frozen);
   return units?{ast:{t:'row',list:[ast,{t:'upright',a:{t:'text',v:units}}]},source:source+units}:{ast,source};
  }catch{return null;}
 }
-function qwScienceLabel(value,x,y,size=18,anchor='middle',vector=false,ink='#000'){
- const math=qwScienceExpression(value,vector);
+function qwScienceLabel(value,x,y,size=18,anchor='middle',vector=false,ink='#000',mathVersion=2,pinnedRadicals=false){
+ const math=qwScienceExpression(value,vector,pinnedRadicals);
+ if(math&&mathVersion===3)return '<g data-qw-font="3" data-qw-science-math="'+qwEsc(math.source)+'" aria-label="'+qwEsc(math.source)+'" fill="'+ink+'" stroke="none">'+
+  qwMathSVG(qwEquationFences(math.ast),x,y,size,anchor,false,3,pinnedRadicals,pinnedRadicals).replaceAll('stroke="#000"','stroke="'+ink+'"')+'</g>';
  if(math)return '<g data-qw-science-math="'+qwEsc(math.source)+'" aria-label="'+qwEsc(math.source)+'">'+
-  qwMathSVG(math.ast,x,y,size,anchor).replace(/(fill|stroke)="#000"/g,'$1="'+ink+'"')+'</g>';
+  qwMathSVG(math.ast,x,y,size,anchor,false,mathVersion,false,pinnedRadicals).replace(/(fill|stroke)="#000"/g,'$1="'+ink+'"')+'</g>';
  return '<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="'+size+
   '" fill="'+ink+'" stroke="white" stroke-width="4" paint-order="stroke" stroke-linejoin="round">'+qwEsc(value)+'</text>';
 }
-function qwTokens(text){const tokens=[];let start=0;const re=/\\\(([\s\S]*?)\\\)|\[\[blank:(\d{1,2})\]\]/g;let m;while((m=re.exec(text))){if(m.index>start)tokens.push({t:'text',v:text.slice(start,m.index)});if(m[1]!==undefined){try{tokens.push({t:'math',v:m[1],ast:qwMath(m[1])});}catch(e){tokens.push({t:'error',v:m[1],error:e.message});}}else tokens.push({t:'blank',size:Math.max(1,Math.min(30,Number(m[2])))});start=re.lastIndex;}if(start<text.length)tokens.push({t:'text',v:text.slice(start)});return tokens;}
+function qwTokens(text){
+ const tokens=[];let start=0,m;
+ const re=/(?:\[\[eq:(\d{2,3}):(inline|left|center|right)(?::3)?\]\])?\\\(([\s\S]*?)\\\)|\[\[blank:(\d{1,2})\]\]/g;
+ while((m=re.exec(text))){
+  if(m.index>start)tokens.push({t:'text',v:text.slice(start,m.index)});
+  if(m[3]!==undefined){
+   try{
+    const token={t:'math',v:m[3],ast:qwMath(m[3])};
+    if(m[1])token.format=qwEquationFormat(m[1],m[2],m[0].startsWith('[[eq:'+m[1]+':'+m[2]+':3]]')?3:2);
+    tokens.push(token);
+   }catch(e){tokens.push({t:'error',v:m[3],error:e.message});}
+  }else tokens.push({t:'blank',size:Math.max(1,Math.min(30,Number(m[4])))});
+  start=re.lastIndex;
+ }
+ if(start<text.length)tokens.push({t:'text',v:text.slice(start)});
+ return tokens;
+}
 // Only standalone, unambiguous numeric and single-symbol mathematical
 // expressions are typeset. Original user text and code/URL tokens stay intact.
 function qwPlainMathHTML(value){
@@ -180,7 +441,7 @@ function qwPlainMathHTML(value){
  const operand='(?:[A-Za-zα-ωΑ-Ω][₀-₉ₐ-ₜ⁰¹²³⁴⁵⁶⁷⁸⁹⁻]*|[+\\-−]?\\d+(?:[.,]\\d+)?(?:[·×]10[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)?[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]*)';
  const pattern=new RegExp('(?<![\\p{L}\\p{N}_./:@-])(?:'+operand+')(?:[ \\t]*[=<>≤≥≠+−×÷±→←↔][ \\t]*'+operand+')+(?![\\p{L}\\p{N}_/:@-]|\\.\\d)','gu');
  const split=new RegExp('^('+operand+')([ \\t]*)([=<>≤≥≠+−×÷±→←↔])([ \\t]*)','u');
- const atom=v=>/^[A-Za-zα-ωΑ-Ω]/u.test(v)?'<mi mathvariant="normal">'+qwEsc(v)+'</mi>':'<mtext>'+qwEsc(v)+'</mtext>';
+ const atom=v=>/^[A-Za-zα-ωΑ-Ω]/u.test(v)&&v.length<100?qwMathML(qwMath(v)):'<mtext>'+qwEsc(v)+'</mtext>';
  const render=chunk=>{
   let out='',last=0,m;pattern.lastIndex=0;
   while((m=pattern.exec(chunk))){
@@ -200,6 +461,10 @@ function qwPlainMathHTML(value){
 // Recognize a whole legacy answer or list item only. All unrecognized input stays literal.
 function qwLegacyFormula(value){
  const source=String(value).trim();
+ // A complete product with a Greek factor and a powered Latin variable is
+ // unambiguous in an answer slot. Rich superscripts already use ^{...}.
+ if(/^\d{0,3}\s*[α-ωΑ-Ω](?:\s*[a-zA-Z]){1,4}(?:[²³⁴]|\^[234]|\^\{[234]\})$/u.test(source))
+  return source.replace(/\s/g,'').replace(/[²³⁴]|\^([234])/g,(m,n)=>'^{'+(n||{'²':2,'³':3,'⁴':4}[m])+'}');
  if(source.length>100||!/^[A-Za-z0-9π√²³⁴^()+/-]+$/.test(source))return null;
  const power=s=>s.replace(/[²³⁴]|\^([2-9])/g,(m,n)=>'^{'+(n||{'²':2,'³':3,'⁴':4}[m])+'}').replace(/π/g,'\\pi ');
  const symbol='(?:[a-zA-Z](?:[²³⁴]|\\^[2-9])?|[0-9]{1,3})';
@@ -237,7 +502,7 @@ function qwContentHTML(text){
  if(typeof text==='string'&&text.includes('\n')&&!text.includes('\\(')){
   return text.split(/\r?\n/).map(line=>qwContentHTML(line)).join('<br>');
  }
- return qwLegacyMathHTML(text)||qwTokens(text).map(t=>t.t==='math'?'<math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="'+qwEsc(t.v)+'">'+qwMathML(t.ast)+'</math>':t.t==='blank'?'<span class="qw-inline-blank" style="width:'+t.size+'ch" aria-label="Место для ответа"></span>':t.t==='error'?'<span class="qw-formula-error" title="'+qwEsc(t.error)+'">'+qwEsc(t.v)+'</span>':qwPlainMathHTML(t.v).replace(/\n/g,'<br>')).join('');}
+ return qwLegacyMathHTML(text)||qwTokens(text).map(t=>t.format?qwRichMath(t.v,false,true,t.format):t.t==='math'?'<math xmlns="http://www.w3.org/1998/Math/MathML" aria-label="'+qwEsc(t.v)+'">'+qwMathML(t.ast)+'</math>':t.t==='blank'?'<span class="qw-inline-blank" style="width:'+t.size+'ch" aria-label="Место для ответа"></span>':t.t==='error'?'<span class="qw-formula-error" title="'+qwEsc(t.error)+'">'+qwEsc(t.v)+'</span>':qwPlainMathHTML(t.v).replace(/\n/g,'<br>')).join('');}
 /* Safe, bounded Markdown-style rendering shared by the bank and print.
    Explicit syntax is rendered as known elements. User HTML is escaped. */
 function qwRichInlineText(input,depth=0){
@@ -260,14 +525,36 @@ function qwRichInlineText(input,depth=0){
  }
  return html+qwPlainMathHTML(source.slice(pos));
 }
-function qwRichMath(value,display=false){
+// The optional presentation marker lives outside LaTeX. The expression,
+ // clipboard and aria-label retain the author's actual mathematical source.
+function qwEquationFormat(size,mode,version=3){
+ const percent=Number(size);
+ if(![2,3].includes(version))throw Error('Неизвестная версия оформления формулы');
+ if(!Number.isInteger(percent)||percent<50||percent>400||!['inline','left','center','right'].includes(mode))throw Error('Проверьте размер и выравнивание формулы');
+ return {size:percent,mode,version};
+}
+function qwEquationSource(value,format){
+ const {size,mode}=qwEquationFormat(format.size,format.mode,format.version);
+ return '[[eq:'+size+':'+mode+(format.version===2?'':':3')+']]\\('+value+'\\)';
+}
+function qwRichMath(value,display=false,modern=false,format=null,version=format?.version){
  try{
-  return '<math xmlns="http://www.w3.org/1998/Math/MathML" display="'+(display?'block':'inline')+'" aria-label="'+qwEsc(value)+'">'+qwMathML(qwMath(value))+'</math>';
+  const tree=qwMath(value);
+  const stix=version===3,enhanced=modern||!!format||stix;
+  const block=format?format.mode!=='inline':display;
+  const face=stix?"'QO STIX','QO Print Serif',serif":'var(--qw-math-family)';
+  const reset=stix?'font-style:normal;text-shadow:none;-webkit-text-stroke-width:0;':'';
+  const style=enhanced?' style="font-family:'+face+';'+reset+'font-weight:400;font-synthesis:none;math-style:normal;math-depth:0;line-height:normal;vertical-align:baseline;font-size:1em;white-space:nowrap;max-width:none"':'';
+  const math='<math xmlns="http://www.w3.org/1998/Math/MathML" display="'+(display&&!format?'block':'inline')+'" aria-label="'+qwEsc(value)+'"'+style+'>'+qwMathML(enhanced?qwEquationFences(tree):tree,false,false,enhanced?1:null,stix)+'</math>';
+  if(!format)return math;
+  const {size,mode}=qwEquationFormat(format.size,format.mode,format.version);
+  const layout=block?'display:block;break-inside:avoid;text-align:'+mode+';padding-block:.42em;line-height:normal;':'vertical-align:baseline;';
+  return '<span '+(stix?'data-qw-font="3" ':'')+'data-qw-eq-size="'+size+'" data-qw-eq-mode="'+mode+'" style="'+layout+'font-size:'+size+'%">'+math+'</span>';
  }catch(error){
   return '<span class="qw-formula-error" title="'+qwEsc(error.message)+'">'+qwEsc(value)+'</span>';
  }
 }
-function qwRichInline(source){
+function qwRichInline(source,modern=false){
  const legacy=qwLegacyMathHTML(source);if(legacy)return legacy;
  // Keep formulas and blanks atomic inside styles such as **F = \(ma\)**.
  // Literal NUL would be replaced by the HTML parser anyway.
@@ -275,12 +562,12 @@ function qwRichInline(source){
  const marker=html=>'\0'+(atoms.push(html)-1)+'\0';
  const render=text=>qwRichInlineText(text).replace(/\0(\d+)\0/g,(_,index)=>atoms[Number(index)]);
  const text=String(source||'').replace(/\0/g,'�').replace(
-  /(\x60[^\x60\n]+\x60)|\\\(([\s\S]*?)\\\)|\[\[blank:(\d{1,2})\]\]|\$([^$\n]{1,600})\$|\\([\\*_~^+\x60$|#>[\].!:()-])/g,
-  (match,code,formula,blank,alternate,escaped)=>{
+  /(\x60[^\x60\n]+\x60)|(?:\[\[eq:(\d{2,3}):(inline|left|center|right)(?::3)?\]\])?\\\(([\s\S]*?)\\\)|\[\[blank:(\d{1,2})\]\]|\$([^$\n]{1,600})\$|\\([\\*_~^+\x60$|#>[\].!:()-])/g,
+  (match,code,size,mode,formula,blank,alternate,escaped)=>{
    if(code)return marker(qwRichInlineText(code));
    const html=escaped!==undefined?qwEsc(escaped):blank!==undefined?
     '<span class="qw-inline-blank" style="width:'+Math.max(1,Math.min(30,Number(blank)))+'ch" aria-label="Место для ответа"></span>':
-    qwRichMath(formula??alternate);
+    qwRichMath(formula??alternate,false,modern,size?{size,mode,version:match.startsWith('[[eq:'+size+':'+mode+':3]]')?3:2}:null);
    return marker(html);
   });
  const stack=[{text:''}];let offset=0;
@@ -301,7 +588,7 @@ function qwRichInline(source){
    text path. Only explicit Markdown syntax opts an individual field in. */
 function qwHasRichSyntax(value){
  const text=String(value??'');
- return /\[\[style |^::format /m.test(text)||/(^|\n)\s{0,3}(?:#{1,4}\s+|[-*+]\s+|\d{1,3}[.)]\s+|>\s?|`{3}|(?:-{3,}|\*{3,}|_{3,})[ \t]*$|\${2}\s*$|\\\[\s*$|::(?:left|center|right|justify)[ \t]+)/m.test(text)||
+ return /\[\[eq:|\[\[style |^::format /m.test(text)||/(^|\n)\s{0,3}(?:#{1,4}\s+|[-*+]\s+|\d{1,3}[.)]\s+|>\s?|`{3}|(?:-{3,}|\*{3,}|_{3,})[ \t]*$|\${2}\s*$|\\\[\s*$|::(?:left|center|right|justify)[ \t]+)/m.test(text)||
   /\*\*[^*\n]+\*\*|__[^_\n]+__|~~[^~\n]+~~|(^|[^\w])(?:\*[^*\n]+\*|_[^_\n]+_)|`[^`\n]+`|\$[^$\n]{1,600}\$/.test(text)||
   /\\\\/.test(text)||(/[\\+^~]/.test(text)&&qwTokens(text).some(token=>token.t==='text'&&/\\[\\*_~^+\x60$|#>[\].!:-]|\+\+[^+\n]+\+\+|[\^~]\{[^{}\n]+\}/.test(token.v)))||
   /(^|\n)\s*\|?[^\n]*\|[^\n]*\n\s*\|?\s*:?-{3,}/.test(text);
@@ -309,7 +596,8 @@ function qwHasRichSyntax(value){
 function qwPrintFieldHTML(value){
  return qwHasRichSyntax(value)?qwRichMarkdownHTML(value):qwContentHTML(value);
 }
-function qwRichMarkdownHTML(value,onBlock,depth=0){
+function qwRichMarkdownHTML(value,onBlock,depth=0,modern=false){
+ const inline=text=>qwRichInline(text,modern);
  const lines=String(value??'').replace(/\r\n?/g,'\n').split('\n');
  const result=[];
  const bullet=line=>/^\s{0,3}[-*+]\s+/.test(line);
@@ -346,16 +634,16 @@ function qwRichMarkdownHTML(value,onBlock,depth=0){
    const end=line.trim().charCodeAt(0)===36?String.fromCharCode(36,36):'\\]',body=[];
    i++;while(i<lines.length&&lines[i].trim()!==end)body.push(lines[i++]);
    if(i<lines.length)i++;
-   emit('<div class="qw-rich-equation">'+qwRichMath(body.join(' ').trim(),true)+'</div>');
+   emit('<div class="qw-rich-equation">'+qwRichMath(body.join(' ').trim(),true,modern)+'</div>');
    continue;
   }
   if(heading(line)){
    const m=line.match(/^\s{0,3}(#{1,4})\s+(.*)$/),level=m[1].length+2;
-   i++;emit('<h'+level+'>'+qwRichInline(m[2])+'</h'+level+'>');continue;
+   i++;emit('<h'+level+'>'+inline(m[2])+'</h'+level+'>');continue;
   }
   const aligned=alignment(line);
   if(aligned){
-   i++;emit('<p style="text-align:'+aligned[1]+'">'+qwRichInline(aligned[2])+'</p>');continue;
+   i++;emit('<p style="text-align:'+aligned[1]+'">'+inline(aligned[2])+'</p>');continue;
   }
   if(ruler(line)){i++;emit('<hr>');continue;}
   if(quote(line)){
@@ -367,30 +655,30 @@ function qwRichMarkdownHTML(value,onBlock,depth=0){
     const type=callout[1],look=qwCalloutLook(type,options);
     emit('<aside class="qw-callout" data-qw-callout="'+type+'" data-qw-callout-options="'+qwCalloutOptionSource(options)+'" style="'+look.css+'">'+
      '<div class="qw-callout-title">'+(look.icon?'<span class="qw-callout-icon" aria-hidden="true" contenteditable="false">'+look.icon+'</span>':'')+
-     '<span data-qw-callout-title>'+qwRichInline(callout[3]||look.label)+'</span></div><div class="qw-callout-body">'+
-     (qwRichMarkdownHTML(chunk.slice(1).join('\n'),null,depth+1)||'<p><br></p>')+'</div></aside>');
-   }else emit('<blockquote><p>'+chunk.map(qwRichInline).join('<br>')+'</p></blockquote>');
+     '<span data-qw-callout-title>'+inline(callout[3]||look.label)+'</span></div><div class="qw-callout-body">'+
+     (qwRichMarkdownHTML(chunk.slice(1).join('\n'),null,depth+1,modern)||'<p><br></p>')+'</div></aside>');
+   }else emit('<blockquote><p>'+chunk.map(inline).join('<br>')+'</p></blockquote>');
    continue;
   }
   if(bullet(line)||numbered(line)){
    const ordered=numbered(line),items=[],regex=ordered?/^\s{0,3}\d{1,3}[.)]\s+/:/^\s{0,3}[-*+]\s+/;
-   while(i<lines.length&&regex.test(lines[i]))items.push('<li>'+qwRichInline(lines[i++].replace(regex,''))+'</li>');
+   while(i<lines.length&&regex.test(lines[i]))items.push('<li>'+inline(lines[i++].replace(regex,''))+'</li>');
    emit((ordered?'<ol>':'<ul>')+items.join('')+(ordered?'</ol>':'</ul>'));continue;
   }
   if(i+1<lines.length&&line.includes('|')&&tableSep(lines[i+1])){
    const head=cells(line);i+=2;const rows=[];
    while(i<lines.length&&lines[i].trim()&&lines[i].includes('|')&&!startBlock(lines[i])){
-    const row=cells(lines[i++]);rows.push('<tr>'+head.map((_,j)=>'<td>'+qwRichInline(row[j]||'')+'</td>').join('')+'</tr>');
+    const row=cells(lines[i++]);rows.push('<tr>'+head.map((_,j)=>'<td>'+inline(row[j]||'')+'</td>').join('')+'</tr>');
    }
-   if(head.length<=12)emit('<div class="qw-rich-table-scroll"><table><thead><tr>'+head.map(c=>'<th>'+qwRichInline(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>');
-   else emit('<p>'+qwRichInline(lines.slice(blockStart,i).join(' '))+'</p>');
+   if(head.length<=12)emit('<div class="qw-rich-table-scroll"><table><thead><tr>'+head.map(c=>'<th>'+inline(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.join('')+'</tbody></table></div>');
+   else emit('<p>'+inline(lines.slice(blockStart,i).join(' '))+'</p>');
    continue;
   }
   const paragraph=[line];i++;
   while(i<lines.length&&lines[i].trim()&&!startBlock(lines[i])&&!(lines[i].includes('|')&&tableSep(lines[i+1]||''))){
    paragraph.push(lines[i++]);
   }
-  emit('<p>'+paragraph.map(qwRichInline).join('<br>')+'</p>');
+  emit('<p>'+paragraph.map(inline).join('<br>')+'</p>');
  }
  return result.join('');
 }
@@ -440,11 +728,15 @@ function qwAxisLayout(g,axisFont,russian=false){
  return {axisX,axisY,font,ticks,math};
 }
 function qwGraphSVG(g,interactive=false,typography={}){
+ const art=qs4ArtGet(g);if(!art)return qwGraphSVGCore(g,interactive,typography);
+ const v=qs4ArtChartModel(g,art);return qs4ArtPaper(qs4ArtGuard(v.restore(qs4ArtPaint(qwGraphSVGCore(v.model,interactive,art==='presentation'?{...typography,axisFont:typography.axisFont||14,titleFont:typography.titleFont||19,artScale:1.13}:typography),QS4_ART[art],'chart')),QS4_ART[art],v.manual),art);
+}
+function qwGraphSVGCore(g,interactive=false,typography={}){
  const b=QW_PLOT,style=QW_GRAPH_STANDARD,parts=[],occupied=[],layout=qwAxisLayout(g,typography.axisFont,typography.publishing===true),
   {axisX,axisY,font,ticks}=layout;
  const line=(x,y,x2,y2,extra='')=>'<line x1="'+x+'" y1="'+y+'" x2="'+x2+'" y2="'+y2+'" '+extra+'/>';
  const overlap=(a,v)=>Math.max(0,Math.min(a.x+a.w,v.x+v.w)-Math.max(a.x,v.x))*Math.max(0,Math.min(a.y+a.h,v.y+v.h)-Math.max(a.y,v.y));
- parts.push('<rect x="'+b.left+'" y="'+b.top+'" width="'+(b.right-b.left)+'" height="'+(b.bottom-b.top)+'" fill="white"/>');
+ parts.push('<rect '+(g.scienceArt?'data-qx-plot-paper="true" ':'')+'x="'+b.left+'" y="'+b.top+'" width="'+(b.right-b.left)+'" height="'+(b.bottom-b.top)+'" fill="white"/>');
  // Every grid line and small tick is retained even when a number is omitted.
  for(const t of ticks.x){
   if(g.grid)parts.push(line(t.pos,b.top,t.pos,b.bottom,'data-qw-grid-line="true" stroke="'+style.grid+'" stroke-width="'+style.gridWeight+'"'));
@@ -476,6 +768,8 @@ function qwGraphSVG(g,interactive=false,typography={}){
   '<path data-qw-axis-head="y" d="M'+axisX+' '+yTip+' L'+(axisX-style.headHalf)+' '+yBase+' L'+(axisX+style.headHalf)+' '+yBase+' Z" fill="#000"/>');
  const xBaseline=axisY>b.bottom-23?b.bottom+font+6:axisY+font+5;
  const yLabelX=axisX<b.left+30?b.left-12:axisX-10;
+ if(g.study?.pro)parts.push(qgStudySVG(g,b));
+ const proNumberHalo=g.study?.pro?' paint-order="stroke" stroke="white" stroke-width="3" stroke-linejoin="round"':'';
  const numberBoxes=[];
  for(const t of ticks.x){
   if(!t.numbered)continue;
@@ -487,7 +781,7 @@ function qwGraphSVG(g,interactive=false,typography={}){
   const box={x:x-t.w/2,y:xBaseline-font,w:t.w,h:font+2};
   if(numberBoxes.some(v=>overlap(v,box)>0))continue;
   numberBoxes.push(box);occupied.push(box);
-  parts.push('<text class="qw-axis-number" data-axis="x" data-value="'+t.value+'" x="'+x+'" y="'+xBaseline+'" font-size="'+font+'" text-anchor="middle" fill="#000">'+t.label+'</text>');
+  parts.push('<text class="qw-axis-number" data-axis="x" data-value="'+t.value+'" x="'+x+'" y="'+xBaseline+'" font-size="'+font+'" text-anchor="middle" fill="#000"'+proNumberHalo+'>'+t.label+'</text>');
  }
  for(const t of ticks.y){
   if(!t.numbered)continue;
@@ -496,12 +790,12 @@ function qwGraphSVG(g,interactive=false,typography={}){
   const box={x:yLabelX-t.w,y:y-font,w:t.w,h:font+2};
   if(numberBoxes.some(v=>overlap(v,box)>0))continue;
   numberBoxes.push(box);occupied.push(box);
-  parts.push('<text class="qw-axis-number" data-axis="y" data-value="'+t.value+'" x="'+yLabelX+'" y="'+y+'" font-size="'+font+'" text-anchor="end" fill="#000">'+t.label+'</text>');
+  parts.push('<text class="qw-axis-number" data-axis="y" data-value="'+t.value+'" x="'+yLabelX+'" y="'+y+'" font-size="'+font+'" text-anchor="end" fill="#000"'+proNumberHalo+'>'+t.label+'</text>');
  }
  const titleFont=typography.titleFont||style.title,gap=6;
  const title=(axis,x,y,anchor,value,tipX,tipY)=>{
   const attrs=' class="qw-axis-title" data-axis="'+axis+'" data-axis-tip-x="'+tipX+'" data-axis-tip-y="'+tipY+'"';
-  if(qwScienceExpression(value))return '<g'+attrs+' font-size="'+titleFont+'" transform="translate('+x+' '+y+')"><g data-qw-axis-art>'+qwScienceLabel(value,0,0,titleFont,anchor)+'</g></g>';
+  if(qwScienceExpression(value))return '<g'+attrs+' font-size="'+titleFont+'" transform="translate('+x+' '+y+')"><g data-qw-axis-art>'+qwScienceLabel(value,0,0,titleFont,anchor,false,'#000',g[axis+'labelMath']||typography.mathVersion,typography.pinnedRadicals)+'</g></g>';
   return '<text'+attrs+' x="'+x+'" y="'+y+'" font-size="'+titleFont+'" text-anchor="'+anchor+'" fill="#000">'+qwEsc(value)+'</text>';
  };
  // Final placement uses actual glyph bounds (including descenders and subscripts).
@@ -554,23 +848,24 @@ function qwGraphSVG(g,interactive=false,typography={}){
    const gap=10;best={x:p.x+(outward.x<-.1?-w-gap:outward.x>.1?gap:-w/2),y:p.y+(outward.y<-.1?-h-gap/2:outward.y>.1?gap:-h/2),w,h};
   }
   occupied.push(best);
-  parts.push(qwLabelSVG('g:p:'+i,p,g.points[i].labelPosition,qwScienceLabel(label,best.x,best.y+17,19,'start',false,g.points[i].style?.text||'#000'),{plot:true,contour,outward}));
+  parts.push(qwLabelSVG('g:p:'+i,p,g.points[i].labelPosition,qwScienceLabel(label,best.x,best.y+17,19*(typography.artScale||1),'start',false,g.points[i].style?.text||'#000',g.points[i].mathVersion||typography.mathVersion,typography.pinnedRadicals),{plot:true,contour,outward}));
  });
- parts.push(qwGraphElementsSVG(g,interactive));
- return qwPlaceSVGLabels(qwSVG(parts.join(''),'Координатный график'));
+ if(g.study&&!g.study.pro)parts.push(qgStudySVG(g,b));
+ parts.push(qwGraphElementsSVG(g,interactive,typography));
+ return qwPlaceSVGLabels(qwSVG(parts.join(''),'Координатный график'),typography.measurementScale);
 }
 function qwSVGKey(value){let hash=2166136261;for(const c of JSON.stringify(value)){hash^=c.charCodeAt(0);hash=Math.imul(hash,16777619);}return (hash>>>0).toString(36);}
 // Effective visual defaults are shared with the object inspector, not stored in QWORK.
 function qwEffectiveObjectPaint(object,kind){
  const paint=object?.style?qwValidateStyle(object.style):{};
- const stroke=paint.stroke||'#222222';
+ const stroke=paint.stroke||(qwIsSolid(object?.kind)?'#000000':'#222222');
  return {...paint,stroke,width:paint.width||(kind==='graph-element'?2.5:2),
   text:paint.text||(kind==='graph-element'?stroke:'#000000')};
 }
 function qwGraphTemplateStroke(graph,key,publishing=false){
  return graph[key]?.stroke||(key==='curveStyle'&&!publishing?'#186ba3':'#222222');
 }
-function qwGraphElementsSVG(g,interactive=false){
+function qwGraphElementsSVG(g,interactive=false,typography={}){
  const key=qwSVGKey(g),b=QW_PLOT,clip='<defs><clipPath id="qw-plot-clip"><rect x="'+b.left+'" y="'+b.top+'" width="'+(b.right-b.left)+'" height="'+(b.bottom-b.top)+'"/></clipPath></defs>';
  return clip+(g.elements||[]).map((o,i)=>{
   const {stroke:color,width,text}=qwEffectiveObjectPaint(o,'graph-element');
@@ -582,7 +877,7 @@ function qwGraphElementsSVG(g,interactive=false){
   else if(['line','polyline','function'].includes(o.kind)){
    shape='<path d="'+ps.map((p,n)=>(n?'L':'M')+p.x.toFixed(3)+' '+p.y.toFixed(3)).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
   }else if(o.kind==='point')shape='<circle cx="'+ps[0].x+'" cy="'+ps[0].y+'" r="4" fill="'+color+'"/>';
-  if(o.label&&ps.length){const p=ps[Math.floor((ps.length-1)/2)];label=qwLabelSVG('g:e:'+i,p,o.labelPosition,qwScienceLabel(o.label,p.x+(o.kind==='text'?0:8),p.y+(o.kind==='text'?0:-10),18,'start',false,text),{plot:true,free:o.kind==='text'});}
+  if(o.label&&ps.length){const p=ps[Math.floor((ps.length-1)/2)];label=qwLabelSVG('g:e:'+i,p,o.labelPosition,qwScienceLabel(o.label,p.x+(o.kind==='text'?0:8),p.y+(o.kind==='text'?0:-10),18*(typography.artScale||1),'start',false,text,o.mathVersion||typography.mathVersion,typography.pinnedRadicals),{plot:true,free:o.kind==='text'});}
   return '<g '+(interactive?'data-qw-element="'+i+'"':'')+' clip-path="url(#qw-plot-clip)">'+shape+label+'</g>';
  }).join('');
 }
@@ -630,8 +925,22 @@ function qwGeometryCaptionLocation(value,base,away,segments,points,placed,size=2
  if(best.box)placed.push(best.box);
  return {x:best.x,y:best.y};
 }
-function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
+function qwFrameDiagram(markup,mode,measurementScale){
+ if(!mode||typeof document==='undefined'||!document.body)return markup;
+ const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:520px;visibility:hidden';
+ qwSVGMeasurementScale(host,measurementScale);host.innerHTML=markup;document.body.append(host);
+ try{
+  const svg=host.firstElementChild,b=qwMeasureSVGInk(svg),full=mode!=='ink';
+  const x=full?Math.min(0,b.x):b.x,y=full?Math.min(0,b.y):b.y;
+  const w=Math.max(full?520:0,b.x+b.width)-x,h=Math.max(full?320:0,b.y+b.height)-y;
+  svg.setAttribute('viewBox',[x,y,w,h].join(' '));if(mode!=='pad')svg.dataset.canvasFrame=mode;
+  return svg.outerHTML;
+ }finally{host.remove();}
+}
+function qwDiagramSVG(objects,interactive=false,showGuides=interactive,mathVersion=2,pinnedRadicals=false,measurementScale){
+ const art=qs4ArtGet(objects),artPalette=QS4_ART[art];
  objects=qwResolveDiagram(objects);
+ if(!interactive)objects=objects.filter(o=>o.kind!=='rightAngleMark'||o.angleValid!==false);
  const key=qwSVGKey(objects);
  const spacing=[10,20,40].includes(showGuides)?showGuides:20;
  const guides=interactive&&showGuides?
@@ -640,12 +949,16 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
  const allSegments=[],allPoints=[],placedLabels=[];
  const addPolygon=pts=>{pts.forEach((p,i)=>{allSegments.push([p,pts[(i+1)%pts.length]]);allPoints.push(p);});};
  for(const item of objects){
+  if(item.geometryValid===false)continue;
   if(['triangle','rightTriangle','quadrilateral','regularPolygon'].includes(item.kind))addPolygon(qwGeometryVertices(item));
   else if(['polyline','arc'].includes(item.kind)){
    const ps=item.kind==='arc'?qwArcPoints(item):item.vertices;
    ps.slice(1).forEach((p,i)=>allSegments.push([ps[i],p]));allPoints.push(...ps);
   }else if(['dimension','doubleArrow'].includes(item.kind)){
    allSegments.push(...qwLinearSegments(item));allPoints.push({x:item.x,y:item.y},{x:item.x2,y:item.y2});
+  }else if(item.kind==='angle'){
+   const g=qwAngleGeometry(item),arc=qwAngleArcPoints(item);
+   allSegments.push([g.startPoint,g.vertex],[g.vertex,g.endPoint],...arc.slice(1).map((p,i)=>[arc[i],p]));allPoints.push(g.startPoint,g.vertex,g.endPoint,...arc);
   }else if(['line','arrow','dashed','rope','spring','ground'].includes(item.kind)){
    allSegments.push([{x:item.x,y:item.y},{x:item.x2,y:item.y2}]);
    allPoints.push({x:item.x,y:item.y},{x:item.x2,y:item.y2});
@@ -655,8 +968,9 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
   }else if(item.kind==='point')allPoints.push({x:item.x,y:item.y});
  }
  const numeric=v=>Number(v.toFixed(3));
- const label=(value,x,y,size=18,anchor='middle',vector=false)=>qwScienceLabel(value,numeric(x),numeric(y),size,anchor,vector);
- return qwPlaceSVGLabels(qwSVG(guides+objects.map((o,i)=>{
+ const markup=qwPlaceSVGLabels(qwSVG((artPalette?qs4ArtPaint(guides,artPalette,'guide'):guides)+objects.map((o,i)=>{
+  if(o.geometryValid===false)return interactive?'<g data-qw-object="'+i+'" visibility="hidden"></g>':'';
+  const label=(value,x,y,size=18,anchor='middle',vector=false)=>qwScienceLabel(value,numeric(x),numeric(y),art==='presentation'&&o.labelSize===undefined?size*1.17:size,anchor,vector,'#000',o.mathVersion||mathVersion,pinnedRadicals);
   const paint=o.style?qwValidateStyle(o.style):{}, {stroke,width}=qwEffectiveObjectPaint(o,'diagram'),fill=paint.fill||'none';
   const a=' stroke="'+stroke+'" stroke-width="'+width+'" fill="none"',
    vertices=['triangle','rightTriangle','quadrilateral','regularPolygon'].includes(o.kind)?qwGeometryVertices(o):null;
@@ -676,7 +990,7 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
     const dx=o.x2-o.x,dy=o.y2-o.y,length=Math.hypot(dx,dy)||1;
     for(let distance=10;distance<=length-8;distance+=14){
      const ux=dx/length,uy=dy/length,x=o.x+ux*distance,y=o.y+uy*distance;
-     shape+='<line x1="'+numeric(x)+'" y1="'+numeric(y)+'" x2="'+numeric(x-ux*6-uy*9)+'" y2="'+numeric(y-uy*6+ux*9)+'" stroke="#777777" stroke-width="1.1" stroke-linecap="round"/>';
+     shape+='<line x1="'+numeric(x)+'" y1="'+numeric(y)+'" x2="'+numeric(x-ux*6-uy*9)+'" y2="'+numeric(y-uy*6+ux*9)+'" stroke="'+stroke+'" stroke-width="1.1" stroke-linecap="round"/>';
     }
    }
   }
@@ -684,11 +998,12 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
   if(o.kind==='arc'){
    const cx=(o.x+o.x2)/2,cy=(o.y+o.y2)/2,r=w/2,delta=o.endAngle-o.startAngle,n=Math.ceil(Math.abs(delta)/180)||1;
    let path='';for(let j=0;j<=n;j++){const angle=(o.startAngle+delta*j/n)*Math.PI/180,x=numeric(cx+r*Math.cos(angle)),y=numeric(cy-r*Math.sin(angle));path+=j?' A'+r+' '+r+' 0 0 '+(delta>0?0:1)+' '+x+' '+y:'M'+x+' '+y;}
+   if(o.construction?.kind==='sector3')path+=' L'+numeric(cx)+' '+numeric(cy)+' Z';
    shape='<path d="'+path+'"'+a+' stroke-linecap="round"/>';
   }
   if(o.kind==='polyline'){
    shape='<polyline points="'+o.vertices.map(p=>p.x+','+p.y).join(' ')+'"'+a+' stroke-linejoin="round" stroke-linecap="round"/>';
-   if(interactive)shape+=o.vertices.map((p,j)=>'<circle data-qw-vertex="'+j+'" cx="'+p.x+'" cy="'+p.y+'" r="7" fill="#fff" stroke="#136bb1" stroke-width="2"/>').join('');
+   if(interactive&&!o.construction&&!o.fixed)shape+=o.vertices.map((p,j)=>'<circle data-qw-vertex="'+j+'" cx="'+p.x+'" cy="'+p.y+'" r="7" fill="#fff" stroke="#136bb1" stroke-width="2"/>').join('');
    o.vertices.forEach((p,j)=>{if(p.label){const at=qwGeometryCaptionLocation(p.label,p,{x:p.x-(minX+maxX)/2,y:p.y-(minY+maxY)/2},allSegments,allPoints,placedLabels,18);captions+=qwLabelSVG('d:'+i+':v:'+j,p,p.labelPosition,label(p.label,at.x,at.y+6,18));}});
   }
   if(o.kind==='spring'){
@@ -700,9 +1015,10 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
    }
    shape='<path d="'+path+' L'+o.x2+' '+o.y2+'"'+a+' stroke-linejoin="round"/>';
   }
-  if(QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)){
+  if(QW_MECHANICS.includes(o.kind)||QW_ELECTRICS.includes(o.kind)||QW_CONSTRUCTION_SYMBOLS.includes(o.kind)){
    shape=qwPhysicsShape(o,interactive);
   }
+  if(qwIsSolid(o.kind))shape=qwSolidSVG(o,stroke,width);
   if(o.kind==='block'){
    shape='<rect x="'+minX+'" y="'+minY+'" width="'+Math.max(w,3)+'" height="'+Math.max(h,3)+'" fill="#f2f2f2" stroke="#222222" stroke-width="2"/>';
   }
@@ -720,11 +1036,14 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
   if(o.kind==='circle'||o.kind==='ellipse')shape='<ellipse cx="'+(minX+w/2)+'" cy="'+(minY+h/2)+'" rx="'+Math.max(w/2,1)+'" ry="'+Math.max(h/2,1)+'"'+a+'/>';
   if(o.kind==='point')shape='<circle cx="'+o.x+'" cy="'+o.y+'" r="3" fill="#222222"/>';
   if(o.kind==='angle'){
-   const angle=Math.atan2(o.y2-o.y,o.x2-o.x),start=o.x2>=o.x?0:Math.PI,r=25;
-   let delta=angle-start;while(delta>Math.PI)delta-=2*Math.PI;while(delta< -Math.PI)delta+=2*Math.PI;
-   shape='<path d="M'+o.x2+' '+o.y+'L'+o.x+' '+o.y+'L'+o.x2+' '+o.y2+'"'+a+'/>'+
-    '<path d="M'+(o.x+r*Math.cos(start))+' '+(o.y+r*Math.sin(start))+
-    'A'+r+' '+r+' 0 0 '+(delta>=0?1:0)+' '+(o.x+r*Math.cos(angle))+' '+(o.y+r*Math.sin(angle))+'"'+a+'/>';
+   const g=qwAngleGeometry(o),start={x:g.vertex.x+g.radius*Math.cos(g.start),y:g.vertex.y+g.radius*Math.sin(g.start)},
+    end={x:g.vertex.x+g.radius*Math.cos(g.start+g.delta),y:g.vertex.y+g.radius*Math.sin(g.start+g.delta)},
+    large=Math.abs(g.delta)>Math.PI?1:0,sweep=g.delta>=0?1:0;
+   shape=(o.arcOnly?'':'<path d="M'+g.startPoint.x+' '+g.startPoint.y+'L'+g.vertex.x+' '+g.vertex.y+'L'+g.endPoint.x+' '+g.endPoint.y+'"'+a+'/>')+
+    '<path data-qw-angle-arc="true" d="M'+numeric(start.x)+' '+numeric(start.y)+' A'+numeric(g.radius)+' '+numeric(g.radius)+' 0 '+large+' '+sweep+' '+numeric(end.x)+' '+numeric(end.y)+'"'+a+'/>';
+   if(o.angleMarks>1)for(let k=1;k<o.angleMarks;k++){const r=g.radius+k*4,tip=t=>[numeric(g.vertex.x+r*Math.cos(t)),numeric(g.vertex.y+r*Math.sin(t))].join(' ');
+    shape+='<path data-q4-equal-angle="'+(k+1)+'" d="M'+tip(g.start)+' A'+numeric(r)+' '+numeric(r)+' 0 '+large+' '+sweep+' '+tip(g.start+g.delta)+'"'+a+'/>';}
+   if(interactive&&!o.construction&&!o.fixed&&o.vertices?.length===3)shape+=o.vertices.map((p,j)=>'<circle data-qw-vertex="'+j+'" cx="'+p.x+'" cy="'+p.y+'" r="7" fill="#fff" stroke="#136bb1" stroke-width="2"/>').join('');
   }
   if(vertices){
    shape='<polygon points="'+vertices.map(p=>p.x+','+p.y).join(' ')+'"'+a+'/>';
@@ -733,7 +1052,7 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
    const polygonEdges=vertices.map((p,i)=>[p,vertices[(i+1)%vertices.length]]);
    vertices.forEach((p,j)=>{
     shape+='<circle cx="'+p.x+'" cy="'+p.y+'" r="2.5" fill="#222222"/>';
-    if(interactive&&o.kind!=='regularPolygon')shape+='<circle data-qw-vertex="'+j+'" cx="'+p.x+'" cy="'+p.y+'" r="7" fill="#fff" stroke="#136bb1" stroke-width="2"/>';
+    if(interactive&&!o.construction&&!o.fixed&&o.kind!=='regularPolygon')shape+='<circle data-qw-vertex="'+j+'" cx="'+p.x+'" cy="'+p.y+'" r="7" fill="#fff" stroke="#136bb1" stroke-width="2"/>';
     if(p.label){
      const at=qwGeometryCaptionLocation(p.label,p,{x:p.x-cx,y:p.y-cy},allSegments,allPoints,placedLabels,20);
      captions+=qwLabelSVG('d:'+i+':v:'+j,p,p.labelPosition,label(p.label,at.x,at.y+7,20));
@@ -759,7 +1078,7 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
    }
    if(o.label)captions+=objectLabel(o.label,cx,cy+7,17);
   }else if(o.label){
-   if(o.kind==='text')captions+=objectLabel(o.label,o.x,o.y,19,'start');
+   if(o.kind==='text')captions+=objectLabel(o.label,o.x,o.y,o.labelSize||19,'start');
    else if(['forceVector','velocityVector','accelerationVector'].includes(o.kind)){
     const dx=o.x2-o.x,dy=o.y2-o.y,length=Math.hypot(dx,dy)||1;
     // Use the upper normal in both directions, or the right side for a vertical vector.
@@ -775,6 +1094,11 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
    else if(o.kind==='arc'){
     const angle=(o.startAngle+o.endAngle)/2*Math.PI/180,r=w/2,cx=(o.x+o.x2)/2,cy=(o.y+o.y2)/2;
     const at=qwGeometryCaptionLocation(o.label,{x:cx+r*Math.cos(angle),y:cy-r*Math.sin(angle)},{x:Math.cos(angle),y:-Math.sin(angle)},allSegments,allPoints,placedLabels,18);
+    captions+=objectLabel(o.label,at.x,at.y+6,18);
+   }
+   else if(o.kind==='angle'){
+    const g=qwAngleGeometry(o),middle=g.start+g.delta/2,distance=g.radius+17,
+     at={x:g.vertex.x+Math.cos(middle)*distance,y:g.vertex.y+Math.sin(middle)*distance};
     captions+=objectLabel(o.label,at.x,at.y+6,18);
    }
    else if(o.kind==='polyline'){
@@ -796,14 +1120,24 @@ function qwDiagramSVG(objects,interactive=false,showGuides=interactive){
     captions+=objectLabel(o.label,pos.x,pos.y+7,18);
    }
   }
+  if(o.measurement){const metric=qs3MetricText(o);if(metric){let near=labelAnchor,away={x:0,y:1};
+   if(o.kind==='angle'){const g=qwAngleGeometry(o),points=qwAngleArcPoints(o),tip=points[Math.floor(points.length/2)];if(tip){near=tip;away={x:tip.x-g.vertex.x,y:tip.y-g.vertex.y};}}
+   const p=qwGeometryCaptionLocation(metric,near,away,allSegments,allPoints,placedLabels,12);
+   captions+=label(metric,p.x,p.y+5,12);}}
   // Styling applies only to the printable object; editor handles keep their own colors.
+  if(o.parallelMarks){const dx=o.x2-o.x,dy=o.y2-o.y,l=Math.hypot(dx,dy),ux=dx/l,uy=dy/l,mid={x:(o.x+o.x2)/2,y:(o.y+o.y2)/2};if(l>1e-8)for(let k=0;k<o.parallelMarks;k++){const h=(k-(o.parallelMarks-1)/2)*7,cx=mid.x+h*ux,cy=mid.y+h*uy;
+   const xy=(u,v)=>[numeric(cx+u*ux-v*uy),numeric(cy+u*uy+v*ux)].join(' ');shape+='<path data-q4-parallel="'+(k+1)+'" d="M'+xy(-4,-4)+' L'+xy(2,0)+' L'+xy(-4,4)+'"'+a+'/>';}}
   if(o.ticks){const dx=o.x2-o.x,dy=o.y2-o.y,len=Math.hypot(dx,dy)||1;for(let n=0;n<o.ticks;n++){const shift=(n-(o.ticks-1)/2)*6,cx=(o.x+o.x2)/2+dx/len*shift,cy=(o.y+o.y2)/2+dy/len*shift;shape+='<line data-qw-equal-mark="'+(n+1)+'" x1="'+(cx-dy/len*6)+'" y1="'+(cy+dx/len*6)+'" x2="'+(cx+dy/len*6)+'" y2="'+(cy-dx/len*6)+'"'+a+'/>';}}
   if(paint.stroke||paint.width)shape=shape.replace(/stroke="#222222"/g,'stroke="'+stroke+'"').replace(/stroke-width="2"/g,'stroke-width="'+width+'"').replace(/fill="#222222"/g,'fill="'+stroke+'"');
   if(paint.fill)shape=shape.replace(/fill="(?:none|#f2f2f2|#eeeeee|white)"/g,'fill="'+fill+'"');
   if(paint.text)captions=captions.replace(/(fill|stroke)="#000"/g,'$1="'+paint.text+'"');
 
+  if(artPalette){const manual=new Set([paint.stroke,paint.fill,paint.text].filter(Boolean));shape=qs4ArtGuard(qs4ArtPaint(shape,artPalette,qs4ArtRole(o),paint),artPalette,manual);captions=qs4ArtGuard(qs4ArtPaint(captions,artPalette,'text',paint),artPalette,manual);}
   const center=o.kind==='regularPolygon'?{x:(o.x+o.x2)/2,y:(o.y+o.y2)/2}:{x:minX+w/2,y:minY+h/2},transform=o.rotation?' transform="rotate('+o.rotation+' '+numeric(center.x)+' '+numeric(center.y)+')"':'';
   return '<g data-qw-label-owner="d:'+i+'" '+(interactive?'data-qw-object="'+i+'"':'')+transform+'>'+shape+captions+'</g>';
- }).join('')));
+ }).join('')),measurementScale);
+ // A styled plate must include the complete authored legend after a typeface change. Keep the legacy viewport for unstyled witnesses.
+ const framed=interactive?markup:qwFrameDiagram(markup,objects[0]?.canvasFrame||(objects.some(o=>qwIsSolid(o.kind))?'pad':artPalette?'full':null),measurementScale);
+ return artPalette?qs4ArtPaper(framed,art):framed;
 }
-export {qwLegacyFormula,qwEffectiveObjectPaint,qwGraphTemplateStroke,qwMath,qwMathML,qwMathBox,qwTokens,qwContentHTML,qwHasRichSyntax,qwPrintFieldHTML,qwRichMarkdownHTML,qwAxisLayout,qwGraphSVG,qwDiagramSVG,qwPlotXY,qwEsc};
+export {qwEquationFormat,qwEquationSource,qwEquationVector,qwCheckEquation,qwLegacyFormula,qwEffectiveObjectPaint,qwGraphTemplateStroke,qwMath,qwMathML,qwMathBox,qwTokens,qwContentHTML,qwHasRichSyntax,qwPrintFieldHTML,qwRichMarkdownHTML,qwAxisLayout,qwGraphSVG,qwDiagramSVG,qwPlotXY,qwEsc};

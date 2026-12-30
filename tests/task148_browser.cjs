@@ -1,3 +1,4 @@
+const { selectDiagramObject } = require('./work_editor_controls.cjs');
 /* TASK148: user input only for editing; read model solely to verify persisted results. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -40,7 +41,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   assert.equal(await stage.locator('[data-qw-object="1"]').evaluate(e=>e.classList.contains('qw-visual-selected')),true,'block is selected on incline');
   await drag(200,115,220,125);assert.ok(Math.abs(Number(await stage.locator('[data-qw-object="1"] rect').getAttribute('x'))-190)<.01);
   await click(80,70);assert.equal(await p.locator('#qw-visual-delete').isDisabled(),true,'empty triangular region is empty');
-  await p.locator('[data-object-select="1"]').click();
+  await selectDiagramObject(p, 1);
   await p.locator('#qw-block-rotation').fill('-30');await p.locator('#qw-block-rotation').dispatchEvent('change');
   assert.match(await stage.locator('[data-qw-object="1"]').getAttribute('transform'),/rotate\(-30 /);
   await p.locator('#qw-align-block').click();

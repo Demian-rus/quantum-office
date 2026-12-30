@@ -186,14 +186,16 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task1662');
   // Real UI path in a nonempty bank: SHA-256 export, file selection, review.
   await ep.evaluate(()=>qwBank());
   await ep.locator('#qw-bank-search').waitFor({state:'visible'});
-  await ep.locator('.qw-bank-operations summary').click();
+  await ep.locator('.qw-bank-operations:not(.qw-bank-selection-menu):not(.qw-recovery-menu) > summary').click();
+  await ep.locator('[data-qw-action="bank-copies"]').click();
   const [download]=await Promise.all([
    ep.waitForEvent('download'),ep.locator('[data-qw-action="bank-backup"]').click()
   ]);
   assert.match(download.suggestedFilename(),/\.qwbank$/);
   const exported=JSON.parse(fs.readFileSync(await download.path(),'utf8'));
   assert.equal(exported.version,3);assert.equal(exported.manifest.sha256.length,64);
-  await ep.locator('.qw-bank-operations summary').click();
+  await ep.locator('.qw-bank-operations:not(.qw-bank-selection-menu):not(.qw-recovery-menu) > summary').click();
+  await ep.locator('[data-qw-action="bank-copies"]').click();
   await ep.locator('[data-qw-action="bank-restore"]').click();
   await ep.locator('#qw-bank-restore-file').setInputFiles({
    name:'verified.qwbank',mimeType:'application/json',buffer:Buffer.from(raw)});
@@ -205,7 +207,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task1662');
   ]);
   assert.match(protect.suggestedFilename(),/защитная_копия/);
   await ep.locator('#qw-bank-restore-accept').check();
-  ep.on('dialog',d=>d.accept());
+  let acceptOfficeConfirm=true;ep.on('dialog',d=>acceptOfficeConfirm?d.accept():d.dismiss());
   await ep.locator('#qw-bank-restore-confirm').click();
   await ep.waitForFunction(()=>document.querySelector('#qw-bank-save-status')?.textContent.includes('Восстановлено и повторно проверено'));
   assert.equal((await ep.evaluate(()=>qwBankRepository.getStatistics())).count,8);
@@ -244,14 +246,22 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task1662');
    await qwBankRepository.createTask({id:'must-remain',subject:'physics',task:q});
    qoWriter.name='changed after Office backup';
   });
-  const [embeddedDownload]=await Promise.all([
-   ep.waitForEvent('download'),
-   ep.evaluate(async archive=>importFile(new File([JSON.stringify(archive)],
-    'all-office.qbackup',{type:'application/json'})),allOffice)
-  ]);
+  // SR01 separates opening, extracting the bank and explicit editor restoration.
+  await ep.evaluate(async archive=>importFile(new File([JSON.stringify(archive)],'all-office.qbackup',{type:'application/json'})),allOffice);
+  const recovery=ep.locator('#qo-office-recovery');await recovery.waitFor();
+  assert.equal((await ep.evaluate(()=>qwBankRepository.getStatistics())).count,9);
+  assert.equal(await ep.evaluate(()=>qoWriter.name),'changed after Office backup','opening is read-only');
+  const [embeddedDownload]=await Promise.all([ep.waitForEvent('download'),recovery.locator('[data-office-download]').click()]);
   assert.match(embeddedDownload.suggestedFilename(),/\.qwbank$/);
-  assert.equal((await ep.evaluate(()=>qwBankRepository.getStatistics())).count,9,
-   'Office v3 import must not silently replace IndexedDB bank');
+  const extracted=JSON.parse(fs.readFileSync(await embeddedDownload.path(),'utf8'));
+  assert.deepEqual(extracted,allOffice.bank,'embedded bank is exact');
+  assert.equal((await ep.evaluate(()=>qwBankRepository.getStatistics())).count,9);
+  acceptOfficeConfirm=false;await recovery.locator('[data-office-editors]').click();await recovery.locator('[data-office-result]').filter({hasText:/отменена/}).waitFor();
+  assert.equal(await ep.evaluate(()=>qoWriter.name),'changed after Office backup','cancel must preserve current draft');
+  acceptOfficeConfirm=true;await recovery.locator('[data-office-editors]').click();
+  await ep.waitForFunction(name=>qoWriter.name===name,allOffice.office.writer.name);
+  await recovery.locator('[data-office-close]').click();
+  assert.equal((await ep.evaluate(()=>qwBankRepository.getStatistics())).count,9,'editor restoration must not silently replace IndexedDB bank');
   assert.equal(await ep.evaluate(()=>qoWriter.name),allOffice.office.writer.name);
 
   // Legacy migration provenance must survive a v3 backup and a new origin DB.

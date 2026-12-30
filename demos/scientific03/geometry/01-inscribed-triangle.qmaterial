@@ -1,0 +1,224 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw3-01-inscribed-triangle",
+  "type": "mini",
+  "title": "Треугольник на окружности",
+  "tags": [
+    "Динамическая геометрия",
+    "Окружность и вписанный треугольник"
+  ],
+  "subject": "Геометрия",
+  "grade": "8–9",
+  "topic": "Окружность и вписанный треугольник",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "sw3-01-inscribed-triangle-b",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "sw3-01-inscribed-triangle-p",
+          "kind": "text",
+          "source": "Двигайте A, B и C вдоль окружности. Можно ли сделать угол ABC прямым, не меняя радиус?"
+        },
+        {
+          "id": "sw3-01-inscribed-triangle-d",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "circle",
+              "x": 152,
+              "y": 52,
+              "x2": 364,
+              "y2": 264,
+              "label": "",
+              "id": "circ",
+              "construction": {
+                "kind": "circleRadius",
+                "reference": "O",
+                "radius": 106
+              },
+              "style": {
+                "stroke": "#315e93",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "triangle",
+              "x": 178.00078449638616,
+              "y": 59.71851141592053,
+              "x2": 353.2721689077117,
+              "y2": 227.54225707299378,
+              "label": "",
+              "id": "tri",
+              "construction": {
+                "kind": "triangle3",
+                "reference": "A",
+                "other": "B",
+                "third": "C"
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "vertices": [
+                {
+                  "x": 218.29170109791332,
+                  "y": 59.71851141592053,
+                  "label": ""
+                },
+                {
+                  "x": 178.00078449638616,
+                  "y": 227.54225707299378,
+                  "label": ""
+                },
+                {
+                  "x": 353.2721689077117,
+                  "y": 204.4673415596422,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            },
+            {
+              "kind": "angle",
+              "x": 178.00078449638616,
+              "y": 59.71851141592053,
+              "x2": 353.2721689077117,
+              "y2": 227.54225707299378,
+              "label": "",
+              "measurement": {
+                "unit": "см",
+                "pxPerUnit": 34
+              },
+              "id": "beta",
+              "construction": {
+                "kind": "angle3",
+                "reference": "A",
+                "other": "B",
+                "third": "C"
+              },
+              "style": {
+                "stroke": "#a7532e",
+                "fill": "none",
+                "width": 1.9
+              },
+              "vertices": [
+                {
+                  "x": 218.29170109791332,
+                  "y": 59.71851141592053,
+                  "label": ""
+                },
+                {
+                  "x": 178.00078449638616,
+                  "y": 227.54225707299378,
+                  "label": ""
+                },
+                {
+                  "x": 353.2721689077117,
+                  "y": 204.4673415596422,
+                  "label": ""
+                }
+              ],
+              "arcOnly": true,
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 258,
+              "y": 158,
+              "x2": 258,
+              "y2": 158,
+              "label": "O",
+              "id": "O",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 218.29170109791332,
+              "y": 59.71851141592053,
+              "x2": 218.29170109791332,
+              "y2": 59.71851141592053,
+              "label": "A",
+              "id": "A",
+              "construction": {
+                "kind": "onCircle",
+                "reference": "circ",
+                "t": -1.9547687622336491
+              },
+              "style": {
+                "stroke": "#197872",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 178.00078449638616,
+              "y": 227.54225707299378,
+              "x2": 178.00078449638616,
+              "y2": 227.54225707299378,
+              "label": "B",
+              "id": "B",
+              "construction": {
+                "kind": "onCircle",
+                "reference": "circ",
+                "t": 2.426007660272118
+              },
+              "style": {
+                "stroke": "#197872",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 353.2721689077117,
+              "y": 204.4673415596422,
+              "x2": 353.2721689077117,
+              "y2": 204.4673415596422,
+              "label": "C",
+              "id": "C",
+              "construction": {
+                "kind": "onCircle",
+                "reference": "circ",
+                "t": 0.4537856055185257
+              },
+              "style": {
+                "stroke": "#197872",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            }
+          ],
+          "caption": "Выберите окружность и измените радиус; A, B и C остаются на ней. Перемещая любую вершину, следите за углом ABC.",
+          "width": 94,
+          "align": "center",
+          "drawing": "geometry"
+        }
+      ]
+    },
+    {
+      "id": "sw3-01-inscribed-triangle-solution",
+      "title": "Вывод",
+      "items": [
+        {
+          "kind": "text",
+          "id": "sw3-01-inscribed-triangle-r",
+          "source": "Да: A и C должны оказаться концами диаметра, B не совпадает с ними."
+        }
+      ]
+    }
+  ]
+}

@@ -120,7 +120,7 @@ function qoHubHistoryHTML(student){
     '</strong><small>'+qoHubEsc(qdDateLabel(h.date))+' · '+h.rated+' из '+h.total+' проверено</small></div>'+
     '<span class="qo-hub-score">'+h.percent+'%</span></div>').join('')+'</div>':
     '<p class="qo-hub-empty">Пока нет сохранённых проверок. После проведения результат появится здесь автоматически.</p>')+
-    (history.length?'<button type="button" data-hub-action="export-csv" data-student="'+qoHubEsc(student.id)+'">Скачать историю CSV</button>':'')+
+    (history.length?'<button data-qo-command="command" type="button" data-hub-action="export-csv" data-student="'+qoHubEsc(student.id)+'">Скачать историю CSV</button>':'')+
     '</section>';
 }
 function qoHubCurrentStudent(){
@@ -137,7 +137,7 @@ function qoHubCardHTML(student){
      (student.guardian?'<span>Родитель: '+qoHubEsc(student.guardian)+'</span>':'')+
      (link(student.guardianUrl,'Ссылка родителя')||'')+'</div>'+
    qoHubHistoryHTML(student)+
-   '<div class="qo-hub-card-actions"><button type="button" class="qo-hub-primary" data-hub-action="open-diagnostic" data-student="'+
+   '<div class="qo-hub-card-actions"><button data-qo-command="primary" type="button" class="qo-hub-primary" data-hub-action="open-diagnostic" data-student="'+
       qoHubEsc(student.id)+'" '+(student.duplicate?'disabled':'')+'>Открыть диагностику</button></div></div>';
 }
 
@@ -217,39 +217,39 @@ function qoHubRestoreProject(raw){
  const restored=data.results.map(r=>({...r,
    id:newPrefix+r.id.slice(oldPrefix.length),
    studentKey:newPrefix+r.studentKey.slice(oldPrefix.length)}));
- const oldSource=localStorage.getItem(QO_HUB_SOURCE_KEY);
- const oldResults=localStorage.getItem(QO_HUB_RESULT_KEY);
- const oldWorkspace=workspace;
+ assertWorkspaceWritable(workspace);
+ const previous=new Map([STORE_KEY,PREVIOUS_KEY,QO_HUB_SOURCE_KEY,QO_HUB_RESULT_KEY].map(key=>[key,localStorage.getItem(key)]));
  const nextResults=[...qoHubResults(),...restored];
  if(nextResults.length>QO_HUB_MAX_RESULTS)throw Error('Журнал переполнен. Сначала сохраните общий CSV.');
  const nextWorkspace=structuredClone(workspace);
  nextWorkspace.books.unshift(fresh);nextWorkspace.active=fresh.id;
  try{
+   // Unlike intentional session-only writes, a restore may not claim durable
+   // results if either journal/source write or the workspace commit failed.
+   localStorage.setItem(QO_HUB_RESULT_KEY,JSON.stringify(nextResults));
+   localStorage.setItem(QO_HUB_SOURCE_KEY,JSON.stringify({bookId:fresh.id,sheetId:data.sheetId}));
    saveWorkspace(nextWorkspace);
-   if(!qoHubWrite(QO_HUB_RESULT_KEY,nextResults)||
-      !qoHubWrite(QO_HUB_SOURCE_KEY,{bookId:fresh.id,sheetId:data.sheetId}))
-     throw Error('В браузере недостаточно места');
-   workspace=nextWorkspace;
-   page='sheet';activeCell=rangeEnd='A2';qoHubOpen=true;
-   render();
-   status('Проект восстановлен как отдельная книга. Результатов: '+restored.length);
-   return true;
  }catch(e){
-   workspace=oldWorkspace;
-   try{saveWorkspace(oldWorkspace);}catch(_){}
-   try{
-     if(oldSource===null)localStorage.removeItem(QO_HUB_SOURCE_KEY);
-     else localStorage.setItem(QO_HUB_SOURCE_KEY,oldSource);
-     if(oldResults===null)localStorage.removeItem(QO_HUB_RESULT_KEY);
-     else localStorage.setItem(QO_HUB_RESULT_KEY,oldResults);
-   }catch(_){}
+   if(!restoreStorageSnapshot(globalThis.localStorage,previous))throw Error('Не все прежние черновики удалось вернуть. Не закрывайте окно; сохраните отдельные копии. '+(e.message||e));
    throw e;
  }
+ qoHubSessionMemory.delete(QO_HUB_SOURCE_KEY);qoHubSessionMemory.delete(QO_HUB_RESULT_KEY);qoHubSavedPersistently=true;
+ workspace=nextWorkspace;
+ page='sheet';activeCell=rangeEnd='A2';qoHubOpen=true;
+ render();
+ status((typeof qoNativeDesktop!=='undefined'&&qoNativeDesktop?'Проект восстановлен в памяти; дождитесь подтверждения записи черновиков. Результатов: ':'Проект восстановлен как отдельная книга. Результатов: ')+restored.length);
+ return true;
 }
 async function qoHubReadProjectFile(file){
  try{
-   if(file.size>QO_HUB_PACKAGE_LIMIT)throw Error('Файл превышает 20 МБ');
-   await file.text().then(qoHubRestoreProject);
+   if(file.size>325_000_000)throw Error('Файл превышает предел архива Office');
+   const raw=await file.text();let header;try{header=JSON.parse(raw);}catch{throw Error('Файл не является корректным JSON');}
+   if(qoOfficeArchiveFormat(header?.format)){
+    if(confirm('Это резервная копия Office (QBACKUP), а не проект преподавателя. Проверить выбранный файл для восстановления?'))await qoOpenOfficeArchive(raw,header);
+    return;
+   }
+   if(file.size>QO_HUB_PACKAGE_LIMIT)throw Error('Проект преподавателя превышает 20 МБ');
+   qoHubRestoreProject(raw);
  }catch(e){status('Не удалось восстановить проект: '+(e.message||'ошибка'),true);}
 }
 function qoHubProjectControls(){
@@ -257,9 +257,9 @@ function qoHubProjectControls(){
     '<p>Один файл: книга учеников, ссылки и общий журнал результатов. '+
     'Диагностики и изображения сохраняются отдельно.</p></div>'+
     '<div class="qo-hub-project-actions">'+
-    '<button type="button" data-hub-action="project-export" '+(!qoHubSourceSheet()?'disabled':'')+
+    '<button data-qo-command="command" type="button" data-hub-action="project-export" '+(!qoHubSourceSheet()?'disabled':'')+
        '>Скачать проект</button>'+
-    '<button type="button" data-hub-action="project-import">Восстановить проект</button>'+
+    '<button data-qo-command="command" type="button" data-hub-action="project-import">Открыть проект QTEACHER</button>'+
     '<input type="file" id="qo-hub-project-file" accept=".qteacher,application/json" hidden></div></section>';
 }
 function qoHubOverviewHTML(){
@@ -274,31 +274,37 @@ function qoHubOverviewHTML(){
    '<div><strong>'+pupils+'</strong><small>проверено учеников</small></div></div>';
 }
 
+function qoHubCloseSheetPanel(){
+ qoHubOpen=false;qoHubDecorate();document.querySelector('.sheet-page [data-hub-action="toggle"]')?.focus({preventScroll:true});
+}
 function qoHubSheetDecorate(){
  const formula=document.querySelector('.sheet-page .formula-line');
  if(!formula)return;
  if(!formula.querySelector('[data-hub-action="toggle"]')){
-   formula.insertAdjacentHTML('beforeend','<button class="qo-hub-sheet-trigger" type="button" data-hub-action="toggle" '+
-    'title="Ученики и журнал диагностик">Ученики <span class="qo-hub-trigger-counter">'+
+   formula.insertAdjacentHTML('beforeend','<button data-qo-command="tool" class="qo-hub-sheet-trigger" type="button" data-hub-action="toggle" aria-controls="qo-hub-sheet-panel" '+
+    'aria-label="Ученики и журнал диагностик" title="Ученики и журнал диагностик">'+qoWorkIcon('student-card',16)+'<span class="qo-hub-trigger-label">Ученики</span><span class="qo-hub-trigger-counter">'+
     qoHubResults().length+'</span></button>');
  }
+ formula.querySelector('[data-hub-action="toggle"]')?.setAttribute('aria-expanded',String(qoHubOpen));
  const src=qoHubSourceSheet(),current=sheet();
  const selected=qoHubCurrentStudent();
  const section=document.createElement('aside');section.id='qo-hub-sheet-panel';
  section.className='qo-hub-panel'+(qoHubOpen?' is-open':'');
  section.setAttribute('aria-label','Карточки учеников');
+ section.hidden=!qoHubOpen;
+ section.addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.defaultPrevented&&!e.isComposing&&!e.target.closest?.('input,select,textarea,[contenteditable="true"]')){e.preventDefault();e.stopPropagation();qoHubCloseSheetPanel();}});
  const isConnected=src&&src.book.id===book()?.id&&src.sheet.id===current?.id;
  section.innerHTML='<div class="qo-hub-panel-head"><div><strong>Ученики и диагностики</strong><span>'+
   (src?'Источник: '+qoHubEsc(src.book.name)+' / '+qoHubEsc(src.sheet.name):'Источник не выбран')+'</span></div>'+
-  '<button data-hub-action="close" aria-label="Закрыть панель">×</button></div>'+
+  '<button data-qo-command="tool" data-hub-action="close" aria-label="Закрыть панель" title="Закрыть панель">'+qoWorkIcon('x',16)+'</button></div>'+
   (!isConnected?'<div class="qo-hub-connect"><p>'+(
    qoHubIsRoster(current)?'Текущий лист содержит список учеников. Его можно подключить к диагностике.':
-   'Откройте лист «Ученики» с именами в столбце A.')+'</p>'+
-   '<button data-hub-action="connect" '+(!qoHubIsRoster(current)?'disabled':'')+'>Связать текущий лист</button></div>':
+   'Нужен список контактов: в A1 напишите «Ученик», а имена укажите со строки 2. B–E можно оставить пустыми или заполнить по порядку: контакт, сведения, родитель, контакт родителя. Журнал занятий с другими столбцами не подходит.')+'</p>'+
+   '<button data-qo-command="primary" data-hub-action="connect" '+(!qoHubIsRoster(current)?'disabled':'')+'>Связать текущий лист</button></div>':
    qoHubOverviewHTML()+
-   qoHubCardHTML(selected)+
-   '<div class="qo-hub-backup"><button data-hub-action="export-all">Скачать общий журнал CSV</button>'+
-   '<button data-hub-action="unlink">Отключить связь</button></div>')+qoHubProjectControls() ;
+   (!selected?'<p class="qo-hub-next-step">Выберите строку ученика в таблице: здесь появятся его карточка, диагностика и история результатов.</p>':'')+qoHubCardHTML(selected)+
+   '<div class="qo-hub-backup"><button data-qo-command="command" data-hub-action="export-all">Скачать общий журнал CSV</button>'+
+   '<button data-qo-command="danger" data-hub-action="unlink">Отключить связь</button></div>')+qoHubProjectControls() ;
  const previous=document.getElementById('qo-hub-sheet-panel');previous?.remove();
  document.querySelector('.sheet-page')?.append(section);
  qoHubBadges();
@@ -312,27 +318,28 @@ function qoHubBadges(){
   if(!c||c.querySelector('.qo-hub-cell-badge'))continue;
   const count=qoHubStudentResults(x.id).length;
   if(count)c.insertAdjacentHTML('beforeend','<button type="button" class="qo-hub-cell-badge" data-hub-action="open-card" data-row="'+x.row+
-    '" title="Диагностики: '+count+'" aria-label="Открыть историю диагностик: '+count+'">▣</button>');
+    '" title="Диагностики: '+count+'" aria-label="Открыть историю диагностик: '+count+'">'+qoWorkIcon('student-card',16)+'</button>');
  }
 }
 function qoHubRosterPanel(){
  const source=qoHubSourceSheet(),items=qoHubRoster(),search=qoHubKey(qoHubQuery),
-   filtered=items.filter(x=>!search||qoHubKey(x.name+' '+x.info).includes(search));
+   selectedName=qoHubKey(qdDoc().session.student),filtered=items.filter(x=>!search||qoHubKey(x.name+' '+x.info).includes(search));
  return '<section class="qd-panel qo-hub-roster"><div class="qo-hub-roster-head"><div><h3>Ученики из таблицы</h3>'+
    '<p>'+(source?'Связана таблица «'+qoHubEsc(source.book.name)+'», лист «'+qoHubEsc(source.sheet.name)+'».':
      'Таблица не подключена.')+'</p></div>'+
-   '<button data-hub-action="roster-toggle">'+(qoHubRosterOpen?'Свернуть':'Показать список')+'</button></div>'+
+   '<button data-qo-command="command" data-hub-action="roster-toggle" aria-expanded="'+qoHubRosterOpen+'">'+(qoHubRosterOpen?'Свернуть':'Показать список')+'</button></div>'+
    (qoHubRosterOpen?'<div class="qo-hub-roster-body">'+
     (source?'<div class="qo-hub-roster-controls"><label>Найти ученика<input id="qo-hub-search" type="search" value="'+
        qoHubEsc(qoHubQuery)+'" placeholder="Имя, класс или предмет"></label>'+
-      '<button data-hub-action="add-all">Добавить всех в диагностику</button></div>'+
+      '<button data-qo-command="command" data-hub-action="add-all">Добавить всех в диагностику</button></div>'+
       '<div class="qo-hub-roster-list">'+filtered.slice(0,80).map(x=>
        '<div class="qo-hub-roster-row"><div><strong>'+qoHubEsc(x.name)+'</strong>'+
        '<small>'+qoHubEsc(x.info)+'</small></div><span>'+qoHubStudentResults(x.id).length+' проверок</span>'+
-       '<button data-hub-action="select" data-student="'+qoHubEsc(x.id)+'" '+(x.duplicate?'disabled title="Дублирующее имя"':'')+
-       '>Выбрать</button></div>').join('')+'</div>'+
-      '<div class="qo-hub-roster-bottom"><button data-hub-action="import-history">Связать прежние результаты</button>'+
-      '<button data-hub-action="export-all">Журнал CSV</button></div>':
+       '<button data-qo-command="mode" data-hub-action="select" aria-pressed="'+(!x.duplicate&&selectedName===qoHubKey(x.name))+'" aria-label="Выбрать: '+qoHubEsc(x.name)+'" data-student="'+qoHubEsc(x.id)+'" '+(x.duplicate?'disabled title="Дублирующее имя"':'')+
+       '>'+qoWorkIcon('check',16)+'<span>Выбрать</span></button></div>').join('')+
+      (filtered.length?'':'<p class="qo-hub-empty" role="status" data-hub-no-results>'+ (search?'Учеников не найдено. Измените имя, класс или предмет.':'В подключённом листе пока нет учеников.')+'</p>')+'</div>'+
+      '<div class="qo-hub-roster-bottom"><button data-qo-command="command" data-hub-action="import-history">Связать прежние результаты</button>'+
+      '<button data-qo-command="command" data-hub-action="export-all">Журнал CSV</button></div>':
       '<p class="qo-hub-empty">Источник не выбран. Подключите таблицу в разделе «Таблицы».</p>')+
     '</div>':'')+'</section>';
 }
@@ -380,8 +387,8 @@ function qoHubOnClick(event){
  const b=event.target.closest?.('[data-hub-action]');if(!b)return;
  event.preventDefault();event.stopImmediatePropagation();
  const type=b.dataset.hubAction;
- if(type==='toggle'){qoHubOpen=!qoHubOpen;qoHubDecorate();return;}
- if(type==='close'){qoHubOpen=false;qoHubDecorate();return;}
+ if(type==='toggle'){qoHubOpen=!qoHubOpen;qoHubDecorate();if(qoHubOpen&&event.detail===0)document.querySelector('#qo-hub-sheet-panel [data-hub-action="close"]')?.focus({preventScroll:true});return;}
+ if(type==='close'){qoHubCloseSheetPanel();return;}
  if(type==='connect'){qoHubAttachCurrent();return;}
  if(type==='project-export'){qoHubExportProject();return;}
  if(type==='project-import'){document.getElementById('qo-hub-project-file')?.click();return;}

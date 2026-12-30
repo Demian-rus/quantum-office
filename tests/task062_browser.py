@@ -24,13 +24,13 @@ with sync_playwright() as p:
  page.get_by_role('tab',name='Вставка').click()
  page.locator('[data-action=chart-stacked]').click()
  assert page.evaluate('sheet().charts[0].type')=='stacked'
- assert page.locator('#grid-charts-layer svg rect').count()>=9
+ assert page.locator('#grid-charts-layer svg.qo-chart-svg rect').count()>=9
  assert page.locator('#chart-panel [data-action=chart-type][data-type=stacked100]').count()==1
  page.locator('#chart-panel [data-action=chart-type][data-type=stacked100]').click()
  assert page.evaluate('sheet().charts[0].type')=='stacked100'
  assert page.locator('#chart-axis-min').count()==0
- assert '100%' in page.locator('#grid-charts-layer svg').text_content()
- assert page.locator('#grid-charts-layer svg rect').count()>=9
+ assert '100%' in page.locator('#grid-charts-layer svg.qo-chart-svg').text_content()
+ assert page.locator('#grid-charts-layer svg.qo-chart-svg rect').count()>=9
  # Source changes still recalculate the percentages and keep Excel refs live.
  page.evaluate("setCell(sheet(),'D2','70');changed()")
  assert page.evaluate('chartData(book(),sheet(),sheet().charts[0]).series[2].points[0].value')==70
@@ -38,7 +38,7 @@ with sync_playwright() as p:
  page.evaluate("setCell(sheet(),'C3','-5');changed()")
  assert '100% с накоплением' in page.locator('.qo-sheet-chart .chart-error').inner_text()
  page.evaluate("setCell(sheet(),'C3','=B3*3');changed()")
- assert page.locator('#grid-charts-layer svg').count()==1
+ assert page.locator('#grid-charts-layer svg.qo-chart-svg').count()==1
  # Excel export, imported type, raw series and QBOOK durability.
  result=page.evaluate("""async()=>{
   const bookBefore=JSON.stringify(book()),c=sheet().charts[0];

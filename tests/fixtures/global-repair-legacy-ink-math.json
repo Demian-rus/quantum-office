@@ -1,0 +1,38 @@
+[
+  {
+    "ref": {
+      "kind": "vector",
+      "key": "ink-vector:dc226750696510841433a1083d3db60c28b6f55d241383f39f47dea2e02aa0ae",
+      "sha256": "dc226750696510841433a1083d3db60c28b6f55d241383f39f47dea2e02aa0ae",
+      "size": 236,
+      "width": 57.823,
+      "height": 100.774,
+      "renderer": "qo-vector-v1"
+    },
+    "data": "{\"kind\":\"equation\",\"model\":{\"color\":\"#17395d\",\"source\":\"x_{\\\\frac{M}{M}}^{\\\\frac{M}{M}}\",\"version\":3},\"renderer\":\"qo-vector-v1\",\"viewBox\":[0,0,57.823,100.774],\"witness\":\"b967e707486dee0c172080fd36d1139fd5ff4395ea306e729f3151cdd05fee90\"}"
+  },
+  {
+    "ref": {
+      "kind": "vector",
+      "key": "ink-vector:f717f924b099922b151bc5dbf8680a1838e0463697c570148e86d12a9ed6a440",
+      "sha256": "f717f924b099922b151bc5dbf8680a1838e0463697c570148e86d12a9ed6a440",
+      "size": 206,
+      "width": 53.76,
+      "height": 43.52,
+      "renderer": "qo-vector-v1"
+    },
+    "data": "{\"kind\":\"equation\",\"model\":{\"color\":\"#17395d\",\"source\":\"𝑥\",\"version\":3},\"renderer\":\"qo-vector-v1\",\"viewBox\":[0,0,53.76,43.52],\"witness\":\"c88abbe51f2f9333e6d10b4812c1a142feb4b2cce6ed6efaeee6d11b4fc30ca5\"}"
+  },
+  {
+    "ref": {
+      "kind": "vector",
+      "key": "ink-vector:25c4fe74c0da0355179b4720399a0b3ba0a2c560599dae9cd26829de5605a2ad",
+      "sha256": "25c4fe74c0da0355179b4720399a0b3ba0a2c560599dae9cd26829de5605a2ad",
+      "size": 225,
+      "width": 128.129,
+      "height": 64.307,
+      "renderer": "qo-vector-v1"
+    },
+    "data": "{\"kind\":\"equation\",\"model\":{\"color\":\"#17395d\",\"source\":\"\\\\sum _{i=1}^{n} x_i\",\"version\":3},\"renderer\":\"qo-vector-v1\",\"viewBox\":[0,0,128.129,64.307],\"witness\":\"9f11f8d3e1bf39b1b3ca467ce3f2ce3c8918374bd05b094f7710ad57c4e8dfec\"}"
+  }
+]

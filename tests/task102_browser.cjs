@@ -1,3 +1,4 @@
+const {diagnosticSample,revealPane,listCards}=require('./diagnostic-workspace-controls.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs');
@@ -13,7 +14,7 @@ const {pathToFileURL}=require('node:url');
     await page.locator('.global-bar [data-target="diagnostics"]').click();
   };
   await open();
-  await page.locator('[data-qd-action="sample"]').click();
+  await diagnosticSample(page);
   await page.locator('[data-qd-action="mode"][data-mode="run"]').first().click();
   assert.equal(await page.locator('[data-qd-action="view"][data-view="focus"]').getAttribute('aria-pressed'),'true');
   assert.equal(await page.locator('.qd-guided .qd-run-card').count(),1);
@@ -38,6 +39,8 @@ const {pathToFileURL}=require('node:url');
 
   const id=await page.evaluate(()=>qdDoc().display.activeId);
   await page.reload();await open();
+  assert.equal(await page.evaluate(()=>qdMode),'builder','reopen must not automatically resume a live presentation');
+  await page.locator('[data-qd-action="mode"][data-mode="run"]').first().click();
   assert.equal(await page.evaluate(()=>qdDoc().display.activeId),id);
   assert.equal(await page.locator('.qd-guided-topline strong').textContent(),'Вопрос 7 из 8');
   await page.locator('[data-qd-action="view"][data-view="list"]').click();

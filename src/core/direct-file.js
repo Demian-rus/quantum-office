@@ -5,6 +5,10 @@ import {decodeBook} from './store.js';
 
 export const DIRECT_FILE_LIMIT=15_000_000;
 
+export function assertQBookByteSize(serialized){
+ if(new Blob([serialized]).size>DIRECT_FILE_LIMIT)throw Error('Книга превышает допустимые 15 МБ. Предыдущий файл не изменён.');
+}
+
 export class DirectFileConflict extends Error {
  constructor(){super('Файл на диске изменён с момента открытия или последнего сохранения. Перезапись отменена — выберите «Сохранить как».');this.name='DirectFileConflict';}
 }
@@ -30,8 +34,8 @@ export async function openDirectQBook(handle){
  * true atomic compare-and-swap needs a tested native filesystem backend. */
 export async function writeVerifiedQBook(handle,expectedText,serialized){
  if(typeof expectedText!=='string'||typeof serialized!=='string')throw Error('Неверные данные сохранения');
+ assertQBookByteSize(serialized);
  decodeBook(serialized);
- if(serialized.length>DIRECT_FILE_LIMIT)throw Error('Книга слишком велика для прямого сохранения');
  const existing=await readDirectFileText(handle);
  if(existing!==expectedText)throw new DirectFileConflict();
  if(typeof handle.createWritable!=='function')throw Error('Нет разрешения на запись в файл');

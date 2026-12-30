@@ -93,6 +93,8 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
  assert.equal(await page.locator('.qo-hub-roster,#qo-diag-root').count(),0,'Writer must not mount the roster');
  await page.evaluate(()=>route('diagnostics'));
  assert.equal(await page.locator('.qo-hub-roster').count(),1,'roster must be restored in diagnostics after reload and Writer navigation');
+ assert.equal(await page.evaluate(()=>qdMode),'builder');
+ await page.locator('[data-qd-action="mode"][data-mode="run"]').first().click();
  assert.equal(await page.evaluate(()=>qdDoc().session.student),'Тестовый ученик 12','selected student persists after reload');
  await page.evaluate(()=>route('sheet'));
  for(const width of [1600,1100,650,390]){

@@ -1,0 +1,100 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-beating",
+  "type": "mini",
+  "title": "Биения двух близких частот",
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Суперпозиция двух гармонических сигналов",
+  "tags": [
+    "Физика",
+    "Колебания и волны",
+    "Суперпозиция двух гармонических сигналов"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Как разность угловых частот a влияет на повторение максимумов амплитуды?"
+        },
+        {
+          "id": "model",
+          "kind": "graph",
+          "model": {
+            "xmin": 0,
+            "xmax": 12,
+            "ymin": -2.5,
+            "ymax": 2.5,
+            "step": 1,
+            "xlabel": "t, с",
+            "ylabel": "s, усл.",
+            "coordinateMode": "custom",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "scienceArt": "blackboard",
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "sin(10*x)+sin((10+a)*x)",
+                  "color": "#087b71",
+                  "label": "Модель"
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": false,
+              "x": 1,
+              "pro": {
+                "v": 1,
+                "a": 1,
+                "min": 0.3,
+                "max": 2,
+                "legend": false,
+                "extrema": false,
+                "asymptotes": false,
+                "table": false
+              }
+            }
+          },
+          "width": 94,
+          "align": "center",
+          "caption": "Суперпозиция двух гармонических сигналов"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "Период биений T = 2π/a. Сумма равна 2cos(at/2)sin((10+a/2)t)."
+        }
+      ]
+    }
+  ]
+}

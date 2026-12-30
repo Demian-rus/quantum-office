@@ -12,11 +12,12 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task1671');
  const url=pathToFileURL(path.join(root,'Quantum-Office.html')).href;
  const route=async target=>{await p.locator('.global-bar .modules [data-target="'+target+'"]').click();assert.equal(await p.evaluate(()=>page),target);};
  const ready=()=>p.locator('#qo-bank-root .qw-bank-navigation').waitFor();
- const snapshot=()=>p.evaluate(()=>JSON.stringify(qwDoc));
+ const snapshot=()=>p.evaluate(()=>structuredClone(qwDoc));
  try{
   await p.goto(url);
   assert.equal(await p.locator('.launcher-editor .launcher-tile').count(),4);
-  assert.equal(await p.locator('.qo-education-launcher .launcher-tile').count(),4);
+  assert.equal(await p.locator('.dc-education .launcher-tile').count(),5);
+  assert.equal(await p.locator('.global-bar .modules [data-target="illustrations"]').count(),1);
   await p.screenshot({path:path.join(out,'home.png'),fullPage:true});
   await route('diagnostics');
   await p.evaluate(()=>{const d=qdWorkingDoc();d.title='TASK167.1 saved diagnosis';d.sections=qdNormalize(qdDefault()).sections;d.sections[0].questions[0].prompt='Diagnostic transfer';qdStore();qdRefresh();});
@@ -48,17 +49,17 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task1671');
   await p.evaluate(()=>__eduGate.release());
   await p.waitForFunction(()=>!__eduGate.dialog.hasAttribute('aria-busy'));
   await p.evaluate(()=>{qwBankRepository.getTask=__eduGate.original;});
-  assert.equal(await snapshot(),before,'late bank response cannot mutate work after route changes');
+  assert.deepEqual(await snapshot(),before,'late bank response cannot mutate work after route changes');
   await ready();await p.locator('[data-bank-view="task1671-bank"]').click();await p.locator('[data-bank-add="task1671-bank"]').click();
   await p.waitForFunction(()=>page==='work'&&qwDoc.tasks.some(t=>t.prompt==='TASK167.1 bank item'));
   const saved=await snapshot(),event=p.waitForEvent('download');await p.locator('.global-bar [data-action="save"]').click();
   const dl=await event;assert.match(dl.suggestedFilename(),/\.qwork$/);
   const qwork=path.join(out,'roundtrip.qwork');await dl.saveAs(qwork);
   await p.locator('#qw-file').setInputFiles(qwork);await p.waitForFunction(()=>document.querySelector('#toast')?.textContent.includes('Работа открыта'));
-  assert.equal(await snapshot(),saved);
+  assert.deepEqual(await snapshot(),saved);
   const pdf=await p.evaluate(async()=>String.fromCharCode(...(await qwPDFBytes({...qwDoc,layout:'worksheet'},false)).slice(0,5)));
   assert.equal(pdf,'%PDF-');
-  await p.reload();await route('work');assert.equal(await snapshot(),saved);
+  await p.reload();await route('work');assert.deepEqual(await snapshot(),saved);
   await route('writer');assert.match(await p.locator('#qo-writer-page').innerText(),/Independent Writer/);
   await route('diagnostics');assert.equal(await p.evaluate(()=>JSON.stringify(qdWorkingDoc())),diagnosis);
   await route('bank');await ready();await p.locator('[data-bank-view="task1671-bank"]').waitFor();
@@ -68,7 +69,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task1671');
   const checked=await p.evaluate(async text=>{await decodeOfficeBackupWithBank(text);return true;},fs.readFileSync(backupPath,'utf8'));
   assert.equal(checked,true,'common verified backup works from bank route');
   for(const [width,height] of [[1920,1080],[1440,900],[1024,768]])for(const theme of ['light','dark']){
-   await p.setViewportSize({width,height});await p.evaluate(t=>{qoThemePreference=t;qoApplyAppearance();},theme);
+   await p.setViewportSize({width,height});await p.evaluate(t=>{qoAppearanceController.choose(t);},theme);
    for(const target of ['home','writer','diagnostics','work','bank']){
     await route(target);if(target==='bank'){
      await ready();

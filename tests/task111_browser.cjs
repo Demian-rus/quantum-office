@@ -1,3 +1,4 @@
+const {diagnosticSample,revealPane,listCards}=require('./diagnostic-workspace-controls.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
@@ -13,7 +14,7 @@ const {pathToFileURL}=require('node:url');
   await page.evaluate(()=>route('writer'));
   await page.locator('.global-bar [data-target="diagnostics"]').click();
  if(await page.locator('[data-qd-pane="author-tools"]').count())await page.locator('[data-qd-pane="author-tools"]>summary').click();
-  await page.locator('[data-qd-action="sample"]').click();
+  await diagnosticSample(page);
   const before=await page.evaluate(()=>JSON.stringify(qdDoc()));
   await page.locator('[data-qd-pane="variants"] summary').click();
   await page.locator('#qd-var-count').selectOption('3');

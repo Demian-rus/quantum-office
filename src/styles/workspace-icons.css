@@ -1,0 +1,17 @@
+/* Geometry only. The button owns its focus, color, disabled and pressed state. */
+:is(svg.qo-work-icon,svg.qo-top-icon,svg.qo-lucide)[data-qo-icon-size]{display:inline-block;vertical-align:middle;flex:none;pointer-events:none;width:var(--qo-glyph-size);height:var(--qo-glyph-size);}
+[data-qo-icon-size="16"]{--qo-glyph-size:var(--qo-icon-sm,16px)}
+[data-qo-icon-size="20"]{--qo-glyph-size:var(--qo-icon-md,20px)}
+[data-qo-icon-size="24"]{--qo-glyph-size:var(--qo-icon-lg,24px)}
+/* A system-colored button must lend its actual used paint to its decorative SVG,
+   including disabled buttons. Author theme selectors otherwise outrank the SVG. */
+@media (forced-colors:active){button svg[data-qo-icon]{color:inherit!important}}
+
+/* QX Datum: keep the brand's contrast independent from user-selected command accents. */
+html[data-qo-theme="dark"] .qo-qx-brand .qx-field { fill:#D6EDE7; }
+html[data-qo-theme="dark"] .qo-qx-brand .qx-ink { fill:#123D38; }
+html[data-qo-theme="dark"] .qo-qx-brand .qx-accent { fill:#14594D; }
+@media (forced-colors:active) {
+ html:root .shell-brand.qo-qx-brand .qx-field { fill:CanvasText; }
+ html:root .shell-brand.qo-qx-brand :is(.qx-ink,.qx-accent) { fill:Canvas; }
+}

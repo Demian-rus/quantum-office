@@ -1,0 +1,300 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-trig-circle",
+  "type": "mini",
+  "title": "Единичная окружность: две координаты угла",
+  "subject": "Математика",
+  "grade": "8–11",
+  "topic": "Синус и косинус как направленные проекции",
+  "tags": [
+    "Математика",
+    "Тригонометрия",
+    "тригонометрическая окружность",
+    "синус",
+    "косинус"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Перемещайте P по окружности. Когда косинус отрицателен, а синус положителен?"
+        },
+        {
+          "id": "model",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "arrow",
+              "x": 52,
+              "y": 157,
+              "x2": 455,
+              "y2": 157,
+              "label": "x",
+              "scienceArt": "academic",
+              "id": "ax",
+              "style": {
+                "stroke": "#244f79",
+                "fill": "none",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "arrow",
+              "x": 242,
+              "y": 285,
+              "x2": 242,
+              "y2": 24,
+              "label": "y",
+              "scienceArt": "academic",
+              "id": "ay",
+              "style": {
+                "stroke": "#244f79",
+                "fill": "none",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "point",
+              "x": 242,
+              "y": 157,
+              "x2": 242,
+              "y2": 157,
+              "label": "O",
+              "scienceArt": "academic",
+              "fixed": true,
+              "id": "O",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "circle",
+              "x": 148,
+              "y": 63,
+              "x2": 336,
+              "y2": 251,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "circ",
+              "construction": {
+                "kind": "circleRadius",
+                "reference": "O",
+                "radius": 94
+              },
+              "style": {
+                "stroke": "#244f79",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 289,
+              "y": 75.59361204426277,
+              "x2": 289,
+              "y2": 75.59361204426277,
+              "label": "P",
+              "scienceArt": "academic",
+              "id": "A",
+              "construction": {
+                "kind": "onCircle",
+                "reference": "circ",
+                "t": -1.0471975511965976
+              },
+              "style": {
+                "stroke": "#a94d2b",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "infiniteLine",
+              "x": 289,
+              "y": 75.59361204426277,
+              "x2": 289,
+              "y2": 115.59361204426277,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "px",
+              "construction": {
+                "kind": "perpendicularThrough",
+                "reference": "ax",
+                "other": "A"
+              },
+              "style": {
+                "stroke": "#738795",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "infiniteLine",
+              "x": 289,
+              "y": 75.59361204426277,
+              "x2": 329,
+              "y2": 75.59361204426277,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "py",
+              "construction": {
+                "kind": "perpendicularThrough",
+                "reference": "ay",
+                "other": "A"
+              },
+              "style": {
+                "stroke": "#738795",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 289,
+              "y": 157,
+              "x2": 289,
+              "y2": 157,
+              "label": "X",
+              "scienceArt": "academic",
+              "id": "X",
+              "construction": {
+                "kind": "intersection",
+                "reference": "ax",
+                "other": "px",
+                "branch": 0
+              },
+              "style": {
+                "stroke": "#087b71",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 242,
+              "y": 75.59361204426278,
+              "x2": 242,
+              "y2": 75.59361204426278,
+              "label": "Y",
+              "scienceArt": "academic",
+              "id": "Y",
+              "construction": {
+                "kind": "intersection",
+                "reference": "ay",
+                "other": "py",
+                "branch": 0
+              },
+              "style": {
+                "stroke": "#087b71",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 242,
+              "y": 157,
+              "x2": 289,
+              "y2": 157,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "ox",
+              "construction": {
+                "kind": "segment2",
+                "reference": "O",
+                "other": "X"
+              },
+              "style": {
+                "stroke": "#087b71",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 242,
+              "y": 157,
+              "x2": 242,
+              "y2": 75.59361204426278,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "oy",
+              "construction": {
+                "kind": "segment2",
+                "reference": "O",
+                "other": "Y"
+              },
+              "style": {
+                "stroke": "#a94d2b",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 242,
+              "y": 157,
+              "x2": 289,
+              "y2": 75.59361204426277,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "op",
+              "construction": {
+                "kind": "segment2",
+                "reference": "O",
+                "other": "A"
+              },
+              "style": {
+                "stroke": "#244f79",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "text",
+              "x": 31,
+              "y": 305,
+              "x2": 31,
+              "y2": 305,
+              "label": "OX = cos α     •     OY = sin α  (направленные проекции; радиус 1)",
+              "scienceArt": "academic",
+              "labelSize": 12,
+              "id": "legend",
+              "style": {
+                "text": "#294357"
+              }
+            }
+          ],
+          "width": 94,
+          "align": "center",
+          "caption": "Синус и косинус как направленные проекции"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "Во II четверти. Для угла α от положительной полуоси x против часовой стрелки координаты P равны (cos α; sin α)."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+/* Part of the existing Quantum controls system (controls.css). Opt-in screen chrome.
+   Also embedded in Ink: the same tokens, geometry and keyboard semantics in both documents.
+   Never target svg content, authored pages, grid cells or the print surface. */
+@media screen {
+  .qo-choice-list {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--qo-space-1, 4px);
+    min-inline-size: 0;
+  }
+  label.qo-choice:has(> input:is([type=checkbox],[type=radio])) {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: var(--qo-icon-sm, 16px) minmax(0, 1fr);
+    grid-auto-flow: row;
+    justify-content: start;
+    align-items: start;
+    align-content: center;
+    column-gap: var(--qo-space-2, 8px);
+    row-gap: 0;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-block-size: max(var(--qo-target-min, 24px), var(--qo-control-compact, 26px));
+    margin: 0;
+    padding: 2px 0;
+    font: 500 var(--qo-type-label, 12px)/var(--qo-leading-control, 1.4) var(--qo-font-ui, system-ui);
+    color: var(--qo-text, inherit);
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  label.qo-choice > input:is([type=checkbox],[type=radio]) {
+    appearance: auto;
+    position: static;
+    box-sizing: border-box;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: start;
+    justify-self: start;
+    display: block;
+    opacity: 1;
+    inline-size: var(--qo-icon-sm, 16px);
+    min-inline-size: var(--qo-icon-sm, 16px);
+    max-inline-size: var(--qo-icon-sm, 16px);
+    block-size: var(--qo-icon-sm, 16px);
+    min-block-size: var(--qo-icon-sm, 16px);
+    max-block-size: var(--qo-icon-sm, 16px);
+    margin: max(0px, calc((1lh - var(--qo-icon-sm, 16px)) / 2)) 0 0;
+    padding: 0;
+    /* 1lh above means the text line, not the browser default input font. */
+    font: inherit;
+    accent-color: var(--qo-accent-fill, Highlight);
+    cursor: inherit;
+  }
+  label.qo-choice > span {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: normal;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  label.qo-choice:has(> input:disabled) { color: var(--qo-muted, GrayText); cursor: not-allowed; }
+  label.qo-choice:has(> input:focus-visible) {
+    outline: var(--qo-focus-width, 2px) solid var(--qo-focus, Highlight);
+    outline-offset: 1px;
+    border-radius: var(--qo-radius-sm, 4px);
+  }
+  label.qo-choice > input:focus-visible { outline: none; }
+  label.qo-field {
+    box-sizing: border-box;
+    display: grid;
+    align-content: start;
+    gap: var(--qo-space-1, 4px);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    font: 500 var(--qo-type-label, 12px)/var(--qo-leading-control, 1.4) var(--qo-font-ui, system-ui);
+    color: var(--qo-text, inherit);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  label.qo-field > :is(input:not([type=checkbox],[type=radio],[type=color],[type=range],[type=file]),select,textarea) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    min-height: max(var(--qo-target-min, 24px), var(--qo-control, 32px));
+    margin: 0;
+    padding: var(--qo-space-1, 4px) var(--qo-space-2, 8px);
+    border: var(--qo-stroke, 1px) solid var(--qo-border-strong, ButtonBorder);
+    border-radius: var(--qo-radius-sm, 4px);
+    background-color: var(--qo-surface, Field);
+    color: var(--qo-text, FieldText);
+    font: 400 var(--qo-type-body, 13px)/var(--qo-leading-control, 1.4) var(--qo-font-ui, system-ui);
+  }
+  label.qo-field > input[type=number] { font-variant-numeric: tabular-nums; }
+  label.qo-field.qo-field--compact > :is(input:not([type=checkbox],[type=radio],[type=color],[type=range],[type=file]),select) {
+    min-height: max(var(--qo-target-min, 24px), var(--qo-control-compact, 26px));
+    padding-block: 0;
+    font-size: var(--qo-type-label, 12px);
+  }
+  label.qo-field > :is(input,textarea,select):disabled { cursor: not-allowed; color: var(--qo-muted, GrayText); }
+  label.qo-field > :is(input,textarea,select)[aria-invalid=true] { border-color: var(--qo-danger, Mark); }
+  button.qo-control {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--qo-command-gap, 6px);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  button.qo-control.qo-control--compact {
+    min-height: max(var(--qo-target-min, 24px), var(--qo-control-compact, 26px));
+    padding: 2px var(--qo-space-2, 8px);
+  }
+  button.qo-control.qo-control--icon {
+    padding: 0;
+    min-inline-size: max(var(--qo-target-min, 24px), var(--qo-control-compact, 26px));
+  }
+  button.qo-control > svg[aria-hidden=true] {
+    display: block;
+    flex: none;
+    inline-size: var(--qo-icon-sm, 16px);
+    block-size: var(--qo-icon-sm, 16px);
+  }
+}
+@media screen and (forced-colors: active) {
+  label.qo-choice:has(> input:focus-visible) { outline-color: Highlight; }
+  label.qo-choice:has(> input:disabled) { color: GrayText; }
+}
+@media screen {
+  label.qo-choice[hidden]:has(> input:is([type=checkbox],[type=radio])),label.qo-field[hidden],.qo-choice-list[hidden],button.qo-control[hidden] {display:none}
+}
+/* These are existing production chrome surfaces, not selectors such as "table",
+   ".pane button" or "svg text" that would leak into a science model or document. */
+@media screen {
+  :is(.size-context-menu,.qd-context-menu,.qs-context-menu,.ms-flyout,.qw-group-menu) {
+    font-family: var(--qo-font-ui, system-ui);
+    font-size: var(--qo-type-label, 12px);
+    line-height: var(--qo-leading-control, 1.4);
+  }
+  :is(.size-context-menu,.qd-context-menu,.qs-context-menu,.ms-flyout,.qw-group-menu) > button {
+    min-block-size: max(var(--qo-target-min, 24px), var(--qo-control-compact, 26px));
+    max-inline-size: 100%;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .qs-studio .qs-property-set > h4 {
+    font: 600 var(--qo-type-label, 12px)/var(--qo-leading-control, 1.4) var(--qo-font-ui, system-ui);
+    overflow-wrap: anywhere;
+  }
+  dialog.qw-dialog {
+    font-family: var(--qo-font-ui, system-ui);
+    font-size: var(--qo-type-body, 13px);
+    color: var(--qo-text);
+    background-color: var(--qo-surface);
+  }
+  dialog.qw-dialog > :is(header,footer) {
+    column-gap: var(--qo-space-2, 8px);
+    border-color: var(--qo-border);
+  }
+}
+@media screen {
+  /* Photo's labelled rail used to keep 9px at every Appearance scale (including
+     130%). The grid reserves a font-relative column; other panels retain their
+     user-selected widths. Only the rail's labels and chrome icons scale. */
+  .qs-studio { --qs-rail: max(58px, calc(var(--qo-type-caption, 11px) * 7)); }
+  .qs-studio .qs-nav .qs-rail-btn {
+    width: 100%; max-width: 100%; min-width: 0; flex: 0 0 auto;
+    font: 600 var(--qo-type-caption, 11px)/1.2 var(--qo-font-ui, system-ui);
+    white-space: normal; hyphens: auto; overflow-wrap: anywhere;
+  }
+  .qs-studio .qs-nav .qs-rail-btn > svg { width:var(--qo-icon-md, 20px);height:var(--qo-icon-md, 20px);flex:none; }
+  dialog.qw-dialog > footer { font-size:var(--qo-type-caption, 11px); }
+  dialog.qw-dialog > footer :is(button,select),dialog.qw-dialog > footer > button {
+    font-family: var(--qo-font-ui, system-ui);
+    font-size: var(--qo-type-label, 12px);
+    line-height: var(--qo-leading-control, 1.4);
+    min-height: max(var(--qo-control-compact, 26px),var(--qo-target-min, 24px));
+  }
+  .qw-equation-editor :is(.eq-groups,.eq-controls) button,
+  .qw-equation-editor :is(.qw-eq-tools,.eq-controls) select,
+  .qw-equation-editor .eq-controls,.qw-equation-editor .eq-controls label,
+  .qw-equation-editor [data-eq-error] {
+    font-family:var(--qo-font-ui, system-ui);font-size:var(--qo-type-label,12px);
+  }
+  /* Preserve authentic formula slot and authored preview font/measure. */
+  .qw-equation-editor .qw-eq-tools button {
+    font-size:calc(var(--qo-type-label, 12px) * 1.5);
+    min-height:max(35px, calc(var(--qo-type-label, 12px) * 2.5));
+  }
+  .qw-visual-graph #qw-graph-mode select,.qw-visual-graph .qw-template-group #qw-add-point,
+  .qw-visual-graph #qw-finish-polyline,.qw-visual-graph .qw-axis-titles label {
+    font-family:var(--qo-font-ui, system-ui);font-size:var(--qo-type-label,12px);
+  }
+  .qw-visual-graph .qw-coordinate-group .qw-muted {font-size:var(--qo-type-caption,11px);}
+}

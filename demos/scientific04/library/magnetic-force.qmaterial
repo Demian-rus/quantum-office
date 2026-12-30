@@ -1,0 +1,99 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-magnetic-force",
+  "type": "mini",
+  "title": "Проводник между полюсами",
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Модуль силы Ампера в зависимости от угла",
+  "tags": [
+    "Физика",
+    "Магнетизм",
+    "Модуль силы Ампера в зависимости от угла"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Когда сила максимальна? Параметр a равен BIl."
+        },
+        {
+          "id": "model",
+          "kind": "graph",
+          "model": {
+            "xmin": 0,
+            "xmax": 3.15,
+            "ymin": 0,
+            "ymax": 4,
+            "step": 1,
+            "xlabel": "α, рад",
+            "ylabel": "F, Н",
+            "coordinateMode": "first",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "a*sin(x)",
+                  "color": "#087b71",
+                  "label": "Модель"
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": false,
+              "x": 2,
+              "pro": {
+                "v": 1,
+                "a": 2,
+                "min": 0.5,
+                "max": 3.8,
+                "legend": false,
+                "extrema": false,
+                "asymptotes": false,
+                "table": false
+              }
+            }
+          },
+          "width": 94,
+          "align": "center",
+          "caption": "Модуль силы Ампера в зависимости от угла"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "У прямого проводника в однородном поле F = BIl sin α; максимум при α = π/2. Физический интервал: [0; π]."
+        }
+      ]
+    }
+  ]
+}

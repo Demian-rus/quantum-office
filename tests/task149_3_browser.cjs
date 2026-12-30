@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..'),out=process.env.QW_TASK1493_EVIDENCE||pa
  fs.mkdirSync(out,{recursive:true});const {task149CompactSamples}=await import('./fixtures/task149_3_samples.js');
  const browser=await chromium.launch({headless:true});const page=await browser.newPage({viewport:{width:1440,height:1100},acceptDownloads:true});
  const errors=[],reports=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
- await page.addInitScript(()=>{window.print=()=>{window.top.__qwPrintCalled=true;};});
+ await page.addInitScript(()=>{window.print=()=>{window.top.__qwPrintCalled=true;window.dispatchEvent(new Event('afterprint'));};});
  const ready=async frame=>{await frame.waitForFunction(()=>!!window.qwPrintReady);await frame.evaluate(()=>window.qwPrintReady);assert.equal(await frame.evaluate(()=>window.__qwPrintError),undefined);};
  async function measure(frame){return frame.evaluate(()=>{
   const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));

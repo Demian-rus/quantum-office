@@ -13,3 +13,12 @@ tests/*.png
 /src-tauri/gen/schemas/
 /src-tauri/icons/icon.ico
 /Quantum-Office-Windows-x64.zip
+
+/dist-offline/
+
+# Local candidate evidence and generated standalone builds
+/.stable-validation/
+/Quantum-Office.html
+/Quantum-Office.zip
+/Quantum-Office-Storage-Integration.html
+/Quantum-Office-Archive-Trial.html

@@ -1,0 +1,310 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-physics02-atwood",
+  "type": "mini",
+  "title": "Два груза на одной нити",
+  "tags": [
+    "Физика",
+    "Динамика",
+    "Параметрическая схема"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Динамика",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-physics02-atwood-task",
+      "title": "Задача",
+      "items": [
+        {
+          "id": "qx-physics02-atwood-condition",
+          "kind": "text",
+          "source": "Грузы 2 и 3 кг соединены лёгкой нерастяжимой нитью через идеальный неподвижный блок. Каково ускорение каждого груза и натяжение нити? Примите g = 10 м/с²."
+        },
+        {
+          "id": "qx-physics02-atwood-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 28,
+              "x2": 24,
+              "y2": 28,
+              "label": "01   /   ДИНАМИКА",
+              "physicsRecipe": {
+                "v": 1,
+                "key": "atwood",
+                "parameter": 3
+              },
+              "labelSize": 12,
+              "id": "phy-atwood-section",
+              "style": {
+                "text": "#00766f"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 55,
+              "x2": 24,
+              "y2": 55,
+              "label": "Два груза на одной нити",
+              "labelSize": 20,
+              "id": "phy-atwood-heading",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "ground",
+              "x": 264,
+              "y": 71,
+              "x2": 172,
+              "y2": 71,
+              "label": "",
+              "id": "phy-atwood-support",
+              "style": {
+                "stroke": "#253b4c",
+                "width": 2
+              }
+            },
+            {
+              "kind": "fixedPulley",
+              "x": 186,
+              "y": 85,
+              "x2": 250,
+              "y2": 149,
+              "label": "",
+              "id": "phy-atwood-wheel",
+              "style": {
+                "stroke": "#253b4c",
+                "width": 2
+              }
+            },
+            {
+              "kind": "arc",
+              "x": 186,
+              "y": 85,
+              "x2": 250,
+              "y2": 149,
+              "label": "",
+              "id": "phy-atwood-threadArc",
+              "style": {
+                "stroke": "#00766f",
+                "width": 2.4
+              },
+              "startAngle": 0,
+              "endAngle": 180
+            },
+            {
+              "kind": "rope",
+              "x": 186,
+              "y": 117,
+              "x2": 186,
+              "y2": 178,
+              "label": "",
+              "id": "phy-atwood-threadLeft",
+              "style": {
+                "stroke": "#00766f",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "rope",
+              "x": 250,
+              "y": 117,
+              "x2": 250,
+              "y2": 199,
+              "label": "",
+              "id": "phy-atwood-threadRight",
+              "style": {
+                "stroke": "#00766f",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "block",
+              "x": 163,
+              "y": 178,
+              "x2": 209,
+              "y2": 211,
+              "label": "",
+              "id": "phy-atwood-left",
+              "rotation": 0,
+              "style": {
+                "stroke": "#253b4c",
+                "fill": "#eaf3f3",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "block",
+              "x": 224,
+              "y": 199,
+              "x2": 276,
+              "y2": 239,
+              "label": "",
+              "id": "phy-atwood-right",
+              "rotation": 0,
+              "style": {
+                "stroke": "#253b4c",
+                "fill": "#d7e8e7",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 106,
+              "y": 203,
+              "x2": 106,
+              "y2": 203,
+              "label": "2 кг",
+              "labelSize": 14,
+              "id": "phy-atwood-m1",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 288,
+              "y": 224,
+              "x2": 288,
+              "y2": 224,
+              "label": "3 кг",
+              "labelSize": 14,
+              "id": "phy-atwood-m2",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "accelerationVector",
+              "x": 143,
+              "y": 175,
+              "x2": 143,
+              "y2": 143,
+              "label": "",
+              "id": "phy-atwood-acc1",
+              "rotation": 0,
+              "style": {
+                "stroke": "#315c94",
+                "width": 2.2
+              }
+            },
+            {
+              "kind": "accelerationVector",
+              "x": 316,
+              "y": 153,
+              "x2": 316,
+              "y2": 185,
+              "label": "",
+              "id": "phy-atwood-acc2",
+              "rotation": 0,
+              "style": {
+                "stroke": "#315c94",
+                "width": 2.2
+              }
+            },
+            {
+              "kind": "text",
+              "x": 126,
+              "y": 136,
+              "x2": 126,
+              "y2": 136,
+              "label": "a",
+              "labelSize": 14,
+              "id": "phy-atwood-a1",
+              "style": {
+                "text": "#315c94"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 327,
+              "y": 178,
+              "x2": 327,
+              "y2": 178,
+              "label": "a",
+              "labelSize": 14,
+              "id": "phy-atwood-a2",
+              "style": {
+                "text": "#315c94"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 350,
+              "y": 100,
+              "x2": 350,
+              "y2": 100,
+              "label": "Идеальный блок",
+              "labelSize": 13,
+              "id": "phy-atwood-conditions",
+              "style": {
+                "text": "#627485"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 350,
+              "y": 120,
+              "x2": 350,
+              "y2": 120,
+              "label": "и лёгкая нить",
+              "labelSize": 13,
+              "id": "phy-atwood-conditions2",
+              "style": {
+                "text": "#627485"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 24,
+              "y": 279,
+              "x2": 496,
+              "y2": 279,
+              "label": "",
+              "id": "phy-atwood-baseline",
+              "style": {
+                "stroke": "#b0bdc4",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 302,
+              "x2": 24,
+              "y2": 302,
+              "label": "a = 2 м/с²     ·     T = 24 Н     ·     g = 10 м/с²",
+              "labelSize": 14,
+              "id": "phy-atwood-result",
+              "style": {
+                "text": "#253b4c"
+              }
+            }
+          ],
+          "caption": "Механика · машина Атвуда",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-physics02-atwood-solution",
+      "title": "Разбор",
+      "items": [
+        {
+          "id": "qx-physics02-atwood-answer",
+          "kind": "text",
+          "source": "Для всей системы движущая сила равна (3 − 2)g, а масса равна 5 кг. Получаем a = 2 м/с². Для лёгкого груза T − 2g = 2a, откуда T = 24 Н. Груз 3 кг опускается."
+        }
+      ]
+    }
+  ]
+}

@@ -14,6 +14,33 @@ export function parseCell(ref) {
   for (const letter of match[1]) col = col * 26 + letter.charCodeAt(0) - 64;
   return { row: Number(match[2]) - 1, col: col - 1 };
 }
+/** Walk reference tokens without reprinting the formula. Quoted labels, sheet names,
+ * and whitespace are preserved verbatim. The right end of Sheet!A1:B2 belongs to
+ * the same sheet even when whitespace surrounds the colon. This walk does not
+ * require all imported Excel constructs to be understood by the evaluator. */
+export function mapSheetFormulaRefs(source,visit,knownLocalKey=null){
+ if(typeof source!=='string'||!source.startsWith('='))return source;
+ const tokens=source.match(/"(?:[^"]|"")*(?:"|$)|'(?:[^']|'')*'(?:!)?|\[[^\]]*\]|(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?|[\p{L}_$][\p{L}\p{N}_.$]*!?|\s+|./gsu)||[];
+ let sheet=null,previousSheet=null,external=false,previousExternal=false;
+ return tokens.map((token,i)=>{
+  if(!token.trim())return token;
+  if(token===':'){sheet=previousSheet;external=previousExternal;return token;}
+  if(token.startsWith('[')){sheet=previousSheet=null;external=true;previousExternal=false;return token;}
+  if(token.endsWith('!')&&(token.startsWith("'")||/^[\p{L}_]/u.test(token))){
+   sheet=token.startsWith("'")?token.slice(1,-2).replaceAll("''", "'"):token.slice(0,-1);
+   external=external||(/(?:^|[\\/])\[[^\]]+\]/.test(sheet)&&sheet.toLocaleUpperCase('ru-RU')!==knownLocalKey);return token;
+  }
+  const address=/^(\$?)([A-Za-z]+)(\$?)([1-9]\d*)$/.exec(token);
+  let result=token;
+  if(address){
+   let j=i+1;while(j<tokens.length&&!tokens[j].trim())j++;
+   // LOG10(...), table names before [column], and external workbook links are not local cells.
+   if(!external&&tokens[j]!=='('&&!tokens[j]?.startsWith('['))result=visit(token,sheet,address);
+  }
+  previousSheet=address?sheet:null;previousExternal=!!address&&external;
+  sheet=null;external=false;return result;
+ }).join('');
+}
 const REF = /^\$?[A-Z]+\$?[1-9]\d*$/;
 const FORMULA_LIMITS = {rows:100000, cols:100, tokens:2000, depth:80, range:10000};
 function tokensOf(formula) {

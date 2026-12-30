@@ -1,3 +1,4 @@
+const {openBuilderMenu}=require('./diagnostic-workspace-controls.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -75,7 +76,7 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
  const choices=await page.locator('#qd-library-subject option').allTextContents();
  assert.deepEqual(choices,['Все предметы','Физика','Математика','Информатика']);
  await page.locator('[data-qd-action="mode"][data-mode="builder"]').click();
- await page.locator('[data-qd-action="bank-open"]').click();
+ await openBuilderMenu(page);await page.locator('[data-qd-action="bank-open"]').click();
  const bankChoices=await page.locator('#qd-bank-subject option').allTextContents();
  assert.deepEqual(bankChoices,['Все предметы','Физика','Математика','Информатика']);
  const builderChoices=await page.locator('#qd-builder-template-subject option').allTextContents();

@@ -1,9 +1,12 @@
-# Quantum Office
+# Quantum Office · 0.4.22
 
-[Windows 0.4.8, состав выпуска и порядок обновления](docs/RELEASE-0.4.8.md) · [Комплект автора](content/author-kit/README.md).
+Текущая версия исходников — **0.4.22 (STUDIO FORMAT 02 / C08)**. Локальный исходный коммит проверенной сборки: bb4dfad44b01ae81f23cda4a541b3b33fcd67a20. Синхронизация переносит накопленный исходный код на публичную историю main; персональные учебные примеры заменены синтетическими, локальные пути обезличены. Это не новый релиз и не публикация установщика.
 
-## Актуальная разработка — 25.11.2026
-Quantum Office уже содержит Sheets, Writer, Slides, Studio и образовательные рабочие области. Windows Tauri/SQLite реализован в main через PR #157; TASK167.3 в Draft PR #161 до финальной приёмки. Ниже сохранены исторические milestones, включая устаревшие ограничения. Начинать с [документа передачи локальному Codex](docs/LOCAL_CODEX_HANDOFF.md), [контекста](docs/PROJECT_CONTEXT.md) и [правил обновления](docs/UPDATES.md). Для Windows: Node.js 22, `npm ci`, `npm test`, `npm run build`, `npm run dev`; для native build — MSVC/Rust stable и Tauri CLI 2.11.4, см. handoff. Не запускать тестовую нативную сборку в пользовательском профиле с рабочими базами.
+Локальный офис преподавателя: Sheets, Writer, Slides, Photo Studio, учебный банк, диагностики, Studio и Ink; офлайн-редактирование, редактируемые научные объекты и Атлас, защищённое хранение и возврат к работе. DI01–05 унифицировали интерфейс, PS01–04 расширили фото и дизайн, INK01–03 улучшили письмо и геометрию, SR01/01.1 — сохранность, WF01/01.1 — рабочие маршруты, SD01/01.1 и SD02 — каталог Studio и форматирование нескольких выделений.
+
+**Сборка из чистого checkout:** Node.js 22+ (проверено также 24.18.1), npm, npm ci, npm test, npm run build, npm run check. Открыть dist/index.html или npm run dev. Для проверяемого автономного пакета: node scripts/verify-standalone.mjs. Windows: Rust 1.93.1/MSVC x64 (не ниже требований lock), cargo test --locked --target x86_64-pc-windows-msvc в src-tauri после web build; Tauri CLI 2.11.4. Изолированные браузерные профили обязательны. Не использовать рабочие базы владельца.
+
+Реальная установка/откат 0.4.21 → 0.4.22 на отдельной Windows не подтверждены. Исторические версии и ограничения ниже относятся к соответствующим этапам, а не к текущей полной функциональности.
 
 **Project decisions and handoff:** [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md). Read this before editing the shell or Sheets.
 
@@ -11,13 +14,12 @@ Quantum Office уже содержит Sheets, Writer, Slides, Studio и обр�
 
 An independent, local-first office suite being developed for Windows and macOS. There is one launch screen and a shared navigation bar. The table, text, and presentation workspaces occupy the full window when opened. The text and presentation workspaces are not yet implemented; the app says so explicitly.
 
-## Open immediately — no install
+## Открыть автономную версию без установки
 
-1. Open `Quantum-Office.html` in a current desktop Chromium / Chrome / Opera / Edge / Safari browser.
-2. Choose **Таблицы** to create a workbook, or **Открыть демонстрацию** to open the sample budget.
-3. Double-click cells to edit, press Enter, or type while a cell is selected. Add a sheet using `+` at the bottom.
-4. Use **Сохранить файл** to download `.qbook` (or the native save dialog, if supported). Use **⇩** in the header to export a complete `.qbackup` archive.
-5. Re-import via **Открыть / Импорт**.
+1. Для проверяемого коммита откройте успешный запуск [Verify Quantum Office](https://github.com/Demian-rus/quantum-office/actions/workflows/verify.yml). Сверьте полный commit SHA и скачайте единственный пакет `Quantum-Office-offline-<полный SHA>` в **Artifacts**. Распакуйте пакет; `manifest.json` содержит версию, исходный коммит, размеры и SHA-256. В папке пакета выполните `sha256sum -c SHA256SUMS` либо сравните вывод PowerShell `Get-FileHash Quantum-Office.html -Algorithm SHA256` с манифестом, затем откройте **проверенный HTML из пакета** в настольном браузере.
+2. Если у коммита ещё нет такого запуска или срок артефакта истёк, не скачивайте одноимённый файл из дерева Git. Перейдите в чистую копию нужного SHA, выполните `npm ci`, `npm test`, `npm run build` и `node scripts/verify-standalone.mjs`, затем откройте `dist-offline/Quantum-Office.html`.
+3. **Файлы HTML/ZIP в корне исходной ветки могут быть архивной версией 0.4.16, даже при 0.4.17 в package.json.** Они не являются источником актуальной сборки. Артефакт проверки не является установщиком или выпуском Windows.
+4. Выберите «Таблицы» для новой книги; «Сохранить файл» создаёт `.qbook`, «⇩» — `.qbackup`.
 
 No account, license server, external script, or network connection is required for the standalone HTML.
 
@@ -48,7 +50,7 @@ npm run build
 npm run dev       # local preview at http://127.0.0.1:5173
 ```
 
-`dist/index.html` is the browser distributable and `Quantum-Office.html` is the same downloadable single-file artifact. `python tests/ui_smoke.py` runs a Chromium browser smoke test if Python Playwright plus Chromium are installed. The test uses an inline page to avoid external-network requirements.
+`dist/index.html` is the freshly built browser distributable. Only the matching CI bundle or your verified local build above identifies the artifact for a specific commit. `python tests/ui_smoke.py` runs a Chromium browser smoke test if Python Playwright plus Chromium are installed. The test uses an inline page to avoid external-network requirements.
 
 The Tauri 2 scaffold in `src-tauri/` is for future desktop builds. Desktop installers have **not** been successfully built or tested in this milestone. They will not be distributed until Windows and macOS validation is completed.
 

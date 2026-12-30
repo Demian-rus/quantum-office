@@ -1,0 +1,105 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-log-tangent",
+  "type": "mini",
+  "title": "Логарифм и оценка приращения",
+  "subject": "Математика",
+  "grade": "8–11",
+  "topic": "Линеаризация натурального логарифма",
+  "tags": [
+    "Математика",
+    "Математический анализ",
+    "Линеаризация натурального логарифма"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Перемещайте a. С какой стороны касательная оценивает ln x?"
+        },
+        {
+          "id": "model",
+          "kind": "graph",
+          "model": {
+            "xmin": 0.2,
+            "xmax": 5,
+            "ymin": -2,
+            "ymax": 3,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "y",
+            "coordinateMode": "custom",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "ln(x)",
+                  "color": "#087b71",
+                  "label": "Модель"
+                },
+                {
+                  "expr": "ln(a)+(x-a)/a",
+                  "color": "#a94d2b",
+                  "label": "Касательная",
+                  "dash": true
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": false,
+              "x": 1,
+              "pro": {
+                "v": 1,
+                "a": 1,
+                "min": 0.4,
+                "max": 3.5,
+                "legend": false,
+                "extrema": false,
+                "asymptotes": false,
+                "table": false
+              }
+            }
+          },
+          "width": 94,
+          "align": "center",
+          "caption": "Линеаризация натурального логарифма"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "На x > 0 логарифм строго вогнут: график всюду ниже касательной, кроме точки касания."
+        }
+      ]
+    }
+  ]
+}

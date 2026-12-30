@@ -1,0 +1,79 @@
+/* DESIGN INTEGRATION 02: opt-in panel composition. Printed pages, SVG, authored
+   HTML and overlays are not targets. The host owns the scrollport; each role
+   below owns only one formatting context. Reuses the existing .qo-field,
+   .qo-choice, .di-toolbar and .di-command components. */
+@media screen {
+  .qo-parameter-group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--qo-space-2, 8px);
+    align-content: start;
+    min-inline-size: 0;
+  }
+  .qo-field-action {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--qo-space-2, 8px);
+    align-items: end;
+    min-inline-size: 0;
+  }
+  .qo-field-action > label.qo-field {
+    margin: 0;
+    align-self: stretch;
+    row-gap: var(--qo-space-1, 4px);
+    justify-items: stretch;
+  }
+  .qo-field-action > button {
+    justify-self: start;
+    align-self: end;
+    margin: 0;
+  }
+  /* A second label is never nested inside a label. The action has its own name
+     and tab stop. Its width is intrinsic for words; opt-in icon slot for ƒx. */
+  .qo-field-action--inline {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+  .qo-field-action--inline > button {
+    box-sizing: border-box;
+    display: inline-grid;
+    place-items: center;
+    min-inline-size: max(36px, var(--qo-control, 32px));
+    min-block-size: max(32px, var(--qo-control, 32px));
+    padding: 0 var(--qo-space-1, 4px);
+    font-family: var(--qo-font-ui, system-ui);
+    font-size: var(--qo-type-body, 13px);
+    line-height: 1;
+    color: var(--qo-text, ButtonText);
+    border: var(--qo-stroke, 1px) solid var(--qo-border-strong, ButtonBorder);
+    border-radius: var(--qo-radius-sm, 4px);
+    background-color: var(--qo-surface, ButtonFace);
+  }
+  .qo-field-action--inline > button:is(:hover, :focus-visible):not(:disabled) {
+    background-color: var(--qo-hover, ButtonFace);
+  }
+  .qo-field-action > button:focus-visible,
+  .qo-field-action > label.qo-field > input:focus-visible {
+    outline: var(--qo-focus-width, 2px) solid var(--qo-focus, Highlight);
+    outline-offset: 1px;
+  }
+  /* Group boundary is measured from the actual control edge to the next
+     group's box. The rest of the inter-control grid keeps its usual 8px rhythm. */
+  .qo-parameter-group > .qo-field-action:not(:last-child) {
+    margin-block-end: max(0px, calc(var(--qo-space-3, 12px) - var(--qo-space-2, 8px)));
+  }
+  /* A pinned command row belongs OUTSIDE a sibling scrollport in a flex/grid
+     host. It must not be absolutely positioned over editable fields. */
+  .qo-pinned-commands {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--qo-space-2, 8px);
+    min-inline-size: 0;
+    padding-block: var(--qo-space-2, 8px);
+    border-block-start: var(--qo-stroke, 1px) solid var(--qo-border, ButtonBorder);
+    background: var(--qo-surface, Canvas);
+  }
+  :is(.qo-parameter-group,.qo-field-action,.qo-pinned-commands)[hidden] {display:none}
+}

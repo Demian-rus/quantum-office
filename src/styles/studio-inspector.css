@@ -1,0 +1,17 @@
+/* Functional grouping only. Use the existing theme, density and document palette. */
+@media screen {
+  .qs-studio .qs-property-set {display:grid;min-width:0;gap:6px;align-content:start}
+  .qs-studio .qs-property-set + .qs-property-set {border-top:1px solid var(--qo-border);padding-top:7px}
+  .qs-studio .qs-property-set>h4 {margin:0;color:var(--qo-muted)}
+  .qs-studio .qs-property-set .qs-dual {min-width:0}
+  .qs-studio .qs-property-set .qs-dual label,.qs-studio .qs-property-set .qs-dual input {min-width:0}
+  .qs-studio .qs-layer-row:focus-within .qs-layer-title {display:block;-webkit-line-clamp:unset;overflow-wrap:anywhere;white-space:normal}
+}
+/* Both narrow flyouts occupy the canvas row. The real context bar and footer
+   set their own height, even after text zoom or a wrap; no overlay covers a command. */
+@media screen and (max-width:1100px) {
+  .qo-photo-workspace.qs-studio .qs-editor-layout {grid-template-columns:var(--qs-rail,58px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+  .qs-studio .qs-editor-layout > .qs-nav {grid-row:1 / -1}
+  .qs-studio .qs-editor-layout > .qs-center {grid-row:1 / -1;display:grid;grid-template-rows:subgrid}
+  .qs-studio .qs-editor-layout > :is(.qs-sidebar,.qs-inspector) {grid-row:2 / 3;top:0;bottom:0}
+}

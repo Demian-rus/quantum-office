@@ -1,0 +1,4 @@
+/* Only the hand-solution dialog hosts a nested scientific workspace. */
+.qw-ink-dialog.qw-mode-active,.qw-ink-embedded.qw-mode-active{position:relative}
+.qw-ink-dialog.qw-mode-active>iframe,.qw-ink-embedded.qw-mode-active>iframe{position:absolute;inset:0;visibility:hidden;pointer-events:none}
+.qw-ink-dialog.qw-mode-active>.qw-mode-host,.qw-ink-embedded.qw-mode-active>.qw-mode-host{width:100%;height:100%;min-height:0}

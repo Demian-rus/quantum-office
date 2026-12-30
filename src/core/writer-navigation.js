@@ -18,7 +18,7 @@ function qoWriterNavigationTools(){
 }
 function qoWriterNavigationHTML(){
  return `<aside id="qo-writer-navigation" class="qo-writer-navigation" aria-label="Навигация по документу" ${qoWriterNavVisible?'':'hidden'}>
-  <header class="qo-writer-nav-header"><strong>Навигация</strong><button type="button" data-qwn-close aria-label="Закрыть навигацию" title="Закрыть">×</button></header>
+  <header class="qo-writer-nav-header"><strong>Навигация</strong><button type="button" data-qwn-close aria-label="Закрыть навигацию" title="Закрыть">${qoWorkIcon('x',16)}</button></header>
   <div class="qo-writer-nav-tabs" role="tablist" aria-label="Разделы навигации">
     <button type="button" data-qwn-mode="outline" role="tab" aria-selected="${qoWriterNavMode==='outline'}">Структура</button>
     <button type="button" data-qwn-mode="find" role="tab" aria-selected="${qoWriterNavMode==='find'}">Поиск</button>
@@ -30,7 +30,7 @@ function qoWriterNavigationHTML(){
   </div>
   <div id="qo-writer-nav-search" class="qo-writer-nav-view" ${qoWriterNavMode==='outline'?'hidden':''}>
     <label class="qo-writer-nav-field"><span>Найти в документе</span><input id="qo-writer-nav-query" type="search" autocomplete="off" spellcheck="false" placeholder="Слово или фраза" value="${esc(qoWriterFindText)}"></label>
-    <div class="qo-writer-nav-matches"><span id="qo-writer-nav-count" aria-live="polite">Введите текст для поиска</span><div><button type="button" data-qwn-prev title="Предыдущее совпадение" aria-label="Предыдущее совпадение">↑</button><button type="button" data-qwn-next title="Следующее совпадение" aria-label="Следующее совпадение">↓</button></div></div>
+    <div class="qo-writer-nav-matches"><span id="qo-writer-nav-count" aria-live="polite">Введите текст для поиска</span><div><button type="button" data-qwn-prev title="Предыдущее совпадение" aria-label="Предыдущее совпадение">${qoWorkIcon('arrow-up',16)}</button><button type="button" data-qwn-next title="Следующее совпадение" aria-label="Следующее совпадение">${qoWorkIcon('arrow-down',16)}</button></div></div>
     <div id="qo-writer-nav-replace" ${qoWriterNavMode==='replace'?'':'hidden'}>
       <label class="qo-writer-nav-field"><span>Заменить на</span><input id="qo-writer-nav-replacement" autocomplete="off" spellcheck="false" value="${esc(qoWriterReplaceText)}"></label>
       <div class="qo-writer-nav-replace-actions"><button type="button" data-qwn-replace-one>Заменить</button><button type="button" data-qwn-replace-all>Заменить всё</button></div>
@@ -41,13 +41,15 @@ function qoWriterNavigationHTML(){
  </aside>`;
 }
 function qoWriterNavEditor(){return document.getElementById('qo-writer-page');}
-function qoWriterNavToggle(open,mode=qoWriterNavMode){
+function qoWriterNavToggle(open,mode=qoWriterNavMode,remember=true){
  if(page!=='writer')return;
  qoWriterNavVisible=!!open;
+ if(remember&&typeof qx4PrefSet==='function')qx4PrefSet('writer','leftOpen',qoWriterNavVisible);
  if(['outline','find','replace'].includes(mode))qoWriterNavMode=mode;
  const panel=document.getElementById('qo-writer-navigation');
  if(!panel)return;
  panel.hidden=!qoWriterNavVisible;
+ document.querySelector('[data-action="writer-map-toggle"]')?.setAttribute('aria-expanded',String(qoWriterNavVisible&&qoWriterNavMode==='outline'));
  panel.closest('.qo-writer-body')?.classList.toggle('qo-writer-with-nav',qoWriterNavVisible);
  for(const item of panel.querySelectorAll('[data-qwn-mode]')){
   item.setAttribute('aria-selected',String(item.dataset.qwnMode===qoWriterNavMode));

@@ -1,0 +1,100 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "7403ae03-70fc-4ed1-ba03-000000000601",
+  "type": "mini",
+  "title": "Насыщение сигнала: три ветви",
+  "tags": [
+    "Математика",
+    "Функции"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "subject": "Математика",
+  "topic": "Насыщение сигнала: три ветви",
+  "grade": "9–11",
+  "blocks": [
+    {
+      "id": "7403ae03-70fc-4ed1-ba03-000000000602",
+      "title": "Как правильно задать границы?",
+      "items": [
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000603",
+          "kind": "text",
+          "source": "Функция равна −1 слева от −1; на [−1; 1] она совпадает с y=x; справа остаётся равной 1. Передвинь точку по всем трём участкам. Где не существует двусторонней производной?"
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000604",
+          "kind": "graph",
+          "width": 92,
+          "align": "center",
+          "caption": "Места стыка ветвей видны на графике. В таблице и в подвижной точке используется именно ветвь, которой принадлежит граница.",
+          "model": {
+            "xmin": -3,
+            "xmax": 3,
+            "ymin": -2,
+            "ymax": 2,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "y",
+            "coordinateMode": "math",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "x < -1 ? -1 : x <= 1 ? x : 1",
+                  "label": "Насыщение"
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": true,
+              "x": 0.5,
+              "pro": {
+                "v": 1,
+                "a": 1,
+                "min": -3,
+                "max": 3,
+                "legend": true,
+                "extrema": false,
+                "asymptotes": false,
+                "table": true,
+                "lab": {
+                  "v": 1,
+                  "params": {},
+                  "point": true,
+                  "animation": {
+                    "target": "x",
+                    "seconds": 9
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000605",
+          "kind": "text",
+          "source": "Внутри среднего участка производная равна 1, на внешних участках 0. В точках x=−1 и x=1 наклоны справа и слева не совпадают."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-distance-sum",
+  "type": "mini",
+  "title": "Два расстояния на числовой прямой",
+  "subject": "Математика",
+  "grade": "8–11",
+  "topic": "Сумма расстояний до двух точек",
+  "tags": [
+    "Математика",
+    "Координатная геометрия",
+    "Сумма расстояний до двух точек"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Почему нижняя часть графика плоская?"
+        },
+        {
+          "id": "model",
+          "kind": "graph",
+          "model": {
+            "xmin": -5,
+            "xmax": 5,
+            "ymin": -1,
+            "ymax": 12,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "d",
+            "coordinateMode": "custom",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "abs(x-a)+abs(x+a)",
+                  "color": "#087b71",
+                  "label": "Модель"
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": false,
+              "x": 2,
+              "pro": {
+                "v": 1,
+                "a": 2,
+                "min": 0.2,
+                "max": 4,
+                "legend": false,
+                "extrema": false,
+                "asymptotes": false,
+                "table": false
+              }
+            }
+          },
+          "width": 94,
+          "align": "center",
+          "caption": "Сумма расстояний до двух точек"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "Между −a и a сумма расстояний постоянна и равна 2a. Вне этого отрезка она равна 2|x|."
+        }
+      ]
+    }
+  ]
+}

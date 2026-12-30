@@ -34,9 +34,10 @@ test('TASK069: invalid formula at one destination rolls back entire disjoint typ
  assert.equal(JSON.stringify(sheet.cells),before);
 });
 test('TASK069: disjoint fill respects validation rules across every area without partial mutation',()=>{
- const {sheet}=init();
+ const {book,sheet}=init();
  setCell(sheet,'B2','existing');const before=JSON.stringify(sheet.cells);
- sheet.validations=[{id:'list1',from:'D4',to:'D4',kind:'list',options:['yes']}];
+ sheet.validations=[{id:'list1',from:'D4',to:'D4',kind:'list',options:['yes','other']}];
+ validateWorkbook(book); // A real list rule requires at least two unique options.
  assert.throws(()=>fillTypedAreas(sheet,[{from:'B2',to:'B2'},{from:'D4',to:'D4'}],'no','B2'),/Недопустимое значение/);
  assert.equal(JSON.stringify(sheet.cells),before);
  assert.equal(fillTypedAreas(sheet,[{from:'B2',to:'B2'},{from:'D4',to:'D4'}],'yes','B2'),2);

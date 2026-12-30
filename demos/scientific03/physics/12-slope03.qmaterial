@@ -1,0 +1,309 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-scientific03-slope03",
+  "type": "mini",
+  "title": "Когда брусок начнёт скользить?",
+  "tags": [
+    "Физика",
+    "Интерактивная лаборатория",
+    "Исследование"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Когда брусок начнёт скользить?",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-scientific03-slope03-task",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "qx-scientific03-slope03-condition",
+          "kind": "text",
+          "source": "Отпусти брусок на наклонной плоскости. При μ = 0,25 меняй угол и сравнивай силу трения с проекцией тяжести. Изменится ли порог, если удвоить массу?"
+        },
+        {
+          "id": "qx-scientific03-slope03-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 21,
+              "x2": 20,
+              "y2": 21,
+              "label": "ЛАБОРАТОРИЯ   /   МЕХАНИКА",
+              "physicsRecipe": {
+                "v": 2,
+                "key": "slope03",
+                "parameters": {
+                  "mass": 2,
+                  "angle": 30,
+                  "mu": 0.25
+                }
+              },
+              "labelSize": 11,
+              "id": "lab3-slope03-section",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 47,
+              "x2": 20,
+              "y2": 47,
+              "label": "Наклонная плоскость · силы",
+              "labelSize": 19,
+              "id": "lab3-slope03-title",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "incline",
+              "x": 56,
+              "y": 131.5,
+              "x2": 242.19546181365433,
+              "y2": 239,
+              "label": "",
+              "id": "lab3-slope03-plane",
+              "style": {
+                "stroke": "#8496a0",
+                "fill": "#e8f2f1",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "block",
+              "x": 134.40750399750988,
+              "y": 161.2147459621556,
+              "x2": 172.40750399750988,
+              "y2": 181.2147459621556,
+              "label": "",
+              "id": "lab3-slope03-mass",
+              "rotation": -30,
+              "style": {
+                "stroke": "#23394c",
+                "fill": "#cfe4df",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "arrow",
+              "x": 153.40750399750988,
+              "y": 171.2147459621556,
+              "x2": 153.40750399750988,
+              "y2": 212.4167459621556,
+              "label": "",
+              "id": "lab3-slope03-gravity",
+              "style": {
+                "stroke": "#a64e23",
+                "width": 2.1
+              }
+            },
+            {
+              "kind": "arrow",
+              "x": 153.40750399750988,
+              "y": 171.2147459621556,
+              "x2": 135.56651465414666,
+              "y2": 140.3132459621556,
+              "label": "",
+              "id": "lab3-slope03-reaction",
+              "style": {
+                "stroke": "#315e9d",
+                "width": 2.1
+              }
+            },
+            {
+              "kind": "arrow",
+              "x": 153.40750399750988,
+              "y": 171.2147459621556,
+              "x2": 161.1328789975099,
+              "y2": 166.75449862631478,
+              "label": "",
+              "id": "lab3-slope03-friction",
+              "style": {
+                "stroke": "#087d74",
+                "width": 2.1
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 153.40750399750988,
+              "y": 171.2147459621556,
+              "x2": 135.56651465414666,
+              "y2": 181.5152459621556,
+              "label": "",
+              "id": "lab3-slope03-componentT",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 1.1
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 153.40750399750988,
+              "y": 171.2147459621556,
+              "x2": 171.2484933408731,
+              "y2": 202.1162459621556,
+              "label": "",
+              "id": "lab3-slope03-componentN",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 1.1
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 135.56651465414666,
+              "y": 181.5152459621556,
+              "x2": 153.40750399750988,
+              "y2": 212.4167459621556,
+              "label": "",
+              "id": "lab3-slope03-completeT",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 171.2484933408731,
+              "y": 202.1162459621556,
+              "x2": 153.40750399750988,
+              "y2": 212.4167459621556,
+              "label": "",
+              "id": "lab3-slope03-completeN",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 293,
+              "y": 192,
+              "x2": 293,
+              "y2": 192,
+              "label": "mg·sin α = 9,81 Н",
+              "labelSize": 13,
+              "id": "lab3-slope03-comp1",
+              "style": {
+                "text": "#8496a0"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 293,
+              "y": 214,
+              "x2": 293,
+              "y2": 214,
+              "label": "mg·cos α = 16,99 Н",
+              "labelSize": 13,
+              "id": "lab3-slope03-comp2",
+              "style": {
+                "text": "#8496a0"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 293,
+              "y": 102,
+              "x2": 293,
+              "y2": 102,
+              "label": "Тяжесть  19,62 Н",
+              "labelSize": 13,
+              "id": "lab3-slope03-w",
+              "style": {
+                "text": "#a64e23"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 293,
+              "y": 131,
+              "x2": 293,
+              "y2": 131,
+              "label": "Опора  16,99 Н",
+              "labelSize": 13,
+              "id": "lab3-slope03-n",
+              "style": {
+                "text": "#315e9d"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 293,
+              "y": 160,
+              "x2": 293,
+              "y2": 160,
+              "label": "Трение  4,25 Н",
+              "labelSize": 13,
+              "id": "lab3-slope03-fr",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 20,
+              "y": 260,
+              "x2": 500,
+              "y2": 260,
+              "label": "",
+              "id": "lab3-slope03-rule",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 281,
+              "x2": 20,
+              "y2": 281,
+              "label": "Скольжение вниз     ·     a = 2,78 м/с²",
+              "labelSize": 14,
+              "id": "lab3-slope03-result",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 305,
+              "x2": 20,
+              "y2": 305,
+              "label": "Отпускаем из покоя; коэффициенты трения покоя и скольжения считаем равными.",
+              "labelSize": 12,
+              "id": "lab3-slope03-note",
+              "style": {
+                "text": "#23394c"
+              }
+            }
+          ],
+          "caption": "Когда брусок начнёт скользить?",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-scientific03-slope03-discussion",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "qx-scientific03-slope03-answer",
+          "kind": "text",
+          "source": "До скольжения трение уравновешивает mg sin α, а реакция опоры равна mg cos α. Скольжение начинается при tan α > μ. Масса меняет силы, но не пороговый угол. Полагаем коэффициенты трения покоя и скольжения равными."
+        }
+      ]
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+const {revealPane,listCards,fieldsInCard,openBuilderMenu}=require('./diagnostic-workspace-controls.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task141');fs.mkdirSync(out,{recursive:true});
@@ -20,13 +21,13 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAF0lEQVR4n
  await page.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);await open();
  await mode('library').click();await action('blank').click();
  assert.equal(await page.evaluate(()=>qdQuestionList().length),0);assert.equal(await page.locator('.qd-edit-card').count(),0);
- await page.locator('[data-qd-field="title"]').fill('Тепловые явления');await page.locator('[data-qd-field="grade"]').fill('8');
+ await revealPane(page,'precision-settings');await page.locator('[data-qd-field="title"]').fill('Тепловые явления');await page.locator('[data-qd-field="grade"]').fill('8');
  await action('builder-quick-save').click();assert.equal(await page.evaluate(()=>qdLibraryRead().length),1,'empty template saves');
  await action('add-section').first().click();await page.locator('[data-qd-field="section"]').fill('Температура и энергия');
- await action('add-question').click();let card=page.locator('.qd-edit-card').first();
+ await action('add-question').first().click();let card=page.locator('.qd-edit-card').first();
  await card.locator('[data-qd-field="prompt"]').fill('Как изменяется движение частиц при нагревании?');
  await card.locator('[data-qd-field="answer"]').fill('Средняя кинетическая энергия увеличивается.');
- await card.locator('[data-qd-field="criteria"]').fill('2 балла за объяснение через движение частиц.');
+ await fieldsInCard(page);await card.locator('[data-qd-field="criteria"]').fill('2 балла за объяснение через движение частиц.');
  await card.locator('[data-qd-media-file][data-kind="prompt"]').count();
  await card.locator('[data-qd-media-slot="prompt"] [data-qd-media-file]').setInputFiles({name:'diagram.png',mimeType:'image/png',buffer:PNG});
  await page.waitForFunction(()=>!!qdWorkingDoc().sections[0].questions[0].promptMedia);
@@ -36,7 +37,7 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAF0lEQVR4n
  assert.equal(await page.locator('.qd-rich-editor table').count(),1);
  await page.locator('[data-rich-math]').click();await page.locator('[data-rich-expression]').fill('Q = cm(t₂ − t₁)');await page.locator('[data-rich-insert]').click();
  await page.locator('[data-rich-save]').click();assert.ok(await page.evaluate(()=>qdWorkingDoc().sections[0].questions[0].promptRich.includes('<table')));
- await action('duplicate-question').first().click();card=page.locator('.qd-edit-card').nth(1);
+ await card.locator('.qd-item-tools>summary').click();await action('duplicate-question').first().click();await listCards(page);await fieldsInCard(page);card=page.locator('.qd-edit-card').nth(1);
  await card.locator('[data-qd-field="prompt"]').fill('Чему равно количество теплоты, кДж?');
  await card.locator('[data-qd-field="type"]').selectOption('numeric');
  await card.locator('[data-qd-field="numericAnswer"]').fill('84');
@@ -44,7 +45,7 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAF0lEQVR4n
  await action('add-question').nth(1).click();card=page.locator('.qd-edit-card').nth(2);
  await card.locator('[data-qd-field="prompt"]').fill('Запишите ход решения задачи о нагревании воды.');await card.locator('[data-qd-field="type"]').selectOption('practice');
  await card.locator('[data-qd-field="points"]').fill('4');await card.locator('[data-qd-field="points"]').dispatchEvent('change');
- await action('question-up').nth(1).click();await action('question-down').first().click();
+ await page.locator('.qd-edit-card').nth(1).locator('.qd-item-tools > summary').click();await action('question-up').nth(1).click();await page.locator('.qd-edit-card').first().locator('.qd-item-tools > summary').click();await action('question-down').first().click();
  await action('duplicate-section').nth(1).click();assert.equal(await page.locator('.qd-editor-section').count(),3);
  await action('delete-section').last().click();assert.equal(await page.locator('.qd-editor-section').count(),2);
  await action('builder-quick-save').click();assert.equal(await page.evaluate(()=>qdLibraryRead()[0].sections.length),2);
@@ -56,7 +57,7 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAF0lEQVR4n
  await mode('library').click();await page.locator('#qd-library-source').selectOption('custom');assert.equal(await page.locator('.qd-library-card').count(),1);
  await action('library-edit-content').click();await page.locator('[data-qd-field="title"]').fill('Тепловые явления · редакция 2');await action('builder-quick-save').click();
  assert.equal(await page.evaluate(()=>qdLibraryRead().length),1,'rename updates the linked ID');
- await action('save-copy').click();assert.equal(await page.evaluate(()=>qdLibraryRead().length),2);
+ await openBuilderMenu(page);await action('save-copy').click();assert.equal(await page.evaluate(()=>qdLibraryRead().length),2);
  assert.equal(await page.evaluate(()=>qdLibraryRead().find(t=>t.title==='Тепловые явления · редакция 2').sections[0].questions[0].promptRich.includes('<table')),true);
  await page.locator('[data-qd-field="prompt"]').first().fill('Изменение только в копии');await action('builder-quick-save').click();
  assert.notEqual(await page.evaluate(()=>qdLibraryRead().find(t=>t.title==='Тепловые явления · редакция 2').sections[0].questions[0].prompt),'Изменение только в копии');
@@ -70,7 +71,7 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAF0lEQVR4n
  await page.locator('[data-qd-field="text-response"]').fill('При нагревании частицы движутся быстрее.');
  await page.locator('[data-qd-field="comment"]').fill('Верно, нужен пример.');await page.locator('[data-qd-field="score"]').fill('1.5');await page.locator('[data-qd-field="score"]').dispatchEvent('change');
  assert.equal(await page.evaluate(()=>qdDoc().session.scores[qdQuestionList()[0].id]),1.5);
- await action('run-checkpoint').click();await page.reload();await open();
+ await action('run-checkpoint').click();await page.reload();await open();await mode('run').click();
  assert.equal(await page.locator('[data-qd-field="text-response"]').inputValue(),'При нагревании частицы движутся быстрее.');assert.equal(await page.locator('[data-qd-field="comment"]').inputValue(),'Верно, нужен пример.');
  const snapshotPrompt=await page.evaluate(()=>qdDoc().sections[0].questions[0].prompt);
  await mode('builder').click();await page.locator('[data-qd-field="prompt"]').first().fill('Позднее изменение черновика');await mode('run').click();

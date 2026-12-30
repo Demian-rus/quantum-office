@@ -1,0 +1,82 @@
+/* PHOTO STUDIO 02 — the pasteboard and its measuring instruments are separate
+   grid cells. No ruler, page control or safety guide is a canvas artwork layer. */
+@media screen {
+ #app .qs-studio .qs-center {display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+ #app .qs-studio .ps02-viewport {--ps02-ruler:0px;display:grid;grid-template:var(--ps02-ruler) minmax(0,1fr) / var(--ps02-ruler) minmax(0,1fr);grid-row:2;min-height:0;min-width:0;overflow:hidden;isolation:isolate}
+ #app .qs-studio .ps02-viewport[data-rulers=true]{--ps02-ruler:20px}
+ #app .qs-studio #qs-stage {--ps02-fit-gutter:12px;grid-area:2/2;display:block;position:relative;min-width:0;min-height:0;padding:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:none;scroll-behavior:auto}
+ #app .qs-studio #qs-stage::-webkit-scrollbar{display:none}
+ #app .qs-studio .ps02-plane {box-sizing:content-box;width:max-content;height:max-content;padding:var(--ps02-half-y,0px) var(--ps02-half-x,0px);pointer-events:none}
+ #app .qs-studio .ps02-plane>.qs-stage-inner {display:block;position:relative;margin:0;padding:0;width:max-content;height:max-content;pointer-events:auto}
+ #app .qs-studio .qs-stage-inner canvas {box-sizing:content-box;border:0;padding:0;outline:1px solid #0003;outline-offset:0}
+ #app .qs-studio .qs-stage-inner canvas:focus-visible {outline:2px solid var(--qo-focus);outline-offset:2px}
+ #app .qs-studio .ps02-viewport>.qs-ruler,#app .qs-studio .ps02-ruler-corner {display:none;margin:0;position:relative;inset:auto;width:auto;height:auto;pointer-events:none;overflow:hidden;color:var(--qo-muted);background:var(--qo-surface);font:500 9px/1 system-ui;font-variant-numeric:tabular-nums}
+ #app .qs-studio .ps02-viewport[data-rulers=true]>:is(.qs-ruler,.ps02-ruler-corner){display:block}
+ #app .qs-studio .ps02-ruler-corner{grid-area:1/1;border-inline-end:1px solid var(--qo-border);border-bottom:1px solid var(--qo-border)}
+ #app .qs-studio .qs-ruler-x{grid-area:1/2;border-bottom:1px solid var(--qo-border)}
+ #app .qs-studio .qs-ruler-y{grid-area:2/1;border-inline-end:1px solid var(--qo-border)}
+ #app .qs-studio .ps02-ruler-track{display:block;position:absolute;inset:0;will-change:transform}
+ #app .qs-studio .qs-ruler i[data-ref]{color:var(--qo-text)}
+ #app .qo-photo-workspace.qs-studio .qs-center>.qs-bottom {grid-row:3;display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;min-height:32px;height:auto;padding:2px 6px;overflow:auto;scrollbar-width:thin}
+ #app .qs-studio .qs-bottom .ps-pages{height:30px;flex:0 1 auto;padding:0;border:0;background:transparent;overflow:visible;justify-content:flex-start}
+ #app .qs-studio .qs-bottom .ps-tabs{flex:1 1 auto;min-width:26px;max-width:min(16vw,240px);overflow:auto;scrollbar-width:thin}
+ #app .qs-studio .qs-bottom .ps-pages>.ps-action{flex:none}
+ #app .qs-studio .qs-bottom .qs-zoom{margin-left:auto;display:flex;align-items:center;gap:3px;flex:none}
+ #app .qs-studio .qs-bottom .qs-zoom span:not(#qs-zoom-label){white-space:nowrap}
+ #app .qs-studio .qs-bottom .qs-document-size{flex:0 1 auto;white-space:nowrap;font-size:.73rem}
+ #app .qs-studio .qs-center{container:ps02center/inline-size}
+ @container ps02center (max-width:980px){
+  #app .qs-studio .qs-bottom .qs-document-size{display:none}
+  #app .qs-studio .qs-zoom :is(.qs-ruler-toggle,.qs-grid-toggle) span{display:none}
+ }
+ @container ps02center (max-width:690px){
+  #app .qs-studio .qs-bottom #qs-zoom{width:64px;min-width:44px}
+  #app .qs-studio .qs-bottom .ps-pages .ps-action{padding:1px}
+  #app .qs-studio .qs-bottom .ps-tabs{max-width:68px}
+ }
+ @media(max-width:1100px){
+  /* A container-query editor cannot also be a block-axis subgrid here:
+     Chromium resolves its three descendants to equal-height implicit tracks.
+     The centre owns its real header/viewport/footer rows. Flyouts receive
+     measured viewport bounds and remain absolute — no space reservation. */
+  #app .qo-photo-workspace.qs-studio .qs-editor-layout:has(.ps02-viewport){grid-template-rows:minmax(0,1fr)}
+  #app .qo-photo-workspace.qs-studio .qs-editor-layout>.qs-center{grid-row:1;grid-template-rows:auto minmax(0,1fr) auto}
+  #app .qo-photo-workspace.qs-studio .qs-editor-layout>:is(.qs-sidebar,.qs-inspector){grid-row:1;top:var(--ps02-flyout-top,30px);bottom:var(--ps02-flyout-bottom,35px);height:auto;max-height:none}
+ }
+}
+@media print{.ps02-viewport>.qs-ruler,.ps02-ruler-corner,.qs-bottom{display:none!important}.ps02-plane{padding:0!important}}
+
+@media screen{
+#app .qs-studio .qs-bottom .ps-pages>[data-ps-act=add]{display:inline-flex;align-items:center;gap:4px;padding:3px 6px;min-height:26px;border:1px solid var(--qo-border);border-radius:4px;color:var(--qo-accent);background:var(--qo-surface);white-space:nowrap}
+#app .qs-studio .qs-bottom .ps-pages>[data-ps-act=add]>span{font:550 12px/1.2 var(--qo-font-ui,system-ui)}
+@container ps02center (max-width:620px){#app .qs-studio .qs-bottom .ps-pages>[data-ps-act=add]>span{font-size:0}#app .qs-studio .qs-bottom .ps-pages>[data-ps-act=add]>span::after{content:"Страница";font-size:12px}}
+@container ps02center (max-width:480px){#app .qs-studio .qs-bottom .ps-pages>[data-ps-act=add]>span{display:none}}
+}
+
+/* PS04 — reserve non-overlapping footer regions independently of full window
+   width. Page navigation always has enough room for a numbered thumbnail. */
+@media screen{
+#app .qo-photo-workspace.qs-studio .qs-center>.qs-bottom{display:grid;grid-template-columns:minmax(0,1fr) max-content;gap:6px;align-items:center;overflow:hidden;padding:2px 6px}
+#app .qs-studio .qs-bottom .qs-document-size{display:none}
+#app .qs-studio .qs-bottom .ps-pages{height:30px;display:flex;align-items:center;justify-content:flex-start;gap:4px;min-width:0;max-width:100%;margin:0;overflow:hidden}
+#app .qs-studio .qs-bottom .ps-tabs{flex:0 1 auto;min-width:52px;max-width:min(29cqw,285px);height:28px;display:flex;align-items:center;gap:3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+#app .qs-studio .qs-bottom .ps-tabs>button{flex:0 0 52px;width:52px;min-width:52px;justify-content:center;gap:3px;padding:1px 3px}
+#app .qs-studio .qs-bottom .ps-tabs>button>canvas{display:block;width:24px;min-width:22px;max-width:24px;height:20px;object-fit:contain}
+#app .qs-studio .qs-bottom .ps-pages>.ps04-page-menu{anchor-name:--ps04-page-anchor;display:inline-grid;place-items:center;flex:none;width:26px;height:26px;min-width:26px;min-height:26px;padding:0;border:1px solid var(--qo-border);border-radius:4px;background:var(--qo-surface);color:var(--qo-text)}
+#app .qs-studio .qs-bottom .ps-pages>.ps04-page-options{padding:4px;border:1px solid var(--qo-border);border-radius:6px;box-shadow:0 5px 18px #0002;background:var(--qo-surface);color:var(--qo-text)}
+#app .qs-studio .ps04-page-options:popover-open{display:grid;min-width:180px;max-width:min(240px,95vw);max-height:55vh;overflow-y:auto;position:fixed;inset:auto auto 44px 25vw;margin:0}
+@supports(bottom:anchor(top)){#app .qs-studio .ps04-page-options:popover-open{position-anchor:--ps04-page-anchor;left:anchor(left);bottom:anchor(top);margin:0 0 4px}}
+#app .qs-studio .ps04-page-options .ps-action{display:flex;align-items:center;gap:7px;min-height:30px;text-align:left;justify-content:flex-start;padding:4px 8px;white-space:normal}
+#app .qs-studio .qs-bottom .qs-zoom{min-width:0;margin:0;justify-content:flex-end}
+@container ps02center (max-width:600px){
+#app .qs-studio .qs-bottom .qs-zoom{gap:1px}
+#app .qs-studio .qs-bottom .ps-pages>[data-ps-act=add]>span{display:inline;font-size:0}
+#app .qs-studio .qs-bottom .ps-pages>[data-ps-act=add]>span::after{content:"Страница";font-size:12px}
+#app .qs-studio .qs-bottom #qs-zoom{width:53px;min-width:42px}
+}
+@container ps02center (max-width:495px){
+#app .qo-photo-workspace.qs-studio .qs-center>.qs-bottom{grid-template-columns:minmax(0,1fr);grid-template-rows:26px 26px;gap:0;align-items:center}
+#app .qs-studio .qs-bottom .ps-pages{height:26px}
+#app .qs-studio .qs-bottom .qs-zoom{width:100%;justify-content:flex-start}
+}
+}

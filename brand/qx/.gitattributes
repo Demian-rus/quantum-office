@@ -1,0 +1,3 @@
+# Brand assets are covered by exact SHA-256 checksums.
+*.svg text eol=lf
+SHA256SUMS text eol=lf

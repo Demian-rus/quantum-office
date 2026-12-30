@@ -1,0 +1,201 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-scientific03-tir03",
+  "type": "mini",
+  "title": "Исчезающий луч: где критический угол?",
+  "tags": [
+    "Физика",
+    "Оптика"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Исчезающий луч: где критический угол?",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-scientific03-tir03-task",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "qx-scientific03-tir03-condition",
+          "kind": "text",
+          "source": "Луч падает из стекла с n₁ = 1,50 в воздух с n₂ = 1,00. Медленно увеличивай угол падения от 30° до 50°. При каком угле перестаёт существовать проходящий луч?"
+        },
+        {
+          "id": "qx-scientific03-tir03-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 21,
+              "x2": 20,
+              "y2": 21,
+              "label": "ЛАБОРАТОРИЯ   /   ОПТИКА",
+              "physicsRecipe": {
+                "v": 2,
+                "key": "tir03",
+                "parameters": {
+                  "n1": 1.5,
+                  "n2": 1,
+                  "angle": 50
+                }
+              },
+              "labelSize": 11,
+              "id": "lab3-tir03-section",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 47,
+              "x2": 20,
+              "y2": 47,
+              "label": "Граница сред · преломление и ПВО",
+              "labelSize": 19,
+              "id": "lab3-tir03-title",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 38,
+              "y": 165,
+              "x2": 481,
+              "y2": 165,
+              "label": "",
+              "id": "lab3-tir03-boundary",
+              "style": {
+                "stroke": "#087d74",
+                "width": 2.2
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 245,
+              "y": 62,
+              "x2": 245,
+              "y2": 246,
+              "label": "",
+              "id": "lab3-tir03-normal",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 1
+              }
+            },
+            {
+              "kind": "text",
+              "x": 45,
+              "y": 121,
+              "x2": 45,
+              "y2": 121,
+              "label": "n₁ = 1,5",
+              "labelSize": 13,
+              "id": "lab3-tir03-n1",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 45,
+              "y": 198,
+              "x2": 45,
+              "y2": 198,
+              "label": "n₂ = 1",
+              "labelSize": 13,
+              "id": "lab3-tir03-n2",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "arrow",
+              "x": 174.52391123305404,
+              "y": 105.86353990883838,
+              "x2": 245,
+              "y2": 165,
+              "label": "",
+              "id": "lab3-tir03-in",
+              "style": {
+                "stroke": "#23394c",
+                "width": 2.2
+              }
+            },
+            {
+              "kind": "arrow",
+              "x": 245,
+              "y": 165,
+              "x2": 315.47608876694596,
+              "y2": 105.86353990883838,
+              "label": "",
+              "id": "lab3-tir03-reflection",
+              "style": {
+                "stroke": "#a64e23",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "line",
+              "x": 20,
+              "y": 260,
+              "x2": 500,
+              "y2": 260,
+              "label": "",
+              "id": "lab3-tir03-rule",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 281,
+              "x2": 20,
+              "y2": 281,
+              "label": "Полное внутреннее отражение",
+              "labelSize": 14,
+              "id": "lab3-tir03-result",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 305,
+              "x2": 20,
+              "y2": 305,
+              "label": "Критический угол 41,81°. Углы от нормали; интенсивность лучей не моделируется.",
+              "labelSize": 12,
+              "id": "lab3-tir03-note",
+              "style": {
+                "text": "#23394c"
+              }
+            }
+          ],
+          "caption": "Исчезающий луч: где критический угол?",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-scientific03-tir03-discussion",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "qx-scientific03-tir03-answer",
+          "kind": "text",
+          "source": "sin αкр = n₂/n₁, поэтому αкр ≈ 41,81°. В критическом случае луч направлен вдоль границы; при большем угле наступает полное внутреннее отражение. Поменяй среды местами и проверь отсутствие критического угла."
+        }
+      ]
+    }
+  ]
+}

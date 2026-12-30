@@ -1,4 +1,5 @@
 import {LIMITS,cellName,parseCell,invalidateGridGeometry} from './workbook.js';
+import {mapSheetFormulaRefs} from './formulas.js';
 import {shiftCharts} from './charts.js';
 import {shiftConditionalRules} from './conditional.js';
 import {shiftDataRules} from './validation.js';
@@ -10,12 +11,13 @@ import {shiftPrintArea} from './printing.js';
 
 
 const MAX_BATCH=100;
-const CELL_REF=/(?<![A-Z0-9_.$])(\$?)([A-Z]+)(\$?)([1-9]\d*)(?![A-Z0-9_.])/gi;
 
 /** Structural edits move even $-anchored references (unlike fill/copy). */
-export function rewriteStructureFormula(formula,axis,mode,index,count=1){
+export function rewriteStructureFormula(formula,axis,mode,index,count=1,editedSheet=null){
  if(typeof formula!=='string'||!formula.startsWith('='))return formula;
- const result='='+formula.slice(1).replace(CELL_REF,(full,lockCol,letters,lockRow,digits)=>{
+ const key=editedSheet?.toLocaleUpperCase('ru-RU');
+ const result=mapSheetFormulaRefs(formula,(full,qualified,[,lockCol,letters,lockRow,digits])=>{
+  if(qualified!==null&&qualified.toLocaleUpperCase('ru-RU')!==key)return full;
   const source=parseCell(letters+digits);
   if(!source||source.row>=LIMITS.rows||source.col>=LIMITS.columns)return full;
   const old=axis==='row'?source.row:source.col;
@@ -23,7 +25,7 @@ export function rewriteStructureFormula(formula,axis,mode,index,count=1){
   const shifted=mode==='insert'?(old>=index?old+count:old):(old>=index+count?old-count:old);
   if(shifted<0||shifted>=(axis==='row'?LIMITS.rows:LIMITS.columns))throw Error('Формула выходит за пределы листа');
   return axis==='row'?`${lockCol}${letters.toUpperCase()}${lockRow}${shifted+1}`:`${lockCol}${cellName(0,shifted).replace(/\d+$/,'')}${lockRow}${digits}`;
- });
+ },key);
  if(result.length>50000)throw Error('После перемещения формула превышает лимит');
  return result;
 }
@@ -69,7 +71,7 @@ export function changeSheetStructure(sheet,axis,mode,index,count=1){
   const destination=mode==='insert'?(previous>=index?previous+count:previous):(previous>last?previous-count:previous);
   if(destination>=limit)throw Error('Последняя строка или столбец содержит данные; вставка запрещена');
   const r=axis==='row'?destination:pos.row,c=axis==='col'?destination:pos.col;
-  const value=rewriteStructureFormula(cell.value,axis,mode,index,count);
+  const value=rewriteStructureFormula(cell.value,axis,mode,index,count,sheet.name);
   cells[cellName(r,c)]={value,style:structuredClone(cell.style||{})};
  }
  const shiftedHyperlinks={};for(const [ref,url] of Object.entries(sheet.hyperlinks||{})){
@@ -79,23 +81,22 @@ export function changeSheetStructure(sheet,axis,mode,index,count=1){
   if(destination>=limit)throw Error('Нельзя перенести гиперссылку за пределы листа');
   shiftedHyperlinks[cellName(axis==='row'?destination:p.row,axis==='col'?destination:p.col)]=url;
  }
- const key=axis==='row'?'rowHeights':'columnWidths';
- const shiftedDimensions={};
- for(const [k,v] of Object.entries(sheet[key]||{})){
-  const old=Number(k);
-  if(mode==='delete'&&old>=index&&old<=last)continue;
-  const next=mode==='insert'?(old>=index?old+count:old):(old>last?old-count:old);
-  if(next>=limit)throw Error('Последняя строка или столбец имеет пользовательский размер');
-  shiftedDimensions[next]=v;
- }
- const hiddenKey=axis==='row'?'hiddenRows':'hiddenColumns';
- const hidden={};for(const indexText of Object.keys(sheet[hiddenKey]||{})){
-  const old=Number(indexText);
-  if(mode==='delete'&&old>=index&&old<=last)continue;
-  const next=mode==='insert'?(old>=index?old+count:old):(old>last?old-count:old);
-  if(next>=limit)throw Error('Последняя строка или столбец скрыта: сначала отобразите её');
-  hidden[next]=true;
- }
+ // Axis metadata uses zero-based physical row/column coordinates. Shift all
+ // sparse maps with the same projection, validating overflow before any write.
+ const shiftAxisMap=(map,overflow)=>{
+  const result={};for(const [key,value] of Object.entries(map||{})){
+   const old=Number(key);if(mode==='delete'&&old>=index&&old<=last)continue;
+   const next=mode==='insert'?(old>=index?old+count:old):(old>last?old-count:old);
+   if(next>=limit)throw Error(overflow);
+   result[next]=value;
+  }
+  return result;
+ };
+ const key=axis==='row'?'rowHeights':'columnWidths',hiddenKey=axis==='row'?'hiddenRows':'hiddenColumns';
+ const stylesKey=axis==='row'?'rowStyles':'columnStyles';
+ const shiftedDimensions=shiftAxisMap(sheet[key],'Последняя строка или столбец имеет пользовательский размер');
+ const hidden=shiftAxisMap(sheet[hiddenKey],'Последняя строка или столбец скрыта: сначала отобразите её');
+ const styles=shiftAxisMap(sheet[stylesKey],'Оформление строки или столбца выйдет за пределы листа');
  const freeze={...(sheet.freeze||{rows:0,cols:0})};
  const frozenKey=axis==='row'?'rows':'cols';
  if(mode==='insert'&&index<freeze[frozenKey])freeze[frozenKey]+=count;
@@ -106,6 +107,7 @@ export function changeSheetStructure(sheet,axis,mode,index,count=1){
  const nextValidationRules=shiftDataRules(sheet,axis,mode,index,count);
  const nextPrintSettings=shiftPrintArea(sheet,axis,mode,index,count);
  // Existing data and schema remain unchanged if even one step above failed.
+ if(sheet[stylesKey]!==undefined)sheet[stylesKey]=styles;
  sheet.printSettings=nextPrintSettings;sheet.validations=nextValidationRules;sheet.conditionalRules=nextConditions;sheet.charts=nextCharts;sheet.cells=cells;sheet.hyperlinks=shiftedHyperlinks;sheet[key]=shiftedDimensions;sheet[hiddenKey]=hidden;sheet.freeze=freeze;sheet.merges=newMerges;
  invalidateGridGeometry(sheet);
  return {axis,mode,index,count,changed:Object.keys(cells).length};

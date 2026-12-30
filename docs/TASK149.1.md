@@ -1,6 +1,6 @@
 # TASK149.1 — локальная доводка редакторов (05.11.2026)
 
-Рабочая копия: `Z:\Progr\Programming\Projects\quantum-office`; запрошенной
+Рабочая копия: `<workspace>\Projects\quantum-office`; запрошенной
 `C:\Projects\quantum-office` здесь нет. Чистая ветка `codex/task149-ui-polish`
 создана от актуальной вершины PR #134 —
 `4da2d8b7fc32a3f13de0d028a0a2d1baf3f6ec26`. Новых коммитов при fetch нет;

@@ -1,0 +1,121 @@
+/* INK-01 · Workstation chrome. Document CSS and ink coordinates are separate. */
+body.ink01-chrome { --ink01-fg:var(--qo-text,#20323a);--ink01-paper:var(--qo-surface,#fff);--ink01-edge:var(--qo-border,#cad8d5);--ink01-soft:var(--qo-muted-bg,#eef3f1);--ink01-accent:var(--qo-accent,#126950); }
+body.ink01-chrome:has(#workspace[data-theme="dark"]){--ink01-fg:var(--qo-text,#e9f2ee);--ink01-paper:var(--qo-surface,#243331);--ink01-edge:var(--qo-border,#516661);--ink01-soft:var(--qo-surface-alt,#2d4140);--ink01-accent:var(--qo-accent,#a7e6cb)}
+.ink01-chrome #edit{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative;overflow:visible}
+.ink01-chrome #edit[hidden],.ink01-chrome [hidden]{display:none!important}
+.ink01-chrome #edit .ink-bar-set{display:inline-flex;align-items:center;min-width:0;gap:4px;padding-inline-end:7px;border-inline-end:1px solid var(--ink01-edge)}
+.ink01-chrome #edit :is(button,summary,select){min-height:32px;font-size:13px;font-weight:550;border-radius:5px}
+.ink01-chrome #edit :is(.ink01-menu>summary,#ink-pages-overview,#ink01-only,#ink01-insert-toggle){display:inline-flex;align-items:center;justify-content:center;gap:5px;line-height:1.2;color:var(--ink01-fg);background:var(--ink01-paper);padding:4px 8px;white-space:nowrap;border:1px solid var(--ink01-edge);cursor:pointer}
+.ink01-chrome #edit .ink01-menu>summary{list-style:none}.ink01-menu>summary::-webkit-details-marker{display:none}.ink01-menu>summary::after{content:"";width:6px;height:6px;transform:rotate(45deg);border-bottom:1.5px solid currentColor;border-right:1.5px solid currentColor;margin:-2px 2px 0 3px}
+.ink01-chrome #edit .ink01-menu[open]>summary,.ink01-chrome #edit #ink01-only[aria-pressed=true]{color:var(--ink01-accent);background:var(--ink01-soft);border-color:currentColor}
+.ink01-menu{position:relative;flex:0 0 auto}.ink01-menu-content{position:absolute;inset:auto auto auto 0;z-index:25;margin-top:5px;min-width:226px;width:max-content;max-width:min(344px,calc(100vw - 20px));max-height:62vh;overflow:auto;overscroll-behavior:contain;display:grid;grid-template-columns:1fr;gap:8px;align-items:center;padding:12px;border:1px solid var(--ink01-edge);background:var(--ink01-paper);color:var(--ink01-fg);border-radius:8px;box-shadow:0 6px 20px #14282528;box-sizing:border-box;font:500 13px/1.35 system-ui}
+.ink01-menu-content label,.ink01-view-choices{display:grid;align-items:center;gap:6px}.ink01-menu-content label:has(input[type="checkbox"]){display:flex;justify-content:flex-start;gap:8px;padding:4px 0}.ink01-view-choices{gap:10px;padding-bottom:8px;border-bottom:1px solid var(--ink01-edge)}
+.ink01-paper-swatches{display:grid;grid-template-columns:repeat(3,minmax(64px,1fr));gap:5px}.ink01-paper-swatches button{display:grid;justify-items:center;gap:4px;background:var(--ink01-soft);padding:5px 3px;white-space:normal!important}.ink01-paper-swatches button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink01-accent)}.ink01-swatch{display:block;width:48px;height:26px;overflow:hidden;border:1px solid var(--ink01-edge);background:white}.ink01-swatch svg{width:100%;height:100%}.ink01-paper-field{grid-template-columns:1fr 90px}
+.ink01-chrome #ink-pages-panel{width:min(560px,calc(100vw - 24px));max-height:78vh;color:var(--ink01-fg);background:var(--ink01-paper);border:1px solid var(--ink01-edge);border-radius:9px;padding:16px;box-shadow:0 10px 40px #132e382b}
+.ink01-chrome #ink-pages-panel::backdrop{background:#112e3c55}.ink01-chrome #ink-pages-panel :is(header,footer){display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:none;color:inherit;padding:0}.ink01-chrome #ink-pages-panel header{justify-content:space-between;margin-bottom:12px}.ink01-chrome #ink-pages-panel footer{padding-top:12px;border-top:1px solid var(--ink01-edge)}.ink-page-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:46vh;overflow:auto;padding:3px 2px 10px}.ink-page-cards button{display:grid;justify-items:center;gap:5px;padding:6px;border:1px solid var(--ink01-edge);background:var(--ink01-soft);color:inherit}.ink-page-cards button[aria-current=page]{outline:2px solid var(--ink01-accent);outline-offset:-2px}.ink01-thumb{background:#fff;border:1px solid #c8d1d1;width:62px;height:80px}.ink01-thumb svg{width:100%;height:100%}
+.ink01-chrome #workspace.editing{background:var(--ink01-soft)}.ink01-chrome #workspace #dock{box-sizing:border-box;width:48px;padding:3px;border-radius:8px}.ink01-chrome #workspace #properties{box-sizing:border-box;width:214px;padding:8px;border-radius:8px}.ink01-chrome #workspace #properties.folded{width:42px;padding:4px}.ink01-chrome #dock .ink-command-group{display:grid;gap:2px}.ink01-chrome #dock .ink-command-group+.ink-command-group{padding-top:4px;border-top:1px solid var(--edge)}.ink01-chrome #dock button{height:31px;min-height:0;margin:0;font:600 12px/1.15 system-ui}.ink01-chrome #dock :is(#grip,#collapse){height:21px}.ink01-chrome #dock .ink01-favorite-pens svg{width:32px;height:21px}.ink01-favorite-pens button{background:#fafbf8!important;border:1px solid #d5ded8!important}.ink01-favorite-pens button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:-2px}
+
+.ink01-chrome #workspace #properties :is(input,select,button){font-size:13px}
+.ink01-chrome #ink01-pen-proof-row:not([hidden]){display:grid;gap:4px;border-top:1px solid var(--edge);margin-top:7px;padding-top:6px}.ink01-chrome #ink01-pen-proof{width:100%;height:40px;background:#fff;border:1px dashed #91aaa2;border-radius:4px;touch-action:none}.ink01-chrome #ink01-pen-proof-row>small{font-size:12px;color:inherit}
+.ink01-chrome[data-ink01-bar="row"] #workspace #dock{width:max-content;max-width:calc(100% - 8px);padding:3px 5px;max-height:45px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.ink01-chrome[data-ink01-bar="row"] #dock :is(.rail,#tool-list:not([hidden]),.ink-command-group){display:flex;align-items:center;gap:3px}.ink01-chrome[data-ink01-bar="row"] #dock .ink-command-group+.ink-command-group{padding:0 0 0 4px;border-top:0;border-left:1px solid var(--edge)}
+.ink01-chrome[data-ink01-bar="row"] #dock button{width:32px;height:32px;min-width:32px}.ink01-chrome[data-ink01-bar="row"] #dock :is(#grip,#collapse){width:21px;min-width:21px;height:32px}
+.ink01-chrome[data-ink01-bar="row"] #workspace.editing #publication{margin-top:49px}.ink01-chrome[data-ink01-bar="row"] #properties{z-index:3}
+.ink01-chrome[data-ink01-only=true] #edit>:not(#ink01-only),.ink01-chrome[data-ink01-only=true] #properties,.ink01-chrome[data-ink01-only=true] #dock :is(#grip,#collapse,#ink-palette-group){display:none!important}.ink01-chrome[data-ink01-only=true] #bar{justify-content:flex-end}
+.ink01-chrome #bar:has(.ink01-menu[open]){position:relative;z-index:20;overflow:visible}
+.ink01-chrome #bar :is(button,summary,select):focus-visible,.ink01-chrome #ink-pages-panel :focus-visible{outline:2px solid var(--ink01-accent);outline-offset:1px}
+@media(max-width:850px){.ink01-chrome #edit{gap:4px}.ink01-chrome #edit .ink-bar-set{padding-right:3px}.ink01-chrome #edit :is(button,summary,select){font-size:12px}.ink01-chrome #edit .ink01-menu-content{position:fixed;left:8px;right:auto;min-width:224px}.ink01-zoom{font-size:0}.ink01-zoom select{font-size:12px}}
+@media(max-height:660px){.ink01-chrome #workspace #dock button{height:28px}.ink01-chrome #workspace #dock :is(#grip,#collapse){height:18px}}
+@media(prefers-reduced-motion:reduce),(pointer:coarse){.ink01-chrome :is(button,summary){transition:none!important;animation:none!important;transform:none!important}}
+
+.ink01-chrome #workspace :is(#dock,#properties)[data-ink01-closed=true]{display:none!important}
+.ink01-chrome[data-ink01-pinned=true] #workspace :is(#grip,#grip-right){cursor:default;opacity:.5}
+.ink01-chrome[data-ink01-bar=row] #workspace #dock :is(.rail,#tool-list:not([hidden]),.ink-command-group){flex-flow:row nowrap;flex-shrink:0;align-items:center;justify-content:flex-start;max-height:36px;width:max-content}
+.ink01-chrome[data-ink01-bar=row] #workspace #dock .ink-command-group{margin:0}.ink01-chrome[data-ink01-bar=row] #workspace.editing #publication{align-self:stretch;height:calc(100% - 49px);box-sizing:border-box;min-height:0}
+.ink01-chrome #ink01-zoom-group .ink01-zoom{gap:0}.ink01-chrome #edit #ink01-zoom-group{gap:2px}.ink01-chrome #ink01-extra .ink01-menu-content .ink01-menu-content{position:static;box-shadow:none;background:var(--ink01-soft);width:auto;min-width:0}
+.ink01-chrome #edit .ink01-panel-return{border:1px dashed var(--ink01-accent);background:var(--ink01-soft);color:var(--ink01-fg)}
+
+.ink01-chrome[data-ink01-bar=row] #workspace.editing #properties.folded{display:none!important}
+.ink01-chrome[data-ink01-bar=row] #workspace #ink01-properties-trigger[aria-expanded=true]{outline:1px solid var(--accent);outline-offset:-1px;background:var(--active);color:var(--accent)}
+.ink01-chrome #ink01-fav-editor[open] label{display:flex;align-items:center;justify-content:space-between;margin:5px 0}
+
+.ink01-chrome[data-ink01-only=true] #workspace.editing #dock[data-ink01-closed=true]{display:block!important}
+
+/* INK 02 — the screen workspace exclusively owns this geometry. The publication
+   frame (not the toolbar, rail or properties) is independently scrollable. */
+.ink01-chrome #bar{padding:1px 5px!important;min-height:32px;gap:4px;box-sizing:border-box;flex:none}
+.ink01-chrome #bar #edit{display:flex;align-items:center;gap:3px 6px;min-width:0;flex-wrap:wrap}
+.ink01-chrome #bar #edit .ink-bar-set{padding:0 6px 0 0;gap:3px;border-inline-start:0;flex-wrap:nowrap}
+.ink01-chrome #bar #edit :is(button,summary,select){min-height:28px;height:28px;padding-block:2px;box-sizing:border-box;font-size:12px;line-height:1.2}
+.ink01-chrome #bar #edit .ink01-menu-content :is(button,summary,select,input){height:auto;min-height:28px}
+.ink01-chrome #bar #edit .ink01-menu-content{max-height:70vh}
+.ink01-chrome #bar .ink-bar-set button:not([aria-pressed=true]):not([data-qo-command=primary]){background:transparent}
+.ink01-chrome #bar #edit :is(.ink01-menu>summary,#ink-pages-overview,#ink01-only,#ink01-insert-toggle){border-color:transparent;background:transparent;padding-inline:5px}
+.ink01-chrome #bar #edit :is(.ink01-menu>summary,#ink-pages-overview,#ink01-only,#ink01-insert-toggle):hover{background:var(--ink01-soft);border-color:var(--ink01-edge)}
+.ink01-chrome #bar #zoom{width:145px;min-width:100px;max-width:145px}
+.ink01-chrome #message:not(:empty){position:absolute;z-index:10;inset:1px 5px auto auto;width:max-content;max-width:min(420px,90vw);max-height:30px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:5px 9px;border:1px solid var(--ink01-edge);border-radius:5px;background:var(--ink01-paper);box-shadow:0 2px 6px #12282720;pointer-events:none;cursor:default}
+.ink01-chrome #workspace.editing,.ink01-chrome #workspace.editing:has(#properties.folded){padding-left:var(--ink02-left,64px);padding-right:var(--ink02-right,334px);position:relative}
+.ink01-chrome #workspace.editing #publication{align-self:stretch;width:100%;height:auto;margin:0;min-height:0;box-sizing:border-box;border:0}
+/* INK 03 — permanent two-column pencil case; every writing tip is a direct command. */
+.ink01-chrome #workspace.editing #dock{width:104px;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--ink01-edge) transparent;scrollbar-gutter:stable;padding:4px;box-sizing:border-box}
+.ink01-chrome #workspace.editing #dock .rail,.ink01-chrome #workspace.editing #tool-list{display:flex;flex-direction:column;align-items:stretch;gap:3px;flex-shrink:0}
+.ink01-chrome #workspace #dock .ink03-dock-head,.ink01-chrome #workspace #dock .ink-command-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center;gap:2px;flex:none;min-width:0}
+.ink01-chrome #workspace #dock .ink-command-group:empty{display:none}
+.ink01-chrome #workspace #dock .ink03-group-caption{grid-column:1/-1;justify-self:stretch;text-align:center;color:var(--ink01-fg);font:500 10px/13px system-ui;white-space:nowrap;letter-spacing:.01em;opacity:.85}
+.ink01-chrome #workspace #dock .ink03-group-caption:empty{display:none}
+.ink01-chrome #workspace #dock #tool-list button{width:38px;max-width:100%;height:36px;flex:none;margin:0;padding:0;display:grid;place-items:center;min-height:0;box-sizing:border-box}
+.ink01-chrome #workspace #dock #tool-list button svg{width:21px;height:21px}
+.ink01-chrome #workspace #dock :is(#grip,#collapse){height:20px;width:34px}
+.ink01-chrome #workspace #dock #tool-list .ink01-favorite-pens button{grid-column:1/-1;justify-self:stretch;width:100%;height:34px;border-radius:4px;display:grid;grid-template-columns:18px 1fr;gap:3px;align-items:center;font-size:10px;padding:0 4px;justify-items:center;background:var(--ink01-paper)!important;border-color:var(--ink01-edge)!important}
+.ink01-chrome #workspace #dock #tool-list .ink01-favorite-pens button svg{width:48px;height:23px;border-radius:3px;background:#fff}.ink01-chrome #workspace #dock #tool-list .ink01-favorite-pens svg[data-ink03-sample-paper=dark]{background:#26363c}
+.ink01-chrome #workspace #dock #ink-equation{font-size:21px}
+.ink01-chrome #workspace #dock .ink01-favorite-pens button[aria-pressed=true]{background:var(--ink01-soft)!important;outline:2px solid var(--ink01-accent)}
+@media(max-height:650px){.ink01-chrome #workspace #dock .ink-command-group+.ink-command-group{padding-top:2px}.ink01-chrome #workspace #dock .ink03-group-caption{font-size:9.5px;line-height:11px}.ink01-chrome #workspace #dock #tool-list button{height:34px}.ink01-chrome #workspace #dock #tool-list{gap:2px}}
+.ink01-chrome #workspace.editing #properties{width:320px;min-width:0;max-width:none;box-sizing:border-box;max-height:none;overflow:hidden;padding:0 12px 8px;display:flex;flex-direction:column}
+.ink01-chrome #workspace.editing #properties.folded{display:none!important}
+.ink01-chrome #workspace.editing #properties .property-head{min-height:43px;box-sizing:border-box;padding:5px 0 6px;margin:0;border-bottom:1px solid var(--edge);gap:5px;flex:none;align-items:center}
+.ink01-chrome #workspace.editing #properties .property-head .ink-inspector-heading{flex:1;min-width:0}
+.ink01-chrome #workspace.editing #properties .property-head button{width:27px;height:29px;flex:none}
+.ink01-chrome #workspace #ink02-property-resize{cursor:ew-resize;touch-action:none}
+.ink01-chrome #workspace.editing #properties #options{flex:1 1 0;min-height:0;max-height:none;overflow:auto;scrollbar-gutter:stable;scrollbar-width:auto;margin:0 -4px 0 0;padding:4px 5px 8px 0}
+.ink01-chrome #workspace.editing #properties #options :is(input:not([type=checkbox]),select,button){min-height:28px}
+.ink01-chrome #workspace.editing #properties #options label:has(input[type=checkbox]){display:flex;justify-content:flex-start;align-items:center;gap:7px;min-height:26px;cursor:pointer}
+.ink01-chrome #workspace.editing #properties #options label:has(input[type=checkbox]) input[type=checkbox]{flex:none;margin:0}
+/* SD01: give the numeric stroke field its own track. A fixed 95px
+   control previously overflowed a 64px track under the unit label. */
+.ink01-chrome #workspace.editing #properties #options #width-option>label{grid-template-columns:minmax(0,1fr) clamp(58px,35%,95px) auto;column-gap:6px}
+.ink01-chrome #workspace.editing #properties #options #width-option #width{width:100%;min-width:0;box-sizing:border-box}
+.ink01-chrome #workspace.editing #properties #options :is(#pro-paint,#line-style,#pro-head){max-width:68%;min-height:30px}
+.ink01-chrome #workspace.editing #properties #options .ink01-geometry-inspector{min-width:0}
+.ink01-chrome #ink02-zoom-dialog{padding:12px 14px;border:1px solid var(--ink01-edge);border-radius:7px;background:var(--ink01-paper);color:var(--ink01-fg);width:min(280px,92vw)}
+.ink01-chrome #ink02-zoom-dialog::backdrop{background:#10231f66}.ink01-chrome #ink02-zoom-dialog header{display:flex;align-items:center;justify-content:space-between;color:inherit;background:transparent;padding:0 0 8px}.ink01-chrome #ink02-zoom-dialog form{display:grid;gap:8px}.ink01-chrome #ink02-zoom-dialog form>div{display:flex;align-items:center;gap:5px}.ink01-chrome #ink02-zoom-dialog input{width:100%;min-height:34px}
+.ink01-chrome[data-ink01-only=true] #workspace.editing #dock :is(#grip,#collapse,#ink-palette-group){display:grid!important}
+.ink01-chrome[data-ink01-only=true] #workspace.editing #properties{display:none!important}
+.ink01-chrome #ink01-extra>.ink01-menu-content>.ink01-menu>.ink01-menu-content{position:static;width:auto;min-width:0;max-width:100%;border:0;box-shadow:none;padding:5px 0;margin-top:3px}
+@media(max-width:740px){.ink01-chrome #bar #edit{gap:2px 3px}.ink01-chrome #bar #edit .ink-bar-set{padding-inline-end:3px}.ink01-chrome #bar #zoom{min-width:80px;max-width:100px}.ink01-chrome #ink01-extra>.ink01-menu-content{position:fixed;left:8px;right:auto;max-height:70vh}}
+
+@media(max-width:780px){.ink01-chrome:not([data-ink01-only=true]) #ink01-only>span{display:none}.ink01-chrome #ink01-only{min-width:28px;justify-content:center}.ink01-chrome[data-ink01-only=true] #ink01-only>span{display:inline}}
+
+@media(max-width:1100px){.ink01-chrome #bar #zoom{width:108px;min-width:100px;max-width:108px}.ink01-chrome #bar #edit{column-gap:4px}.ink01-chrome #bar #edit .ink-bar-set{padding-inline-end:4px}}
+@media(max-width:740px){.ink01-chrome #bar #zoom{width:92px;min-width:82px;max-width:92px}.ink01-chrome #bar #edit{column-gap:2px}.ink01-chrome #bar #edit .ink-bar-set{padding-inline-end:2px}.ink01-chrome #bar #edit :is(.ink01-menu>summary,#ink-pages-overview,#ink01-insert-toggle){padding-inline:3px}}
+
+/* A status is drawn only in measured unused command space. Otherwise a compact
+   mark in the existing More button and a full readable line inside its menu
+   replace it, without obscuring controls or moving paper. */
+.ink01-chrome #message:not(:empty){position:fixed}
+.ink01-chrome #message.ink02-notice-compact{position:fixed!important;clip-path:inset(50%);width:1px!important;height:1px!important;max-width:1px!important;max-height:1px!important;overflow:hidden!important;padding:0!important;border:0!important;left:0!important;top:0!important;white-space:nowrap!important}
+.ink01-chrome #ink01-extra>summary::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;opacity:0;background:var(--ink01-accent)}
+.ink01-chrome #ink01-extra>summary[data-ink02-notice="info"]::before{opacity:1}.ink01-chrome #ink01-extra>summary[data-ink02-notice="error"]::before{opacity:1;background:var(--qo-danger,#c43835)}
+.ink01-chrome #ink01-extra .ink02-status-detail{white-space:normal;overflow-wrap:anywhere;line-height:1.35;margin:0;padding:6px 0;border-bottom:1px solid var(--ink01-edge);font-weight:550}
+.ink01-chrome #message[data-tone=error]{color:var(--qo-danger,#a92929)}
+
+/* A source rather than a seventh drawing tool: keep it beside Insert, outside the paper. */
+.ink01-chrome #edit #ink-bank-atlas{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;color:var(--ink01-fg)}
+.ink01-chrome #edit #ink-bank-atlas svg{flex:none;color:var(--ink01-accent)}
+.ink01-catalog-top .ink01-atlas-shortcut{margin-inline-start:auto;white-space:nowrap}
+.ink01-catalog-top .ink01-atlas-shortcut+button{margin-inline-start:0}
+
+@media(max-width:1000px){.ink01-chrome #ink-insert-shelf #ink-bank-atlas{width:32px;height:32px;padding:4px}.ink01-chrome #ink-insert-shelf #ink-bank-atlas span{display:none}}
+
+/* SD01: two compact actions still need room for pen/focus. */
+.ink01-chrome #workspace #dock :is(#grip,#collapse){min-height:24px}

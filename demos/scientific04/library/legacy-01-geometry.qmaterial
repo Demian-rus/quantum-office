@@ -1,0 +1,259 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-scientific-thales",
+  "type": "mini",
+  "title": "Угол, опирающийся на диаметр",
+  "tags": [
+    "Математика",
+    "Планиметрия",
+    "Геометрия",
+    "Вписанные углы",
+    "Редактируемое построение"
+  ],
+  "subject": "Геометрия",
+  "grade": "8–9",
+  "topic": "Вписанные углы",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-scientific-thales-task",
+      "title": "Задача",
+      "items": [
+        {
+          "id": "qx-scientific-thales-prompt",
+          "kind": "text",
+          "source": "На окружности отмечены точки A, B и C. Отрезок AB проходит через центр O. Если угол BAC равен 38°, найдите углы ACB и ABC."
+        },
+        {
+          "id": "qx-scientific-thales-drawing",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "circle",
+              "x": 142,
+              "y": 50,
+              "x2": 378,
+              "y2": 286,
+              "label": "",
+              "id": "sci-circle",
+              "style": {
+                "stroke": "#748593",
+                "fill": "none",
+                "width": 1.3
+              }
+            },
+            {
+              "kind": "line",
+              "x": 142,
+              "y": 168,
+              "x2": 378,
+              "y2": 168,
+              "label": "",
+              "id": "sci-ab",
+              "style": {
+                "stroke": "#283e50",
+                "width": 2.1
+              }
+            },
+            {
+              "kind": "line",
+              "x": 142,
+              "y": 168,
+              "x2": 288.54678368076077,
+              "y2": 53.50510429943242,
+              "label": "",
+              "id": "sci-ac",
+              "style": {
+                "stroke": "#087d74",
+                "width": 2.5
+              }
+            },
+            {
+              "kind": "line",
+              "x": 288.54678368076077,
+              "y": 53.50510429943242,
+              "x2": 378,
+              "y2": 168,
+              "label": "",
+              "id": "sci-cb",
+              "style": {
+                "stroke": "#087d74",
+                "width": 2.5
+              }
+            },
+            {
+              "kind": "angle",
+              "x": 142,
+              "y": 53.50510429943242,
+              "x2": 378,
+              "y2": 168,
+              "label": "",
+              "id": "sci-at-a",
+              "arcOnly": true,
+              "vertices": [
+                {
+                  "x": 378,
+                  "y": 168
+                },
+                {
+                  "x": 142,
+                  "y": 168
+                },
+                {
+                  "x": 288.54678368076077,
+                  "y": 53.50510429943242
+                }
+              ],
+              "radius": 29,
+              "style": {
+                "stroke": "#a64e23",
+                "width": 1.4
+              }
+            },
+            {
+              "kind": "rightAngleMark",
+              "x": 279.8786653910868,
+              "y": 60.277380528014604,
+              "x2": 295.3190599093432,
+              "y2": 68.94549881768842,
+              "label": "",
+              "id": "sci-at-c",
+              "sideRefs": [
+                {
+                  "id": "sci-ac",
+                  "edge": 0,
+                  "sign": -1
+                },
+                {
+                  "id": "sci-cb",
+                  "edge": 0,
+                  "sign": 1
+                }
+              ],
+              "size": 11,
+              "style": {
+                "stroke": "#a64e23",
+                "width": 1.7
+              },
+              "angleValid": true,
+              "markerPoints": [
+                {
+                  "x": 279.8786653910868,
+                  "y": 60.277380528014604
+                },
+                {
+                  "x": 286.6509416196692,
+                  "y": 68.94549881768842
+                },
+                {
+                  "x": 295.3190599093432,
+                  "y": 62.1732225891062
+                }
+              ]
+            },
+            {
+              "kind": "point",
+              "x": 260,
+              "y": 168,
+              "x2": 260,
+              "y2": 168,
+              "label": "",
+              "id": "sci-mid",
+              "construction": {
+                "kind": "midpoint",
+                "reference": "sci-ab"
+              },
+              "rotation": 0,
+              "style": {
+                "stroke": "#283e50",
+                "width": 2
+              }
+            },
+            {
+              "kind": "text",
+              "x": 120,
+              "y": 184,
+              "x2": 120,
+              "y2": 184,
+              "label": "A",
+              "labelSize": 15,
+              "id": "sci-label-A",
+              "style": {
+                "text": "#283e50"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 388,
+              "y": 184,
+              "x2": 388,
+              "y2": 184,
+              "label": "B",
+              "labelSize": 15,
+              "id": "sci-label-B",
+              "style": {
+                "text": "#283e50"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 295.54678368076077,
+              "y": 44.50510429943242,
+              "x2": 295.54678368076077,
+              "y2": 44.50510429943242,
+              "label": "C",
+              "labelSize": 15,
+              "id": "sci-label-C",
+              "style": {
+                "text": "#283e50"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 256,
+              "y": 189,
+              "x2": 256,
+              "y2": 189,
+              "label": "O",
+              "labelSize": 15,
+              "id": "sci-label-O",
+              "style": {
+                "text": "#283e50"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 182,
+              "y": 163,
+              "x2": 182,
+              "y2": 163,
+              "label": "38°",
+              "labelSize": 13,
+              "id": "sci-angle-caption",
+              "style": {
+                "text": "#a64e23"
+              }
+            }
+          ],
+          "caption": "Серая окружность задаёт границу, оранжевый знак отмечает угол при C. Знак связан с отрезками AC и CB; O привязан к середине AB.",
+          "width": 85,
+          "align": "center",
+          "drawing": "geometry"
+        }
+      ]
+    },
+    {
+      "id": "qx-scientific-thales-explain",
+      "title": "Разбор",
+      "items": [
+        {
+          "id": "qx-scientific-thales-answer",
+          "kind": "text",
+          "source": "Диаметр AB стягивает полуокружность. Вписанный угол ACB опирается на неё, поэтому равен 90°. Из суммы углов треугольника угол ABC равен 52°."
+        }
+      ]
+    }
+  ]
+}

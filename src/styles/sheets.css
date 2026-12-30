@@ -81,7 +81,7 @@
   color: var(--qo-muted);
 }
 
-.ribbon-group button {
+.ribbon-group button:where(:not(.qo-office-named-command)) {
   background: var(--qo-surface-alt);
   border: 1px solid var(--qo-border);
   color: var(--qo-text);
@@ -92,7 +92,7 @@
   white-space: nowrap;
 }
 
-.ribbon-group button:hover {
+.ribbon-group button:where(:not(.qo-office-named-command)):hover {
   background: var(--qo-hover);
   border-color: var(--qo-border);
 }
@@ -3524,6 +3524,12 @@ i.font-letter {
   width: 100%;
 }
 
+/* An empty chart explains a command; it is interface chrome, not the white chart paper.
+   Preserve the export/preview colours of actual charts. */
+.chart-panel .chart-preview:has(> .chart-empty, > .chart-error) {
+  background: var(--qo-surface);
+  border-color: var(--qo-border);
+}
 .chart-preview {
   overflow: hidden;
   min-height: 205px;
@@ -5384,3 +5390,13 @@ i.font-letter {
   gap: 3px;
   grid-template-columns: repeat(12,minmax(0,1fr));
 }
+
+/* Selection values stay in the footer; the optional native disclosure only grows upward. */
+.sheet-status #selection-stats {font-variant-numeric:tabular-nums;}
+.sheet-aggregate-details {position:relative;}
+.sheet-aggregate-details > summary {cursor:pointer;border-radius:var(--qo-radius-sm);padding:3px 4px;}
+.sheet-aggregate-details > summary::marker {color:var(--qo-accent);}
+.sheet-aggregate-details > summary:focus-visible {outline:2px solid var(--qo-accent);outline-offset:1px;}
+.sheet-aggregate-values {position:absolute;z-index:90;inset:auto 0 calc(100% + 6px) auto;width:max-content;max-width:min(28em,90vw);background:var(--qo-surface);border:1px solid var(--qo-border);border-radius:var(--qo-radius-sm);box-shadow:var(--qo-shadow);color:var(--qo-text);padding:10px 12px;line-height:1.55;white-space:normal;}
+.sheet-aggregate-values dl {display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:6px 0 0;}
+.sheet-aggregate-values dd {margin:0;text-align:right;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text;}

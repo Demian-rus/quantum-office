@@ -1,0 +1,79 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw03-20-plane-section",
+  "type": "mini",
+  "title": "Куб: сечение движущейся плоскостью",
+  "tags": [
+    "Стереометрия",
+    "Динамическое построение",
+    "Геометрия"
+  ],
+  "subject": "Математика",
+  "grade": "10–11",
+  "topic": "Стереометрия",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "20-plane-section-draw",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "20-plane-section-problem",
+          "kind": "text",
+          "source": "Плоскость перпендикулярна пространственной диагонали куба с ребром 4. Какую фигуру она высекает в центре? Сохраняется ли форма при параллельном переносе?"
+        },
+        {
+          "id": "20-plane-section-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "solidCube",
+              "id": "20-plane-section-solid",
+              "x": 113,
+              "y": 14,
+              "x2": 405,
+              "y2": 306,
+              "label": "",
+              "solid": {
+                "projection": "orthographic",
+                "azimuth": 115,
+                "elevation": 29,
+                "hidden": true,
+                "vertexNames": true,
+                "side": 4,
+                "section": true,
+                "sectionTilt": 54.735610317245346,
+                "sectionAzimuth": 45,
+                "sectionOffset": 0,
+                "faceOpacity": 11
+              },
+              "style": {
+                "stroke": "#294c60",
+                "width": 1.75,
+                "fill": "none"
+              },
+              "canvasFrame": "full"
+            }
+          ],
+          "width": 88,
+          "align": "center",
+          "drawing": "geometry",
+          "caption": "Откройте пространственную модель. Оставьте наклон нормали ≈54,73561° и азимут 45°. Установите смещение 0%, затем 60% и 100%. Поверните камеру независимо от плоскости."
+        }
+      ]
+    },
+    {
+      "id": "20-plane-section-check",
+      "title": "Обоснование",
+      "items": [
+        {
+          "id": "20-plane-section-answer",
+          "kind": "text",
+          "source": "В центре получается правильный шестиугольник со стороной 2√2 и площадью 12√3. Ближе к вершине сечение треугольное, а при предельном положении вырождается в точку. Вращение камеры не меняет сечения."
+        }
+      ]
+    }
+  ]
+}

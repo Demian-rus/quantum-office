@@ -1,0 +1,174 @@
+/* DESIGN INTEGRATION 01 · instrument strip / property register.
+   Real editor chrome only. Do not bind these roles to document content or the
+   scientific drawing. No layout is taken away from keyboard/touch controls. */
+@media screen {
+  :root {
+    --di-gap-within: var(--qo-space-1,4px);
+    --di-gap-label: var(--qo-space-2,8px);
+    --di-gap-between: var(--qo-space-3,12px);
+    --di-gap-section: var(--qo-space-4,16px);
+    --di-command-h: max(var(--qo-target-min,24px),var(--qo-control-compact,26px));
+    --di-rule: var(--qo-border,var(--edge,GrayText));
+    --di-panel: var(--qo-panel,var(--qo-surface,var(--panel,Canvas)));
+    --di-fg: var(--qo-text,var(--ink,CanvasText));
+    --di-muted: var(--qo-muted,var(--muted,GrayText));
+    --di-accent: var(--qo-accent,var(--accent,Highlight));
+    --di-ui: var(--qo-font-ui,"Segoe UI",system-ui,sans-serif);
+    --di-mono: var(--qo-font-mono,Consolas,monospace);
+  }
+  /* Opt-in slots, not generic buttons/inputs. The rhythm is based on alternating
+     tight clusters and open gutters, not on framed boxes of identical size. */
+  .di-workspace { min-inline-size:0; }
+  .di-toolbar {
+    box-sizing:border-box; display:flex; flex-wrap:wrap; align-items:center;
+    gap:var(--di-gap-within) var(--di-gap-between);
+    min-inline-size:0; padding:var(--di-gap-within) var(--di-gap-between);
+    color:var(--di-fg); background:var(--di-panel);
+    border-block-end:1px solid var(--di-rule);
+  }
+  .di-group {
+    box-sizing:border-box; display:flex; flex:0 1 auto; flex-wrap:wrap;
+    align-items:center; gap:var(--di-gap-within);
+    min-inline-size:0; max-inline-size:100%;
+  }
+  .di-toolbar > .di-group + .di-group {
+    padding-inline-start:var(--di-gap-between); border-inline-start:1px solid var(--di-rule);
+  }
+  .di-group-label,.di-kicker {
+    margin:0; color:var(--di-muted); font:650 var(--qo-type-caption,11px)/1.35 var(--di-ui);
+    letter-spacing:.055em;
+  }
+  .di-group-label { margin-inline-end:var(--di-gap-within); }
+  .di-kicker { text-transform:uppercase; }
+  .di-title {
+    margin:0; color:var(--di-fg); font:650 var(--qo-type-title,20px)/1.18 var(--di-ui);
+    letter-spacing:-.025em; text-wrap:balance;
+  }
+  .di-meta {
+    margin:0; color:var(--di-muted); font:450 var(--qo-type-meta,12px)/1.4 var(--di-ui);
+    font-variant-numeric:tabular-nums;
+  }
+  .di-command {
+    box-sizing:border-box; display:inline-flex; flex:0 1 auto; align-items:center; justify-content:center;
+    gap:var(--di-gap-within); width:auto; min-width:0; max-width:100%; min-height:var(--di-command-h);
+    padding:3px var(--di-gap-label); line-height:1.28;
+    border:1px solid var(--di-rule); border-radius:var(--qo-radius-sm,4px);
+    background:var(--di-panel); box-shadow:none; color:var(--di-fg);
+    font:550 var(--qo-type-label,12px)/1.28 var(--di-ui); text-align:center;
+    white-space:normal; overflow-wrap:break-word; cursor:pointer;
+  }
+  .di-command > svg { flex:none; width:var(--qo-icon-sm,16px); height:var(--qo-icon-sm,16px); }
+  .di-command--quiet { background:transparent; border-color:transparent; }
+  .di-command--icon { flex:0 0 auto; justify-content:center; min-width:var(--di-command-h); padding-inline:var(--di-gap-within); }
+  .di-command:is(:hover,:active):not(:disabled):not([aria-disabled="true"]) {
+    color:var(--di-fg); background:var(--qo-hover,ButtonFace); border-color:var(--qo-border-strong,GrayText);
+  }
+  .di-command:is([aria-pressed="true"],[aria-selected="true"],.is-active,.active) {
+    background:var(--qo-accent-soft,Highlight); border-color:var(--qo-accent-border,Highlight);
+    color:var(--qo-control-accent,var(--di-accent));
+  }
+  .di-command--primary,.di-command--primary:is([aria-pressed="true"],.active) {
+    color:var(--qo-on-accent,HighlightText); background:var(--qo-accent-fill,Highlight);
+    border-color:var(--qo-accent-fill,Highlight); font-weight:650;
+  }
+  .di-command--primary:hover:not(:disabled):not([aria-disabled="true"]) {
+    background:var(--qo-accent-fill-hover,Highlight); color:var(--qo-on-accent,HighlightText);
+    border-color:var(--qo-accent-fill-hover,Highlight);
+  }
+  .di-command:focus-visible { outline:var(--qo-focus-width,2px) solid var(--qo-focus,Highlight); outline-offset:1px; }
+  .di-command:is(:disabled,[aria-disabled="true"]) { opacity:.55; cursor:default; }
+  .di-inspector { box-sizing:border-box; min-inline-size:0; color:var(--di-fg); background:var(--di-panel); }
+  .di-section {
+    box-sizing:border-box; min-inline-size:0; margin:0; padding:var(--di-gap-between) var(--di-gap-section);
+    border:0; border-radius:0; box-shadow:none; background:transparent;
+  }
+  .di-inspector > .di-section + .di-section { border-block-start:1px solid var(--di-rule); }
+  .di-section-title {
+    display:flex; align-items:baseline; gap:var(--di-gap-label); margin:0 0 var(--di-gap-label);
+    color:var(--di-fg); font:650 var(--qo-type-body,13px)/1.35 var(--di-ui);
+  }
+  .di-fieldrow { display:flex; flex-wrap:wrap; align-items:center; gap:var(--di-gap-within) var(--di-gap-label); min-inline-size:0; }
+  .di-fieldrow + .di-fieldrow { margin-block-start:var(--di-gap-label); }
+  .di-fieldrow > :is(label,.di-meta) { min-inline-size:0; }
+  .di-fieldrow > output { margin-inline-start:auto; font-variant-numeric:tabular-nums; }
+  :is(.di-toolbar,.di-group,.di-command,.di-section,.di-fieldrow)[hidden] { display:none; }
+
+  /* Real Sheets formula strip. Its path runs left to right: current address,
+     optional validation selector, formula/value, optional teacher controls.
+     The two genuine editable fields retain identity, labels and tab order. */
+  .sheet-page .formula-line {
+    align-items:center; box-sizing:border-box; height:auto;
+    min-height:max(34px,var(--qo-control,32px)); padding:3px var(--di-gap-label); gap:0;
+    background:var(--di-panel); border-block:1px solid var(--di-rule);
+  }
+  .sheet-page .formula-line .qx-formula-label {
+    flex:none; padding:0 var(--di-gap-label) 0 0; color:var(--di-muted);
+    font:600 var(--qo-type-label,12px)/1.28 var(--di-ui); white-space:nowrap;
+  }
+  .sheet-page .formula-line #name-box {
+    flex:none; width:clamp(7.5ch,8vw,11ch); height:var(--di-command-h); min-height:var(--di-command-h);
+    box-sizing:border-box; padding:1px var(--di-gap-within); margin:0;
+    border:1px solid var(--di-rule); border-inline-start:var(--qo-mark-size,3px) solid var(--di-accent);
+    border-radius:var(--qo-radius-sm,4px); background:var(--qo-accent-soft,var(--qo-surface-alt,Canvas));
+    color:var(--di-fg); font:650 var(--qo-type-label,12px)/1.28 var(--di-mono);
+    font-variant-numeric:tabular-nums; text-align:center;
+  }
+  .sheet-page .formula-line .fx-symbol {
+    flex:none; margin:0; padding:0 var(--di-gap-label) 0 var(--di-gap-between); border:0;
+    background:transparent; color:var(--di-muted); font:italic 600 max(16px,var(--qo-type-heading,16px))/1 Georgia,serif;
+  }
+  .sheet-page .formula-line #formula-input {
+    box-sizing:border-box; flex:1 1 12ch; min-width:0; height:var(--di-command-h); min-height:var(--di-command-h);
+    padding:1px var(--di-gap-label); margin:0; border:0; border-inline-start:1px solid var(--di-rule);
+    border-radius:0; box-shadow:none; background:transparent; color:var(--di-fg);
+    font:500 var(--qo-type-body,13px)/1.35 var(--di-mono); font-variant-numeric:tabular-nums;
+  }
+  .sheet-page .formula-line :is(#formula-input,#name-box):focus-visible {
+    outline:var(--qo-focus-width,2px) solid var(--qo-focus,Highlight); outline-offset:-2px;
+    background:var(--qo-surface,Canvas); color:var(--di-fg);
+  }
+  .sheet-page .formula-line .qo-hub-sheet-trigger { margin-inline-start:var(--di-gap-label); }
+}
+/* Narrow windows: keep the actual address and formula input; the address
+   retains its native accessible label, while the duplicate caption condenses. */
+@media screen and (max-width:680px) {
+  .sheet-page .formula-line .qx-formula-label {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); padding:0;
+  }
+}
+@media (forced-colors:active) {
+  .di-command:is(:focus-visible,[aria-pressed="true"],[aria-selected="true"]),
+  .sheet-page .formula-line #name-box:focus-visible { outline:2px solid Highlight; outline-offset:-2px; }
+}
+
+/* At 861–1100 CSS px the horizontal document header formerly reserved 240px
+   for its title; the ten destinations collapsed to one or two entire tabs.
+   Rebalance ONLY an open editor's horizontal header. Do not touch the Home
+   composition or an explicitly vertical navigation preference. */
+@media screen and (min-width:861px) and (max-width:1100px) {
+  #app[data-qo-navigation="horizontal"] > .qo-unified-shell:has(.module.active:not([data-target="home"])) {
+    grid-template-columns:max-content minmax(0,1fr) clamp(92px,11vw,122px) max-content;
+    column-gap:var(--qo-space-1,4px);
+  }
+  #app[data-qo-navigation="horizontal"] > .qo-unified-shell:has(.module.active:not([data-target="home"])) .modules .module {
+    flex:0 0 auto; min-inline-size:max(28px,var(--qo-target-min,24px)); padding-inline:var(--qo-space-1,4px);
+  }
+  #app[data-qo-navigation="horizontal"] > .qo-unified-shell:has(.module.active:not([data-target="home"])) .modules .module > span {
+    display:none;
+  }
+}
+@media screen and (min-width:950px) and (max-width:1100px) {
+  #app[data-qo-navigation="horizontal"] > .qo-unified-shell:has(.module.active:not([data-target="home"])) .modules .module.active > span {
+    display:inline;
+  }
+}
+
+/* At large UI type, yield the duplicate module name to the centre title and
+   condense Open, but keep the Save command labelled. The tooltips and
+   accessible names on all ten unchanged native buttons remain available. */
+@media screen and (min-width:861px) and (max-width:1000px) {
+  html:is([data-qo-ui-scale="115"],[data-qo-ui-scale="130"]) #app[data-qo-navigation="horizontal"] > .qo-unified-shell:has(.module.active:not([data-target="home"])) .modules .module.active > span,
+  html:is([data-qo-ui-scale="115"],[data-qo-ui-scale="130"]) #app[data-qo-navigation="horizontal"] > .qo-unified-shell:has(.module.active:not([data-target="home"])) .global-right [data-action="import"] > span:last-child {
+    display:none;
+  }
+}

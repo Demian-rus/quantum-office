@@ -1,0 +1,112 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "7403ae03-70fc-4ed1-ba03-000000000101",
+  "type": "mini",
+  "title": "Парабола: ширина, отражение и перенос",
+  "tags": [
+    "Scientific Workspace 03",
+    "Динамическая математика",
+    "Редактируемый график"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "subject": "Математика",
+  "topic": "Парабола: ширина, отражение и перенос",
+  "grade": "9–11",
+  "blocks": [
+    {
+      "id": "7403ae03-70fc-4ed1-ba03-000000000102",
+      "title": "Где вершина?",
+      "items": [
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000103",
+          "kind": "text",
+          "source": "Для y = a(x − c)² + d сначала предскажи координаты вершины, затем проверь по графику. Вертикальный сдвиг меняет вершину, но не ширину. Что происходит с осью симметрии при смене знака a?"
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000104",
+          "kind": "graph",
+          "width": 92,
+          "align": "center",
+          "caption": "Серая парабола остаётся неподвижной. Сравни положение двух вершин, меняя по одному параметру.",
+          "model": {
+            "xmin": -5,
+            "xmax": 5,
+            "ymin": -4,
+            "ymax": 6,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "y",
+            "coordinateMode": "math",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "a*(x-c)^2+d",
+                  "label": "Подвижная парабола"
+                },
+                {
+                  "expr": "x^2",
+                  "label": "Эталон: y = x²",
+                  "dash": true,
+                  "color": "#667b83"
+                }
+              ],
+              "pro": {
+                "v": 1,
+                "a": 0.75,
+                "min": -2.5,
+                "max": 2.5,
+                "legend": true,
+                "extrema": true,
+                "lab": {
+                  "v": 1,
+                  "params": {
+                    "c": {
+                      "min": -3,
+                      "max": 3,
+                      "value": 1
+                    },
+                    "d": {
+                      "min": -3,
+                      "max": 3,
+                      "value": -1
+                    }
+                  },
+                  "animation": {
+                    "target": "c",
+                    "seconds": 10
+                  }
+                }
+              },
+              "x": 1
+            }
+          }
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000105",
+          "kind": "text",
+          "source": "При a ≠ 0 вершина (c; d), ось симметрии x = c. При a = 0 график вырождается в горизонтальную прямую y = d."
+        }
+      ]
+    }
+  ]
+}

@@ -84,3 +84,24 @@ export function createWorkbookRecalculator(clock=()=>new Date()){
  }
  return {view,reconcile,reset,stats};
 }
+
+// Presentation only. Never feed these strings back into the workbook, formula cache or exports.
+const sheetStatsRu = new Intl.NumberFormat('ru-RU',{maximumSignificantDigits:21});
+export function sheetAggregateLabel(input,computed=true){
+ if(!Number.isFinite(input))return {short:'вне диапазона',full:'вне диапазона',approx:false};
+ let n=input===0?0:input;
+ // Only collapse an obvious IEEE-754 tail in a computed aggregate, not digits
+ // typed by the user. Avoid wholesale "round to 15 digits" of genuine results.
+ if(computed && !Number.isInteger(n)){
+  const simple=Number(n.toPrecision(14));
+  if(String(simple).length+4<String(n).length && Math.abs(simple-n)<=Math.abs(n)*Number.EPSILON*2)n=simple;
+ }
+ const local=s=>s.replace('.',',').replace('e','E');
+ const abs=Math.abs(n);
+ const full=abs!==0&&(abs<1e-12||abs>=1e21)?local(String(n)):sheetStatsRu.format(n);
+ if(full.length<=10)return {short:full,full,approx:false};
+ const rounded=Number(n.toPrecision(7));
+ const canonical=abs!==0&&(abs<1e-4||abs>=1e9)?rounded.toExponential():String(rounded);
+ const approx=rounded!==n,short=local(canonical);
+ return {short:(approx?'≈ ':'' )+short,full,approx};
+}

@@ -13,7 +13,7 @@
 | Примеры стилей | [Экзамен](../evidence/editor-02-1/exam.qwork), [олимпиада](../evidence/editor-02-1/olympiad.qwork), [решение](../evidence/editor-02-1/solution.qwork). Рядом с каждым QWORK лежит PDF. |
 | План разработки | [Дорожная карта](ROADMAP.md) и [спецификация Quantum Studio](STUDIO_SPEC.md) |
 
-Полный путь к установщику — `Z:\Progr\Programming\quantum-office\src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\Quantum Office_0.4.6_x64-setup.exe`.
+Полный путь к установщику — `<workspace>\quantum-office\src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\Quantum Office_0.4.6_x64-setup.exe`.
 
 SHA-256 установщика — `8CB756D004AA2B07F50031D96A053FAF6322492722F809F094146A9DCBE53BF6`. У локального установщика нет подписи Authenticode. Файл лежит в каталоге результатов сборки на этом компьютере. До очистки Cargo target сохраните его вместе с контрольной суммой.
 

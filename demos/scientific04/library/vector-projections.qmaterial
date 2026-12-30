@@ -1,0 +1,356 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-vector-projections",
+  "type": "mini",
+  "title": "Вектор и две проекции",
+  "subject": "Математика",
+  "grade": "8–11",
+  "topic": "Ортогональные координаты вектора",
+  "tags": [
+    "Математика",
+    "Векторы",
+    "проекция вектора",
+    "декартовы координаты"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Двигайте точку P. В каких четвертях проекции на x и y имеют разные знаки?"
+        },
+        {
+          "id": "model",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "arrow",
+              "x": 52,
+              "y": 220,
+              "x2": 455,
+              "y2": 220,
+              "label": "x",
+              "scienceArt": "academic",
+              "id": "ax",
+              "style": {
+                "stroke": "#244f79",
+                "fill": "none",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "arrow",
+              "x": 156,
+              "y": 285,
+              "x2": 156,
+              "y2": 24,
+              "label": "y",
+              "scienceArt": "academic",
+              "id": "ay",
+              "style": {
+                "stroke": "#244f79",
+                "fill": "none",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "point",
+              "x": 156,
+              "y": 220,
+              "x2": 156,
+              "y2": 220,
+              "label": "O",
+              "scienceArt": "academic",
+              "fixed": true,
+              "id": "O",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 344,
+              "y": 92,
+              "x2": 344,
+              "y2": 92,
+              "label": "P",
+              "scienceArt": "academic",
+              "id": "A",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "infiniteLine",
+              "x": 344,
+              "y": 92,
+              "x2": 344,
+              "y2": 132,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "px",
+              "construction": {
+                "kind": "perpendicularThrough",
+                "reference": "ax",
+                "other": "A"
+              },
+              "style": {
+                "stroke": "#738795",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "infiniteLine",
+              "x": 344,
+              "y": 92,
+              "x2": 384,
+              "y2": 92,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "py",
+              "construction": {
+                "kind": "perpendicularThrough",
+                "reference": "ay",
+                "other": "A"
+              },
+              "style": {
+                "stroke": "#738795",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 344,
+              "y": 220,
+              "x2": 344,
+              "y2": 220,
+              "label": "X",
+              "scienceArt": "academic",
+              "id": "X",
+              "construction": {
+                "kind": "intersection",
+                "reference": "ax",
+                "other": "px",
+                "branch": 0
+              },
+              "style": {
+                "stroke": "#087b71",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 156,
+              "y": 92,
+              "x2": 156,
+              "y2": 92,
+              "label": "Y",
+              "scienceArt": "academic",
+              "id": "Y",
+              "construction": {
+                "kind": "intersection",
+                "reference": "ay",
+                "other": "py",
+                "branch": 0
+              },
+              "style": {
+                "stroke": "#087b71",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 156,
+              "y": 220,
+              "x2": 344,
+              "y2": 220,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "ox",
+              "construction": {
+                "kind": "segment2",
+                "reference": "O",
+                "other": "X"
+              },
+              "style": {
+                "stroke": "#087b71",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 156,
+              "y": 220,
+              "x2": 156,
+              "y2": 92,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "oy",
+              "construction": {
+                "kind": "segment2",
+                "reference": "O",
+                "other": "Y"
+              },
+              "style": {
+                "stroke": "#a94d2b",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 156,
+              "y": 220,
+              "x2": 344,
+              "y2": 92,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "op",
+              "construction": {
+                "kind": "segment2",
+                "reference": "O",
+                "other": "A"
+              },
+              "style": {
+                "stroke": "#244f79",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 332.16422176840285,
+              "y": 107.28558646740294,
+              "x2": 332.16422176840285,
+              "y2": 107.28558646740294,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "tip1",
+              "construction": {
+                "kind": "similarPoint",
+                "reference": "O",
+                "other": "A",
+                "angle": 18,
+                "factor": 0.085
+              },
+              "style": {
+                "stroke": "#244f79",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 325.440011970804,
+              "y": 97.40940332717962,
+              "x2": 325.440011970804,
+              "y2": 97.40940332717962,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "tip2",
+              "construction": {
+                "kind": "similarPoint",
+                "reference": "O",
+                "other": "A",
+                "angle": -18,
+                "factor": 0.085
+              },
+              "style": {
+                "stroke": "#244f79",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "triangle",
+              "x": 325.440011970804,
+              "y": 92,
+              "x2": 344,
+              "y2": 107.28558646740294,
+              "label": "",
+              "scienceArt": "academic",
+              "id": "arrowhead",
+              "construction": {
+                "kind": "triangle3",
+                "reference": "A",
+                "other": "tip1",
+                "third": "tip2"
+              },
+              "style": {
+                "stroke": "#244f79",
+                "fill": "#244f79",
+                "width": 2.4
+              },
+              "vertices": [
+                {
+                  "x": 344,
+                  "y": 92,
+                  "label": ""
+                },
+                {
+                  "x": 332.16422176840285,
+                  "y": 107.28558646740294,
+                  "label": ""
+                },
+                {
+                  "x": 325.440011970804,
+                  "y": 97.40940332717962,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            },
+            {
+              "kind": "text",
+              "x": 41,
+              "y": 307,
+              "x2": 41,
+              "y2": 307,
+              "label": "OP задаёт вектор, а OX и OY — его проекции на оси.",
+              "scienceArt": "academic",
+              "labelSize": 13,
+              "id": "legend",
+              "style": {
+                "text": "#294357"
+              }
+            }
+          ],
+          "width": 94,
+          "align": "center",
+          "caption": "Ортогональные координаты вектора"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "Во II и IV четвертях. Учитывается направление от O; длины отрезков сами по себе неотрицательны."
+        }
+      ]
+    }
+  ]
+}

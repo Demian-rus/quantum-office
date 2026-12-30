@@ -1,0 +1,231 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-scientific03-spring03",
+  "type": "mini",
+  "title": "Пружинный маятник: куда делась энергия?",
+  "tags": [
+    "Физика",
+    "Интерактивная лаборатория",
+    "Исследование"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Пружинный маятник: куда делась энергия?",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-scientific03-spring03-task",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "qx-scientific03-spring03-condition",
+          "kind": "text",
+          "source": "На горизонтальной гладкой направляющей груз 1 кг сместили на 10 см и отпустили. Жёсткость пружины 25 Н/м. Меняй время. Когда сила максимальна, а скорость равна нулю?"
+        },
+        {
+          "id": "qx-scientific03-spring03-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 21,
+              "x2": 20,
+              "y2": 21,
+              "label": "ЛАБОРАТОРИЯ   /   КОЛЕБАНИЯ",
+              "physicsRecipe": {
+                "v": 2,
+                "key": "spring03",
+                "parameters": {
+                  "mass": 1,
+                  "k": 25,
+                  "amp": 10,
+                  "time": 0.3
+                }
+              },
+              "labelSize": 11,
+              "id": "lab3-spring03-section",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 47,
+              "x2": 20,
+              "y2": 47,
+              "label": "Пружинный осциллятор",
+              "labelSize": 19,
+              "id": "lab3-spring03-title",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 68,
+              "y": 214,
+              "x2": 465,
+              "y2": 214,
+              "label": "",
+              "id": "lab3-spring03-rail",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 1.4
+              }
+            },
+            {
+              "kind": "line",
+              "x": 76,
+              "y": 106,
+              "x2": 76,
+              "y2": 214,
+              "label": "",
+              "id": "lab3-spring03-wall",
+              "style": {
+                "stroke": "#23394c",
+                "width": 2.5
+              }
+            },
+            {
+              "kind": "spring",
+              "x": 76,
+              "y": 179,
+              "x2": 248.53686008338514,
+              "y2": 179,
+              "label": "",
+              "id": "lab3-spring03-spring",
+              "style": {
+                "stroke": "#087d74",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 271,
+              "y": 116,
+              "x2": 271,
+              "y2": 213,
+              "label": "",
+              "id": "lab3-spring03-eq",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 1
+              }
+            },
+            {
+              "kind": "block",
+              "x": 248.53686008338514,
+              "y": 151,
+              "x2": 300.53686008338514,
+              "y2": 208,
+              "label": "",
+              "id": "lab3-spring03-mass",
+              "rotation": 0,
+              "style": {
+                "stroke": "#23394c",
+                "fill": "#e8f2f1",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "text",
+              "x": 264.53686008338514,
+              "y": 182,
+              "x2": 264.53686008338514,
+              "y2": 182,
+              "label": "m",
+              "labelSize": 13,
+              "id": "lab3-spring03-label",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 267,
+              "y": 233,
+              "x2": 267,
+              "y2": 233,
+              "label": "O",
+              "labelSize": 13,
+              "id": "lab3-spring03-O",
+              "style": {
+                "text": "#8496a0"
+              }
+            },
+            {
+              "kind": "arrow",
+              "x": 274.53686008338514,
+              "y": 139,
+              "x2": 273.5642235604542,
+              "y2": 139,
+              "label": "",
+              "id": "lab3-spring03-force",
+              "style": {
+                "stroke": "#a64e23",
+                "width": 2
+              }
+            },
+            {
+              "kind": "line",
+              "x": 20,
+              "y": 260,
+              "x2": 500,
+              "y2": 260,
+              "label": "",
+              "id": "lab3-spring03-rule",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 281,
+              "x2": 20,
+              "y2": 281,
+              "label": "x = 0,71 см     ·     v = -0,5 м/с     ·     T = 1,26 с",
+              "labelSize": 14,
+              "id": "lab3-spring03-result",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 305,
+              "x2": 20,
+              "y2": 305,
+              "label": "F = -0,18 Н;   E = 0,125 Дж. Горизонтальная пружина без трения, x(0) = A.",
+              "labelSize": 12,
+              "id": "lab3-spring03-note",
+              "style": {
+                "text": "#23394c"
+              }
+            }
+          ],
+          "caption": "Пружинный маятник: куда делась энергия?",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-scientific03-spring03-discussion",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "qx-scientific03-spring03-answer",
+          "kind": "text",
+          "source": "В крайних положениях |F| = kA, v = 0. В положении равновесия F = 0, а |v| максимально. Период равен 2π√(m/k), полная энергия равна kA²/2. Проверь, изменяет ли удвоение амплитуды период."
+        }
+      ]
+    }
+  ]
+}

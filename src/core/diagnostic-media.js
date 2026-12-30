@@ -460,7 +460,7 @@ async function qdMediaImportArchive(file,type){
     }
     for(const asset of files)await qdMediaPut(asset);
     if(type==='diagnostic'){
-      qoWriter.diagnostic=qdNormalize(data);qdVerified.add(qoWriter);
+      qoWriter.diagnostic=qdNormalize(data);qdVerified.add(qoWriter);qdForgetAuthorPosition();
       qdBuilderLinkedTemplateId='';qdBuilderSavedSignature='';
       qdMode='run';qoWriter.diagnosticMode='run';qdRevealed.clear();qdStudentFilter='';
       qdStore();qdRefresh();status('Диагностика с изображениями открыта');

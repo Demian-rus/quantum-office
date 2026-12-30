@@ -1,0 +1,206 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-triangle-centroid",
+  "type": "mini",
+  "title": "Центр масс трёх одинаковых точек",
+  "subject": "Математика",
+  "grade": "8–11",
+  "topic": "Пересечение медиан и среднее координат",
+  "tags": [
+    "Математика",
+    "Векторы",
+    "центроид",
+    "медианы",
+    "векторы"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Потяните вершину, оставив две другие на месте. Во сколько раз меньше сместится G?"
+        },
+        {
+          "id": "model",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "point",
+              "x": 132,
+              "y": 213,
+              "x2": 132,
+              "y2": 213,
+              "label": "A",
+              "id": "A",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 381,
+              "y": 213,
+              "x2": 381,
+              "y2": 213,
+              "label": "B",
+              "id": "B",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 239,
+              "y": 81,
+              "x2": 239,
+              "y2": 81,
+              "label": "C",
+              "id": "C",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "triangle",
+              "x": 132,
+              "y": 81,
+              "x2": 381,
+              "y2": 213,
+              "label": "",
+              "id": "tri",
+              "construction": {
+                "kind": "triangle3",
+                "reference": "A",
+                "other": "B",
+                "third": "C"
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "vertices": [
+                {
+                  "x": 132,
+                  "y": 213,
+                  "label": ""
+                },
+                {
+                  "x": 381,
+                  "y": 213,
+                  "label": ""
+                },
+                {
+                  "x": 239,
+                  "y": 81,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            },
+            {
+              "kind": "dashed",
+              "x": 132,
+              "y": 213,
+              "x2": 310,
+              "y2": 147,
+              "label": "",
+              "id": "mA",
+              "construction": {
+                "kind": "median",
+                "reference": "tri",
+                "vertex": 0
+              },
+              "style": {
+                "stroke": "#375f9b",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "dashed",
+              "x": 381,
+              "y": 213,
+              "x2": 185.5,
+              "y2": 147,
+              "label": "",
+              "id": "mB",
+              "construction": {
+                "kind": "median",
+                "reference": "tri",
+                "vertex": 1
+              },
+              "style": {
+                "stroke": "#375f9b",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "dashed",
+              "x": 239,
+              "y": 81,
+              "x2": 256.5,
+              "y2": 213,
+              "label": "",
+              "id": "mC",
+              "construction": {
+                "kind": "median",
+                "reference": "tri",
+                "vertex": 2
+              },
+              "style": {
+                "stroke": "#375f9b",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 250.66666666666669,
+              "y": 169,
+              "x2": 250.66666666666669,
+              "y2": 169,
+              "label": "G",
+              "id": "G",
+              "construction": {
+                "kind": "intersection",
+                "reference": "mA",
+                "other": "mB",
+                "branch": 0
+              },
+              "style": {
+                "stroke": "#a94d2b",
+                "width": 2
+              },
+              "rotation": 0
+            }
+          ],
+          "width": 94,
+          "align": "center",
+          "caption": "Пересечение медиан и среднее координат"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "G = (A + B + C)/3 в векторной записи. Перемещение одной вершины на u смещает G на u/3."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+/* DI02 owned regression: same actual cube and pixel-edge rules on both immutable DI01 and final HTML.
+   node tests/di02-component-cube.cjs <demo.html> <office.html> <evidence-directory> [--expect-red] [--negative] [--extended]
+   Use only synthetic fixtures/new offline contexts; never write inside supplied HTML files. */
+'use strict';
+const fs=require('node:fs/promises'),P=require('node:path'),{pathToFileURL}=require('node:url'),{createHash}=require('node:crypto'),{chromium}=require('playwright');
+const [demo,office,out]=process.argv.slice(2,5).map(x=>P.resolve(x)),has=k=>process.argv.includes('--'+k),sha=b=>createHash('sha256').update(b).digest('hex'),settle=p=>p.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
+const edge=process.env.QO_CHROME_BIN||'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+async function open(p,kind){
+ const d=p.locator('dialog.qw-visual-diagram[open]');
+ await p.goto(pathToFileURL(kind==='bank'?demo:office).href);
+ if(kind==='bank')await p.waitForFunction(()=>document.querySelector('#qo-di05-shortcuts,#qo-demo-try[open],dialog.qw-visual-diagram[open]'));
+ if(kind==='bank'&&await p.locator('#qo-di05-shortcuts').count()){await p.locator('html[data-qo-demo-ready=true]').waitFor();await p.locator('[data-qa=close]').click();await p.locator('#qo-di05-shortcuts summary').click();await p.locator('#qo-di05-route').selectOption('stereo');await p.locator('#qo-di05-open').click();}else if(kind==='bank'){await p.waitForFunction(()=>document.querySelector('#qo-demo-try[open],dialog.qw-visual-diagram[open]'));if(await p.locator('#qo-demo-try[open]').isVisible())await p.locator('#qo-demo-try-stereo').click();}
+ else{await p.locator('.global-bar [data-target="studio"]').first().click();const file=P.resolve(__dirname,'../demos/scientific04/stereo/section-practice.qmaterial');await p.locator('#material-file').setInputFiles(file);await p.waitForFunction(()=>materialSession.doc?.title==='Куб: плоскость через три точки');await p.locator('[data-ms="body"] .ms-diagram-object figure').first().click();await p.locator('[data-ms="object-properties"] [data-science="edit"]').click();}
+ await d.waitFor();await settle(p);
+ // Click actual projected edge with the mouse (not a synthetic DOM event, a list, or programmatic model selection).
+ const candidates=await d.locator('#qw-visual-stage [data-qw-object="0"]').first().evaluate(g=>[...g.querySelectorAll('line,polyline,polygon,path')].filter(e=>e.getTotalLength()>12).flatMap(e=>[.5,.32,.67].map(f=>{const q=e.getPointAtLength(e.getTotalLength()*f).matrixTransform(e.getScreenCTM());return {x:q.x,y:q.y};})));
+ if(!candidates.length)throw Error('No projected edges for cube #0');
+ for(const q of candidates.slice(0,40)){await p.mouse.click(q.x,q.y);await settle(p);if(await d.locator('#qw-object-label').isVisible() && /Куб/i.test(await d.locator('.qw-selected-settings>h2').first().innerText()))return d;}
+ throw Error('Pointer click on projected cube did not open a selected cube panel');
+}
+function sample(){
+ const one=(root,s)=>{const a=root?.querySelectorAll(s);return a?.length===1?a[0]:null;}, round=x=>Math.round(x*100)/100,box=e=>{const r=e.getBoundingClientRect();return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height};},vis=e=>e&&e.checkVisibility()&&e.getClientRects().length&&e.getBoundingClientRect().width>0,hit=(el,r)=>{const n=document.elementFromPoint((r.left+r.right)/2,(r.top+r.bottom)/2);return !!n&&(n===el||el.contains(n));},r={errors:[]};
+ const d=one(document,'dialog.qw-visual-diagram[open]'),pan=one(d,'#qw-visual-properties'),sec=one(pan,'.qw-selected-settings'),head=sec?.querySelector(':scope > h2'),input=one(sec,'#qw-object-label'),button=one(sec,'[data-open-label-equation]');
+ if(!vis(pan)){r.errors.push('INSPECTOR_NOT_OPEN');return r;}
+ if(!vis(head)||!/Выбранный объект\s*[•·:\s]*Куб/i.test(head.innerText.replace(/\s+/g,' '))){r.errors.push('NOT_SELECTED_CUBE');return r;}
+ if(!vis(input)||!vis(button)){r.errors.push('MISSING_FIELD_OR_FORMULA_BUTTON');return r;}
+ if(!sec.querySelector('[data-solid]')&&!pan.querySelector('[data-solid]'))r.errors.push('SPATIAL_CONTROLS_MISSING');
+ const label=input.labels?.[0],pair=input.closest('.qo-field-action'),spatial=[...pan.querySelectorAll('h2,h3,summary')].find(e=>/Пространственная модель|Размеры|Геометрия модели/i.test(e.innerText)&&e!==head);
+ const semanticNext=pair?pair.nextElementSibling:button.nextElementSibling;
+ const a=box(input),b=box(button),sx=Math.min(a.right,b.right)-Math.max(a.left,b.left),sy=Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top);
+ const axis=sx>0?'y':sy>0?'x':'diagonal',gap=axis==='y'?Math.max(a.top,b.top)-Math.min(a.bottom,b.bottom):axis==='x'?Math.max(a.left,b.left)-Math.min(a.right,b.right):null;
+ if(gap==null || gap<7.99)r.errors.push('FIELD_ACTION_GAP');
+ if(!hit(input,a)||!hit(button,b))r.errors.push('FIELD_ACTION_NOT_HITTABLE');
+ const nr=semanticNext&&vis(semanticNext)?box(semanticNext):null,nextGap=nr?round(nr.top-Math.max(a.bottom,b.bottom)):null;if(nextGap==null || nextGap<11.99)r.errors.push('NEXT_GROUP_GAP');
+ const tr=document.createRange(),walker=label&&document.createTreeWalker(label,NodeFilter.SHOW_TEXT);let tn;while(walker&&(tn=walker.nextNode())){if(tn.textContent.trim())break;}let labelGap=null;if(tn){tr.selectNodeContents(tn);labelGap=round(a.top-tr.getBoundingClientRect().bottom);}
+ const owner=[];for(const st of document.styleSheets){const visit=rules=>{for(const rr of rules){if(rr.selectorText&&rr.style.display){try{if(sec.matches(rr.selectorText))owner.push({selector:rr.selectorText,display:rr.style.display});}catch{}}if(rr.cssRules)visit(rr.cssRules);}};try{visit(st.cssRules)}catch{}}
+ const rail=one(d,'.qw-visual-inspector');return Object.assign(r,{object:head.innerText,label:label?.innerText,action:button.getAttribute('aria-label')||button.innerText,selectedModel:!!spatial,display:getComputedStyle(sec).display,computedParentGap:getComputedStyle(sec).gap,axis,fieldActionGap:round(gap),labelInkToControl:labelGap,nextGroupGap:nextGap,field:a,actionRect:b,nextGroup:nr,nextText:semanticNext?.innerText?.slice(0,75),inspector:box(rail||pan),stage:box(one(d,'#qw-visual-stage')),cssWindow:[innerWidth,innerHeight],dpr:devicePixelRatio,officeZoom:getComputedStyle(document.documentElement).getPropertyValue('--qo-ui-scale'),officeTheme:document.documentElement.dataset.qoAppearance,displayOwners:owner,wrapper:[input.parentElement, input.parentElement.parentElement, sec].map(e=>[e.tagName,e.className]),hit:[hit(input,a),hit(button,b)]});
+}
+module.exports={open,sample,settle};
+if(require.main===module) (async()=>{await fs.mkdir(out,{recursive:true});const browser=await chromium.launch({executablePath:edge,headless:true}),pages=[],report={schema:2,source:{demo:{file:demo,sha256:sha(await fs.readFile(demo))},office:{file:office,sha256:sha(await fs.readFile(office))}},browser:browser.version(),when:new Date().toISOString(),method:'True pointer click on projected cube, DOM range + border rects after fonts and two rAF; Default 100% Office, 100% browser, 1× DPR. Browser device emulation, not Windows DPI.',rows:pages};
+ try{for(const kind of ['bank','studio']){
+  const ctx=await browser.newContext({offline:true,viewport:{width:1366,height:768},deviceScaleFactor:1}),p=await ctx.newPage();p.setDefaultTimeout(12500);p.on('dialog',dlg=>dlg.accept());
+  let row={kind,pageErrors:[]};pages.push(row);p.on('pageerror',e=>row.pageErrors.push(e.message));try{const d=await open(p,kind);await d.locator('#qw-object-label').scrollIntoViewIfNeeded();await settle(p);
+  row.measure=await p.evaluate(sample);row.task=kind==='bank'?await p.evaluate(()=>Array.from(document.querySelectorAll('[data-bank-ink-mount],#qw-visual-caption,dialog header')).map(e=>e.innerText).filter(t=>t&&/00037|стереом|сечен/i.test(t)).map(t=>t.slice(0,300))):'synthetic Studio section-practice';
+  const save=async(name,clip)=>{const buffer=await p.screenshot({...(clip?{clip}:{}),scale:'css',animations:'disabled'});await fs.writeFile(P.join(out,name+'.png'),buffer);return {name:name+'.png',sha256:sha(buffer),...clip};};
+  row.full=await save(kind+'-1366x768-light-100');const m=row.measure;if(m.field){const x=Math.max(0,Math.floor(m.inspector.left)),y=Math.max(0,Math.floor(m.field.top-86)),width=Math.min(1366-x,Math.ceil(m.inspector.right)-x),height=Math.min(768-y,Math.ceil(m.actionRect.bottom)+85-y);row.crop=await save(kind+'-detail-1to1',{x,y,width,height});}
+  if(has('negative')){row.negative={};const tests=[['zero','FIELD_ACTION_GAP','const s=document.createElement("style");s.textContent=".qo-field-action{gap:0!important}"; document.head.append(s); return ()=>s.remove();'],['missing','MISSING_FIELD_OR_FORMULA_BUTTON','const b=document.querySelector("[data-open-label-equation]"); const v=b.style.display;b.style.display="none";return ()=>b.style.display=v;'],['wrong','NOT_SELECTED_CUBE','const h=document.querySelector(".qw-selected-settings>h2"),v=h.innerHTML;h.textContent="Выбранный объект • Окружность";return ()=>h.innerHTML=v;'],['closed','INSPECTOR_NOT_OPEN','const i=document.querySelector("#qw-visual-properties"),v=i.style.display;i.style.display="none";return ()=>i.style.display=v;']];
+    for(const [name,expected,code] of tests){await p.evaluate(src=>{window.restoreDI02=Function(src)();},code);await settle(p);const mutated=await p.evaluate(sample);await p.evaluate(()=>{window.restoreDI02(); delete window.restoreDI02});await settle(p);row.negative[name]={expected,caught:mutated.errors.includes(expected),errors:mutated.errors};if(!row.negative[name].caught)throw Error('Mutation not caught: '+name);}
+  }
+  }catch(e){row.error=e.message;await p.screenshot({path:P.join(out,kind+'-failure.png')}).catch(()=>{});}finally{await ctx.close();}
+ }}finally{await browser.close();}
+ const ok=pages.length===2&&pages.every(r=>!r.error&&!r.pageErrors.length&&r.measure&&(has('expect-red')?(r.measure.errors.includes('FIELD_ACTION_GAP')&&r.measure.fieldActionGap===0):!r.measure.errors.length));report.result=ok?(has('expect-red')?'EXPECTED_RED':'PASS'):'FAIL';await fs.writeFile(P.join(out,'measurements.json'),JSON.stringify(report,null,2));console.log(JSON.stringify({result:report.result,rows:pages.map(r=>[r.kind,r.error||r.measure?.fieldActionGap,r.measure?.nextGroupGap,r.measure?.errors,r.pageErrors])}));if(!ok)process.exitCode=1;
+})().catch(err=>{console.error(err);process.exitCode=1;});

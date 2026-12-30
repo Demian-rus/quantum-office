@@ -1,3 +1,4 @@
+const {diagnosticSample,revealPane,listCards}=require('./diagnostic-workspace-controls.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
@@ -14,9 +15,10 @@ const {pathToFileURL}=require('node:url');
  };
  await page.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);
  await open();
- await page.locator('[data-qd-action="sample"]').click();
+ await diagnosticSample(page);
  const oldCount=await page.locator('.qd-edit-card').count();
  assert.equal(oldCount,8);
+ const quickPanel=page.locator('[data-qd-pane="precision-quick"]').first();if(!await quickPanel.evaluate(e=>e.open))await quickPanel.locator('summary').click();
  let quick=page.locator('[data-qd-quick-sid]').first();
  await quick.locator('[data-qd-quick="prompt"]').fill('Какое движение частиц называют диффузией?');
  await quick.locator('[data-qd-quick="answer"]').fill('Самопроизвольное перемешивание частиц');

@@ -1,0 +1,64 @@
+/* A catalog and a reading pane, rather than a dashboard. Inherit the active Office theme. */
+.qw-dialog.qo-sci04-atlas{box-sizing:border-box;width:min(1200px,96vw);height:min(830px,92dvh);max-width:96vw;max-height:92dvh;margin:auto;padding:0;color:var(--qo-text,#263d46);background:var(--qo-surface,#fafbf8);border:1px solid var(--qo-line,#c8d2cf);border-radius:14px;box-shadow:0 20px 85px #071a2740;overflow:hidden}
+.qo-sci04-atlas[open]{display:flex;flex-direction:column}.qo-sci04-atlas *{box-sizing:border-box}.qo-sci04-atlas header,.qo-sci04-atlas footer{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 22px;flex-shrink:0}.qo-sci04-atlas header{border-bottom:1px solid var(--qo-line,#c8d2cf)}.qo-sci04-atlas header small,.qo-sci04-atlas .qa-eyebrow{font-size:10px;font-weight:700;letter-spacing:.13em;color:var(--qo-accent,#176b67)}.qo-sci04-atlas h2,.qo-sci04-atlas h3{margin:4px 0;font-family:Georgia,'Times New Roman',serif;line-height:1.13;color:inherit}.qo-sci04-atlas h2{font-size:clamp(23px,2.4vw,36px)}.qo-sci04-atlas h3{font-size:clamp(20px,1.9vw,28px)}.qo-sci04-atlas p{margin:6px 0;line-height:1.4}.qo-sci04-atlas .qa-controls{display:flex;gap:9px;flex-wrap:wrap;padding:9px 22px;border-bottom:1px solid var(--qo-line,#c8d2cf);flex-shrink:0}.qa-controls label,.qa-set-editor label{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:600}.qa-controls label:first-child{flex:2 1 190px}.qa-controls label:not(:first-child){flex:1 1 120px}.qa-controls input,.qa-controls select,.qa-set-editor input:not([type=checkbox]){width:100%;padding:5px;min-height:30px;font:inherit;color:inherit;background:var(--qo-panel,var(--qo-surface,#fff));border:1px solid var(--qo-line,#aebebd);border-radius:5px}
+.qo-sci04-atlas .qa-shelf{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(265px,1fr);flex:1;min-height:0}.qa-browse,.qa-detail{overflow-y:auto;min-width:0;overscroll-behavior:contain}.qa-browse{padding:10px 12px 14px 20px}.qa-count,.qa-note{font-size:12px}.qa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:7px;margin-top:8px}.qa-grid article{min-width:0;border:1px solid var(--qo-line,#c8d2cf);border-radius:7px;overflow:hidden}.qa-grid .qa-current{outline:2px solid var(--qo-accent,#176b67);outline-offset:-2px}.qa-grid button[data-qa-preview]{width:100%;border:0;background:transparent;color:inherit;text-align:left;display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:7px;white-space:normal;height:100%;cursor:pointer}.qa-grid article:has(input){display:flex;flex-direction:column}.qa-grid article>label{padding:2px 6px;font-size:12px}.qa-grid [data-qa-thumb]{display:grid;place-items:center;aspect-ratio:1.9;background:#fff;border-radius:4px;overflow:hidden}.qa-grid img,.qa-large img{width:100%;height:100%;object-fit:contain;display:block}.qa-grid strong{font-size:13px;line-height:1.24}.qa-grid small{font-size:10px;color:inherit;opacity:.82}.qa-detail{padding:14px 20px;border-left:1px solid var(--qo-line,#c8d2cf)}.qa-large{display:grid;place-items:center;min-height:95px;max-height:clamp(150px,28vh,285px);aspect-ratio:1.625;background:white;border:1px solid #d5dfdc;margin:10px 0;overflow:hidden}.qa-large img{min-height:0}.qa-actions,.qa-tags{display:flex;gap:5px;flex-wrap:wrap;margin:6px 0}.qa-tags button{font-size:11px;padding:2px 6px;border-radius:20px}.qa-detail details{margin:6px 0;border-top:1px solid var(--qo-line,#c8d2cf);padding-top:5px}.qa-detail summary{cursor:pointer;font-weight:600}.qa-set-editor{display:grid;gap:7px;padding:5px 0}.qa-set-editor label:has(input[type=checkbox]){display:block}.qo-sci04-atlas button:focus-visible,.qo-sci04-atlas select:focus-visible,.qo-sci04-atlas input:focus-visible,.qo-sci04-atlas summary:focus-visible{outline:2px solid var(--qo-accent,#176b67);outline-offset:1px}.qo-sci04-atlas footer{border-top:1px solid var(--qo-line,#c8d2cf);min-height:38px;padding-top:5px;padding-bottom:5px}.qo-sci04-atlas [hidden]{display:none!important}.qa-status{font-size:12px}.qo-il-atlas-entry{align-self:center;white-space:normal}.qa-empty{padding:12px}
+@media(max-width:750px){.qw-dialog.qo-sci04-atlas{width:98vw;max-width:98vw;height:94dvh;max-height:94dvh}.qo-sci04-atlas header,.qo-sci04-atlas .qa-controls{padding:8px 10px}.qo-sci04-atlas header p{display:none}.qa-controls label:first-child,.qa-controls label:not(:first-child){flex:1 1 42%;min-width:0}.qo-sci04-atlas .qa-shelf{grid-template-columns:minmax(105px,.8fr) minmax(150px,1.2fr)}.qa-browse,.qa-detail{padding:7px}.qa-grid{grid-template-columns:1fr}.qa-detail h3{font-size:18px}}
+
+/* Scientific workbench chrome only: no text, SVG or colors inside a model change. */
+.qw-visual-dialog>header {flex-wrap:wrap;gap:var(--qo-gap,6px)}
+.qw-visual-dialog>header>strong {min-width:0;margin-inline-end:auto}
+.qw-visual-dialog #qw-visual-atlas,.ms-insert>[data-ms=atlas]{white-space:normal;line-height:1.2}
+.qw-visual-dialog .qw-art-picker{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--qo-gap,6px);padding:4px 8px;font:inherit}
+.qw-visual-dialog .qw-visual-tools .qw-tool-group{padding-block-end:6px;margin-block-end:5px}
+.qw-visual-dialog .qw-visual-tools .qw-tool-group>summary{line-height:1.3}
+.qw-visual-dialog .qw-visual-tools .qw-tool-tile>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.qw-visual-dialog .qw-visual-inspector{scrollbar-gutter:stable;min-width:0}
+.qw-visual-dialog .qw-visual-canvas-footer{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+
+/* The atlas is a register of specimens plus a reading plate, not a second gallery
+   of dashboards. Folio numbers are stable within this catalogue, not result ranks. */
+.qo-sci04-atlas .qa-shelf{grid-template-columns:minmax(0,1.03fr) minmax(0,1fr)}
+.qo-sci04-atlas .qa-catalog-ruler{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:4px 0 7px;border-bottom:1px solid var(--qo-border);font:600 var(--qo-type-caption,11px)/1.4 var(--qo-font-ui,system-ui)}
+.qo-sci04-atlas .qa-catalog-ruler>span{letter-spacing:.055em;text-transform:uppercase;color:var(--qo-accent)}
+.qo-sci04-atlas .qa-catalog-ruler .qa-count{font:inherit;font-weight:450;color:var(--qo-muted)}
+.qo-sci04-atlas .qa-grid{display:block;margin:0}
+.qo-sci04-atlas .qa-grid article{border:0;border-bottom:1px solid var(--qo-border);border-radius:0;display:block;padding:0}
+.qo-sci04-atlas .qa-grid article:has(input){display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center}
+.qo-sci04-atlas .qa-grid article.qa-current{outline:none;background:color-mix(in srgb,var(--qo-accent) 9%,var(--qo-surface));box-shadow:inset 3px 0 var(--qo-accent)}
+.qo-sci04-atlas .qa-grid button[data-qa-preview]{width:100%;height:auto;min-width:0;display:grid;align-content:center;align-items:center;grid-template-columns:24px clamp(58px,6.6vw,92px) 1fr;grid-template-areas:"folio thumb topic" "folio thumb title";column-gap:11px;row-gap:2px;padding:7px 10px;color:inherit;border-radius:0}
+.qo-sci04-atlas .qa-grid button[data-qa-preview]:focus-visible{outline-offset:-3px}
+.qo-sci04-atlas .qa-grid [data-qa-thumb]{grid-area:thumb;aspect-ratio:1.75;min-width:0;width:100%;border:1px solid var(--qo-border);border-radius:0}
+.qo-sci04-atlas .qa-grid small{grid-area:topic;align-self:end;color:var(--qo-muted);opacity:1;font-size:var(--qo-type-caption,11px)}
+.qo-sci04-atlas .qa-grid strong{grid-area:title;align-self:start;font-size:var(--qo-type-label,13px);line-height:1.3}
+.qo-sci04-atlas .qa-folio{grid-area:folio;color:var(--qo-muted);font:500 11px/1.3 var(--qo-font-ui,system-ui);font-variant-numeric:tabular-nums}
+.qo-sci04-atlas .qa-current .qa-folio{color:var(--qo-accent);font-weight:750}
+.qo-sci04-atlas .qa-eyebrow{display:flex;align-items:center;gap:10px}
+.qo-sci04-atlas .qa-register-tag{padding-inline-end:10px;border-inline-end:1px solid var(--qo-border)}
+.qo-sci04-atlas .qa-detail .qa-large{width:min(100%,520px);box-sizing:border-box}
+@media(max-width:720px){.qo-sci04-atlas .qa-shelf{grid-template-columns:minmax(0,.95fr) minmax(0,1fr)}.qo-sci04-atlas .qa-grid button[data-qa-preview]{grid-template-columns:42px minmax(0,1fr);grid-template-areas:"thumb topic" "thumb title";column-gap:6px;padding:7px 5px}.qo-sci04-atlas .qa-folio{display:none}.qo-sci04-atlas .qa-browse,.qo-sci04-atlas .qa-detail{padding-inline:7px}.qo-sci04-atlas .qa-catalog-ruler{flex-wrap:wrap}}
+@media(max-width:510px){.qo-sci04-atlas .qa-shelf{display:flex;flex-direction:column;overflow:auto}.qo-sci04-atlas .qa-browse{max-height:38vh;flex:none}.qo-sci04-atlas .qa-detail{min-height:44vh;flex:none;border-left:0;border-top:1px solid var(--qo-border)}}
+
+/* Atlas action groups are not form inputs. Keep the illustrated register rows and native selectors. */
+@media screen{
+ .qo-sci04-atlas .qa-actions [data-qo-command]:not([data-qo-command=primary]),.qo-sci04-atlas>header [data-qo-command=command]{background:transparent;border-color:transparent;color:var(--qo-text)}
+ .qo-sci04-atlas .qa-actions [data-qo-command]:not([data-qo-command=primary]):hover,.qo-sci04-atlas>header [data-qo-command=command]:hover{background:var(--qo-hover,var(--qo-surface-alt))}
+ .qo-sci04-atlas .qa-actions [data-qo-command=mode][aria-pressed=true]{color:var(--qo-text);background:var(--qo-accent-soft);box-shadow:inset 0 -2px 0 var(--qo-accent)}
+}
+
+/* WF01: a working copy takes over the catalog space like a sheet in the ordinary editor.
+   Only hide the original panes: keep their DOM, scroll position, search, and active entry. */
+.qw-dialog.qo-sci04-atlas.qw-mode-active {
+ width:100%;height:100%;max-width:100%;max-height:100%;padding:0;
+}
+.qo-sci04-atlas.qw-mode-active > :not(.qw-mode-host) {display:none}
+.qo-sci04-atlas > .qw-mode-host[data-qw-mode=visual] {width:100%;height:100%}
+.qo-sci04-atlas.qw-mode-active > .qw-mode-host > .qw-visual-dialog > header > strong {
+ flex:1 1 12em;min-width:0;line-height:1.2;
+}
+
+/* Multi-insert is an explicit basket, not an implicit side effect of filtering. */
+.qo-sci04-atlas > footer .qa-basket{margin-inline-start:auto;position:relative;font-size:var(--qo-type-label,13px)}
+.qo-sci04-atlas > footer .qa-basket summary{cursor:pointer;color:var(--qo-accent);padding:4px;line-height:1.32}
+.qo-sci04-atlas > footer .qa-basket-content{position:absolute;z-index:2;inset:auto 0 calc(100% + 4px) auto;width:min(340px,72vw);max-height:42dvh;overflow:auto;padding:10px 12px;color:var(--qo-text);background:var(--qo-surface);border:1px solid var(--qo-border);border-radius:var(--qo-radius,4px);box-shadow:var(--qo-shadow);font-family:var(--qo-font-ui,system-ui)}
+.qo-sci04-atlas .qa-basket-content ul{padding-inline-start:18px;margin-block:7px}.qo-sci04-atlas .qa-basket-content li{margin-block:4px;overflow-wrap:anywhere}
+.qo-sci04-atlas .qa-grid article:has([data-qa-select]:checked) > label{color:var(--qo-accent);font-weight:650}

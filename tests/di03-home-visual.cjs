@@ -1,0 +1,30 @@
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{pathToFileURL}=require('node:url'),{chromium}=require('playwright');
+const [file,stage,out]=process.argv.slice(2);
+if(!file||!['red','green'].includes(stage)||!out)throw Error('node tests/di03-home-visual.cjs ordinary.html red|green evidence-directory');
+fs.mkdirSync(out,{recursive:true});
+const writer=JSON.parse(fs.readFileSync(path.join(__dirname,'../content/author-kit/examples/period.qdoc'),'utf8'));
+writer.name='Практикум по физике: связь давления, объёма и температуры идеального газа · черновик преподавателя';writer.updated=Date.parse('2026-03-04T10:15:00Z');
+const book=JSON.parse(fs.readFileSync(path.join(__dirname,'../content/author-kit/examples/group.qbook'),'utf8')).book;book.id='di03-synthetic';book.name='Расписание занятий';book.updated=writer.updated-90000;
+const viewports=[[1736,885],[2047,746],[1366,768],...(stage==='green'?[[1024,768],[822,718],[680,800],[390,844]]:[])];
+const launch=process.env.QO_CHROME_BIN?{executablePath:process.env.QO_CHROME_BIN}:{};
+const errors=[];
+function metrics(){
+ function face(e){for(let p=e;p;p=p.parentElement){let c=getComputedStyle(p).backgroundColor;if(c!=='rgba(0, 0, 0, 0)'&&c!=='transparent')return [p.className,c]}return ['',null]}
+ function box(el){const b=el.getBoundingClientRect();return {x:b.x,y:b.y,w:b.width,h:b.height};}
+ const groups=[...document.querySelectorAll('.dc-editors .launcher-editor')].map(col=>{const primary=col.querySelector('.launcher-tile'),btn=[...col.querySelectorAll('button:not(.launcher-tile)')],rr=btn.map(b=>{let s=getComputedStyle(b),r=box(b),p=box(b.parentElement),bg=face(b.parentElement),span=b.querySelector('.dc-row-caption')||b.lastElementChild,ic=b.querySelector('svg'),sr=span?box(span):null,ir=ic?box(ic):null;return {text:b.innerText.trim(),bg:s.backgroundColor,parent:bg,border:s.borderTopStyle+':'+s.borderTopWidth,shadow:s.boxShadow,rect:r,stretch:r.w>=p.w-3,rectangle:r.w>=p.w-3&&s.backgroundColor!=='rgba(0, 0, 0, 0)'&&s.backgroundColor!==bg[1]&&s.borderTopStyle!=='none'&&parseFloat(s.borderTopWidth)>0,iconGap:ir&&sr?sr.x-ir.x-ir.w:null};});return {name:primary.innerText.trim(),outer:box(col),head:box(primary),rows:rr,gaps:rr.slice(1).map((r,i)=>r.rect.y-rr[i].rect.y-rr[i].rect.h)};});
+ const root=document.querySelector('.dc-editors');
+ return {groups,outer:box(root),home:box(root.closest('main')),spread:box(document.querySelector('.dc-spread')),cover:box(document.querySelector('.dc-cover')),bank:box(document.querySelector('.dc-education [data-target="bank"]')),rows:groups.flatMap(c=>c.rows).length,rectangles:groups.flatMap(c=>c.rows).filter(r=>r.rectangle).length,docCount:document.querySelectorAll('.d06-doc-row').length,scrollOverflow:document.documentElement.scrollWidth>innerWidth+2};
+}
+(async()=>{const browser=await chromium.launch({headless:true,...launch});let all=[];
+try{for(const populated of [false,true]){const ctx=await browser.newContext({viewport:{width:1736,height:885}}),p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));await p.goto(pathToFileURL(path.resolve(file)).href);await p.waitForSelector('.d06-documents[data-d06-ready]');
+// The owner's reference includes the reset-view command, which is only present after a real educational visit.
+await p.locator('.dc-education [data-target="bank"]').click();await p.waitForFunction(()=>page==='bank');await p.locator('[data-action="route"][data-target="home"]').first().click();await p.waitForSelector('.d06-documents[data-d06-ready]');assert.equal(await p.locator('.dc-utils [data-action="reset-education-view"]').count(),1);assert.equal(await p.locator('.d06-doc-row').count(),0);
+if(populated){await p.evaluate(({writer,book})=>{localStorage.setItem('quantum-office-writer-v1',JSON.stringify(writer));localStorage.setItem('quantum-office.workspace.v3',JSON.stringify({version:3,books:[book],active:book.id}));},{writer,book});await p.reload();await p.waitForSelector('.d06-documents[data-d06-ready]');assert.ok(await p.locator('.d06-doc-row').count()>0);}
+for(const [width,height]of viewports){await p.setViewportSize({width,height});await p.evaluate(()=>document.querySelectorAll('details.dc-actions').forEach(e=>e.open=true));await p.mouse.move(0,0);await p.waitForTimeout(100);const m=await p.evaluate(metrics);all.push({width,height,populated,...m});const tag=stage+'-'+width+'x'+height+'-'+(populated?'populated':'empty');await p.screenshot({path:path.join(out,tag+'.png')});
+if(width===1736&&!populated){await p.locator('.dc-editors').screenshot({path:path.join(out,tag+'-editors-detail.png')});await p.locator('.dc-editors .launcher-editor').first().screenshot({path:path.join(out,tag+'-detail-1to1.png')});}
+assert.deepEqual(m.groups.map(c=>c.rows.length),[3,3,3,2]);assert.equal(m.rectangles,stage==='red'?11:0,tag);assert.ok(m.groups.every(c=>c.rows.every(r=>r.rect.h>0)),tag+' hidden');if(stage==='green'){if(width>=1024&&height<=800){assert.ok(m.bank.y+m.bank.h<=height,tag+' entire actual bank link inside short viewport');}if(width>=1366){const first=m.groups[0].rows[0];for(const g of m.groups){assert.ok(Math.abs(g.rows[0].rect.y-first.rect.y)<1);assert.ok(g.rows.every(row=>row.iconGap>=7&&row.iconGap<=9),tag+' icon to caption');}}assert.ok(!m.scrollOverflow,tag+' horizontal overflow');assert.equal(await p.locator('.dc-actions summary').count(),0);assert.ok(m.groups.every(c=>c.rows.every(r=>r.bg==='rgba(0, 0, 0, 0)'&&r.shadow==='none'&&r.rect.h>=30)),tag+' action geometry');}}
+if(populated){await p.setViewportSize({width:1366,height:768});await p.locator('.d06-search input').fill('Практикум');assert.equal(await p.locator('.d06-doc-row').count(),1);await p.screenshot({path:path.join(out,stage+'-filtered.png')});}
+await ctx.close();}
+assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,stage+'-metrics.json'),JSON.stringify(all,null,2));console.log(all.map(m=>[m.width,m.populated,m.rows,m.rectangles,m.groups[0].gaps,m.outer.h,Math.round(m.bank.y)].join(' | ')).join('\n'));}
+finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,0 +1,240 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-physics02-hooke",
+  "type": "mini",
+  "title": "Насколько растянулась пружина?",
+  "tags": [
+    "Физика",
+    "Динамика",
+    "Закон Гука",
+    "Параметрическая схема"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Закон Гука",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-physics02-hooke-task",
+      "title": "Задача",
+      "items": [
+        {
+          "id": "qx-physics02-hooke-condition",
+          "kind": "text",
+          "source": "На невесомую пружину жёсткостью 100 Н/м подвесили груз массой 0,6 кг и дождались равновесия. На сколько изменилось расстояние между концами пружины? Примите g = 10 м/с²."
+        },
+        {
+          "id": "qx-physics02-hooke-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 28,
+              "x2": 24,
+              "y2": 28,
+              "label": "02   /   УПРУГОСТЬ",
+              "physicsRecipe": {
+                "v": 1,
+                "key": "hooke",
+                "parameter": 0.6
+              },
+              "labelSize": 12,
+              "id": "phy-hooke-section",
+              "style": {
+                "text": "#00766f"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 55,
+              "x2": 24,
+              "y2": 55,
+              "label": "Удлинение из условия равновесия",
+              "labelSize": 20,
+              "id": "phy-hooke-heading",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "ground",
+              "x": 357,
+              "y": 91,
+              "x2": 111,
+              "y2": 91,
+              "label": "",
+              "id": "phy-hooke-support",
+              "style": {
+                "stroke": "#253b4c",
+                "width": 2
+              }
+            },
+            {
+              "kind": "spring",
+              "x": 153,
+              "y": 91,
+              "x2": 153,
+              "y2": 159,
+              "label": "",
+              "id": "phy-hooke-natural",
+              "style": {
+                "stroke": "#627485",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "spring",
+              "x": 294,
+              "y": 91,
+              "x2": 294,
+              "y2": 195,
+              "label": "",
+              "id": "phy-hooke-stretched",
+              "style": {
+                "stroke": "#00766f",
+                "width": 2.2
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 159,
+              "y": 159,
+              "x2": 391,
+              "y2": 159,
+              "label": "",
+              "id": "phy-hooke-initialGuide",
+              "style": {
+                "stroke": "#627485",
+                "width": 1
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 317,
+              "y": 195,
+              "x2": 391,
+              "y2": 195,
+              "label": "",
+              "id": "phy-hooke-endGuide",
+              "style": {
+                "stroke": "#627485",
+                "width": 1
+              }
+            },
+            {
+              "kind": "block",
+              "x": 274,
+              "y": 195,
+              "x2": 314,
+              "y2": 223,
+              "label": "",
+              "id": "phy-hooke-mass",
+              "rotation": 0,
+              "style": {
+                "stroke": "#253b4c",
+                "fill": "#eaf3f3",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 235,
+              "y": 240,
+              "x2": 235,
+              "y2": 240,
+              "label": "m = 0,6 кг",
+              "labelSize": 14,
+              "id": "phy-hooke-massText",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 94,
+              "y": 200,
+              "x2": 94,
+              "y2": 200,
+              "label": "Без груза",
+              "labelSize": 13,
+              "id": "phy-hooke-freeLabel",
+              "style": {
+                "text": "#627485"
+              }
+            },
+            {
+              "kind": "dimension",
+              "x": 377,
+              "y": 159,
+              "x2": 377,
+              "y2": 195,
+              "label": "",
+              "id": "phy-hooke-extension",
+              "style": {
+                "stroke": "#a14e21",
+                "width": 1.1
+              }
+            },
+            {
+              "kind": "text",
+              "x": 390,
+              "y": 182,
+              "x2": 390,
+              "y2": 182,
+              "label": "Δl",
+              "labelSize": 14,
+              "id": "phy-hooke-extensionText",
+              "style": {
+                "text": "#a14e21"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 24,
+              "y": 279,
+              "x2": 496,
+              "y2": 279,
+              "label": "",
+              "id": "phy-hooke-baseline",
+              "style": {
+                "stroke": "#b0bdc4",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 302,
+              "x2": 24,
+              "y2": 302,
+              "label": "k = 100 Н/м     ·     g = 10 м/с²     ·     Δl = 6 см",
+              "labelSize": 14,
+              "id": "phy-hooke-result",
+              "style": {
+                "text": "#253b4c"
+              }
+            }
+          ],
+          "caption": "Механика · равновесие на пружине",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-physics02-hooke-solution",
+      "title": "Разбор",
+      "items": [
+        {
+          "id": "qx-physics02-hooke-answer",
+          "kind": "text",
+          "source": "В равновесии сила упругости по модулю равна силе тяжести. Из kΔl = mg получаем Δl = 0,06 м = 6 см. На рисунке сравниваются свободная и нагруженная пружины при одинаковом масштабе."
+        }
+      ]
+    }
+  ]
+}

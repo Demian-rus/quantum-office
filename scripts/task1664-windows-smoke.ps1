@@ -123,7 +123,14 @@ try {
   } catch {
     @{reachable=$false; error=$_.Exception.Message} | ConvertTo-Json | Set-Content evidence/native/env-only.json
   }
-  if (!$p.CloseMainWindow() -or !$p.WaitForExit(15000)) { throw 'Baseline process did not close' }
+  # Startup WebView and native storage acknowledgements can take longer on a loaded hosted runner.
+  # Still require a real clean WM_CLOSE exit; a forced cleanup below must never count as a pass.
+  $p.Refresh()
+  $closeHandle = $p.MainWindowHandle
+  $closePosted = $p.CloseMainWindow()
+  $closed = $closePosted -and $p.WaitForExit(45000)
+  @{pid=$p.Id;handle=[string]$closeHandle;closePosted=$closePosted;cleanExit=$closed;timeoutMs=45000} | ConvertTo-Json | Set-Content evidence/native/env-only-close.json
+  if (!$closed) { throw 'Baseline process did not close cleanly' }
 } finally {
   if (!$p.HasExited) { Stop-Process -Id $p.Id -Force }
   Remove-Item Env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS -ErrorAction SilentlyContinue

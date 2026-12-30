@@ -1,0 +1,435 @@
+{
+  "manrope": {
+    "name": "Manrope",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/manrope/-/manrope-6.0.0.tgz",
+    "integrity": "sha512-pTldgFprcYAlytmANfVkeJ/BUg3I+kWhTH39o0iP1G1kayVJ/Wd9PWwAhRsZ+zD3pmn9jBLF1sG094Ge+Z+d0Q==",
+    "files": {
+      "package/files/manrope-cyrillic-400-normal.woff2": "bb309d3c31863dacd9756164f58b6bd27560544ab700117098ad1e03c01ae10b",
+      "package/files/manrope-latin-400-normal.woff2": "48527c9a5efda9f88d50f10ce3d11e953f49114c488a37a3eb4521691a3a2d4f",
+      "package/files/manrope-latin-ext-400-normal.woff2": "c5541995c8a9e19f6d3b51fd0320ce5b21026c3df32aa538afb46bc0becb0f6a",
+      "package/files/manrope-cyrillic-700-normal.woff2": "b6253f75a31a0c87f19c0bfbd9cb1ecbcfae303c77225acdcde6fe7bac378a32",
+      "package/files/manrope-latin-700-normal.woff2": "a8867a58955e7fcd7c067690be3c805bf3970775d6e07c37e3265fd2d1bcfa08",
+      "package/files/manrope-latin-ext-700-normal.woff2": "486f90fbd2765952d03bdcf14682b5dc0273230aaafe6976d664795decde3352"
+    }
+  },
+  "montserrat": {
+    "name": "Montserrat",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/montserrat/-/montserrat-6.0.0.tgz",
+    "integrity": "sha512-Xnge6RUY6niS727HstRx/dF7uBni82rzmVHiZ+zJC51fZ2hgOqU8Geppb3jkzI0oP18uIs+FzD1WSKUMvHBDcw==",
+    "files": {
+      "package/files/montserrat-cyrillic-400-normal.woff2": "1039aaab727690a86b6644fe60b24205fa8de4c7d71a17862b29d5a4f8808669",
+      "package/files/montserrat-latin-400-normal.woff2": "2a6a2891009c112d3257a65b1dfa1d49b86a47620e2ce8f5ecc378bd19a4ab9e",
+      "package/files/montserrat-latin-ext-400-normal.woff2": "ac4bda908f9068cd8c20da7fb7247cbe89809f5f4810636c7da1c4a0b2ac9ac0",
+      "package/files/montserrat-cyrillic-400-italic.woff2": "0f751c55f40e97e512255440d3e0c6ea7c487874a4fdff12ef6c1fb65761b0a4",
+      "package/files/montserrat-latin-400-italic.woff2": "2a38390656d6f67969e2a7e8f646edd29fe42d30dee8bf98e6ead07a8f9c5fba",
+      "package/files/montserrat-latin-ext-400-italic.woff2": "d1a167ed41f42597c9d62c478ec4c30ed490e97393739c5b7202ab5cf04f7610",
+      "package/files/montserrat-cyrillic-700-normal.woff2": "077b000a5990a39ee628a717f1126ce699a97f11ac939ccbb3f5411d48e42eeb",
+      "package/files/montserrat-latin-700-normal.woff2": "eee7fa4b6ae5228a52b841dc2f2f30f36afcb45db458984dae9a67a1d8a42fd2",
+      "package/files/montserrat-latin-ext-700-normal.woff2": "2c84e503b5b0c985c5e6ae7ae595f9e09ba14938d27db63366f4a7487309ffd5",
+      "package/files/montserrat-cyrillic-700-italic.woff2": "d89320feb67fe3ca0ce627d55d02f890fefd5f2d0133eb8d78964cd424da6008",
+      "package/files/montserrat-latin-700-italic.woff2": "9462513f937a27fa4595697e0445101d386d4699abd85e341dba0d5622cfd4a8",
+      "package/files/montserrat-latin-ext-700-italic.woff2": "9d7a3e85d9f0b916c7cb8366081fc9aff9934c4adb7291ce77e7bec2c94d9f6b"
+    }
+  },
+  "oswald": {
+    "name": "Oswald",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/oswald/-/oswald-6.0.0.tgz",
+    "integrity": "sha512-6w0ek6OfOhBBmxTz03jsQ7nj1+H9rcIoU2bla+wTOIxW8c5IZka5tLzMHqqkO0hDpcxtIyK9OhDMECfZ3OmbYQ==",
+    "files": {
+      "package/files/oswald-cyrillic-400-normal.woff2": "1388bf5808ea8abd58f6c611f2eae570680d6bdc410d507be9f3a75f741db8ad",
+      "package/files/oswald-latin-400-normal.woff2": "c43a2325f1195881137fa7693217f96006d647c2ea86ae0457d0cc6dd3bb25c2",
+      "package/files/oswald-latin-ext-400-normal.woff2": "0fe56dbca0b9fa2f226e4be4e2d4fc08725b6b0bf9fb6ac5e19dd9dcec384e19",
+      "package/files/oswald-cyrillic-700-normal.woff2": "e1ae4b2c16c494917dbb13a57f40e5fc6c87ca4b272597f1552f854db25bb114",
+      "package/files/oswald-latin-700-normal.woff2": "5939d3f5175b79dabdbed7ea47353f9cfb0963eb060d9f801edf5b545be8645f",
+      "package/files/oswald-latin-ext-700-normal.woff2": "1038a3f1c459519b4eb802677fef2aab69b2693396a3a9115c11fd34766f53ef"
+    }
+  },
+  "pt-serif": {
+    "name": "PT Serif",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/pt-serif/-/pt-serif-6.0.0.tgz",
+    "integrity": "sha512-aT3TWq8wh3BV7u1y+smzasF9slzqV4+bJVnHIzPjcWTb4WF+XGVJt4OiAtOoqCthdu0/SNql7uw9iXvCFdOyjA==",
+    "files": {
+      "package/files/pt-serif-cyrillic-400-normal.woff2": "c21bf48fe3abb178fd7304f64a093bb265de660a37126797e80d72c53af70044",
+      "package/files/pt-serif-latin-400-normal.woff2": "e6bc70c3cd6d1f690adfd92d20c10e189888719d89e1bfc5ae3bf3857b25b67a",
+      "package/files/pt-serif-latin-ext-400-normal.woff2": "a94bdd59725f6d8f6c2e522700bfc585b541dfc6730038b157858eb3207eb7b5",
+      "package/files/pt-serif-cyrillic-400-italic.woff2": "1c5abc29be50cb750826961bf8fe6082987cf35e120e607be1da3c0b2768140b",
+      "package/files/pt-serif-latin-400-italic.woff2": "d91a7b70e3401a3bdcf783c6344492b31b76e7a02314fde337441d429b03615a",
+      "package/files/pt-serif-latin-ext-400-italic.woff2": "c0e0db6b87a1f5abe4f4e07d485318827924cff20764e333adbe506e0d66af99",
+      "package/files/pt-serif-cyrillic-700-normal.woff2": "a815732ab78b5ae92133fca617242b7942f290a528cf85c4b8fce1c77bccc698",
+      "package/files/pt-serif-latin-700-normal.woff2": "39bbf594ecfa7274183a7e179963b4a304286012f4634e2f8b5b5916ebf33730",
+      "package/files/pt-serif-latin-ext-700-normal.woff2": "baba0bb8c0c8f359bd5542df74df68b05137ee9ac08800c3066f75a77671a556",
+      "package/files/pt-serif-cyrillic-700-italic.woff2": "75d609c57b690a010287adeb9195d3e8c4a29677e9ef42239563af8834fb9fc1",
+      "package/files/pt-serif-latin-700-italic.woff2": "5279227efeb15a39a159d612299966adccec8e116b092c8e3c302fd1c4cccf5f",
+      "package/files/pt-serif-latin-ext-700-italic.woff2": "14bf42a3f43bfa30045984d125caecde297ee1d98f8c60bebbed1ec6a293f32a"
+    }
+  },
+  "lora": {
+    "name": "Lora",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/lora/-/lora-6.0.0.tgz",
+    "integrity": "sha512-JxDFTXnGXhms8m67wuh/JEn9EPanFaeEcG3KosV9EK9EenZBF8v/IRzgcN2vDQaOfTxM2Qh2C9EBJVSM4L2OvQ==",
+    "files": {
+      "package/files/lora-cyrillic-400-normal.woff2": "37de3487ea1904070bdc4b5a538dc467313616f0e5662ab19a0a7773657a9383",
+      "package/files/lora-latin-400-normal.woff2": "5b6b39f458d6b68a25050d0988bbc188bf6d596feced72ee29146c0d110d0c36",
+      "package/files/lora-latin-ext-400-normal.woff2": "415af23a2bc091bf4ed734687cb3a18a52392b79a89fc16d06d7ec1da63913ac",
+      "package/files/lora-cyrillic-400-italic.woff2": "7f5a9e1996c90bfb60133a346e87a573544f022abb2734a2b4a9c37bf665cda0",
+      "package/files/lora-latin-400-italic.woff2": "024e809559cd6a97074078ec0410faf02fd1959a55ede051f8972bb92babf991",
+      "package/files/lora-latin-ext-400-italic.woff2": "2ac6cbb6f482db1e3358e8823e714408ed6168205abc808a632ee26f44950484",
+      "package/files/lora-cyrillic-700-normal.woff2": "79cfd4493f5e628b7b24f92e11487c7cd23c3caca4e1829c060184f47c0a779e",
+      "package/files/lora-latin-700-normal.woff2": "be6e51d6611c19c0ff203f20d6158cda5f68e27ab364d87b1add32b86ae23857",
+      "package/files/lora-latin-ext-700-normal.woff2": "ce7579a718f062f632e0762229f1f48219fc7df59055a474be9323ad7197a5a9",
+      "package/files/lora-cyrillic-700-italic.woff2": "cadaec855ed8bb498721f9632eefbecd89f6dd5e4af18988414d71e42d3703a8",
+      "package/files/lora-latin-700-italic.woff2": "db4b5b63d7a669a8fc51ba9ee22a7bbdcf9a283a981c7f013ef0ecbf2166a687",
+      "package/files/lora-latin-ext-700-italic.woff2": "9a96a1c036b0745e50b22289fdb0b8ce7dbc46831ecd148a87197a8d9f1d9688"
+    }
+  },
+  "ibm-plex-mono": {
+    "name": "IBM Plex Mono",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/ibm-plex-mono/-/ibm-plex-mono-6.0.0.tgz",
+    "integrity": "sha512-tx9ksbWJzCJLroqro+mscU1O82pkhY1EnMmzToY6GPJ+wmVPYiQfgykYzzk/XX59PP0PexpbpDZANHbidMAsQw==",
+    "files": {
+      "package/files/ibm-plex-mono-cyrillic-400-normal.woff2": "d1b96e1f3b6986db4666ab5eecf3d0f31958b57b3ee049e9b6d24f87d1029e63",
+      "package/files/ibm-plex-mono-latin-400-normal.woff2": "b398bb9ac5851a7f30984dc501741f90fe57ee6d33280d5c9d7ee9bc63ca11c8",
+      "package/files/ibm-plex-mono-latin-ext-400-normal.woff2": "551db3bf9d398498cede7159f1e25bba04d9cc545a17cf07aba07e635533a89f",
+      "package/files/ibm-plex-mono-cyrillic-400-italic.woff2": "e6eea9b9fb988bb2516c945e25a6562c68f09128f61b97168d50c918ba6fc2d7",
+      "package/files/ibm-plex-mono-latin-400-italic.woff2": "9ef9f24014b1c0228369cdc5bcacdfc0dbf4b67508b94e52bdd4f06fc54ca680",
+      "package/files/ibm-plex-mono-latin-ext-400-italic.woff2": "49a75ce9b813e677734febdc74ebfd5f639eb900f16f6b15ef580206f81810ec",
+      "package/files/ibm-plex-mono-cyrillic-700-normal.woff2": "de08277fa82793e691f2e8502e8ff4ce68ed9224b64c223cd8e5c641f7b66fe6",
+      "package/files/ibm-plex-mono-latin-700-normal.woff2": "68c6aaf52e8dc9b3efe96ae3620799f91c8c5806596d479b413ec2be9ff10616",
+      "package/files/ibm-plex-mono-latin-ext-700-normal.woff2": "e102018d5c97b923c3362a060f4d8b7965b1a70ed0a9d8e6df2b040e5cd0187e",
+      "package/files/ibm-plex-mono-cyrillic-700-italic.woff2": "a9ec310ba703b16181bac68b277e3486c55052edbb738d91cafabf2e0efc39ae",
+      "package/files/ibm-plex-mono-latin-700-italic.woff2": "4aaef8823cf3c3ffbdf3053e3e7e6377037ead15fdf24c0d2a74b1aa92721881",
+      "package/files/ibm-plex-mono-latin-ext-700-italic.woff2": "e913af8290dcb5784f6c296e1520c88ed963f2488f8005e6df108ff15ac3f6ee"
+    }
+  },
+  "caveat": {
+    "name": "Caveat",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/caveat/-/caveat-6.0.0.tgz",
+    "integrity": "sha512-F2+7r93mjaowUUAqIDzuvBhBnp58Tfu1HXWZVerpLK+f5qehEAUOVgeZuIqDxPvfQw2gVgDRUFsu016P8G/0zQ==",
+    "files": {
+      "package/files/caveat-cyrillic-400-normal.woff2": "64e92becdcf7acf0e06971b6533ff70407959df8c9251e772a6969729bf63fc0",
+      "package/files/caveat-latin-400-normal.woff2": "74a2b7367c48cb02bf7dc9164a05f23d777a9aff260387d94aad5279d3f64a7b",
+      "package/files/caveat-latin-ext-400-normal.woff2": "56255bdab238e866dfb03797b7dd9719ce706a778a910f257b17134882c07611",
+      "package/files/caveat-cyrillic-700-normal.woff2": "7fe4c13bababc42c129a78f80d9280a8acda8688680f87107cf3ef48e95b1b5c",
+      "package/files/caveat-latin-700-normal.woff2": "0a134599e3c3ed3d04a70e548fa19769ff9373987df03d823abb748f5b108635",
+      "package/files/caveat-latin-ext-700-normal.woff2": "6e06f4f769879fae94aedd015ea240e6330e7fc6df28519cbfa20ade779f5033"
+    }
+  },
+  "russo-one": {
+    "name": "Russo One",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/russo-one/-/russo-one-6.0.0.tgz",
+    "integrity": "sha512-cowxzzrOnGoTZ0A8QFTmYcui8pUsuZwqAIBiTL6tjdNGyd3R8uIm9x64MlAWNStRao0HIC6mhqMgtoRkv9znlw==",
+    "files": {
+      "package/files/russo-one-cyrillic-400-normal.woff2": "2ee5dcb991b98f5f8e73bc461085e749cd3c4786c1f3b6b1d34471bad822e9b1",
+      "package/files/russo-one-latin-400-normal.woff2": "7bb4f7c7d8be88c7deb8dd071de95376b7827729a522bd9826d26dd04248ae0a",
+      "package/files/russo-one-latin-ext-400-normal.woff2": "b79c969a7d66a32a1beea489011dd858ba1a9a31a57f36f5abee691d0b1080f0"
+    }
+  },
+  "unbounded": {
+    "name": "Unbounded",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/unbounded/-/unbounded-6.0.0.tgz",
+    "integrity": "sha512-CNveG2y3I5krCMe6mMAL5QKX8KBccyCbYVWjcLW3nPju0NTBMiWSWnT8DlVZ0usLzPiWq6z62QUdyYWjamxREw==",
+    "files": {
+      "package/files/unbounded-cyrillic-400-normal.woff2": "9b5242ae0cb8a25f6409a5399ebd3df8c25a79d620352e43e4197f602249353f",
+      "package/files/unbounded-latin-400-normal.woff2": "d49792d0ccd41e6e9f3e52471b8f16d2d69024742d15a821bd08e9f48ebce25c",
+      "package/files/unbounded-latin-ext-400-normal.woff2": "9943bf14c1addf747dffbed5a7d6792fa2a7d86df246b8b83dbb7b631d9f3195",
+      "package/files/unbounded-cyrillic-700-normal.woff2": "cb4694d5803dafb89fdbf8a2688d1e70aeb6926a07d436e40abbf2e072f386dd",
+      "package/files/unbounded-latin-700-normal.woff2": "c360ac8002c9a04c898a898d5a7a932f459da5e83173819aa199f6aa1ba354c7",
+      "package/files/unbounded-latin-ext-700-normal.woff2": "1376eb23c267b9bb6adb6438a71e41abe5a453eefc5e2ac8d8b825fb98570a1b"
+    }
+  },
+  "prata": {
+    "name": "Prata",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/prata/-/prata-6.0.0.tgz",
+    "integrity": "sha512-Xaa7ymgajUgqK1BjTOOGXoc8YSp9aZB8ooubthCA2DkofEEAsfgUohhngBtgLqUNavwtZLtKlnN99TcoPsiLxQ==",
+    "files": {
+      "package/files/prata-cyrillic-400-normal.woff2": "2ed433ff8afe3848c7e4fc790bdb440191b2891f06cd0000f64173a63deb7e9a",
+      "package/files/prata-latin-400-normal.woff2": "4cf5b8a7d45ae5a38d8c881383eb1b2c04d890618b08595b65a29a7dc57b3754"
+    }
+  },
+  "rubik": {
+    "name": "Rubik",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/rubik/-/rubik-6.0.0.tgz",
+    "integrity": "sha512-8JiXJNVQnO4VYMlQIf8MP6mlexm9rT6MmrKojjO+xLRTjmTAxm6xBIRrQQrWoRT7WechtWUok5NbbzMZT06FvQ==",
+    "files": {
+      "package/files/rubik-cyrillic-400-normal.woff2": "e5c8ec33fc447020cce8c3e29f72f223a65bcc00cd04b62b3d5d69d93166ed03",
+      "package/files/rubik-latin-400-normal.woff2": "437ac8bf2c39d2cfa528a40b9f8f3ba0614fb6435970aac4b6a414ca69e1569a",
+      "package/files/rubik-latin-ext-400-normal.woff2": "a7a857f63c28289fdd6220949e578cb0b18d7d7df7e8584bf4a2faa204445474",
+      "package/files/rubik-cyrillic-400-italic.woff2": "8bbc8b5ec5eab9dc4a3970cfa98320448eab212d3be4e1fd5167d320f903f29c",
+      "package/files/rubik-latin-400-italic.woff2": "350b2cc512d8229f5b0f9e0145bd22d3f25aba55afd77a36e7de9b13904c3656",
+      "package/files/rubik-latin-ext-400-italic.woff2": "4fce3a85fa45699d345e2ec70e374b18727ebdab9273dd87a00ca3743fda7f36",
+      "package/files/rubik-cyrillic-700-normal.woff2": "5a01bc29908f18472054a6ab48def88e6048dbbd063086854b9d46600292cc0a",
+      "package/files/rubik-latin-700-normal.woff2": "e42ba8b51c2e699a1799a72ff912afbc2f0345ad6d2990cd4f453c65c0eb3f3e",
+      "package/files/rubik-latin-ext-700-normal.woff2": "6549e94bb910a0f4faff50d01d6b3466f8313b3937b06f68b07a6918e4789b0d",
+      "package/files/rubik-cyrillic-700-italic.woff2": "7f5b052c27dcde5c0509e53eb960d32a843816471bf65e6fc5d6e9490f5e3d85",
+      "package/files/rubik-latin-700-italic.woff2": "c313b8ed3f26f68b0c74c1f849c501562aa0789c009272f234128f1588536470",
+      "package/files/rubik-latin-ext-700-italic.woff2": "b7e6317c78d12034b6896c1584807bfe76b76f972508fe8e89325b0cc1a22c7a"
+    }
+  },
+  "literata": {
+    "name": "Literata",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/literata/-/literata-6.0.0.tgz",
+    "integrity": "sha512-bWWaLKhHOvplEF9M8hZHrD3CjIXep6CGZz7Va7YxXc9URaDHI9JVSSvPc33tl81LjR9zIB09oGQJHxZI/dLgrg==",
+    "files": {
+      "package/files/literata-cyrillic-400-normal.woff2": "0c0ff677fbd689d5de3260821164a5e09697f664bf253b2e0650d21a747cb750",
+      "package/files/literata-latin-400-normal.woff2": "f35bcf4d6d0ddd42133d5ba224c3a4fca50a9c28e5edc42548a8ba4c42d3e0c6",
+      "package/files/literata-latin-ext-400-normal.woff2": "0e654c27041af947ceef0c5d069cd69e901ac628f3b37b7e2b0aed8a9cbf2c15",
+      "package/files/literata-cyrillic-400-italic.woff2": "4dad23dc4d5bcf1eb34cf3a2e0c7eaf6a879e100a4dcf8e7f4db8549828f6f5b",
+      "package/files/literata-latin-400-italic.woff2": "b733f38ac57040cb7a92d015252d304a22d01e703427f14dfdbb3cc72c024098",
+      "package/files/literata-latin-ext-400-italic.woff2": "af4b8c49a21edc5912a6f650e026dcec049a1eed606c3d8b7ccad6f866c9041c",
+      "package/files/literata-cyrillic-700-normal.woff2": "9a4e74a1e394bc33454ddf15238dea8b1e1e55fbd80de34b8f380ef3115beca7",
+      "package/files/literata-latin-700-normal.woff2": "4cbfc464d377a77b8ba0d8b08ed29f08c82a6540f9287c5f3b4a18bca2611d61",
+      "package/files/literata-latin-ext-700-normal.woff2": "aa7e65da65f9e9c21f9131b34a4858b00d4b547bc77ccebda967e074434f4197",
+      "package/files/literata-cyrillic-700-italic.woff2": "8e80149bcf4b79efbc5a1d8e2f75a4fd8f8c995e110244eb29b253e9ff0ecbf4",
+      "package/files/literata-latin-700-italic.woff2": "4d440e5db536aedd20b1040c2eb57f96fdaf48d004ce5edd8f6c1527bca51f24",
+      "package/files/literata-latin-ext-700-italic.woff2": "071af96cf7fba1a2af4a32dce67a354d0e4496c5c325a541e18a956d708ce28e"
+    }
+  },
+  "tektur": {
+    "name": "Tektur",
+    "version": "6.0.1",
+    "url": "https://registry.npmjs.org/@fontsource/tektur/-/tektur-6.0.1.tgz",
+    "integrity": "sha512-ScTNEuLJM69Vg7ooMU9i7Wbv0yparAgXgEcm5v1gCenDNwi7vNshKerQIc+Q5ekhQcTRLK3BN/bvkcc/oD1Crw==",
+    "files": {
+      "package/files/tektur-cyrillic-400-normal.woff2": "a9195709b8ba186f6176221c51181e4585db2b691f60cf64639874fa45794964",
+      "package/files/tektur-latin-400-normal.woff2": "9eff6691a069ec202b636694fcbc299d2c6bb39d884c1bad0ba111d1e5fe2704",
+      "package/files/tektur-latin-ext-400-normal.woff2": "625b418122d725a0dc8391e15221e8186f0e9b993e08f178c0f8c46096ca48e8",
+      "package/files/tektur-cyrillic-700-normal.woff2": "db436656748a46201c02c95d14410ce82bf23026c02f29bd77da5b0335bf9c04",
+      "package/files/tektur-latin-700-normal.woff2": "08eb4f65df7b3945efa3a87676d65f718011d125855c1a55aa7d48406bfffe8e",
+      "package/files/tektur-latin-ext-700-normal.woff2": "307a4dd37219cd65c9bcd109b8ef3734aaea19f0879365af43eb894d3f049cdf"
+    }
+  },
+  "stalinist-one": {
+    "name": "Stalinist One",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/stalinist-one/-/stalinist-one-6.0.0.tgz",
+    "integrity": "sha512-TKzVkHizPq09TF+CZ4DvHfRcyhIs6wPTJ32my7mHnKirowWGy2W3QL6/WkzXaws6vFN+m7spTmHV734SnIOwpA==",
+    "files": {
+      "package/files/stalinist-one-cyrillic-400-normal.woff2": "ac68ea542cf5b104a604912ee2b573f5172b26e812c295c22857b587c930fb4c",
+      "package/files/stalinist-one-latin-400-normal.woff2": "8e97bc31bffd879d965b44a595c183300d3381dd05e9a3972087dc4b04ba5619",
+      "package/files/stalinist-one-latin-ext-400-normal.woff2": "ea30b03d58cde9f460e413bd63ec762e3ecd4040b81a075484baa55d0baba166"
+    }
+  },
+  "press-start-2p": {
+    "name": "Press Start 2P",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/press-start-2p/-/press-start-2p-6.0.0.tgz",
+    "integrity": "sha512-4xZ+lrIyzPSVJQgDDFPBzlDjkdw97XZfw/lEYdX3CXbNYcntlcApcTdNbGLvWa6FPP5EywfxIKR5SxoD40KV+w==",
+    "files": {
+      "package/files/press-start-2p-cyrillic-400-normal.woff2": "8e8d3ff216eb26a7a8a40e18483c970cc8e93d9f4c1b9f7dacacd2d140acf62b",
+      "package/files/press-start-2p-latin-400-normal.woff2": "232c51e3a989c5db819c4b73a367ab12c018678b23e87868f2a1d02054a23b25",
+      "package/files/press-start-2p-latin-ext-400-normal.woff2": "b90a7619793f50d5bdd6f17d6fa434a5cd81717112450e0ed460cfd5e49cdae8"
+    }
+  },
+  "poiret-one": {
+    "name": "Poiret One",
+    "version": "6.0.1",
+    "url": "https://registry.npmjs.org/@fontsource/poiret-one/-/poiret-one-6.0.1.tgz",
+    "integrity": "sha512-73/MB37ISVi+r6zuTAijssvLIoiMF/jlXOobpMQmVJUCvqj4eZNcm/gfZbNxnn3hz0Eu/xK0lKXwkdGrs53WeQ==",
+    "files": {
+      "package/files/poiret-one-cyrillic-400-normal.woff2": "d6bf104b3a23ec48d60625a5a64cef6a6d1ca004be337803b7b58a2da9f9f396",
+      "package/files/poiret-one-latin-400-normal.woff2": "d6b370aa850b0553095af407227411cc93d651cbf0d57ec77056cae5a4d8c4f2",
+      "package/files/poiret-one-latin-ext-400-normal.woff2": "c2270909c4e26cb02a57f951fcafaa6ac43d68074d797ca9fc9c40e40e55d1cf"
+    }
+  },
+  "comfortaa": {
+    "name": "Comfortaa",
+    "version": "6.0.1",
+    "url": "https://registry.npmjs.org/@fontsource/comfortaa/-/comfortaa-6.0.1.tgz",
+    "integrity": "sha512-tS/BVdpUrZ6mrSLRTnk6XqsN/pDMPzE82zEPAt4r52jBaLnZgnF/LAFtQ9OEq8n0ioEE/39GHZat/DGops0Cyw==",
+    "files": {
+      "package/files/comfortaa-cyrillic-400-normal.woff2": "1077602f759149fc3e06bfe08e4218e2106bf49f8419257b3281353c04eb4f09",
+      "package/files/comfortaa-latin-400-normal.woff2": "c2ef5faa7d43d8c45faaabfbf13729eaa1633acb4f2fa66e9aad4474fc0dd05d",
+      "package/files/comfortaa-latin-ext-400-normal.woff2": "36404227d1ff390a685da54ae0adeb71b06467b025593f29841e557b53312aa6",
+      "package/files/comfortaa-cyrillic-700-normal.woff2": "5592b8177cee3b0172b612e92dd528cfb0f5b071810fcee896b630706976a393",
+      "package/files/comfortaa-latin-700-normal.woff2": "b0d24185335ba99a5a8dc50b671d789a4229ee05cc98123cd6ab79d1d2462fbb",
+      "package/files/comfortaa-latin-ext-700-normal.woff2": "3670482d10b6491d326341bcf1c103380836e03cba52c162e5d6de3407bb2e3b"
+    }
+  },
+  "cormorant-garamond": {
+    "name": "Cormorant Garamond",
+    "version": "6.0.1",
+    "url": "https://registry.npmjs.org/@fontsource/cormorant-garamond/-/cormorant-garamond-6.0.1.tgz",
+    "integrity": "sha512-2Fv8USAmwJSgrZHpnIHZnGLraEhFJgkpA89DywCsxZUin1RqcHoDFEhnk+jorDWG/RaHipXhe78yt+B2Ob5J/g==",
+    "files": {
+      "package/files/cormorant-garamond-cyrillic-400-normal.woff2": "714a814e02f791f02250e68c52f67016474cc490224090b4c98a0e007a891273",
+      "package/files/cormorant-garamond-latin-400-normal.woff2": "06ef7bc595a150d669400aeef15098ee02cab1787c73ee44b4793149b9f25432",
+      "package/files/cormorant-garamond-latin-ext-400-normal.woff2": "f3c048b5b82244129fbf1f8c03e7eccc05f3f7b0b8fbf5b91bb03980f334b381",
+      "package/files/cormorant-garamond-cyrillic-400-italic.woff2": "0776b3e8b156065b4cb0a1638fb73569269dd3a5c1adfd080d0e3bee49985bed",
+      "package/files/cormorant-garamond-latin-400-italic.woff2": "9540023da43f5fae5a919d1c0aa4f34f915231abae1ff875668b8e1bb349c067",
+      "package/files/cormorant-garamond-latin-ext-400-italic.woff2": "a35b92c755d508992af9b5c5c4f2cf9d21cde57c4dc9ad54a481a1b7d4d6be66",
+      "package/files/cormorant-garamond-cyrillic-700-normal.woff2": "a0913e5b2b4c3ade7a048312bdca3e7218cc8cc6ba89c812874783838b76524f",
+      "package/files/cormorant-garamond-latin-700-normal.woff2": "a89a36da6aa8fe309865f44315b003e1488c594ded42c3d430421b8b6d1d97df",
+      "package/files/cormorant-garamond-latin-ext-700-normal.woff2": "7d84cbaa23abed9d1fc8206ff32e6801fa6b6c1ae3fa430fb91c7ef28debeb8f",
+      "package/files/cormorant-garamond-cyrillic-700-italic.woff2": "0d5fe13a28860a3feb3d8591f1f6e5a4266b373545dbdeab5c20a9e4b7901ae9",
+      "package/files/cormorant-garamond-latin-700-italic.woff2": "2f143377a38f77942b987f7b5bef15a54b9115c691d351a1ad14bb11ca5b6e51",
+      "package/files/cormorant-garamond-latin-ext-700-italic.woff2": "59406c2f48364cccb332e3ab6a95366b8c8310bee485ba8570826ff88e7cefa0"
+    }
+  },
+  "lobster": {
+    "name": "Lobster",
+    "version": "6.0.1",
+    "url": "https://registry.npmjs.org/@fontsource/lobster/-/lobster-6.0.1.tgz",
+    "integrity": "sha512-TX/tu5KNvRPD5UoqH6g6r7nYgrDLQNso0xEUOd/TZNQ1wsrT3aQQ/F+aSEEBA22SNSBbPt8nNtZhoapuDunBEQ==",
+    "files": {
+      "package/files/lobster-cyrillic-400-normal.woff2": "4dc563130c6c76a1bd069033d07528fd5cd7b3cee01048ae176565733916da5b",
+      "package/files/lobster-latin-400-normal.woff2": "98d6e916b50221e1bc5ff774b2bbebf6bccaa255b88a0fde3dde7cc8d5fdfd96",
+      "package/files/lobster-latin-ext-400-normal.woff2": "e6069b243f6d91b3461679a30ded43cf3b57f60919972387292e2b1d1c7a3556"
+    }
+  },
+  "marck-script": {
+    "name": "Marck Script",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/marck-script/-/marck-script-6.0.0.tgz",
+    "integrity": "sha512-gqSYwGLe3MAaw0qf4jaIN2jBRsPE7yHJqyBYsOSctYnbG7ksxOk5MAzlcETpcFB1+Bij7WxU1swHtVSNc07nKA==",
+    "files": {
+      "package/files/marck-script-cyrillic-400-normal.woff2": "396df311cdcdcbdb89a034648a8734cfd25779db5899964d1e75559a129dfd66",
+      "package/files/marck-script-latin-400-normal.woff2": "407447f97385fe4814523e673fb7718b8e6c5aaeb1e22a75a48dc2621020d80c",
+      "package/files/marck-script-latin-ext-400-normal.woff2": "10dc76483e9493baf44aff8e13790a017c35944c334906c58fb1277e2f419293"
+    }
+  },
+  "bad-script": {
+    "name": "Bad Script",
+    "version": "6.0.1",
+    "url": "https://registry.npmjs.org/@fontsource/bad-script/-/bad-script-6.0.1.tgz",
+    "integrity": "sha512-CbbxhK/VMmhbTmOB4u6wflYbAONntsMoPUdqyTZXnIsqIgrGZwIvPH2lQxWV9QaR2nL+xEzJMXlONxYjc8g07A==",
+    "files": {
+      "package/files/bad-script-cyrillic-400-normal.woff2": "b763dfcb84983dc9c6ce61dfa1027bd57c8fe5d8f867ac901ac3de95c285ea2c",
+      "package/files/bad-script-latin-400-normal.woff2": "70b913550b65e1b21ccaa58ecf9d30b2a4d819dbcb4d63fd0f3b88376a1242f5",
+      "package/files/bad-script-latin-ext-400-normal.woff2": "e1d5c879d566aeddd90b1137bd09d2de24ae05c62facd141bdf74cb9eb90fa5f"
+    }
+  },
+  "neucha": {
+    "name": "Neucha",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/neucha/-/neucha-6.0.0.tgz",
+    "integrity": "sha512-psv/CDG4jbnJdGhInEe42MD9uH1LDAAKYmQWzD9b57DoFi42zRfnzLyrhyNa2Pp5PKlY8AFinFbXfHmEOp2ndQ==",
+    "files": {
+      "package/files/neucha-cyrillic-400-normal.woff2": "42249e09230af03ce944b4a5273a1ae5c6e9b91d735942376f7b1944c422e72b",
+      "package/files/neucha-latin-400-normal.woff2": "b493034702d462a95a701d91b59db06652c4703b3c1b6497d23903314aef7b8a"
+    }
+  },
+  "forum": {
+    "name": "Forum",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/forum/-/forum-6.0.0.tgz",
+    "integrity": "sha512-4G5Niimzz4jizipAZ4UEV3V07AACQOa66mV1uGdzOsOT88vGHD7xb2fShGiAEx6k2Q9Il17iHNj0i6tyfl+p9w==",
+    "files": {
+      "package/files/forum-cyrillic-400-normal.woff2": "d2a7a46f8afabdd88f21b1a6717db259b3566abe7924f63ebc30370df578d1cf",
+      "package/files/forum-latin-400-normal.woff2": "414260d39d9249c20ebd44ec5a6f862e7c4978ff83cf3bac5a71eece06ea0de1",
+      "package/files/forum-latin-ext-400-normal.woff2": "1ee9de1ed32f3c824be4fdc4765d6c9c8bc5a99aedd4d399e9431712d6464f80"
+    }
+  },
+  "old-standard-tt": {
+    "name": "Old Standard TT",
+    "version": "6.0.1",
+    "url": "https://registry.npmjs.org/@fontsource/old-standard-tt/-/old-standard-tt-6.0.1.tgz",
+    "integrity": "sha512-zTjrFRwPpWgp9b3yCweGf4bKT34WFxVumDTENjCJSum5FyMUsLIZygYNlYZmr0W2K/V5dhPJSD+AICzfUzTuqQ==",
+    "files": {
+      "package/files/old-standard-tt-cyrillic-400-normal.woff2": "8f86b914bdeec710f944807b7630e85c16c538522534c87861e26ec43b2a18df",
+      "package/files/old-standard-tt-latin-400-normal.woff2": "4d220b29bea91d63841f00a2cc3a9bbc21149609a3c70ac024cb1f177aa631af",
+      "package/files/old-standard-tt-latin-ext-400-normal.woff2": "b2d46d5203c1f5b7752a9f7d71ee636b1e66e715863f612d13aff7a36ac2ee50",
+      "package/files/old-standard-tt-cyrillic-400-italic.woff2": "d040be0b1657f783b44a892c5957af93df919a0740d534bee2e8ae055cb9ca0c",
+      "package/files/old-standard-tt-latin-400-italic.woff2": "51f14ef441496d7c39cf7bbaecf7d03980af4264eadca15649852a597e848dbf",
+      "package/files/old-standard-tt-latin-ext-400-italic.woff2": "a4251dc699c048392ae651aa8d86b1c2283a240deba136efb6dfb8943fa2d9df",
+      "package/files/old-standard-tt-cyrillic-700-normal.woff2": "68e67779645b622e9ac693e559b956920c37bfb7dd50a0c43cf04518906f605b",
+      "package/files/old-standard-tt-latin-700-normal.woff2": "94923a46c1854b19de8fe6eb9208ec28db4bee8b1b2dbfcbe71db3207459e81a",
+      "package/files/old-standard-tt-latin-ext-700-normal.woff2": "564fecab5a8f13d252aa70ecb9d2559116e511ac9575827245b077a1eec33a8f"
+    }
+  },
+  "jura": {
+    "name": "Jura",
+    "version": "6.0.1",
+    "url": "https://registry.npmjs.org/@fontsource/jura/-/jura-6.0.1.tgz",
+    "integrity": "sha512-Lrm1pNgdugDcOKvE32SZL4Hk+SC91r1yerDZbSpxjrHjWXXsJAovCjAQheoJNt/KExXUgPmQjNBkOTh9F1P0jw==",
+    "files": {
+      "package/files/jura-cyrillic-400-normal.woff2": "392679fe6695eb45f23c2a6054b76ba252c2cf189571d8a844f3d58873b4f5df",
+      "package/files/jura-latin-400-normal.woff2": "50d8bd7a4e65bfe0788539b5f7d0813f2e6d0cb7fd4a57e234e4ef933f59dd98",
+      "package/files/jura-latin-ext-400-normal.woff2": "a122d0d45d4520b439afbf36ca335c25ce449149922288972f77bf69e29de171",
+      "package/files/jura-cyrillic-700-normal.woff2": "e69e665e50af4ea119d1ea35e97d165166efd6ba5026ec445299c75f63d671f4",
+      "package/files/jura-latin-700-normal.woff2": "6246d98f96a38b73203c11ceaa1556877c6d5677d968e70b273363d1f21f1018",
+      "package/files/jura-latin-ext-700-normal.woff2": "903d76a96951c7d375d4c6987fa44f0f068388e4e25ebb3936987388327628b9"
+    }
+  },
+  "podkova": {
+    "name": "Podkova",
+    "version": "6.0.1",
+    "url": "https://registry.npmjs.org/@fontsource/podkova/-/podkova-6.0.1.tgz",
+    "integrity": "sha512-3xP5cIawO/C0f0YbGnhbjby3CWL8hyP9ra34UTtk628MfrW1u7tLMVyu2ko7gE75IoCZ7CSgDCl9Pi6EkANDRQ==",
+    "files": {
+      "package/files/podkova-cyrillic-400-normal.woff2": "b00398fbf1d4e2d8e830da5853c89d57065113a51484a531a331a3323e5f1874",
+      "package/files/podkova-latin-400-normal.woff2": "158e480e06b088a77963d22695dbc006309536ac2861e4d2d18366a030a031a6",
+      "package/files/podkova-latin-ext-400-normal.woff2": "d15e644ba6a4efd6fa2b8b37eef298c5aa37480d33a4c96ff92653d7b7a62a2e",
+      "package/files/podkova-cyrillic-700-normal.woff2": "1346df984f4df37b8de864b6b4c60c98c58c492cec307f7799f2b4f75fb4be95",
+      "package/files/podkova-latin-700-normal.woff2": "a690ed0c199807429eccf454f48b77fe466408a0e6cd135b645e21d7a9b5c145",
+      "package/files/podkova-latin-ext-700-normal.woff2": "b30423dceb166e39615fb5d6b1fd5789075587ab5b72ce229a812e292f07590e"
+    }
+  },
+  "philosopher": {
+    "name": "Philosopher",
+    "version": "6.0.1",
+    "url": "https://registry.npmjs.org/@fontsource/philosopher/-/philosopher-6.0.1.tgz",
+    "integrity": "sha512-MtCi0fQqpe652u9X3lUTncer4foTNZ+1rcGBZdVSjJejNnvt3mPsabZp6wxHCfAeh1rtveZqnzZDStRuIfvRVA==",
+    "files": {
+      "package/files/philosopher-cyrillic-400-normal.woff2": "c5b682f04ce6966349e8496c945d8a6248539a590db086e8bd8a58d021631cb4",
+      "package/files/philosopher-latin-400-normal.woff2": "16810cdcf48a1d2010bd0333658c4c688ed9d0c1e5b4543728228f8cc5ef93d3",
+      "package/files/philosopher-latin-ext-400-normal.woff2": "531eddd03912a9d5fcc8c1c01b4f68c00758cc8bab106e89e0ee6d0198791bf2",
+      "package/files/philosopher-cyrillic-400-italic.woff2": "60c0ad0f349a0164120325fae43fd9c138b65d1cce56f910c44267493686d061",
+      "package/files/philosopher-latin-400-italic.woff2": "0df4f57dc3a3a39b5b51baf1f509aa0828250a748c52c042bc6e4bfd41d330f2",
+      "package/files/philosopher-latin-ext-400-italic.woff2": "56b3d69e8015b5453997a4c94f2fb4237e34777447e818f483e7112ba77c4ec7",
+      "package/files/philosopher-cyrillic-700-normal.woff2": "01c48364166737909c03d0f7a41932009311fd96d7a777a2e647cf53842d6466",
+      "package/files/philosopher-latin-700-normal.woff2": "529029ceab267dfcd996fae840fe838fde632bd41d4b25ad0402443a8a4e895d",
+      "package/files/philosopher-latin-ext-700-normal.woff2": "100802e5981d2e901d25ba4f7f8a63cf224faae7e3a46ebb0abeebd7bff1d732",
+      "package/files/philosopher-cyrillic-700-italic.woff2": "53ceab54733658aece47a1241d2ab81f7766aac0642e75c7e16847e27ef856bd",
+      "package/files/philosopher-latin-700-italic.woff2": "663f7f73579e48600c5122a996bace9ee40c3e3f6e221e19b81ff584af9769ee",
+      "package/files/philosopher-latin-ext-700-italic.woff2": "df292a66a7b434cb231f2ebbf366500b153152d17ac54c4b5ba033e0b29e8166"
+    }
+  },
+  "yanone-kaffeesatz": {
+    "name": "Yanone Kaffeesatz",
+    "version": "6.0.1",
+    "url": "https://registry.npmjs.org/@fontsource/yanone-kaffeesatz/-/yanone-kaffeesatz-6.0.1.tgz",
+    "integrity": "sha512-jeygiuGLrsUyp7beUgB4oaP3duIl7LN6FeFV7ONc9fF2mBnMm8IArhd6ChWtnf/nqOfM1FGXxDIwxwM1q99Ywg==",
+    "files": {
+      "package/files/yanone-kaffeesatz-cyrillic-400-normal.woff2": "cfee00d12f6acf7d07bcf32d3bac58a3dd3e819b18fd8d0d4c8fe0978a7e2338",
+      "package/files/yanone-kaffeesatz-latin-400-normal.woff2": "c3b459304b87614d7813473b70ac63988c283a007dc4ad4026e369537c6a9416",
+      "package/files/yanone-kaffeesatz-latin-ext-400-normal.woff2": "384bc5dc289cf6fac0d082daacfdf6e50bb440f66fc88ce14f7e5384f94ef044",
+      "package/files/yanone-kaffeesatz-cyrillic-700-normal.woff2": "4502e19c4f41ccc197500609d41cec1f88c2db2702efde15d17e920c872f23ba",
+      "package/files/yanone-kaffeesatz-latin-700-normal.woff2": "95281bc474a792580b7efb86bb51bb102808d900451813205b58b38e5ad34d11",
+      "package/files/yanone-kaffeesatz-latin-ext-700-normal.woff2": "6343c807d51a2131bb027aadf35d1ba45ef5d86c4529613ac4bf9be69a05682e"
+    }
+  },
+  "rubik-mono-one": {
+    "name": "Rubik Mono One",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/rubik-mono-one/-/rubik-mono-one-6.0.0.tgz",
+    "integrity": "sha512-lwmgnLw7Mln+flESWtQoDAojQi7yohOF4NmiYLkIX/miNMansJ2CFa7N9xHNNW1nXG0QuqF8VnIQBfdlosklcA==",
+    "files": {
+      "package/files/rubik-mono-one-cyrillic-400-normal.woff2": "4e2c49d430c41b804448cb90c284ed8ef7a8f26207f26f2a5753b20656c7a272",
+      "package/files/rubik-mono-one-latin-400-normal.woff2": "4c52927daa915e8c4f85dd1006277e4d42d97ec03462b59447b69c7112cdf10a",
+      "package/files/rubik-mono-one-latin-ext-400-normal.woff2": "8336352607fe1f5162649374a3566a72423e1375a2cbbac8deaa58fbd9e40b24"
+    }
+  },
+  "ruslan-display": {
+    "name": "Ruslan Display",
+    "version": "6.0.0",
+    "url": "https://registry.npmjs.org/@fontsource/ruslan-display/-/ruslan-display-6.0.0.tgz",
+    "integrity": "sha512-DBMJ1HN7m/VeIMbupgq48wpWSFmrHZSZS7wlcyM9odUTN25Z42YzGfa8xHrexfbYcB1+/+LjFL1uA6IBoELxvw==",
+    "files": {
+      "package/files/ruslan-display-cyrillic-400-normal.woff2": "26b79550474552b524a4ab804cd7b817eebf7fe1e8be859623b8bc1e8dd848ed",
+      "package/files/ruslan-display-latin-400-normal.woff2": "d2ff0c0bdafd3919f730028c2cbec209d02e0425406bb2496ef6ed1608183910",
+      "package/files/ruslan-display-latin-ext-400-normal.woff2": "e4bfb1322b0cd10e64c28c5516406f775d46ec42ebb803b791b8395f848154b6"
+    }
+  }
+}

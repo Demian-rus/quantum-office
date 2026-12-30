@@ -1,0 +1,92 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "c4410f02-d186-489e-a2c2-68efb3db0001",
+  "type": "mini",
+  "title": "Идеальный двухпозиционный датчик",
+  "tags": [
+    "Математика",
+    "Функции",
+    "Интерактивный график",
+    "Разрыв"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "subject": "Математика",
+  "topic": "Свойства функций",
+  "grade": "9–11",
+  "blocks": [
+    {
+      "id": "c4410f02-d186-489e-a2c2-68efb3db0002",
+      "title": "Как провести границу переключения?",
+      "items": [
+        {
+          "id": "c4410f02-d186-489e-a2c2-68efb3db0003",
+          "kind": "text",
+          "source": "Датчик выдаёт −1 при x < a и +1 при x ≥ a. Найдите значение в точке x = a и сравните с левосторонним пределом. Почему отрезок, соединяющий ветви по вертикали, был бы ошибкой?"
+        },
+        {
+          "id": "c4410f02-d186-489e-a2c2-68efb3db0004",
+          "kind": "graph",
+          "width": 92,
+          "align": "center",
+          "caption": "Пустой кружок исключает точку, заполненный включает. Ползунок меняет порог.",
+          "model": {
+            "xmin": -4,
+            "xmax": 4,
+            "ymin": -4,
+            "ymax": 4,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "y",
+            "coordinateMode": "math",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "x < a ? -1 : 1",
+                  "label": "Выход датчика"
+                }
+              ],
+              "zeros": true,
+              "crossings": false,
+              "tangent": false,
+              "pro": {
+                "v": 1,
+                "a": 0,
+                "min": -3,
+                "max": 3,
+                "legend": true,
+                "extrema": false,
+                "asymptotes": false,
+                "table": true
+              }
+            }
+          }
+        },
+        {
+          "id": "c4410f02-d186-489e-a2c2-68efb3db0005",
+          "kind": "text",
+          "source": "При a = 0 значение равно +1, а левый предел равен −1. Вертикальный отрезок приписал бы одному аргументу целое множество лишних значений. Измените a на 2 и повторите рассуждение."
+        }
+      ]
+    }
+  ]
+}

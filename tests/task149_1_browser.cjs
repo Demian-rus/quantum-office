@@ -1,3 +1,5 @@
+const {selectGraphObject}=require('./work_editor_controls.cjs');
+const { selectDiagramObject } = require('./work_editor_controls.cjs');
 /* TASK149.1: real SVG bounds, local screenshots and editor history under focus changes. */
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -76,7 +78,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   assert.equal(await swatch.evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(234, 88, 12)','hover keeps actual swatch color');
   await page.locator('[data-style-key="stroke"][data-style-color="#dc2626"]').click();
   assert.equal(await line.getAttribute('stroke'),'#dc2626');await checkStroke();
-  await page.keyboard.press('Control+z');assert.equal(await line.getAttribute('stroke'),original,'palette redraw/lost focus undo');await page.locator('[data-graph-object="0"]').click();await checkStroke();
+  await page.keyboard.press('Control+z');assert.equal(await line.getAttribute('stroke'),original,'palette redraw/lost focus undo');await selectGraphObject(page,0);await checkStroke();
   await tool('select');
   await page.locator('[data-tool="select"]').dispatchEvent('keydown',{key:'я',code:'KeyZ',ctrlKey:true,bubbles:true,cancelable:true});
   assert.equal(await stage.locator('[data-qw-element]').count(),0,'Russian physical Ctrl+Z from tool button');
@@ -84,7 +86,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   const x=await page.locator('[data-element-field="x"]').inputValue();
   await change('[data-element-field="x"]',Number(x)+1);
   await page.locator('[data-element-field="x"]').focus();await page.keyboard.press('Control+z');
-  await page.locator('[data-graph-object="0"]').click();
+  await selectGraphObject(page,0);
   assert.equal(await page.locator('[data-element-field="x"]').inputValue(),x,'committed numeric input uses editor history');
   await page.locator('[data-element-field="label"]').focus();await page.locator('[data-element-field="label"]').pressSequentially('ABC');
   await page.keyboard.press('Control+z');
@@ -92,15 +94,17 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   assert.equal(await page.locator('[data-element-field="label"]').inputValue(),'','dirty text retains native undo');
   await change('[data-element-field="label"]','Отрезок');
   await page.locator('[data-element-field="label"]').focus();await page.keyboard.press('Control+z');
-  await page.locator('[data-graph-object="0"]').click();
+  await selectGraphObject(page,0);
   assert.equal(await page.locator('[data-element-field="label"]').inputValue(),'','committed label uses editor history');
   await page.locator('[data-style="stroke"]').fill('#16a34a');await page.keyboard.press('Control+z');
   assert.equal(await stage.locator('[data-qw-element="0"] path').getAttribute('stroke'),original,'native color field redraw uses editor history');
-  await page.locator('[data-graph-object="0"]').click();
+  await selectGraphObject(page,0);
   await page.locator('[data-tool="select"]').click();
   await page.locator('#qw-visual-stage').focus();await page.keyboard.press('Escape');
-  await page.locator('[data-graph-object="0"]').click();
+  await page.locator('.qw-visual-close-confirm [data-visual-exit="continue"]').click();
+  await selectGraphObject(page,0);
   assert.equal(await page.locator('#qw-visual-properties').evaluate(e=>e.scrollTop),0,'choosing an object reveals its properties at the top');
+  assert.ok(await page.locator('#qw-visual-properties').evaluate(e=>{const panel=e.getBoundingClientRect(),field=e.querySelector('[data-element-field="x"]').getBoundingClientRect();return field.top>=panel.top&&field.bottom<=panel.bottom;}),'selected graph coordinates are actually visible');
   await shot('graph-selected');
   for(const [width,height] of [[1093,614],[768,720]]){
    await page.setViewportSize({width,height});
@@ -111,20 +115,20 @@ const root=path.resolve(__dirname,'..'),out=path.join(process.env.QW_REGRESSION_
   }
   await page.setViewportSize({width:1440,height:900});await page.locator('[data-qw-action="visual-apply"]').click();
   await page.locator('[data-bank-visual="diagram"]').click();await page.locator('#qw-diagram-preset').selectOption('incline');await shot('diagram');
-  await page.locator('[data-object-select="1"]').click();
+  await selectDiagramObject(page, 1);
   const block=stage.locator('[data-qw-object="1"] rect'),blockStroke=await block.getAttribute('stroke');
   assert.equal(await page.locator('[data-style="stroke"]').inputValue(),blockStroke,'diagram inspector matches selected SVG');
   await page.locator('[data-style-key="stroke"][data-style-color="#dc2626"]').click();
   assert.equal(await block.getAttribute('stroke'),'#dc2626');assert.equal(await page.locator('[data-style="stroke"]').inputValue(),await block.getAttribute('stroke'));
   await page.keyboard.press('Control+z');
   assert.equal(await block.getAttribute('stroke'),blockStroke,'diagram style undo after redraw');
-  await page.locator('[data-object-select="1"]').click();
+  await selectDiagramObject(page, 1);
   assert.equal(await page.locator('[data-style="stroke"]').inputValue(),await block.getAttribute('stroke'),'diagram inspector matches SVG after undo');
-  await page.locator('[data-object-select="1"]').click();
+  await selectDiagramObject(page, 1);
   await page.locator('#qw-object-label').focus();await page.locator('#qw-object-label').pressSequentially('AB');await page.keyboard.press('Control+z');
   assert.equal(await page.locator('#qw-object-label').inputValue(),'m','diagram dirty text retains native undo');
   await change('#qw-object-label','Брусок');await page.locator('#qw-object-label').focus();await page.keyboard.press('Control+z');
-  await page.locator('[data-object-select="1"]').click();
+  await selectDiagramObject(page, 1);
   assert.equal(await page.locator('#qw-object-label').inputValue(),'m','diagram committed text uses editor history');
   await shot('diagram-selected');
   for(const [width,height] of [[1093,614],[768,720]]){

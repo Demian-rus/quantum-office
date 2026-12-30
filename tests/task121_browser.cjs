@@ -1,3 +1,4 @@
+const {revealPane,listCards,fieldsInCard,openBuilderMenu}=require('./diagnostic-workspace-controls.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url');
@@ -10,8 +11,8 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAF0lEQVR4n
  await page.goto(pathToFileURL(path.join(root,'Quantum-Office.html')).href);
  await page.evaluate(()=>route('writer'));
  await page.locator('.global-bar [data-target="diagnostics"]').click();
- await page.locator('#qd-template-pick').selectOption('physics8');
- await page.locator('[data-qd-action="use-template"]').click();
+ await revealPane(page,'precision-settings');await page.locator('#qd-template-pick').selectOption('physics8');
+ await page.locator('[data-qd-action="use-template"]').click();await listCards(page);await fieldsInCard(page);
  const first=page.locator('.qd-edit-card').first(),qid=await first.getAttribute('data-qid');
  assert.ok(qid);
  const promptSlot=first.locator('[data-qd-media-slot="prompt"]');
@@ -38,7 +39,7 @@ const PNG=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAwAAAAMCAIAAADZF8uwAAAAF0lEQVR4n
  });
  assert.equal(originals.caption,'Схема к условию');
  assert.equal(originals.assets,2);
- await page.locator('[data-qd-action="compact-mode"]').click();
+ await openBuilderMenu(page);await page.locator('[data-qd-action="compact-mode"]').click();
  assert.ok((await page.locator('.qd-edit-card').first().locator('.qd-media-chips').textContent()).includes('ответ'));
  await page.locator('[data-qd-action="mode"][data-mode="run"]').first().click();
  assert.equal(await page.locator('.qd-run-card').first().locator('.qd-media-run').count(),1,'only prompt image visible');

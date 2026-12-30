@@ -1,0 +1,16 @@
+name: Storage scale 01B number limit audit
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration']
+    paths: ['scripts/storage-scale01b-number-audit.py','.github/workflows/storage-scale01b-number-audit.yml']
+  workflow_dispatch:
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/storage-scale01b-number-audit.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: number-limit-audit
+          path: evidence/storage-scale01b/number-limit-audit.json

@@ -43,7 +43,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
    const print=await context.newPage();await print.setContent(html);await print.evaluate(()=>window.qwPrintReady);
    assert.equal(await print.evaluate(()=>window.__qwPrintError),undefined);
    const actual=await print.locator('.qw-print-section:not([data-continuation=true]) .qw-exam-number-line').evaluateAll(es=>es.map(e=>[e.textContent,Number(e.dataset.qwBankNumber)||0]));
-   assert.deepEqual(actual,project.tasks.map((t,i)=>['№ '+(i+1)+(t.source.kind==='bank'?' ('+String(t.source.number).padStart(5,'0')+')':'')+'.',t.source.kind==='bank'?t.source.number:0]));
+   assert.deepEqual(actual,project.tasks.map((t,i)=>[(i+1)+'.'+(t.source.kind==='bank'?' ('+String(t.source.number).padStart(5,'0')+')':''),t.source.kind==='bank'?t.source.number:0]));
    if(label==='filled')await print.pdf({path:path.join(out,'filled-'+name+'.pdf'),preferCSSPageSize:true,printBackground:true});
    await print.close();
   }

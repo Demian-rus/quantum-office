@@ -1,0 +1,466 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-pythagoras",
+  "type": "mini",
+  "title": "Три квадрата Пифагора",
+  "subject": "Математика",
+  "grade": "8–11",
+  "topic": "Площади квадратов на сторонах прямоугольного треугольника",
+  "tags": [
+    "Математика",
+    "Планиметрия",
+    "теорема Пифагора",
+    "площади",
+    "прямоугольный треугольник"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Передвигайте B вправо и C вверх от A, не меняя прямого угла. Как связаны площади трёх квадратов?"
+        },
+        {
+          "id": "model",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "line",
+              "x": 80,
+              "y": 161,
+              "x2": 402,
+              "y2": 161,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "horizontal",
+              "style": {
+                "stroke": "#738795",
+                "fill": "none",
+                "width": 2
+              }
+            },
+            {
+              "kind": "line",
+              "x": 237,
+              "y": 56,
+              "x2": 237,
+              "y2": 254,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "vertical",
+              "style": {
+                "stroke": "#738795",
+                "fill": "none",
+                "width": 2
+              }
+            },
+            {
+              "kind": "point",
+              "x": 237,
+              "y": 161,
+              "x2": 237,
+              "y2": 161,
+              "label": "A",
+              "scienceArt": "editorial",
+              "fixed": true,
+              "id": "A",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 309,
+              "y": 161,
+              "x2": 309,
+              "y2": 161,
+              "label": "B",
+              "scienceArt": "editorial",
+              "id": "B",
+              "construction": {
+                "kind": "onLine",
+                "reference": "horizontal",
+                "t": 0.7111801242236024
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 237,
+              "y": 107,
+              "x2": 237,
+              "y2": 107,
+              "label": "C",
+              "scienceArt": "editorial",
+              "id": "C",
+              "construction": {
+                "kind": "onLine",
+                "reference": "vertical",
+                "t": 0.25757575757575757
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "triangle",
+              "x": 237,
+              "y": 107,
+              "x2": 309,
+              "y2": 161,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "triangle",
+              "construction": {
+                "kind": "triangle3",
+                "reference": "A",
+                "other": "B",
+                "third": "C"
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "vertices": [
+                {
+                  "x": 237,
+                  "y": 161,
+                  "label": ""
+                },
+                {
+                  "x": 309,
+                  "y": 161,
+                  "label": ""
+                },
+                {
+                  "x": 237,
+                  "y": 107,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 237,
+              "y": 233,
+              "x2": 237,
+              "y2": 233,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "ABu",
+              "construction": {
+                "kind": "rotatePoint",
+                "reference": "B",
+                "other": "A",
+                "angle": -90
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 309,
+              "y": 233,
+              "x2": 309,
+              "y2": 233,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "ABv",
+              "construction": {
+                "kind": "rotatePoint",
+                "reference": "A",
+                "other": "B",
+                "angle": 90
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "polyline",
+              "x": 237,
+              "y": 161,
+              "x2": 309,
+              "y2": 233,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "sqAB",
+              "construction": {
+                "kind": "polygonN",
+                "reference": "A",
+                "other": "B",
+                "third": "ABv",
+                "extra": [
+                  "ABu"
+                ]
+              },
+              "style": {
+                "stroke": "#244f79",
+                "fill": "#d9e8f2",
+                "width": 1.9
+              },
+              "vertices": [
+                {
+                  "x": 237,
+                  "y": 161,
+                  "label": ""
+                },
+                {
+                  "x": 309,
+                  "y": 161,
+                  "label": ""
+                },
+                {
+                  "x": 309,
+                  "y": 233,
+                  "label": ""
+                },
+                {
+                  "x": 237,
+                  "y": 233,
+                  "label": ""
+                },
+                {
+                  "x": 237,
+                  "y": 161,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 363,
+              "y": 89,
+              "x2": 363,
+              "y2": 89,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "BCu",
+              "construction": {
+                "kind": "rotatePoint",
+                "reference": "C",
+                "other": "B",
+                "angle": -90
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 291,
+              "y": 35,
+              "x2": 291,
+              "y2": 35,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "BCv",
+              "construction": {
+                "kind": "rotatePoint",
+                "reference": "B",
+                "other": "C",
+                "angle": 90
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "polyline",
+              "x": 237,
+              "y": 35,
+              "x2": 363,
+              "y2": 161,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "sqBC",
+              "construction": {
+                "kind": "polygonN",
+                "reference": "B",
+                "other": "C",
+                "third": "BCv",
+                "extra": [
+                  "BCu"
+                ]
+              },
+              "style": {
+                "stroke": "#a94d2b",
+                "fill": "#f3e4d8",
+                "width": 1.9
+              },
+              "vertices": [
+                {
+                  "x": 309,
+                  "y": 161,
+                  "label": ""
+                },
+                {
+                  "x": 237,
+                  "y": 107,
+                  "label": ""
+                },
+                {
+                  "x": 291,
+                  "y": 35,
+                  "label": ""
+                },
+                {
+                  "x": 363,
+                  "y": 89,
+                  "label": ""
+                },
+                {
+                  "x": 309,
+                  "y": 161,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 183,
+              "y": 107,
+              "x2": 183,
+              "y2": 107,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "CAu",
+              "construction": {
+                "kind": "rotatePoint",
+                "reference": "A",
+                "other": "C",
+                "angle": -90
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 183,
+              "y": 161,
+              "x2": 183,
+              "y2": 161,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "CAv",
+              "construction": {
+                "kind": "rotatePoint",
+                "reference": "C",
+                "other": "A",
+                "angle": 90
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "polyline",
+              "x": 183,
+              "y": 107,
+              "x2": 237,
+              "y2": 161,
+              "label": "",
+              "scienceArt": "editorial",
+              "id": "sqCA",
+              "construction": {
+                "kind": "polygonN",
+                "reference": "C",
+                "other": "A",
+                "third": "CAv",
+                "extra": [
+                  "CAu"
+                ]
+              },
+              "style": {
+                "stroke": "#087b71",
+                "fill": "#d9eee8",
+                "width": 1.9
+              },
+              "vertices": [
+                {
+                  "x": 237,
+                  "y": 107,
+                  "label": ""
+                },
+                {
+                  "x": 237,
+                  "y": 161,
+                  "label": ""
+                },
+                {
+                  "x": 183,
+                  "y": 161,
+                  "label": ""
+                },
+                {
+                  "x": 183,
+                  "y": 107,
+                  "label": ""
+                },
+                {
+                  "x": 237,
+                  "y": 107,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            }
+          ],
+          "width": 94,
+          "align": "center",
+          "caption": "Площади квадратов на сторонах прямоугольного треугольника"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "Квадраты построены поворотами на 90°. Для прямоугольного ABC выполняется S(AB) + S(AC) = S(BC). При переходе через A направление наружного построения меняется."
+        }
+      ]
+    }
+  ]
+}

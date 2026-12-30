@@ -1,0 +1,186 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-midline",
+  "type": "mini",
+  "title": "Средняя линия: половина основания",
+  "subject": "Математика",
+  "grade": "8–11",
+  "topic": "Середины двух сторон и подобие",
+  "tags": [
+    "Математика",
+    "Планиметрия",
+    "средняя линия",
+    "подобие"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Перемещайте вершину C. Как изменяются направление и длина MN относительно AB?"
+        },
+        {
+          "id": "model",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "point",
+              "x": 120,
+              "y": 228,
+              "x2": 120,
+              "y2": 228,
+              "label": "A",
+              "id": "A",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 406,
+              "y": 214,
+              "x2": 406,
+              "y2": 214,
+              "label": "B",
+              "id": "B",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 278,
+              "y": 78,
+              "x2": 278,
+              "y2": 78,
+              "label": "C",
+              "id": "C",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "triangle",
+              "x": 120,
+              "y": 78,
+              "x2": 406,
+              "y2": 228,
+              "label": "",
+              "id": "tri",
+              "construction": {
+                "kind": "triangle3",
+                "reference": "A",
+                "other": "B",
+                "third": "C"
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "vertices": [
+                {
+                  "x": 120,
+                  "y": 228,
+                  "label": ""
+                },
+                {
+                  "x": 406,
+                  "y": 214,
+                  "label": ""
+                },
+                {
+                  "x": 278,
+                  "y": 78,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 199,
+              "y": 153,
+              "x2": 199,
+              "y2": 153,
+              "label": "M",
+              "id": "M",
+              "construction": {
+                "kind": "sideMidpoint",
+                "reference": "tri",
+                "vertex": 1
+              },
+              "style": {
+                "stroke": "#344c58",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 342,
+              "y": 146,
+              "x2": 342,
+              "y2": 146,
+              "label": "N",
+              "id": "N",
+              "construction": {
+                "kind": "sideMidpoint",
+                "reference": "tri",
+                "vertex": 0
+              },
+              "style": {
+                "stroke": "#344c58",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 199,
+              "y": 153,
+              "x2": 342,
+              "y2": 146,
+              "label": "",
+              "id": "MN",
+              "construction": {
+                "kind": "segment2",
+                "reference": "M",
+                "other": "N"
+              },
+              "style": {
+                "stroke": "#a94d2b",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            }
+          ],
+          "width": 94,
+          "align": "center",
+          "caption": "Середины двух сторон и подобие"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "М и N остаются серединами AC и BC, поэтому MN ∥ AB и MN = AB/2."
+        }
+      ]
+    }
+  ]
+}

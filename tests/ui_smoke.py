@@ -10,13 +10,17 @@ def run():
         page.set_default_timeout(4000)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
-        page.set_content(Path(__file__).parents[1].joinpath("dist/index.html").read_text(),wait_until="load")
+        # Open the actual standalone document; keep the 4s interaction bound.
+        # CI load previously timed out while injecting the 22 MB HTML through CDP.
+        page.goto(url,wait_until='load',timeout=30000)
+        page.locator('.launcher-editor .launcher-tile').first.wait_for(state='visible',timeout=4000)
         assert not errors, 'Uncaught initialization errors: '+repr(errors)
         assert page.locator('.launcher-editor .launcher-tile').count()==4, 'Office launcher must contain all four editors; page errors: '+repr(errors)
-        assert page.locator('.qo-education-launcher .launcher-tile').count()==4, 'Education launcher must contain all four tools; page errors: '+repr(errors)
+        assert sorted(page.locator('.dc-education .launcher-tile').evaluate_all('(xs) => xs.map(x => x.dataset.target)')) == ['bank','diagnostics','illustrations','studio','work']
+        assert page.locator('.dc-education .launcher-tile').count()==5, 'Education launcher must contain all five tools; page errors: '+repr(errors)
         assert page.get_by_text('Ваш офис.').count()==0
         page.screenshot(path=str(Path(__file__).parent/'home.png'),full_page=True)
-        page.get_by_role('button',name='Открыть пример таблицы').click()
+        page.locator('.dc-editors [data-action="example"]').click()
         assert page.locator('.grid-cell[data-ref="A1"]').count()==1
         assert page.locator('.grid-cell[data-ref="B6"]').count()==1
         assert page.locator('.grid-cell[data-ref="B6"]').inner_text().strip()!=''
@@ -51,7 +55,7 @@ def run():
         assert page.locator('.sheet-tab').count()==3
         page.locator('.sheet-tab').last.click()
         page.get_by_role('button',name='Обзор').click()
-        assert page.locator('.file-card').count()==1
+        assert page.locator('.d06-doc-row[data-d06-kind="sheet"]').count()==1
         assert not errors,errors
         print('UI smoke PASS: home, example, formula, cell edit, multi-sheet, navigation; no JS errors')
         browser.close()

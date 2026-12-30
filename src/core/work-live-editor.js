@@ -1,7 +1,7 @@
 // The visual surface projects the existing task source through the shared renderer.
 function qwLiveMount(surface, source) {
  const blocks=[];
- surface.innerHTML=qwRichMarkdownHTML(source,block=>blocks.push(block));
+ surface.innerHTML=qwRichMarkdownHTML(source,block=>blocks.push(block),0,surface.hasAttribute("data-ms-text"));
  qwLiveMarkAtoms(surface);
  surface.qwSourceBlocks=new WeakMap([...surface.children].map((element,index)=>
   [element,{source:blocks[index],html:element.outerHTML}]));
@@ -11,8 +11,9 @@ function qwLiveMount(surface, source) {
 function qwLiveMarkAtoms(surface) {
  for(const node of surface.querySelectorAll('math,.qw-formula-error,.qw-inline-blank')){
   if(node.closest('[data-qw-live-atom]'))continue;
-  const atom=document.createElement('span');
-  const display=node.closest('.qw-rich-equation');
+  const framed=node.closest('[data-qw-eq-size]');
+  const atom=framed||document.createElement('span');
+  const display=node.closest('.qw-rich-equation')||(framed&&framed.dataset.qwEqMode!=='inline');
   const kind=node.matches('.qw-inline-blank')?'blank':
    node.matches('.qw-plain-math')?'plain':display?'display':'formula';
   atom.dataset.qwLiveAtom=kind;
@@ -24,7 +25,7 @@ function qwLiveMarkAtoms(surface) {
    atom.setAttribute('role','button');
    atom.title='Изменить формулу';
   }
-  node.replaceWith(atom);atom.append(node);
+  if(!framed){node.replaceWith(atom);atom.append(node);}
  }
 }
 
@@ -43,6 +44,7 @@ function qwLiveEscape(text) {
 
 function qwLiveAtomSource(node) {
  const value=node.dataset.qwLiveValue||'';
+ if(node.dataset.qwEqSize)return qwEquationSource(value,qwLiveEquationFormat(node));
  switch(node.dataset.qwLiveAtom){
   case 'formula':return '\\('+value+'\\)';
   case 'display':return '$$\n'+value+'\n$$';
@@ -56,6 +58,7 @@ function qwLiveInline(node) {
  if(!node)return '';
  if(node.nodeType===Node.TEXT_NODE)return qwLiveEscape(node.data);
  if(node.nodeType!==Node.ELEMENT_NODE)return '';
+ if(node.hasAttribute('data-inline-gallery'))return '';
  if(node.hasAttribute('data-qw-live-atom'))return qwLiveAtomSource(node);
  if(node.tagName==='BR')return '\n';
  if(node.tagName==='CODE'&&!node.textContent.includes('\x60'))return '\x60'+node.textContent+'\x60';
@@ -125,6 +128,7 @@ function qwLiveSource(surface) {
  const parts=[];
  let inline='';
  for(const node of surface.childNodes){
+  if(node.hasAttribute?.('data-inline-gallery'))continue;
   const known=surface.qwSourceBlocks?.get(node);
   if(node.nodeType===Node.ELEMENT_NODE&&node.matches('p,div,section,aside,h1,h2,h3,h4,h5,h6,ul,ol,blockquote,table,pre,hr')){
    if(inline.trim())parts.push(inline);inline='';
@@ -140,7 +144,39 @@ function qwLiveRange(surface) {
  const selection=window.getSelection();
  if(!selection?.rangeCount)return null;
  const range=selection.getRangeAt(0);
- return surface.contains(range.startContainer)&&surface.contains(range.endContainer)?range:null;
+ if(surface.contains(range.startContainer)&&surface.contains(range.endContainer))return range;
+ if(surface.hasAttribute('data-ms-text')&&range.intersectsNode(surface)){
+  const local=document.createRange();local.selectNodeContents(surface);
+  if(surface.contains(range.startContainer))local.setStart(range.startContainer,range.startOffset);
+  if(surface.contains(range.endContainer))local.setEnd(range.endContainer,range.endOffset);
+  return local;
+ }
+ return null;
+}
+
+function qwLiveEquationFormat(atom,display=false){
+ if(!atom)return {mode:display?'center':'inline'};
+ return qwEquationFormat(atom.dataset.qwEqSize||100,atom.dataset.qwEqMode||(atom.dataset.qwLiveAtom==='display'?'center':'inline'),atom.dataset.qwFont==='3'?3:2);
+}
+function qwLivePlaceFormula(surface,next,atom){
+ const range=qwLiveRange(surface);
+ const oldBlock=atom?.closest('.qw-rich-equation');
+ if(oldBlock&&next.dataset.qwEqMode){
+  const paragraph=document.createElement('p');paragraph.append(next);oldBlock.replaceWith(paragraph);
+ }else if(atom)atom.replaceWith(next);
+ else{
+  // A bookmark at the end of the editor belongs inside its last text paragraph.
+  if(range.collapsed&&range.startContainer===surface){
+   const previous=surface.childNodes[range.startOffset-1];
+   if(previous?.matches?.('p,h1,h2,h3,h4,h5,h6')){
+    range.selectNodeContents(previous);range.collapse(false);
+   }
+  }
+  range.deleteContents();range.insertNode(next);
+ }
+ const cursor=document.createRange();
+ cursor.setStartAfter(next);cursor.collapse(true);
+ const selection=getSelection();selection.removeAllRanges();selection.addRange(cursor);
 }
 
 function qwLiveBookmark(surface) {
@@ -157,8 +193,7 @@ function qwLiveBookmark(surface) {
  return [mark(range.startContainer,range.startOffset),mark(range.endContainer,range.endOffset)];
 }
 
-function qwLiveRestore(surface,bookmark) {
- surface.focus({preventScroll:true});
+function qwLiveBookmarkRange(surface,bookmark) {
  const range=document.createRange();
  range.selectNodeContents(surface);range.collapse(false);
  if(bookmark){
@@ -174,6 +209,11 @@ function qwLiveRestore(surface,bookmark) {
   const [start,end]=bookmark.map(point);
   range.setStart(...start);range.setEnd(...end);
  }
+ return range;
+}
+function qwLiveRestore(surface,bookmark) {
+ surface.focus({preventScroll:true});
+ const range=qwLiveBookmarkRange(surface,bookmark);
  const selection=window.getSelection();
  selection.removeAllRanges();selection.addRange(range);
 }

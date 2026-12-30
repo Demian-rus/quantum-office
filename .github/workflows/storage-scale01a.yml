@@ -1,0 +1,90 @@
+name: Storage scale 01A bank comparison
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration']
+    paths: ['src-tauri/src/bank*.rs','src-tauri/src/main.rs','src/core/sqlite-bank-repository.js','src/core/bank-repository.js','tests/storage_scale01a_compact.cjs','tests/storage_scale01b_catalogue.cjs','tests/storage_scale01b_generation.cjs','tests/storage_scale01b_zip64.cjs','src/core/bank-zip64.js','src/vendor/zip64.min.js','src/vendor/js-sha256.min.js','tests/storage_scale01b_catalogue_ui.cjs','tests/ink_quality02_load.cjs','tests/storage_scale01b_memory.cjs','tests/storage_scale01b_native_zip_ui.cjs','scripts/storage-scale01-native.ps1','.github/workflows/storage-scale01a.yml']
+  workflow_dispatch:
+concurrency:
+  group: storage-scale01a-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  bank-webview2:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        binary: ['0','1']
+    env:
+      QO_BANK_BINARY_EXPECT: ${{ matrix.binary }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/native-icon.mjs
+      - run: cargo test --locked --features storage-scale-experiment binary_existing_bank_transactions -- --nocapture
+        working-directory: src-tauri
+      - run: cargo test --locked --features storage-scale-experiment compact_v4_ -- --nocapture
+        working-directory: src-tauri
+      - run: cargo build --locked --features tauri/custom-protocol,storage-scale-experiment
+        working-directory: src-tauri
+      - run: ./scripts/storage-scale01-native.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bank-webview2-binary-${{ matrix.binary }}
+          path: |
+            evidence/ink-quality02/native-load.json
+            evidence/native/*storage-scale01*.json
+            evidence/native/cdp-ink-quality023.json
+            evidence/native/cdp-storage-scale01b-memory*.json
+            evidence/storage-scale01b/native-memory.json
+            evidence/storage-scale01b/memory-fixture.json
+            evidence/storage-scale01b/native-zip64.json
+            evidence/storage-scale01b/native-zip-ui.json
+          if-no-files-found: warn
+  compact-checkpoint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/storage_scale01a_compact.cjs
+      - run: node tests/storage_scale01b_catalogue.cjs
+      - run: node tests/storage_scale01b_generation.cjs
+      - run: node tests/storage_scale01b_zip64.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compact-bank-checkpoint
+          path: evidence/storage-scale01a/
+          if-no-files-found: warn
+
+  catalogue-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/storage_scale01b_catalogue_ui.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalogue-ui-100k
+          path: evidence/storage-scale01b/
+          if-no-files-found: warn

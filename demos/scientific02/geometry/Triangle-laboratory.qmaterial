@@ -1,0 +1,230 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw2-triangle-lab",
+  "type": "mini",
+  "title": "Треугольник: высота, медиана и окружность",
+  "tags": [
+    "Планиметрия",
+    "Связанные построения",
+    "Медиана",
+    "Высота",
+    "Окружность"
+  ],
+  "subject": "Геометрия",
+  "grade": "8–9",
+  "topic": "Планиметрия",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "sw2-triangle-lab-drawing",
+      "title": "Построение",
+      "items": [
+        {
+          "id": "sw2-triangle-lab-problem",
+          "kind": "text",
+          "source": "Синим проведена медиана AM, медным цветом — высота AH. Перемещайте вершину A: когда обе линии совпадут? Может ли точка H выйти за пределы стороны BC?"
+        },
+        {
+          "id": "sw2-triangle-lab-diagram",
+          "kind": "diagram",
+          "model": [
+            {
+              "id": "sw2-circle",
+              "kind": "circle",
+              "construction": {
+                "kind": "circumcircle",
+                "reference": "sw2-triangle",
+                "vertex": 0
+              },
+              "x": 123.09674238441703,
+              "y": 48.43007571775034,
+              "x2": 363.90325761558296,
+              "y2": 289.2365909489163,
+              "label": "",
+              "style": {
+                "stroke": "#588782",
+                "width": 1.4,
+                "fill": "none"
+              },
+              "rotation": 0
+            },
+            {
+              "id": "sw2-triangle",
+              "kind": "triangle",
+              "vertices": [
+                {
+                  "x": 192,
+                  "y": 60,
+                  "label": "A"
+                },
+                {
+                  "x": 137,
+                  "y": 225,
+                  "label": "B"
+                },
+                {
+                  "x": 350,
+                  "y": 225,
+                  "label": "C"
+                }
+              ],
+              "edgeLabels": [
+                "",
+                "",
+                ""
+              ],
+              "x": 137,
+              "y": 60,
+              "x2": 350,
+              "y2": 225,
+              "label": "",
+              "style": {
+                "stroke": "#2e475b",
+                "width": 2.5,
+                "fill": "none"
+              }
+            },
+            {
+              "id": "sw2-median",
+              "kind": "dashed",
+              "construction": {
+                "kind": "median",
+                "reference": "sw2-triangle",
+                "vertex": 0
+              },
+              "x": 192,
+              "y": 60,
+              "x2": 243.5,
+              "y2": 225,
+              "label": "",
+              "style": {
+                "stroke": "#3b64a0",
+                "width": 2.3
+              },
+              "rotation": 0
+            },
+            {
+              "id": "sw2-altitude",
+              "kind": "dashed",
+              "construction": {
+                "kind": "altitude",
+                "reference": "sw2-triangle",
+                "vertex": 0
+              },
+              "x": 192,
+              "y": 60,
+              "x2": 192,
+              "y2": 225,
+              "label": "",
+              "style": {
+                "stroke": "#a35430",
+                "width": 2.3
+              },
+              "rotation": 0
+            },
+            {
+              "id": "sw2-M",
+              "kind": "point",
+              "construction": {
+                "kind": "sideMidpoint",
+                "reference": "sw2-triangle",
+                "vertex": 0
+              },
+              "x": 243.5,
+              "y": 225,
+              "x2": 243.5,
+              "y2": 225,
+              "label": "M",
+              "style": {
+                "stroke": "#3b64a0",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "id": "sw2-H",
+              "kind": "point",
+              "construction": {
+                "kind": "altitudeFoot",
+                "reference": "sw2-triangle",
+                "vertex": 0
+              },
+              "x": 192,
+              "y": 225,
+              "x2": 192,
+              "y2": 225,
+              "label": "H",
+              "style": {
+                "stroke": "#a35430",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "id": "sw2-O",
+              "kind": "point",
+              "construction": {
+                "kind": "circumcenter",
+                "reference": "sw2-triangle",
+                "vertex": 0
+              },
+              "x": 243.5,
+              "y": 168.83333333333331,
+              "x2": 243.5,
+              "y2": 168.83333333333331,
+              "label": "O",
+              "style": {
+                "stroke": "#15817a",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "rightAngleMark",
+              "id": "sw2-right",
+              "x": 192,
+              "y": 215,
+              "x2": 202,
+              "y2": 225,
+              "label": "",
+              "sideRefs": [
+                {
+                  "id": "sw2-triangle",
+                  "edge": 1,
+                  "sign": 1
+                },
+                {
+                  "id": "sw2-altitude",
+                  "edge": 0,
+                  "sign": -1
+                }
+              ],
+              "size": 10,
+              "style": {
+                "stroke": "#a35430",
+                "width": 1.35
+              }
+            }
+          ],
+          "caption": "Выберите треугольник и потяните кружок вершины. Окружность, её центр O, высота, медиана и их основания зависят от координат треугольника.",
+          "width": 94,
+          "align": "center",
+          "drawing": "geometry"
+        }
+      ]
+    },
+    {
+      "id": "sw2-triangle-lab-explanation",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "sw2-triangle-lab-solution",
+          "kind": "text",
+          "source": "Прямая AM перпендикулярна BC тогда и только тогда, когда A принадлежит серединному перпендикуляру к BC: в этом случае AB = AC. Если угол B или C тупой, основание высоты лежит на продолжении стороны. Для вырожденного треугольника описанная окружность не определена."
+        }
+      ]
+    }
+  ]
+}

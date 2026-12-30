@@ -8,7 +8,7 @@
 | Автономная версия | [HTML](../Quantum-Office.html), [тот же HTML в ZIP](../Quantum-Office.zip) |
 | Авторские материалы | [Указатель, спецификации и эталоны](../content/author-kit/README.md) |
 
-Локальный установщик: `Z:\Progr\Programming\quantum-office\src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\Quantum Office_0.4.7_x64-setup.exe`. Размер **305 661 429 байт**. SHA-256 **ab94ddf7b4d0162b40197f8d9b3f2b391f39ba0b6e18f97efd4891a1f6c78734**. Для проверки в PowerShell используйте `Get-FileHash -Algorithm SHA256 -LiteralPath 'полный путь к установщику'`. Подпись Authenticode отсутствует. Предыдущий локальный установщик 0.4.6 сохранён.
+Локальный установщик: `<workspace>\quantum-office\src-tauri\target\x86_64-pc-windows-msvc\release\bundle\nsis\Quantum Office_0.4.7_x64-setup.exe`. Размер **305 661 429 байт**. SHA-256 **ab94ddf7b4d0162b40197f8d9b3f2b391f39ba0b6e18f97efd4891a1f6c78734**. Для проверки в PowerShell используйте `Get-FileHash -Algorithm SHA256 -LiteralPath 'полный путь к установщику'`. Подпись Authenticode отсутствует. Предыдущий локальный установщик 0.4.6 сохранён.
 
 ## Приёмка
 

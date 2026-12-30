@@ -1,0 +1,78 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-cylinder-oblique",
+  "type": "mini",
+  "title": "Цилиндр: наклонный эллипс",
+  "tags": [
+    "Стереометрия",
+    "Плоское сечение",
+    "Пространственная модель"
+  ],
+  "subject": "Математика",
+  "grade": "10–11",
+  "topic": "Стереометрия",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "cylinder-oblique-construct",
+      "title": "Построение",
+      "items": [
+        {
+          "id": "cylinder-oblique-prompt",
+          "kind": "text",
+          "source": "Радиус основания равен 2, высота равна 8. Нормаль секущей плоскости через центр образует угол 30° с осью цилиндра. Найдите площадь сечения и проверьте, что оба основания не пересекаются."
+        },
+        {
+          "id": "cylinder-oblique-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "solidCylinder",
+              "id": "cylinder-oblique-solid",
+              "x": 110,
+              "y": 10,
+              "x2": 410,
+              "y2": 310,
+              "label": "",
+              "solid": {
+                "projection": "orthographic",
+                "hidden": true,
+                "radius": 2,
+                "height": 8,
+                "azimuth": 112,
+                "elevation": 25,
+                "section": true,
+                "sectionTilt": 30,
+                "sectionAzimuth": 38,
+                "sectionOffset": 0
+              },
+              "style": {
+                "stroke": "#294c60",
+                "width": 1.75,
+                "fill": "none"
+              },
+              "canvasFrame": "full"
+            }
+          ],
+          "width": 88,
+          "align": "center",
+          "drawing": "geometry",
+          "caption": "Смените наклон: при большом угле срез доходит до оснований и уже не является полным эллипсом."
+        }
+      ]
+    },
+    {
+      "id": "cylinder-oblique-check",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "cylinder-oblique-answer",
+          "kind": "text",
+          "source": "Площадь равна 4π/cos 30° = 8π/√3. Наибольшее отклонение по высоте равно 2·tg 30° < 4."
+        }
+      ]
+    }
+  ]
+}

@@ -65,7 +65,7 @@ for engine in ('browser','windows'):
     assert 1.2<min(gaps)<=max(gaps)<5 and abs(gaps[0]-gaps[1])<1,(name,o,'asymmetric or missing spacing',gaps)
     delta=None
     if o['text']=='→':
-     assert left['c'] in 'ABCD' and right['c'] in 'ABCD',(name,o,'transition letters')
+     assert left['c'] in 'ABCD𝐴𝐵𝐶𝐷' and right['c'] in 'ABCD𝐴𝐵𝐶𝐷',(name,o,'transition letters')
      def ink_center(c):
       scale=12;pix=page.get_pixmap(matrix=fitz.Matrix(scale,scale),clip=fitz.Rect(c['bbox']),alpha=False)
       im=Image.frombytes('RGB',(pix.width,pix.height),pix.samples)
@@ -74,7 +74,7 @@ for engine in ('browser','windows'):
       return (min(ys)+max(ys))/2
      centers=list(map(ink_center,[left,char,right]));delta=abs(centers[1]-(centers[0]+centers[2])/2)
      assert delta<1.3,(name,o,'transition arrow off mathematical midline',delta)
-    else:assert left['c'] in 'hce' and right['c'].isdigit(),(name,o,'constant operands')
+    else:assert left['c'] in 'hceℎ𝑐𝑒' and right['c'].isdigit(),(name,o,'constant operands')
     operators.append({'task':o['task'],'operator':o['text'],'leftGapPt':gaps[0],'rightGapPt':gaps[1],'inkCenterDeviationPt':delta})
    assert len(operators)==7,(name,'missing constant or transition operator',operators)
    png_checks=[]

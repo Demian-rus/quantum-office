@@ -1,0 +1,68 @@
+/* Design 05 lab: Ink UI only. Keep #publication, its pages, strokes, input
+   coordinates, palette swatches, export and the native drag/position logic entirely intact. */
+@media screen {
+  html[data-qo-art-direction] .studio-ink :is(#bar,#message) {
+    font-family:"Segoe UI",system-ui,sans-serif;line-height:1.28;
+  }
+  html[data-qo-art-direction] .studio-ink #bar {
+    align-items:center;padding:5px 10px;gap:6px;border-bottom:1px solid var(--edge);
+  }
+  html[data-qo-art-direction] .studio-ink #bar #edit {min-width:0;gap:5px;align-items:center}
+  html[data-qo-art-direction] .studio-ink #bar :is(select,button) {
+    min-height:30px;font-size:13px;border-radius:var(--q5-ink-radius,3px);
+  }
+  html[data-qo-art-direction] .studio-ink #bar #ink-title {font-weight:650;letter-spacing:0}
+  html[data-qo-art-direction] .studio-ink #ink-title::after {content:none}
+  html[data-qo-art-direction] .studio-ink #bar #sheet-settings,
+  html[data-qo-art-direction] .studio-ink #bar #paper-mode:not([aria-pressed=true]) {
+    background:var(--bar);color:var(--ink-fg);border-color:var(--edge);
+  }
+  html[data-qo-art-direction] .studio-ink #bar #paper-mode[aria-pressed=true] {
+    color:var(--ink-fg);background:var(--bar);border-color:var(--accent);box-shadow:inset 0 -2px var(--accent);
+  }
+  html[data-qo-art-direction] .studio-ink #bar #save {font-weight:650}
+  html[data-qo-art-direction] .studio-ink :is(#dock,#properties) {
+    border:1px solid var(--edge);border-radius:var(--q5-ink-radius,3px);box-shadow:0 2px 6px var(--shadow);
+  }
+  html[data-qo-art-direction] .studio-ink #properties .property-head {border-bottom:1px solid var(--edge);padding-bottom:4px;margin-bottom:4px}
+  html[data-qo-art-direction] .studio-ink #properties.folded .property-head {border-bottom:0;padding:0;margin:0}
+  html[data-qo-art-direction] .studio-ink #properties :is(summary,label) {line-height:1.35}
+  html[data-qo-art-direction] .studio-ink #properties #sample {margin-block:5px}
+  html[data-qo-art-direction] .studio-ink #dock .rail button {height:32px;border-radius:var(--q5-ink-radius,3px)}
+  html[data-qo-art-direction] .studio-ink #dock [aria-pressed=true] {box-shadow:inset 2px 0 var(--accent);font-weight:650}
+  html[data-qo-art-direction] .studio-ink :is(#bar,#properties,#dock,#paper-dialog,#ink-pages-panel) :is(button,input,select,summary):focus-visible {
+    outline:2px solid var(--accent);outline-offset:1px;
+  }
+  html[data-qo-art-direction=editorial] .studio-ink {--q5-ink-radius:1px}
+  html[data-qo-art-direction=editorial] .studio-ink :is(#ink-title,#option-title) {font-family:Georgia,"Times New Roman",serif;font-size:16px}
+  html[data-qo-art-direction=editorial] .studio-ink #dock .rail {gap:3px}
+  html[data-qo-art-direction=editorial] .studio-ink #properties:not(.folded) {padding:9px}
+  html[data-qo-art-direction=precision] .studio-ink {--q5-ink-radius:2px}
+  html[data-qo-art-direction=precision] .studio-ink #dock .rail button {height:29px}
+  html[data-qo-art-direction=precision] .studio-ink #properties :is(output,input[type=number]) {font-variant-numeric:tabular-nums}
+  html[data-qo-art-direction=professional] .studio-ink {--q5-ink-radius:6px}
+  html[data-qo-art-direction=professional] .studio-ink #option-title {font-weight:650;font-size:15px}
+  @media(max-height:780px) {
+    html[data-qo-art-direction] .studio-ink #bar {padding-block:3px;gap:4px}
+    html[data-qo-art-direction] .studio-ink #bar :is(button,select) {min-height:27px}
+  }
+}
+
+/* Paper navigator and pen properties are the instruments around the
+   manuscript. Authored paper/strokes, palette and export remain untouched. */
+@media screen {
+ html[data-qo-art-direction] .studio-ink #ink-pages-panel {inline-size:min(660px,94vw);padding:0;border-radius:var(--q5-ink-radius,3px)}
+ html[data-qo-art-direction] .studio-ink #ink-pages-panel :is(header,footer) {padding:9px 14px}
+ html[data-qo-art-direction] .studio-ink #ink-pages-panel header {font-weight:650}
+ html[data-qo-art-direction] .studio-ink #ink-pages-panel .ink-page-cards {grid-template-columns:repeat(auto-fill,minmax(min(126px,100%),1fr));gap:7px;padding:12px 14px}
+ html[data-qo-art-direction] .studio-ink #ink-pages-panel .ink-page-cards>button {position:relative;display:grid;grid-template-rows:auto auto;gap:8px;padding:7px 6px;color:var(--ink-fg);text-align:left;border:1px solid transparent;border-radius:var(--q5-ink-radius,3px);background:color-mix(in srgb,var(--ink-fg) 3%,var(--bar));font-variant-numeric:tabular-nums}
+ html[data-qo-art-direction] .studio-ink #ink-pages-panel .ink-page-cards>button:is(:hover,[aria-current=page]) {border-color:var(--edge);background:color-mix(in srgb,var(--accent) 10%,var(--bar))}
+ html[data-qo-art-direction] .studio-ink #ink-pages-panel .ink-page-cards>button[aria-current=page] {box-shadow:inset 0 -3px var(--accent)}
+ html[data-qo-art-direction] .studio-ink #properties .property-head {gap:8px;padding-block-end:7px;margin-block-end:5px}
+ html[data-qo-art-direction] .studio-ink #properties.folded .property-head {margin:0;padding:0}
+ html[data-qo-art-direction] .studio-ink #properties details>summary {min-height:24px;padding-block:4px;cursor:pointer;font-weight:600}
+ html[data-qo-art-direction] .studio-ink #dock [aria-pressed=true] {background-color:color-mix(in srgb,var(--accent) 13%,var(--bar));color:var(--ink-fg)}
+ html[data-qo-art-direction] .studio-ink #bar #save {background:var(--ink-primary,#17694f);color:var(--ink-on-primary,#fff)}
+ html[data-qo-art-direction] .studio-ink #bar :is(#back,#ink-title) {border-color:transparent}
+ html[data-qo-art-direction] .studio-ink #bar #ink-title:focus-visible {outline-color:var(--accent)}
+}

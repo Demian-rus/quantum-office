@@ -1,0 +1,219 @@
+/* DESIGN 05 | editorial workbenches. Only editor chrome is styled; page, cell,
+   slide object and output renderers retain their own authored values. */
+@media screen {
+  html[data-qo-art-direction] :is(.qo-document-workspace[data-qo-office="writer"], .qo-slides-workspace, .sheet-page) {
+    --q5-editor-rule: color-mix(in srgb,var(--qo-border) 72%,transparent);
+    --q5-editor-inner: color-mix(in srgb,var(--qo-panel) 92%,var(--qo-workspace-bg));
+    --q5-editor-stage: var(--qo-workspace-bg,var(--qo-bg));
+    --q5-editor-letter: .062em;
+  }
+  html[data-qo-art-direction] :is([data-qo-office="writer"], .qo-slides-workspace, .sheet-page) .qx4-commandline {
+    align-items:center; background:var(--qo-panel); border-bottom:1px solid var(--q5-editor-rule);
+  }
+  html[data-qo-art-direction] :is([data-qo-office="writer"], .qo-slides-workspace, .sheet-page) :is(.qo-work-tabs,.ribbon-tabs) {
+    background:transparent; align-items:stretch; padding-inline:6px; gap:0;
+  }
+  html[data-qo-art-direction] :is([data-qo-office="writer"], .qo-slides-workspace, .sheet-page) :is(.qo-work-tabs,.ribbon-tabs) button {
+    border:0; border-radius:0; color:var(--qo-muted); box-shadow:none; padding-inline:clamp(7px,.8vw,15px);
+    font-size:var(--qo-type-label,12px); letter-spacing:0; font-weight:550;
+  }
+  html[data-qo-art-direction] :is([data-qo-office="writer"], .qo-slides-workspace, .sheet-page) :is(.qo-work-tabs,.ribbon-tabs) [aria-selected="true"] {
+    background:transparent; color:var(--qo-text); box-shadow:inset 0 -2px var(--qo-accent); font-weight:700;
+  }
+  html[data-qo-art-direction] :is([data-qo-office="writer"], .qo-slides-workspace, .sheet-page) .qx4-fastbar { border-inline-start:1px solid var(--q5-editor-rule); }
+  html[data-qo-art-direction] :is([data-qo-office="writer"], .qo-slides-workspace, .sheet-page) .qx4-fast {
+    border-radius:var(--q5-radius); color:var(--qo-text); font-size:var(--qo-type-label,12px);
+  }
+  html[data-qo-art-direction] :is([data-qo-office="writer"], .qo-slides-workspace) :is(.qo-writer-navigation,#qx4-page-inspector,.qo-slide-properties,.qo-slide-rail) {
+    background:var(--q5-editor-inner); box-shadow:none;
+  }
+  html[data-qo-art-direction] :is([data-qo-office="writer"], .qo-slides-workspace) :is(#qx4-page-inspector h2,.qo-inspector-header h3,.qo-slide-rail-heading strong) {
+    font:var(--q5-weight,600) clamp(17px,1.35vw,23px)/1.16 var(--q5-display,var(--qo-font-ui)); letter-spacing:-.025em;
+  }
+  html[data-qo-art-direction] :is([data-qo-office="writer"],.qo-slides-workspace) :is(.qo-inspector-eyebrow,#qx4-page-inspector header small) {
+    font:650 max(10px,var(--qo-type-caption,10px))/1.4 var(--q5-ui); letter-spacing:var(--q5-editor-letter); color:var(--qo-muted);
+  }
+  html[data-qo-art-direction] [data-qo-office="writer"] .qo-writer-body { min-width:0; min-height:0; }
+  html[data-qo-art-direction] [data-qo-office="writer"] #qo-writer-edit-scroll { background:var(--q5-editor-stage); }
+  html[data-qo-art-direction] [data-qo-office="writer"] .qo-office-footer {
+    min-width:0; border-block-start:1px solid var(--q5-editor-rule); background:var(--qo-panel); font-variant-numeric:tabular-nums;
+  }
+  html[data-qo-art-direction] [data-qo-office="writer"] .qx-writer-reading button {
+    border:0; border-inline-start:1px solid var(--q5-editor-rule); border-radius:0; background:transparent; color:var(--qo-text);
+  }
+  html[data-qo-art-direction] [data-qo-office="writer"] .qx-writer-reading button:is([aria-expanded=true],[aria-pressed=true]){
+    background:var(--qo-selection); box-shadow:inset 0 -2px var(--qo-accent);
+  }
+
+  /* Data desk. The address, editable formula and sheet index read as a single
+     instrument, rather than a row of unrelated form controls. The grid's
+     viewport, object coordinates and painter are deliberately untouched. */
+  html[data-qo-art-direction] .sheet-page .formula-line {
+    min-height:max(36px,var(--qo-control)); height:auto; gap:0; padding:2px 8px; align-items:center;
+    border-block:1px solid var(--qo-border); background:var(--qo-panel);
+  }
+  html[data-qo-art-direction] .sheet-page .formula-line .qx-formula-label { color:var(--qo-muted); font-weight:550; padding:0 6px 0 3px; }
+  html[data-qo-art-direction] .sheet-page .formula-line #name-box {
+    text-align:center; font:650 var(--qo-type-label,12px)/1.3 var(--q5-mono); border:0; border-radius:var(--q5-field-radius);
+    background:var(--qo-selection,var(--qo-accent-soft)); color:var(--qo-text); box-shadow:inset 2px 0 var(--qo-accent);
+  }
+  html[data-qo-art-direction] .sheet-page .formula-line .fx-symbol {
+    border:0; margin-inline:7px; color:var(--qo-text); font:italic 600 19px/1 Georgia,serif;
+  }
+  html[data-qo-art-direction] .sheet-page .formula-line #formula-input {
+    box-shadow:none; border:0; border-inline-start:1px solid var(--qo-border); border-radius:0;
+    background:transparent; color:var(--qo-text); padding-inline:12px; font:500 var(--qo-type-label,12px)/1.45 var(--q5-mono);
+  }
+  html[data-qo-art-direction] .sheet-page .formula-line :is(#formula-input,#name-box):focus-visible {
+    outline:2px solid var(--qo-focus); outline-offset:-2px; background:var(--qo-surface);
+  }
+  html[data-qo-art-direction] .sheet-page .sheet-footer {
+    padding-inline:8px; gap:8px; background:var(--qo-panel); border-top:1px solid var(--qo-border); color:var(--qo-text);
+  }
+  html[data-qo-art-direction] .sheet-page .sheet-footer .sheet-tab {
+    border:0; border-radius:0; box-shadow:none; background:transparent; padding-inline:12px; font-weight:500;
+  }
+  html[data-qo-art-direction] .sheet-page .sheet-footer .sheet-tab.selected {
+    font-weight:700; color:var(--qo-text); background:var(--qo-selection); box-shadow:inset 0 -2px var(--qo-accent);
+  }
+  html[data-qo-art-direction] .sheet-page .sheet-status { font-variant-numeric:tabular-nums; color:var(--qo-muted); }
+  html[data-qo-art-direction] .sheet-page .ribbon-group { border-inline-end-color:var(--q5-editor-rule); }
+  html[data-qo-art-direction] .sheet-page .ribbon-group .group-name { color:var(--qo-muted); font-weight:550; }
+
+  /* A projection stage with a visual primary action. Thumbnail labels and
+     numbers sit outside the authored frame, not on top of photographed work. */
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-stage { background:var(--q5-editor-stage); }
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-stage-top {
+    background:transparent; flex-wrap:wrap; gap:4px 8px; border:0; padding-block:4px; min-height:30px;
+  }
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-stage-top strong { font:600 var(--qo-type-label,12px)/1.3 var(--q5-ui); font-variant-numeric:tabular-nums; }
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-stage-top #qx-present-current {
+    background:var(--qo-accent); color:var(--qo-on-accent); border:1px solid transparent; border-radius:var(--q5-radius); font-weight:650;
+  }
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-stage-top #qx-present-current svg { color:inherit; }
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-stage-top #qx-present-current:hover { background:var(--qo-accent-fill-hover,var(--qo-accent)); }
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-rail-heading {
+    background:transparent; color:var(--qo-text); border-block-end:1px solid var(--q5-editor-rule); padding:10px 12px; align-items:center;
+  }
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-thumb {
+    padding:4px 4px 3px 22px; background:transparent; border:1px solid transparent; border-radius:var(--q5-radius); box-shadow:none;
+  }
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-thumb.active {
+    border-color:var(--qo-accent-border); background:var(--qo-selection); box-shadow:inset 2px 0 var(--qo-accent);
+  }
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-thumb>span {
+    inset:6px auto auto 4px; padding:0; width:15px; background:transparent; border-radius:0;
+    color:var(--qo-text); font:650 10px/1.5 var(--q5-mono); text-align:center;
+  }
+  html[data-qo-art-direction] .qo-slides-workspace .qx-slide-caption {
+    text-align:start; font-weight:550; color:var(--qo-text); letter-spacing:0;
+  }
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-properties .qo-inspector-header {
+    padding-block:8px 12px; margin-block-end:4px; border-block-end:1px solid var(--q5-editor-rule);
+  }
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-properties :is(input:not([type=color]),textarea,select) {
+    box-shadow:none; border-radius:var(--q5-field-radius); background:var(--qo-surface); color:var(--qo-text);
+  }
+}
+
+/* Editorial: actual movable page / paragraph settings remain native. On a
+   wide desktop the Writer ribbon becomes a typesetter's bench. The familiar horizontal shelf remains the fallback
+   for narrow viewports, Precision and Professional. No hidden or duplicated commands. */
+@media screen and (min-width:1220px) and (min-height:600px) {
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] { display:grid; grid-template-columns:clamp(224px,17vw,282px) minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; align-items:stretch; }
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools { grid-column:1; grid-row:1; display:flex; flex-direction:column; width:100%; min-width:0; height:auto; min-height:0; max-height:none; overflow:auto; scrollbar-width:thin; border:0; border-inline-end:1px solid var(--qo-border); background:var(--q5-editor-inner); }
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] .qo-writer-body {grid-column:2; grid-row:1;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] .qo-office-footer {grid-column:1/-1; grid-row:2;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qx4-commandline {display:flex; align-items:stretch; flex-direction:column; flex:none; gap:0; padding:0; border:0; background:transparent;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-tabs {display:flex; flex-wrap:wrap; flex:none; overflow:visible; height:auto; min-height:0; max-height:none; gap:0 2px; padding:7px 10px 8px; border-bottom:1px solid var(--q5-editor-rule);}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-tab {padding-inline:7px; height:auto; min-height:26px; font-size:var(--qo-type-label,12px);}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qx4-fastbar {display:flex; border:0; padding:7px 13px; justify-content:space-between; gap:3px; border-bottom:1px solid var(--q5-editor-rule);}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qx4-fast {padding:3px 4px; background:transparent; min-width:26px; display:inline-flex; justify-content:center;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qx4-fast span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-ribbon {height:auto; max-height:none; min-height:0; overflow:visible; background:transparent; border:0; }
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-panel.active {display:flex; width:100%; min-width:0; max-width:100%; height:auto; min-height:0; max-height:none; flex-direction:column; align-items:stretch; gap:0; padding:0 14px 12px; box-sizing:border-box;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group {width:100%; max-width:none; min-width:0; height:auto; min-height:0; max-height:none; display:flex; flex-direction:column; gap:8px; align-items:stretch; padding:11px 0 15px; border:0; border-bottom:1px solid var(--q5-editor-rule); box-sizing:border-box;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group-caption {order:-1; text-align:start; height:auto; min-height:0; font:500 clamp(17px,1.15vw,21px)/1.15 var(--q5-display,Georgia,serif); color:var(--qo-text); letter-spacing:-.025em;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group-body {display:block; min-height:0; height:auto; max-height:none; flex:none; width:100%; min-width:0;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] .qo-writer-font-layout {width:100%; min-width:0; max-width:none; grid-template-rows:29px 29px; gap:5px;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] .qo-writer-font-top {grid-template-columns:minmax(0,1fr) 48px; gap:6px;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] .qo-writer-font-top :is(#qo-writer-font,#qo-writer-size) {border-radius:1px;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] .qo-writer-paragraph-tiles {display:flex; align-items:stretch; flex-direction:column; gap:8px; width:100%; min-width:0; height:auto;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] .qo-writer-choice-stack {height:auto; width:100%; min-width:0; max-width:none; display:grid; grid-template-columns:minmax(0,1fr) 60px; gap:4px;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] .qo-writer-choice-stack :is(#qo-writer-block,#qo-writer-line) {width:100%!important; min-width:0!important; max-width:100%!important;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] .qo-writer-icon-grid {display:flex; flex-wrap:wrap; gap:3px; width:auto; height:auto; min-height:0; max-height:none; justify-content:flex-start; align-content:start;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] .qo-writer-icon-grid .qo-icon-tile {width:28px; min-width:28px; height:28px; border-radius:1px;}
+}
+/* Full-width tabline remains fixed while switching tab. Give the same bench
+   geometry to every tab using its only native controls; dense panes wrap. */
+@media screen and (min-width:1220px) and (min-height:600px) {
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools #qx4-layout-ribbon {display:contents;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group-body:has(>.qo-work-btn) {display:flex; flex-wrap:wrap; gap:5px; align-items:stretch;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group-body>.qo-work-btn {display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:7px; height:auto!important; min-height:30px; max-height:none; width:auto; min-width:0; max-width:100%; padding:5px 7px; border:0; border-radius:1px;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group-body>.qo-work-btn span:not(.qo-work-icon){display:inline;white-space:normal;line-height:1.2;font-size:var(--qo-type-label,12px);}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group-body>.qo-work-btn svg{flex:none;width:16px;height:16px;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools :is(.qo-work-stack,.qo-work-inline) {height:auto; max-height:none; min-width:0; width:auto; flex-wrap:wrap; gap:5px;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools :is(.qo-writer-page-settings,.qo-writer-paragraph-metrics) {display:grid; grid-template-columns:minmax(0,1fr); height:auto; max-height:none;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools :is(#qo-writer-img-width,#qo-writer-margin,#qo-writer-paper,#qo-writer-orientation){max-width:100%; min-width:0;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools :is(.qo-work-group input,.qo-work-group select){box-sizing:border-box;max-width:100%;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qx4-dock-stub {margin-block:8px;align-self:start;}
+}
+/* Tall screens: filmstrip under the stage leaves horizontal space for the
+   actual 16:9 slide and its authoring inspector. Short landscape screens keep
+   a vertical filmstrip to protect slide height. Closing either pane reflows. */
+@media screen and (min-width:1100px) and (min-height:850px) {
+  html[data-qo-art-direction="editorial"] .qo-slides-workspace .qo-slides-layout[data-qx4-film="open"] {
+    grid-template-columns:minmax(0,1fr) var(--qo-slide-inspector-w); grid-template-rows:minmax(0,1fr) auto;
+  }
+  html[data-qo-art-direction="editorial"] .qo-slides-workspace .qo-slides-layout[data-qx4-film="open"][data-inspector="closed"] {grid-template-columns:minmax(0,1fr);}
+  html[data-qo-art-direction="editorial"] .qo-slides-workspace .qo-slides-layout[data-qx4-film="open"]>.qo-slide-stage {grid-area:1/1;min-width:0;min-height:0;}
+  html[data-qo-art-direction="editorial"] .qo-slides-workspace .qo-slides-layout[data-qx4-film="open"]>.qo-slide-properties:not([hidden]) {grid-area:1/2/3/3;}
+  html[data-qo-art-direction="editorial"] .qo-slides-workspace .qo-slides-layout[data-qx4-film="open"]>.qo-slide-rail {
+    grid-area:2/1; display:flex; flex-direction:row; align-items:stretch; min-width:0; max-height:142px; padding:0;
+    border:0; border-top:1px solid var(--qo-border); overflow:hidden;
+  }
+  html[data-qo-art-direction="editorial"] .qo-slides-workspace .qo-slide-rail .qo-slide-rail-heading {width:auto; flex:0 0 auto; align-items:flex-start; justify-content:space-between; flex-direction:column; padding:10px 12px; border:0; border-inline-end:1px solid var(--q5-editor-rule);}
+  html[data-qo-art-direction="editorial"] .qo-slides-workspace .qo-slide-rail .qo-slide-rail-list {display:flex; flex-direction:row; justify-content:flex-start; align-items:flex-start; overflow-x:auto; min-width:0; gap:7px; padding:7px; }
+  html[data-qo-art-direction="editorial"] .qo-slides-workspace .qo-slide-rail .qo-slide-thumb {flex:0 0 138px; width:138px; max-width:none; height:auto; min-height:0;}
+}
+@media screen and (max-width:650px) {
+  html[data-qo-art-direction] .sheet-page .formula-line .qx-formula-label {position:absolute; width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-thumb{padding-inline:4px;}
+  html[data-qo-art-direction] .qo-slides-workspace .qo-slide-thumb>span{inset:1px auto auto 1px; background:var(--qo-panel);}
+}
+
+
+@media screen and (min-width:1220px) and (min-height:600px) {
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools::before {content:"Инструменты текста"; display:block; flex:none; margin:0 14px; padding:16px 0 9px;
+    color:var(--qo-text); font:500 clamp(20px,1.55vw,26px)/1.08 var(--q5-display,Georgia,serif); letter-spacing:-.03em;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-tabs {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; padding-top:0;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-tab {padding-inline:3px; text-align:start; justify-content:start;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group-caption {height:auto!important; min-height:0!important; line-height:1.13!important; font-size:clamp(16px,1.12vw,20px)!important;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-writer-paragraph-tiles {max-height:none; min-height:0;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-writer-choice-stack {grid-template-rows:auto;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-writer-icon-grid {display:flex!important;max-height:none;height:auto;min-height:0;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group-body:has(>.qo-work-btn):not(:has(>label)) {display:flex!important; min-height:0;height:auto;flex:0 1 auto;align-content:start;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group-body:has(>.qo-work-btn):not(:has(>label))>.qo-work-btn {max-width:100%!important; width:auto!important; min-width:30px!important; min-height:30px!important; height:auto!important; padding:5px 6px!important;}
+  html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group-body>.qo-work-btn span {display:inline!important;line-height:1.2;white-space:normal;}
+}
+@media screen {
+  html[data-qo-art-direction] .sheet-page .q5-formula-lens{position:relative; flex:none; margin-inline-start:5px; font-family:var(--q5-ui); z-index:80;}
+  html[data-qo-art-direction] .sheet-page :is(.q5-formula-lens,.q5-lens-back)[hidden]{display:none!important;}
+  html[data-qo-art-direction] .q5-formula-lens summary {display:flex; align-items:center; gap:5px; list-style:none; cursor:pointer; padding:3px 6px;
+    min-height:24px; color:var(--qo-text); border:1px solid var(--qo-border); border-radius:var(--q5-radius); font:600 var(--qo-type-label,12px)/1.2 var(--q5-ui);}
+  html[data-qo-art-direction] .q5-formula-lens summary::-webkit-details-marker{display:none;}
+  html[data-qo-art-direction] .q5-formula-lens summary:focus-visible,html[data-qo-art-direction] .q5-formula-lens button:focus-visible {outline:2px solid var(--qo-focus); outline-offset:1px;}
+  html[data-qo-art-direction] .q5-lens-count {font-family:var(--q5-mono); color:var(--qo-muted); font-weight:550;}
+  html[data-qo-art-direction] .q5-formula-lens[open] summary {border-color:var(--qo-accent);background:var(--qo-selection);}
+  html[data-qo-art-direction] .q5-lens-panel {position:absolute; inset:auto 0 auto auto; top:calc(100% + 4px); width:min(270px,75vw); max-height:40vh; overflow:auto;
+    padding:13px; display:grid; gap:10px; align-items:start; border:1px solid var(--qo-border-strong); border-radius:var(--q5-radius);
+    background:var(--qo-panel); color:var(--qo-text); box-shadow:var(--qo-shadow); }
+  html[data-qo-art-direction] .q5-lens-heading {font:var(--q5-weight,600) 18px/1.1 var(--q5-display);}
+  html[data-qo-art-direction] .q5-lens-expression {white-space:pre-wrap;overflow-wrap:anywhere; font:500 12px/1.45 var(--q5-mono);color:var(--qo-text);}
+  html[data-qo-art-direction] .q5-lens-links {display:flex;flex-wrap:wrap;gap:4px;}
+  html[data-qo-art-direction] .q5-lens-links button,html[data-qo-art-direction] .q5-lens-back {padding:4px 8px;min-height:26px; border:1px solid var(--qo-border);border-radius:var(--q5-radius);background:var(--qo-surface);color:var(--qo-text);cursor:pointer;}
+  html[data-qo-art-direction] .q5-lens-links button {font:600 12px/1.2 var(--q5-mono);}
+  html[data-qo-art-direction] .q5-lens-back {justify-self:start; font:550 12px/1.2 var(--q5-ui);}
+  html[data-qo-art-direction] .q5-lens-links button:hover,html[data-qo-art-direction] .q5-lens-back:hover{background:var(--qo-hover);}
+}
+

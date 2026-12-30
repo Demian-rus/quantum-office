@@ -54,5 +54,6 @@ function materialRestorePosition(pos){
  sc.scrollTop=pos.top;
 }
 function materialRememberPosition(){
+ document.querySelector('.ms-ink-frame')?.studioInk?.capturePlace?.();
  const pos=materialPosition();if(pos)materialPositions.set(pos.docId,pos);
 }

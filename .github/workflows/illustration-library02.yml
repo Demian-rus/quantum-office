@@ -1,0 +1,34 @@
+name: Illustration library 02 browser acceptance
+on:
+  push:
+    branches: ['codex/illustration-library-02-ci']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual-catalogue:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          QO_STORAGE_INTEGRATION_BUILD: '1'
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/illustration_library02_browser.cjs
+      - run: node tests/illustration_library01_browser.cjs
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Quantum-Office-Illustration-Library-02-evidence
+          path: |
+            Quantum-Office-Storage-Integration.html
+            evidence/illustration-library02/
+            evidence/illustration-library01/
+          if-no-files-found: warn

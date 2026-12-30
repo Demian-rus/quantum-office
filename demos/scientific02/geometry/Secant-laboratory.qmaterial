@@ -1,0 +1,136 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw2-secant-lab",
+  "type": "mini",
+  "title": "Секущая и хорда: что сохраняет середина?",
+  "tags": [
+    "Пересечения",
+    "Хорда",
+    "Касательная"
+  ],
+  "subject": "Геометрия",
+  "grade": "8–9",
+  "topic": "Пересечения",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "sw2-secant-lab-drawing",
+      "title": "Построение",
+      "items": [
+        {
+          "id": "sw2-secant-lab-problem",
+          "kind": "text",
+          "source": "Секущая пересекает окружность в P и Q. Перемещайте секущую параллельно самой себе и сравнивайте длину хорды с расстоянием от центра O до прямой. Когда P и Q сливаются?"
+        },
+        {
+          "id": "sw2-secant-lab-diagram",
+          "kind": "diagram",
+          "model": [
+            {
+              "id": "sw2-c",
+              "kind": "circle",
+              "x": 142,
+              "y": 42,
+              "x2": 382,
+              "y2": 282,
+              "label": "",
+              "style": {
+                "stroke": "#15817a",
+                "width": 2,
+                "fill": "none"
+              }
+            },
+            {
+              "id": "sw2-l",
+              "kind": "line",
+              "x": 85,
+              "y": 210,
+              "x2": 441,
+              "y2": 210,
+              "label": "",
+              "style": {
+                "stroke": "#2e475b",
+                "width": 1.9
+              }
+            },
+            {
+              "id": "sw2-P",
+              "kind": "point",
+              "construction": {
+                "kind": "intersection",
+                "reference": "sw2-l",
+                "other": "sw2-c",
+                "branch": 0
+              },
+              "x": 152.01818332105984,
+              "y": 210,
+              "x2": 152.01818332105984,
+              "y2": 210,
+              "label": "P",
+              "style": {
+                "stroke": "#a35430",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "id": "sw2-Q",
+              "kind": "point",
+              "construction": {
+                "kind": "intersection",
+                "reference": "sw2-l",
+                "other": "sw2-c",
+                "branch": 1
+              },
+              "x": 371.98181667894016,
+              "y": 210,
+              "x2": 371.98181667894016,
+              "y2": 210,
+              "label": "Q",
+              "style": {
+                "stroke": "#a35430",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "id": "sw2-centre",
+              "kind": "point",
+              "construction": {
+                "kind": "circleCenter",
+                "reference": "sw2-c"
+              },
+              "x": 262,
+              "y": 162,
+              "x2": 262,
+              "y2": 162,
+              "label": "O",
+              "style": {
+                "stroke": "#15817a",
+                "width": 2
+              },
+              "rotation": 0
+            }
+          ],
+          "caption": "P и Q связаны с окружностью и отрезком секущей. При касании остаётся одна точка, вне окружности обе точки скрыты.",
+          "width": 94,
+          "align": "center",
+          "drawing": "geometry"
+        }
+      ]
+    },
+    {
+      "id": "sw2-secant-lab-explanation",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "sw2-secant-lab-solution",
+          "kind": "text",
+          "source": "Пусть R — радиус, d — расстояние от O до прямой. Если отрезок содержит обе точки и d < R, длина хорды равна 2√(R² − d²). При d = R остаётся единственная точка касания; при d > R пересечений нет."
+        }
+      ]
+    }
+  ]
+}

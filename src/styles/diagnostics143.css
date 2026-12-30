@@ -107,3 +107,66 @@
  #qo-diag-root.qd-layout143 .qd-workbench.qw-dock-hide-left>.qd-topic-navigator,#qo-diag-root.qd-layout143 .qd-workbench.qw-dock-hide-right>.qd-side-insights{display:none}
 }
 @media(max-width:1199px){#qo-diag-root .qw-dock-controls,#qo-diag-root .qw-dock-divider{display:none}}
+
+/* QD02 · «Координата». The document stays neutral; only the active object has a mineral marker. */
+#qo-diag-root.qd-layout143.qd-desk-builder{--qd-rule:var(--qo-border);--qd-action:var(--qo-accent);--qd-reading:var(--qo-measure-reading,72ch)}
+#qo-diag-root.qd-layout143 .qd-name-sr{position:absolute!important;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+#qo-diag-root.qd-layout143 .qd-name-editor{display:grid;min-width:0;gap:2px;max-width:var(--qd-reading);flex:1}
+#qo-diag-root.qd-layout143 .qd-name-editor>span,.qd-object-path{font-size:var(--qo-type-meta,12px);font-weight:600;color:var(--qo-muted)}
+#qo-diag-root.qd-layout143 .qd-name-editor input{font-family:inherit;font-weight:680;font-size:clamp(16px,1.3vw,20px);padding:2px 6px;border:1px solid transparent;background:transparent;color:var(--qo-text);width:100%;margin-inline-start:-6px}
+#qo-diag-root.qd-layout143 .qd-name-editor input:is(:focus-visible,:hover){border-color:var(--qo-border);background:var(--qo-surface)}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-top{display:flex;flex-flow:row wrap;align-items:center;justify-content:space-between;gap:6px 12px;position:relative;max-width:100%;padding:8px 0;margin:0;border-bottom:1px solid var(--qd-rule)}
+#qo-diag-root.qd-layout143 .qd-main-commands{display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:4px 8px;min-width:0}
+#qo-diag-root.qd-layout143 .qd-main-commands #qd-builder-save-state{order:6;margin-inline-start:auto;line-height:1.35;max-width:25ch;font-size:12px}
+#qo-diag-root.qd-layout143 .qd-command-menu,#qo-diag-root .qd-item-tools{position:relative}
+#qo-diag-root.qd-layout143 :is(.qd-item-tools,.qd-command-menu)>summary{cursor:pointer;min-height:28px;padding:4px 8px;font-size:13px;border:1px solid var(--qd-rule);border-radius:var(--qo-radius-sm,4px)}
+#qo-diag-root.qd-layout143 :is(.qd-item-tools,.qd-command-menu)[open]>div{position:absolute;inset:auto 0 auto auto;z-index:7;background:var(--qo-surface);border:1px solid var(--qd-rule);padding:4px;box-shadow:var(--qo-shadow);display:grid;gap:2px;min-width:12rem}
+#qo-diag-root.qd-layout143 .qd-command-menu[open]>div button,#qo-diag-root.qd-layout143 .qd-item-tools[open]>div button{text-align:start;justify-content:flex-start;min-height:30px}
+#qo-diag-root.qd-layout143 .qd-editor{display:flex;flex-direction:column;align-items:stretch;max-width:none;gap:8px;min-width:0}
+#qo-diag-root.qd-layout143 .qd-editor>.qd-global-options{display:block;order:0;margin:0;padding:0;border:0;border-bottom:1px solid var(--qd-rule);background:transparent}
+#qo-diag-root.qd-layout143 .qd-global-options>summary{cursor:pointer;padding:7px 0;font-size:13px;font-weight:600}
+#qo-diag-root.qd-layout143 .qd-global-options>summary>span{font-size:12px;color:var(--qo-muted);margin-inline-start:8px;font-weight:400}
+#qo-diag-root.qd-layout143 .qd-global-options[open]>*:not(summary){max-width:var(--qd-reading);margin-block:8px}
+#qo-diag-root.qd-layout143 :is(.qd-global-options,.qd-roster-group,.qd-fast-entry,.qd-section-options):not([open])>:not(summary){display:none}
+#qo-diag-root.qd-layout143 .qd-precision-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;padding:12px 0 8px}
+#qo-diag-root.qd-layout143 :is(.qd-object-path,.qd-object-meta){margin:0;line-height:1.45}
+#qo-diag-root.qd-layout143 .qd-precision-header h2{margin:2px 0;font-size:20px;line-height:1.22}
+#qo-diag-root.qd-layout143 .qd-object-meta{font-size:12px;color:var(--qo-muted)}
+#qo-diag-root.qd-layout143 .qd-object-controls{display:flex;align-items:center;gap:4px}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-editor-section{margin:0;padding:0;min-width:0;background:transparent}
+#qo-diag-root.qd-layout143.qd-desk-builder :is(.qd-section-options,.qd-fast-entry,.qd-roster-group){border:1px solid var(--qd-rule);border-radius:var(--qo-radius-sm,4px);padding:4px 8px;min-width:0}
+#qo-diag-root.qd-layout143.qd-desk-builder :is(.qd-section-options,.qd-fast-entry,.qd-roster-group)>summary{font-size:13px;font-weight:600;min-height:24px;cursor:pointer}
+#qo-diag-root.qd-layout143 .qd-editor .qd-edit-card{margin-block:8px;padding:12px clamp(8px,1.7vw,24px);box-shadow:none;border:1px solid var(--qd-rule);background:var(--qo-surface)}
+#qo-diag-root.qd-layout143 .qd-editor .qd-edit-card>label,#qo-diag-root.qd-layout143 .qd-editor .qd-choices-editor,#qo-diag-root.qd-layout143 .qd-editor .qd-rich-actions{max-width:var(--qd-reading);width:100%;font-size:13px;min-width:0}
+#qo-diag-root.qd-layout143 .qd-edit-card .qd-prompt-field textarea,#qo-diag-root.qd-layout143 .qd-edit-card .qd-answer-field textarea{font-size:var(--qo-type-editor,14px);line-height:1.55;min-height:5.2em;resize:vertical}
+#qo-diag-root.qd-layout143 .qd-card-head{flex-wrap:wrap;gap:4px 8px;min-width:0}
+#qo-diag-root.qd-layout143 .qd-editor>.qd-author-advanced{order:2}
+#qo-diag-root.qd-layout143 .qd-editor>.qd-roster-group{order:3}
+#qo-diag-root.qd-layout143 .qd-question-inspector>h2,#qo-diag-root.qd-layout143 .qd-desk-outline>summary{font-size:var(--qo-type-heading,16px);font-weight:650;line-height:1.35}
+#qo-diag-root.qd-layout143 .qd-inspector-name{font-size:14px;line-height:1.45;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#qo-diag-root.qd-layout143 .qd-tree-search,.qw-structure-search{display:flex;align-items:center;gap:4px;min-width:0;margin:8px 0 2px}
+#qo-diag-root.qd-layout143 .qd-tree-search input,.qw-structure-search input{min-width:0;width:100%;font-size:13px}
+#qo-diag-root.qd-layout143 .qd-search-status,.qw-structure-status{display:block;font-size:12px;color:var(--qo-muted)}
+#qo-diag-root.qd-layout143 .qd-desk-outline .qd-side-topic{display:grid;grid-template-columns:2ch minmax(0,1fr) auto;gap:8px;font-size:13px;align-items:center}
+#qo-diag-root.qd-layout143 .qd-outline-question{font-size:13px;line-height:1.35;min-height:30px;grid-template-columns:2.4ch minmax(0,1fr);padding:5px 6px}
+#qo-diag-root.qd-layout143 .qd-outline-section [aria-current=true]{border-inline-start:3px solid var(--qd-action);font-weight:650;background:var(--qo-accent-soft)}
+#qo-diag-root.qd-layout143 .qd-outline-section[hidden],#qo-diag-root.qd-layout143 .qd-outline-question[hidden],.qw-nav-row[hidden],nav [data-task-part][hidden]{display:none}
+#qo-diag-root.qd-layout143 .qd-section-index>button{display:flex;align-items:center;text-align:start;gap:8px;width:100%;padding:6px;border:0;border-bottom:1px solid var(--qd-rule);background:transparent}
+#qo-diag-root.qd-layout143 .qd-section-index>button span{flex:1;overflow-wrap:anywhere}
+@media(min-width:1200px){
+ #qo-diag-root.qd-layout143.qd-desk-builder:not(.qd-desk-wide) .qd-workbench:not(.qw-dock-layout){grid-template-columns:var(--qo-workbench-nav,clamp(13rem,16vw,17rem)) minmax(0,1fr) var(--qo-workbench-inspector,clamp(15rem,19vw,19rem))}
+ #qo-diag-root.qd-layout143.qd-desk-builder .qd-workbench>.qd-workbench-main{padding:0 clamp(12px,1.2vw,24px) 16px}
+}
+@media(max-width:700px){#qo-diag-root.qd-layout143 .qd-name-editor{flex-basis:100%}#qo-diag-root.qd-layout143 .qd-main-commands #qd-builder-save-state{margin:0;max-width:100%}}
+
+.qd-desk-outline summary>.di02-question-count{flex:0 0 auto;white-space:nowrap;line-height:1.35;font-variant-numeric:tabular-nums}
+
+/* Compact cards now contain a single disclosure for item actions instead of
+   four legacy grid buttons. Let the actual controls wrap on narrow screens. */
+@media(max-width:650px){
+ #qo-diag-root.qd-layout143 .qd-edit-card.is-compact .qd-card-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px;grid-template:none}
+ #qo-diag-root.qd-layout143 .qd-edit-card.is-compact .qd-card-head .qd-card-preview{flex:1 1 160px;min-width:0;width:auto}
+ #qo-diag-root.qd-layout143 .qd-edit-card.is-compact .qd-card-head :is(button,select,.qd-item-tools){flex:0 0 auto;min-width:0;width:auto;max-width:100%;white-space:normal}
+ #qo-diag-root.qd-layout143 .qd-edit-card.is-compact .qd-card-head .qd-item-tools>summary{white-space:normal;overflow-wrap:anywhere}
+ #qo-diag-root.qd-layout143 .qd-edit-card.is-compact:has(.qd-item-tools[open]){overflow:visible;position:relative;z-index:8}
+}

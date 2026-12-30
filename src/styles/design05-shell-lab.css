@@ -1,0 +1,203 @@
+/* DESIGN 05 | The teaching desk. Bounded to shell chrome; no document,
+   file formats, exported paper, storage or stage coordinates are styled. */
+@media screen {
+ html[data-qo-art-direction] .office-launcher.q5-editorial-desk {
+  --desk-paper:var(--qo-surface);--desk-rule:var(--qo-border);
+  --desk-measure:1540px;--desk-gutter:clamp(16px,2.1vw,38px);
+  display:block;padding:clamp(14px,2.2vw,34px) var(--desk-gutter) 18px;
+  color:var(--qo-text);background:var(--desk-paper);line-height:1.4;
+ }
+ html[data-qo-art-direction] .q5-editorial-desk :is(.qx-office-desk,.qo-home-desk-grid,.launcher-note){width:min(100%,var(--desk-measure));max-width:var(--desk-measure);margin-inline:auto}
+ html[data-qo-art-direction] .q5-editorial-desk .qx-office-desk{
+  margin-block:0 clamp(12px,1.3vw,23px);padding:0 0 clamp(12px,1vw,18px);
+  border-block-end:2px solid var(--qo-text);gap:clamp(10px,2vw,28px)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .qx-office-desk p {
+  display:block;margin:0 0 .4em;text-transform:uppercase;letter-spacing:.13em;
+  font:650 max(10px,calc(var(--qo-type-label) * .86))/1.3 var(--qo-font-ui);color:var(--qo-muted)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .qx-office-desk h1{
+  font:var(--q5-weight,600) clamp(30px,calc(2.5vw + .7em),55px)/1.07 var(--q5-display,var(--qo-font-ui));letter-spacing:-.043em;
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .qx-resume-book{max-width:38%;padding:.4em .8em;border:0;border-inline-start:2px solid var(--qo-accent);background:var(--qo-surface-alt);border-radius:0}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-desk-grid{
+  display:grid;grid-template-columns:minmax(0,2.6fr) minmax(254px,1fr);
+  align-items:start;gap:var(--desk-gutter)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-library{background:none;border-inline-start:1px solid var(--desk-rule);padding:0 0 0 var(--desk-gutter)}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-launcher-heading {
+  width:auto;margin:0 0 10px;display:flex;align-items:baseline;gap:.7em;text-align:start;
+  font:650 var(--qo-type-heading)/1.22 var(--qo-font-ui);letter-spacing:-.02em;color:var(--qo-text)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk [data-q5-section]::before{
+  content:attr(data-q5-section);font:500 var(--qo-type-caption)/1 var(--q5-mono,var(--qo-font-mono));
+  letter-spacing:0;color:var(--qo-muted);font-variant-numeric:tabular-nums
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-editors .qo-education-launcher{
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:repeat(4,minmax(45px,auto));gap:0 var(--desk-gutter);
+  padding:0;margin:0 0 clamp(17px,1.7vw,28px);width:100%;max-width:none;align-items:stretch
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio){
+  grid-column:2;display:grid;grid-template: auto auto / 26px minmax(0,1fr);column-gap:9px;row-gap:1px;align-content:center;
+  height:auto;min-height:45px;padding:5px 3px;border:0;border-bottom:1px solid var(--desk-rule);border-radius:0;
+  background:transparent;color:var(--qo-text);box-shadow:none
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio) .launcher-art{align-self:center;grid-row:1/3;}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio) .launcher-name{font:650 var(--qo-type-body)/1.25 var(--qo-font-ui);letter-spacing:0}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio) .launcher-description{font-size:var(--qo-type-label);line-height:1.29;color:var(--qo-muted)}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-education-launcher .q5-lead-studio{
+  isolation:isolate;position:relative;display:grid;grid-column:1;grid-row:1/5;min-height:210px;height:100%;
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr auto;align-content:start;align-items:start;justify-items:start;
+  gap:4px;padding:clamp(15px,1.3vw,24px);text-align:start;border:1px solid var(--qo-shell-border);border-radius:var(--q5-radius);
+  background:var(--qo-shell);color:var(--qo-shell-text);overflow:hidden;box-shadow:none
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .q5-lead-studio .q5-lead-kicker{
+  position:relative;grid-area:1/1;z-index:1;text-transform:uppercase;letter-spacing:.13em;
+  color:var(--qo-shell-muted);font:650 max(10px,var(--qo-type-caption))/1.2 var(--qo-font-ui)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .qo-education-launcher .q5-lead-studio .launcher-name{
+  position:relative;z-index:1;grid-area:2/1;margin:.1em 0;align-self:start;letter-spacing:-.03em;
+  font:var(--q5-weight,600) clamp(23px,2.15vw,36px)/1.05 var(--q5-display,var(--qo-font-ui));color:var(--qo-shell-text)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .q5-lead-studio .launcher-description{
+  grid-area:3/1;align-self:start;position:relative;z-index:1;color:var(--qo-shell-muted);font:400 var(--qo-type-label)/1.28 var(--qo-font-ui)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .q5-lead-studio .q5-science-art{
+  position:absolute;z-index:-1;pointer-events:none;inset:auto 0 0 auto;grid-area:auto;display:block;
+  width:76%;height:94px;max-width:420px;color:var(--qo-shell-accent);padding:0;margin:0
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .qo-education-launcher .q5-science-art svg{width:100%;height:100%;display:block}
+ html[data-qo-art-direction] .q5-editorial-desk .q5-lead-enter{
+  grid-area:4/1;position:relative;align-self:end;color:var(--qo-shell-text);
+  border-bottom:1px solid var(--qo-shell-accent);padding:0 0 2px;background:var(--qo-shell);
+  font:600 var(--qo-type-label)/1.35 var(--qo-font-ui)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .q5-lead-enter::after{content:" ↗";font-size:1.15em}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-editors .launcher-tools:not(.qo-education-launcher){
+  width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--desk-gutter);border-top:1px solid var(--desk-rule)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-editors .launcher-editor{
+  border:none;border-bottom:1px solid var(--desk-rule);border-radius:0;box-shadow:none;background:transparent;
+  padding:8px 0;gap:2px 6px;grid-template-columns:1fr;align-content:start
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-editor .launcher-tile{
+  display:grid;grid-template-columns:30px minmax(0,1fr);grid-template-rows:auto auto;gap:1px 9px;
+  min-height:46px;padding:4px 2px;box-shadow:none;border:0;background:transparent;border-radius:var(--q5-radius)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-editor .launcher-art{grid-column:1;grid-row:1/4;align-self:center}
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-editor :is(.launcher-art,.launcher-art svg,.launcher-tile.photo .launcher-art .qo-top-icon){width:29px;height:29px}
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-editor .launcher-name{font:650 var(--qo-type-heading)/1.2 var(--qo-font-ui)}
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-editor .launcher-state{
+  grid-column:2;grid-row:3;max-width:100%;font:500 var(--qo-type-caption)/1.25 var(--qo-font-ui);color:var(--qo-accent);margin:0
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-editor .launcher-insets{display:flex;align-items:center;justify-content:start;flex-wrap:wrap;gap:0 8px;min-height:0;padding:0}
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-editor .launcher-inset,
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-editor .launcher-template-actions button{
+  display:inline-flex;flex:0 1 auto;align-items:center;justify-content:start;gap:4px;
+  width:auto;height:auto;min-height:var(--qo-target-min,24px);font:500 var(--qo-type-label)/1.22 var(--qo-font-ui);
+  text-align:start;background:transparent;border:0;border-radius:var(--q5-radius);padding:2px 4px;color:var(--qo-text)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-editor .launcher-inset :is(.launcher-inset-art,svg){width:14px;height:14px}
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-editor .launcher-template-actions{min-height:0;margin:0}
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-editor .launcher-template-actions button{color:var(--qo-accent);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--qo-border-strong)}
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-secondary{gap:4px 12px}
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-secondary button,html[data-qo-art-direction] .q5-editorial-desk .launcher-files-top button{
+  background:transparent;border:0;border-radius:0;text-decoration:underline;text-underline-offset:3px;color:var(--qo-text);font:500 var(--qo-type-label)/1.22 var(--qo-font-ui);padding:3px 1px;min-height:var(--qo-target-min,24px)
+ }
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-files-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-files-top .qo-launcher-heading{margin:0}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-filter-label{margin-bottom:5px;line-height:1.35}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-library .files-grid{gap:0}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-library .file-card{padding:9px 0;background:none;color:var(--qo-text)}
+ html[data-qo-art-direction] .q5-editorial-desk .files-grid .file-card-actions button{min-height:var(--qo-target-min,24px);font-size:var(--qo-type-caption);background:transparent;color:var(--qo-muted);box-shadow:none;border:0;padding-inline:4px}
+ html[data-qo-art-direction] .q5-editorial-desk .empty-files{padding:16px 3px 12px;text-align:start;border:0;border-top:1px solid var(--desk-rule);border-radius:0;background:none}
+ html[data-qo-art-direction] .q5-editorial-desk .empty-files>span{display:none}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-project{margin-top:20px;padding-top:15px}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-project h3{margin:0 0 6px;font-weight:600;letter-spacing:-.015em}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-project p{font-size:var(--qo-type-label);line-height:1.45;max-width:44ch}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-project button{margin-top:3px;min-height:var(--q5-height);padding:3px 9px;border-radius:var(--q5-radius)}
+ html[data-qo-art-direction] .q5-editorial-desk .launcher-note{margin-top:18px;padding:8px 0;border-top:1px solid var(--desk-rule);font-size:var(--qo-type-caption);color:var(--qo-muted);text-align:start}
+ html[data-qo-art-direction] .q5-editorial-desk :is(.qo-home-editors,.qo-home-library) button:not(:disabled):hover{background-color:var(--qo-hover);color:var(--qo-text)}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-editors .q5-lead-studio:not(:disabled):hover{background:var(--qo-shell-hover);color:var(--qo-shell-text)}
+ html[data-qo-art-direction] .q5-editorial-desk button:focus-visible{outline:2px solid var(--qo-focus);outline-offset:1px}
+ html[data-qo-art-direction] .q5-editorial-desk .q5-lead-studio:focus-visible{outline:3px solid var(--qo-focus);outline-offset:2px}
+ /* Same route buttons and keyboard order. Thin separators mark actual tool families. */
+ html[data-qo-art-direction] #app .qo-unified-shell .module{font-family:var(--qo-font-ui);border-radius:0}
+ html[data-qo-art-direction] #app .qo-unified-shell .global-right .icon-button:not(:hover):not(:focus-visible),
+ html[data-qo-art-direction] #app .qo-unified-shell .global-right .qo-theme-toggle:not(:hover):not(:focus-visible){border-color:transparent}
+ html[data-qo-art-direction] #app .qo-unified-shell .modules .module.active::after{display:none}
+ html[data-qo-art-direction] #app[data-qo-navigation="horizontal"] .modules .module[aria-current="page"]{box-shadow:inset 0 -2px var(--qo-shell-accent)}
+ html[data-qo-art-direction] #app[data-qo-navigation="horizontal"] .modules .module[data-target="diagnostics"]{border-inline-start:1px solid var(--qo-shell-border)}
+ @media(min-width:861px){
+ html[data-qo-art-direction] #app[data-qo-navigation="vertical"] .qo-unified-shell .modules{padding:10px 6px;gap:2px}
+ html[data-qo-art-direction] #app[data-qo-navigation="vertical"] .modules .module{gap:7px;min-height:35px;padding:6px;line-height:1.25}
+ html[data-qo-art-direction] #app[data-qo-navigation="vertical"] .modules .module[data-target="diagnostics"]{border-top:1px solid var(--qo-shell-border);margin-top:8px;padding-top:12px}
+ html[data-qo-art-direction] #app[data-qo-navigation="vertical"] .modules .module[data-target="home"]{border-bottom:1px solid var(--qo-shell-border);margin-bottom:4px}
+ html[data-qo-art-direction] #app[data-qo-navigation="vertical"] .modules .module[aria-current="page"]{background:var(--qo-shell-hover);box-shadow:inset 2px 0 var(--qo-shell-accent)}
+ }
+ /* Precision: working index, drafting rule and instrument spacing. */
+ html[data-qo-art-direction="precision"] .q5-editorial-desk{--desk-gutter:clamp(12px,1.4vw,25px)}
+ html[data-qo-art-direction="precision"] .q5-editorial-desk .qx-office-desk h1{font-size:clamp(25px,2.3vw,38px);font-weight:680;letter-spacing:-.035em}
+ html[data-qo-art-direction="precision"] .q5-editorial-desk .qo-home-desk-grid{grid-template-columns:minmax(0,2.75fr) minmax(242px,1fr)}
+ html[data-qo-art-direction="precision"] .q5-editorial-desk .qo-home-editors .qo-education-launcher{grid-template-rows:repeat(4,minmax(42px,auto))}
+ html[data-qo-art-direction="precision"] .q5-editorial-desk .qo-home-editors .q5-lead-studio{min-height:175px}
+ /* Professional: library as a quieter side sheet, familiar editor groups. */
+ html[data-qo-art-direction="professional"] .q5-editorial-desk .qo-home-library{background:var(--qo-surface-alt);border:0;border-radius:var(--q5-radius);padding:clamp(11px,1.15vw,20px)}
+ html[data-qo-art-direction="professional"] .q5-editorial-desk .qx-office-desk h1{font-size:clamp(26px,2.3vw,40px)}
+ @media (max-width:1080px){
+  html[data-qo-art-direction] .q5-editorial-desk .qo-home-desk-grid{grid-template-columns:minmax(0,1fr) minmax(215px,.47fr);gap:14px}
+  html[data-qo-art-direction] .q5-editorial-desk .qo-home-editors .qo-education-launcher{column-gap:11px}
+ }
+ @media (max-width:860px){
+  html[data-qo-art-direction] .q5-editorial-desk .qo-home-desk-grid{grid-template-columns:minmax(0,1fr);gap:20px}
+  html[data-qo-art-direction] .q5-editorial-desk .qo-home-library{border:0;border-top:1px solid var(--desk-rule);padding:15px 0 0}
+ }
+ @media (max-width:550px){
+  html[data-qo-art-direction] .q5-editorial-desk .qx-office-desk{align-items:flex-start;flex-direction:column;gap:7px}
+  html[data-qo-art-direction] .q5-editorial-desk .qx-resume-book{max-width:100%}
+  html[data-qo-art-direction] .q5-editorial-desk .qo-home-editors .qo-education-launcher{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto;gap:0 10px}
+  html[data-qo-art-direction] .q5-editorial-desk .qo-education-launcher .q5-lead-studio{grid-column:1/-1;grid-row:auto;min-height:154px}
+  html[data-qo-art-direction] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio){grid-column:auto;grid-template-columns:18px minmax(0,1fr);gap:3px 5px}
+  html[data-qo-art-direction] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio) :is(.launcher-art,.launcher-art svg){width:16px;height:16px}
+  html[data-qo-art-direction] .q5-editorial-desk .qo-home-editors .launcher-tools:not(.qo-education-launcher){grid-template-columns:1fr}
+ }
+ @media(forced-colors:active){
+  html[data-qo-art-direction] .q5-editorial-desk .q5-lead-studio{border:2px solid ButtonText}
+  html[data-qo-art-direction] #app .modules button[aria-current="page"]{outline:2px solid Highlight;outline-offset:-3px}
+ }
+}
+
+/* Cap the decorative plot at narrow widths so its apex stays below the description.
+   The library empty message should read like an index entry, not a giant card. */
+@media screen {
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-library .files-grid .empty-files{display:grid;align-content:start;align-items:start;justify-items:start;justify-content:start;gap:4px;min-height:0;height:auto;padding:14px 0 7px;text-align:start}
+ html[data-qo-art-direction] .q5-editorial-desk .empty-files :is(strong,p){margin:0;text-align:start;max-width:38ch;line-height:1.45}
+}
+@media screen and (max-width:550px){html[data-qo-art-direction] .q5-editorial-desk .q5-lead-studio .q5-science-art{width:60%;height:65px;inset:auto 2% 2% auto}}
+
+/* Instrument index: at desk widths Precision gives every editor a single
+   measured row (module | immediate actions | templates) rather than cards.
+   Professional uses a 2×2 tool shelf beside Studio, Editorial a ruled list. */
+@media screen and (min-width:1101px){
+ html[data-qo-art-direction="precision"] .q5-editorial-desk .qo-home-editors .launcher-tools:not(.qo-education-launcher){grid-template-columns:1fr}
+ html[data-qo-art-direction="precision"] .q5-editorial-desk .qo-home-editors .launcher-editor{grid-template-columns:minmax(0,1.3fr) minmax(0,1.08fr) minmax(0,.82fr);align-content:center;align-items:center;padding:3px 0;gap:6px 12px}
+ html[data-qo-art-direction="precision"] .q5-editorial-desk .launcher-editor .launcher-insets{column-gap:5px}
+ html[data-qo-art-direction="precision"] .q5-editorial-desk .launcher-editor .launcher-template-actions button{justify-content:start}
+ html[data-qo-art-direction="professional"] .q5-editorial-desk .qo-home-editors .qo-education-launcher{grid-template-columns:minmax(0,1.65fr) repeat(2,minmax(0,.9fr));grid-template-rows:repeat(2,minmax(87px,auto));gap:7px 10px}
+ html[data-qo-art-direction="professional"] .q5-editorial-desk .qo-education-launcher .q5-lead-studio{grid-row:1/3;min-height:180px}
+ html[data-qo-art-direction="professional"] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio){grid-column:auto;grid-template:auto auto auto / 1fr;align-content:center;gap:3px;padding:8px 10px;border:0;border-radius:var(--q5-radius);background:var(--qo-surface-alt)}
+ html[data-qo-art-direction="professional"] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio) .launcher-art{grid-area:1/1;width:18px;height:18px;align-self:start}
+ html[data-qo-art-direction="professional"] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio) .launcher-art svg{width:18px;height:18px}
+ html[data-qo-art-direction="professional"] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio) .launcher-name{grid-area:2/1}
+ html[data-qo-art-direction="professional"] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio) .launcher-description{grid-area:3/1}
+ html[data-qo-art-direction="professional"] .q5-editorial-desk .qo-education-launcher .launcher-tile:not(.q5-lead-studio):hover{background:var(--qo-hover)}
+}
+
+/* The date describes the book; do not make a long date fight the book's title
+   for room in the catalogue, particularly with enlarged controls. */
+@media screen{
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-library .file-open{display:grid;grid-template-columns:20px minmax(0,1fr);grid-template-rows:auto auto;gap:2px 6px;align-items:start;justify-items:start}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-library .file-open .file-emoji{grid-column:1;grid-row:1/3}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-library .file-open .file-card-name{grid-area:1/2;font-size:var(--qo-type-body);line-height:1.35;text-align:start}
+ html[data-qo-art-direction] .q5-editorial-desk .qo-home-library .file-open small{grid-area:2/2;white-space:normal;text-align:start}
+}

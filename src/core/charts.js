@@ -374,8 +374,8 @@ export function chartSVG(data,type,settings={}){
    x0=74,x1=legendRight?445:601,y0=32,y1=legendBottom&&series.length>1?233:265;
   const sx=v=>x0+(v-xMin)/(xMax-xMin)*(x1-x0),sy=v=>y1-(v-yMin)/(yMax-yMin)*(y1-y0);
   for(let tick=0;tick<=4;tick++){
-   const Y=y0+(y1-y0)*tick,X=x0+(x1-x0)*tick,
-    yy=yMax-(yMax-yMin)*tick/4,xx=xMin+(xMax-xMin)*tick/4;
+   const fraction=tick/4,Y=y0+(y1-y0)*fraction,X=x0+(x1-x0)*fraction,
+    yy=yMax-(yMax-yMin)*fraction,xx=xMin+(xMax-xMin)*fraction;
    svg+=(showGrid?'<line x1="'+x0+'" y1="'+Y+'" x2="'+x1+'" y2="'+Y+'" stroke="#e3eaf0"/>':'')+
     txt(x0-9,Y+4,fmt(yy),'font-size="10" text-anchor="end" fill="#64748b"');
    svg+=(showGrid?'<line x1="'+X+'" y1="'+y0+'" x2="'+X+'" y2="'+y1+'" stroke="#e3eaf0"/>':'')+
