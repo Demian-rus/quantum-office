@@ -1,0 +1,269 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-central-symmetry",
+  "type": "mini",
+  "title": "Центральная симметрия треугольника",
+  "subject": "Математика",
+  "grade": "8–11",
+  "topic": "Симметрия относительно подвижного центра",
+  "tags": [
+    "Математика",
+    "Координатная геометрия",
+    "центральная симметрия",
+    "вектор переноса"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Сдвиньте O, не трогая вершины. Как перемещается отражение?"
+        },
+        {
+          "id": "model",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "point",
+              "x": 235,
+              "y": 164,
+              "x2": 235,
+              "y2": 164,
+              "label": "O",
+              "scienceArt": "minimal",
+              "id": "O",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 136,
+              "y": 229,
+              "x2": 136,
+              "y2": 229,
+              "label": "A",
+              "scienceArt": "minimal",
+              "id": "A",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 349,
+              "y": 191,
+              "x2": 349,
+              "y2": 191,
+              "label": "B",
+              "scienceArt": "minimal",
+              "id": "B",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 300,
+              "y": 76,
+              "x2": 300,
+              "y2": 76,
+              "label": "C",
+              "scienceArt": "minimal",
+              "id": "C",
+              "style": {
+                "stroke": "#167a73",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "triangle",
+              "x": 136,
+              "y": 76,
+              "x2": 349,
+              "y2": 229,
+              "label": "",
+              "scienceArt": "minimal",
+              "id": "original",
+              "construction": {
+                "kind": "triangle3",
+                "reference": "A",
+                "other": "B",
+                "third": "C"
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "vertices": [
+                {
+                  "x": 136,
+                  "y": 229,
+                  "label": ""
+                },
+                {
+                  "x": 349,
+                  "y": 191,
+                  "label": ""
+                },
+                {
+                  "x": 300,
+                  "y": 76,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 334,
+              "y": 99,
+              "x2": 334,
+              "y2": 99,
+              "label": "A′",
+              "scienceArt": "minimal",
+              "id": "k0",
+              "construction": {
+                "kind": "centralMirror",
+                "reference": "A",
+                "other": "O"
+              },
+              "style": {
+                "stroke": "#a94d2b",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 121,
+              "y": 137,
+              "x2": 121,
+              "y2": 137,
+              "label": "B′",
+              "scienceArt": "minimal",
+              "id": "k1",
+              "construction": {
+                "kind": "centralMirror",
+                "reference": "B",
+                "other": "O"
+              },
+              "style": {
+                "stroke": "#a94d2b",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 170,
+              "y": 252,
+              "x2": 170,
+              "y2": 252,
+              "label": "C′",
+              "scienceArt": "minimal",
+              "id": "k2",
+              "construction": {
+                "kind": "centralMirror",
+                "reference": "C",
+                "other": "O"
+              },
+              "style": {
+                "stroke": "#a94d2b",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "triangle",
+              "x": 121,
+              "y": 99,
+              "x2": 334,
+              "y2": 252,
+              "label": "",
+              "scienceArt": "minimal",
+              "id": "image",
+              "construction": {
+                "kind": "triangle3",
+                "reference": "k0",
+                "other": "k1",
+                "third": "k2"
+              },
+              "style": {
+                "stroke": "#a94d2b",
+                "fill": "none",
+                "width": 2.4
+              },
+              "vertices": [
+                {
+                  "x": 334,
+                  "y": 99,
+                  "label": ""
+                },
+                {
+                  "x": 121,
+                  "y": 137,
+                  "label": ""
+                },
+                {
+                  "x": 170,
+                  "y": 252,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 136,
+              "y": 229,
+              "x2": 334,
+              "y2": 99,
+              "label": "",
+              "scienceArt": "minimal",
+              "id": "pair",
+              "construction": {
+                "kind": "segment2",
+                "reference": "A",
+                "other": "k0"
+              },
+              "style": {
+                "stroke": "#738795",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            }
+          ],
+          "width": 94,
+          "align": "center",
+          "caption": "Симметрия относительно подвижного центра"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "Для образа A′ имеем A′ = 2O − A. Перенос центра на вектор u переносит весь образ на 2u."
+        }
+      ]
+    }
+  ]
+}

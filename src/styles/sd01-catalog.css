@@ -1,0 +1,107 @@
+/* Studio's register: the same column tracks position the labels and every record.
+   Only the list scrolls for large libraries. Compact restyles do not affect a printed material. */
+.material-studio.di-studio-library {
+  --ms-catalog-track:minmax(0,1fr) minmax(9.75em,16%) minmax(7.25em,12%) 28px 28px;
+  --ms-catalog-gap:6px; --ms-catalog-inset:8px;
+}
+.material-studio.di-studio-library .ms-directory-main {gap:10px;padding:clamp(12px,1.5vw,24px)}
+.material-studio.di-studio-library .ms-directory-main>header {align-items:center;padding:8px 0}
+.material-studio.di-studio-library .ms-directory-main .ms-bar {align-items:center;gap:6px 12px}
+.material-studio.di-studio-library .ms-directory-main .ms-bar>button {display:inline-flex;align-items:center;gap:6px;min-height:28px;padding-inline:10px}
+.material-studio.di-studio-library .ms-directory-main .ms-bar svg {flex:none}
+.material-studio.di-studio-library .ms-directory-results {container:sd01-register / inline-size;gap:7px;min-inline-size:0}
+.material-studio.di-studio-library .di-studio-register-head {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.material-studio.di-studio-library .di-studio-register-head h2 {min-inline-size:0;overflow-wrap:anywhere}
+.material-studio.di-studio-library .di-studio-register-head output {margin-inline-start:auto}
+.material-studio.di-studio-library .ms-resume-link:not([hidden]) {display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:2px 8px;color:var(--qo-accent)}
+.material-studio.di-studio-library .ms-resume-link[hidden]{display:none}
+.material-studio.di-studio-library .ms-filters {display:grid;align-items:end;grid-template-columns:minmax(10em,1fr) max-content minmax(8em,auto) minmax(10em,auto);gap:8px 10px}
+.material-studio.di-studio-library .ms-filters label {display:grid;gap:4px}
+.material-studio.di-studio-library .ms-filters select {padding-inline-end:24px}
+.material-studio.di-studio-library .ms-directory-list,.material-studio.di-studio-library .di-studio-columns {scrollbar-gutter:stable}
+/* Reserve the natural label line. Keep the same stable gutter as the list,
+   but never make the heading a separate vertical scroll surface. */
+.material-studio.di-studio-library .di-studio-columns {flex:none;overflow:hidden}
+.material-studio.di-studio-library .ms-directory-list {flex:0 1 auto;min-block-size:0;overflow-y:auto}
+.material-studio.di-studio-library .di-studio-columns,.material-studio.di-studio-library .ms-directory-list .ms-catalog-row {
+  display:grid;grid-template-columns:var(--ms-catalog-track);column-gap:var(--ms-catalog-gap);box-sizing:border-box;padding-inline:var(--ms-catalog-inset);
+  /* Relative em tracks use the same type scale even when header labels are smaller. */
+  font-size:var(--qo-type-body,13px)
+}
+.material-studio.di-studio-library .di-studio-columns {padding-block:3px}
+.material-studio.di-studio-library .di-studio-columns span {font:600 var(--qo-type-caption,11px)/1.4 var(--qo-font-ui,system-ui)}
+.material-studio.di-studio-library .ms-directory-list {padding-block:2px;scroll-padding-block:3px}
+.material-studio.di-studio-library .ms-directory-list .ms-catalog-row {align-items:center;padding-block:2px}
+.material-studio.di-studio-library .ms-directory-list [data-material-id] {grid-row:1;grid-column:1/4;display:grid;grid-template-columns:subgrid;column-gap:var(--ms-catalog-gap);align-items:center;min-height:36px;padding:4px 0;margin:0;border:0;border-radius:var(--qo-radius,4px);color:var(--qo-text);font-family:var(--qo-font-ui,system-ui);min-inline-size:0}
+.material-studio.di-studio-library .ms-directory-list strong {font-weight:600;line-height:1.35;min-width:0;overflow-wrap:anywhere}
+.material-studio.di-studio-library .ms-directory-list .ms-kind {display:flex;align-items:center;gap:6px;line-height:1.3}
+.material-studio.di-studio-library .ms-directory-list .ms-kind svg {height:16px;width:16px;flex:none;color:var(--qo-accent)}
+.material-studio.di-studio-library .ms-directory-list time {font-variant-numeric:tabular-nums;line-height:1.35}
+.material-studio.di-studio-library .ms-catalog-row [data-row-action=favorite],.material-studio.di-studio-library .ms-catalog-menu>summary {
+  box-sizing:border-box;display:inline-grid;place-items:center;min-width:28px;min-height:28px;width:28px;height:28px;padding:0;line-height:1;
+  opacity:1;color:var(--qo-muted);background:transparent
+}
+.material-studio.di-studio-library .ms-catalog-row>[data-row-action=favorite] {grid-column:4;grid-row:1}
+.material-studio.di-studio-library .ms-catalog-row>details {grid-column:5;grid-row:1}
+.material-studio.di-studio-library .ms-catalog-row [data-row-action=favorite][aria-pressed=true] {color:var(--qo-accent)}
+.material-studio.di-studio-library .ms-catalog-row [data-row-action=favorite][aria-pressed=true] svg {fill:currentColor}
+.material-studio.di-studio-library .ms-catalog-menu>summary:hover,.material-studio.di-studio-library .ms-catalog-row [data-row-action=favorite]:hover {background:var(--qo-accent-soft);color:var(--qo-text)}
+.material-studio.di-studio-library .ms-folder {gap:6px}
+.material-studio.di-studio-library .ms-folder-name {white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+.material-studio.di-studio-library .ms-directory-results :is(button,summary):focus-visible,.material-studio.di-studio-library [data-ms=folders] :is(button,summary):focus-visible {outline:2px solid var(--qo-focus,var(--qo-accent));outline-offset:0}
+.material-studio.di-studio-library [data-ms=folders] {padding-block:2px;scroll-padding:4px;scrollbar-gutter:stable}
+.material-studio.di-studio-library .qo-sample-shelf {padding-block-end:3px}
+.material-studio.di-studio-library .qo-sample-shelf .qo-template-sample {grid-template-columns:clamp(76px,7vw,98px) minmax(0,1fr);gap:10px;padding-block:5px}
+.material-studio.di-studio-library .qo-sample-shelf>p {margin-block-end:5px}
+.material-studio.di-studio-library .qo-sample-shelf .qo-sample-art {max-height:80px;align-self:center;aspect-ratio:116/80;inline-size:100%}
+.material-studio.di-studio-library .qo-sample-shelf .qo-sample-art>svg {width:100%;height:100%;overflow:visible}
+.material-studio.di-studio-library .qo-sample-shelf .sd01-mini-circuit {fill:none;stroke:none}
+.material-studio.di-studio-library .qo-sample-shelf .sd01-mini-circuit :is(line,path,rect,polyline,polygon):not([stroke=none]) {stroke:var(--qo-accent);stroke-width:3}
+.material-studio.di-studio-library .qo-sample-shelf .sd01-mini-circuit text {fill:var(--qo-text);stroke:none;font:italic 24px Georgia,serif}
+.ms-create-dialog.qw-dialog {width:min(35rem,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+.ms-create-dialog .ms-new-form {display:grid;grid-template-columns:minmax(9em,2fr) minmax(12em,3fr);gap:14px;align-items:start}
+.ms-create-dialog .ms-new-form select[size] {display:block;width:100%;height:auto;min-height:8.5em;padding:3px;appearance:auto;background-image:none}
+.ms-create-dialog .ms-new-form select[size] option {font:inherit;line-height:1.4;padding:5px 6px}
+.ms-create-dialog .ms-create-fields {display:grid;gap:12px;min-width:0}
+.ms-create-dialog .ms-type-hint {display:flex;align-items:flex-start;gap:8px;min-height:2.8em;line-height:1.4;color:var(--qo-muted)}
+.ms-create-dialog .ms-type-hint svg {flex:none;color:var(--qo-accent)}
+.ms-create-dialog .ms-new-form :is(label,input,select) {min-width:0;box-sizing:border-box}
+.ms-directory-dialog .qw-dialog-body>label {display:grid;gap:6px;min-width:0}
+.ms-directory-dialog .qw-dialog-body select {width:100%;min-width:0}
+@container sd01-register (max-width:780px){
+  .material-studio.di-studio-library .ms-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .material-studio.di-studio-library .ms-filters :is(input,select){width:100%}
+}
+@container sd01-register (max-width:560px){
+  .material-studio.di-studio-library .di-studio-columns {display:none}
+  .material-studio.di-studio-library .ms-directory-list .ms-catalog-row {grid-template-columns:minmax(0,1fr) 28px 28px}
+  .material-studio.di-studio-library .ms-directory-list [data-material-id] {grid-column:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px}
+  .material-studio.di-studio-library .ms-directory-list [data-material-id]>strong {grid-column:1/-1}
+  .material-studio.di-studio-library .ms-catalog-row>[data-row-action=favorite] {grid-column:2}
+  .material-studio.di-studio-library .ms-catalog-row>details {grid-column:3}
+}
+@container sd01-register (max-width:525px){
+  /* Native select fields cannot wrap their selected option. Give full rows to
+     the two long choices; their labels sit beside rather than above them. */
+  .material-studio.di-studio-library .ms-filters label:has(:is([data-ms=filter],[data-ms=sort])) {grid-column:1/-1;grid-template-columns:minmax(5em,max-content) minmax(0,1fr);align-items:center;gap:8px}
+}
+@container sd01-register (max-width:340px){
+  .material-studio.di-studio-library .ms-filters label:has(:is([data-ms=filter],[data-ms=sort])) {grid-template-columns:1fr;gap:4px}
+}
+@container sd01-register (max-width:310px){
+  .material-studio.di-studio-library .ms-filters {grid-template-columns:1fr}
+  .material-studio.di-studio-library .ms-directory-list [data-material-id] {grid-template-columns:1fr}
+}
+@media(max-width:680px){
+  .material-studio.di-studio-library .ms-directory-layout {gap:8px;min-height:320px}
+}
+@media(max-width:540px){
+  .ms-create-dialog .ms-new-form {grid-template-columns:minmax(0,1fr)}
+}
+
+/* The pre-existing short-screen fallback scrolls the gallery and filters to
+   keep them reachable. Bound the long register independently in that fallback,
+   so scrolling its records does not carry the heading away. */
+@media screen and (max-height:650px),screen and (max-width:790px){
+  .material-studio.di-studio-library .ms-directory-list {max-block-size:max(10em,40dvh)}
+}

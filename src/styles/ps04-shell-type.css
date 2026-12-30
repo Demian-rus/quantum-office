@@ -1,0 +1,50 @@
+/* Shell typography only. Do not select contenteditable, the canvas, samples, SVG,
+   formulas, the authored page, or the designed masthead of the Office home. */
+:where(.qo-office-toolbar,.ribbon-group,.global-bar,.ribbon-tabs,.qo-work-ribbon,
+  .qo-editor-tabs,.qs-sidebar,.qs-inspector,.ps03-font-picker,.ps-dialog,
+  .ps-export-dialog,.ps04-canvas-dialog,.status-bar,.statusbar,.ps02-file-menu,
+  .qo-context-menu,.qo-dialog,.qa-appearance,.qs-context-actions,.ps-pages,.ps04-home),
+:where(.qo-office-toolbar,.ribbon-group,.global-bar,.ribbon-tabs,.qo-work-ribbon,
+  .qo-editor-tabs,.ps03-font-picker,.ps-dialog,.ps-export-dialog,.ps04-canvas-dialog,
+  .qo-context-menu,.qo-dialog,.qa-appearance,.qw-bank-toolbar,.qs-sidebar,.qs-inspector,
+  .ps02-projectbar,.ps02-context,.ps-pages,.ps04-home)
+  :is(button,input,select,textarea,label,output,[role=tab],[role=menuitem],[role=tooltip]){
+  font-family:var(--qo-font-ui)
+}
+#app :is(.ps02-projectbar,.ps02-context,.ps02-inspector,.ps-pages,.ps04-home,.ps-home)
+  :is(button,input,select,textarea,label,output){font-family:var(--qo-font-ui)}
+#app .ps02-projectbar .ps02-title strong,#app .ps02-inspector .ps02-property-heading>strong,
+#app .ps02-inspector .ps02-papermeta strong,.ps-dialog h2,
+#app .qs-sidebar-head strong,.ps03-font-picker header b{
+  font-family:var(--qo-font-ui);font-size:var(--qo-type-heading);font-weight:600;line-height:1.2;font-style:normal
+}
+#app .ps02-projectbar .ps02-title small,#app .ps02-context-page>span,#app .ps02-property-heading>small,
+#app .ps02-papermeta>small,#app .ps02-file-menu>span,#app .ps02-steps small,
+#app .ps02-projectbar .ps-project-state,#app .ps02-context .qs-context-object>span,
+#app .ps-tabs button,#app .ps03-format small,#app .ps-card-label small,
+#app .ps02-caption small,#app .ps02-type-panel .ps02-type-row small,
+.ps03-font-picker .ps-face-row small{
+  font-family:var(--qo-font-ui);font-size:var(--qo-type-label);font-style:normal;letter-spacing:normal;text-transform:none;font-variant-caps:normal
+}
+#app .ps-tabs button,#app .ps02-steps small,#app .ps02-inspector .ps02-papermeta strong{
+  font-variant-numeric:tabular-nums
+}
+#app .ps02-scopes button,#app .ps02-lib .ps02-query input,#app .ps02-lib select,
+#app .ps02-dock-switch button,#app .ps03-context-tools .ps03-letter,
+#app .ps02-type-filterbar>button{font-family:var(--qo-font-ui);font-size:var(--qo-type-body)}
+#app .ps02-lib .ps02-scopes button{letter-spacing:normal;font-weight:550}
+#app .ps02-lib .ps02-note,#app .ps02-lib .ps02-empty,
+#app .ps02-lib .ps02-group,#app .ps02-lib .ps02-field,
+#app .ps02-lib .ps02-shelf h5{font-family:var(--qo-font-ui);font-size:var(--qo-type-label);letter-spacing:normal}
+#app .ps03-context-tools .ps03-letter{font-variant-numeric:tabular-nums}
+.ps-dialog,.ps03-font-picker,.ps-type-tools,.ps04-canvas-dialog,
+.ps-dialog :where(label,button,input,textarea,select){font-family:var(--qo-font-ui)}
+/* In the older Editorial arrangement this otherwise ordinary group caption got a
+   book typeface. Keep document headings, the masthead and formula operands intact. */
+html[data-qo-art-direction="editorial"] [data-qo-office="writer"][data-writing-focus="false"] #qx-writer-tools .qo-work-group-caption{
+  font-family:var(--qo-font-ui);font-style:normal;letter-spacing:normal;font-size:var(--qo-type-body);font-weight:600
+}
+
+
+/* Cell coordinates are navigation chrome. The adjacent formula/editor input is author content. */
+html[data-qo-art-direction] .sheet-page .formula-line #name-box,.sheet-page .formula-line #name-box{font-family:var(--qo-font-ui);font-variant-numeric:tabular-nums}

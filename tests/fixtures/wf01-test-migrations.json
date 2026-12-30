@@ -1,0 +1,60 @@
+{
+  "base": "243a41f983e2e0750b36423aea440db782437342",
+  "files": {
+    "tests/design02-office-workflows.test.js": {
+      "originalSha256": "f99a8f98730594fe8a52f83b40f9694edad17195e1311d111eca84b2fd8a8e61",
+      "adaptedSha256": "36bf0818a0053a58b9091b9d362728825c142dcab260df8f713b15acb15c27e5",
+      "reason": "Load the actual new wfSaveName helper in the existing isolated topbar VM; brand assertions unchanged."
+    },
+    "tests/design04-shell.test.js": {
+      "originalSha256": "2d3882c76f760827a166d14f022e99e3ac149b88fa451aeece10790c5d8560c1",
+      "adaptedSha256": "8702d26fd94c14c30742ff15d5017adbe13bf57ab24460bec20c891c0cf9ae76",
+      "reason": "Provide DOM hasAttribute in the existing keyboard VM; all navigation assertions unchanged."
+    },
+    "tests/design05-shell-accessibility.test.js": {
+      "originalSha256": "45713ad2564ed5f69595cf0afdeb31acc4ed93c3995ac47b4b6b77dabdd568ea",
+      "adaptedSha256": "74265e55751b5d4746cd78a1afd6f9af872379123e7a0660c1285d63a809d873",
+      "reason": "Load actual save labels and assert format-aware names; retain all ten routes, aria-current and keyboard checks; add overflow exclusion."
+    },
+    "tests/global-repair-writer-create.test.js": {
+      "originalSha256": "e6703698e996b0bbd27fa8d8f97f4b4410f2e584d24c7d5a5d8fd2b12ad66fdd",
+      "adaptedSha256": "9462bcc179a27720f4293789f4d6d3c1c4daddd946b0583b555158119d047433",
+      "reason": "Normalize source line endings and extract only the Writer template function, not later view listeners; every original cancel/accept/layout assertion unchanged."
+    },
+    "tests/quantum-design-office.test.js": {
+      "originalSha256": "b89b07113371bd150b23cb1e4387f1152666ee665c7bc43af4b701449faa49f6",
+      "adaptedSha256": "2c3e29df983e682aa7e40faa93efbc08934e17e354ad961663f9468aaf95e1b4",
+      "reason": "Explicitly change obsolete document-write expectation to zero writes for view-only object selection; keep wrapping, order, renders and focus assertions, retain original source as witness."
+    },
+    "tests/task146_expanded.test.js": {
+      "originalSha256": "ec541d5842035ec8a09cb7286415cdb6c5f9b061cf798138c7c61ef5e61b9fb7",
+      "adaptedSha256": "cb2f1d47dd82b2d53b4ef33c054d0e587f8366e4d495750bfe50bcb7f3575022",
+      "reason": "Require exactly one PDF action and name actual print/student audience; retain palette and forbidden duplicate PDF assertions."
+    },
+    "tests/task1664_export.test.js": {
+      "originalSha256": "c1a391cab4e9104a3779fc123a0b2144b30f99539591cbb5ab2f6f480aac2051",
+      "adaptedSha256": "dae4c074224f30db6ed0edf2618396571344ecff51030bb09e02528f4539f6ee",
+      "reason": "Load real new file-notice/interaction helpers and a DOM stub; existing native acknowledgement/cancel and browser request assertions unchanged."
+    },
+    "tests/design01-independent.test.js": {
+      "originalSha256": "f4f9310da1b40b23c0a62e78f36bb9ed2f6739697d556eaf5a9d890c71378032",
+      "adaptedSha256": "c146cca11cb5f5d3f832f1fea55eb58de09e2ef35ede4c7b2c6f2d05266e76c9",
+      "reason": "Use explicit dual original/current source digest witness; preserve the historical aggregate immutable digest."
+    },
+    "tests/design02-independent.test.js": {
+      "originalSha256": "ff774bd04d5f58bb6808c2d2be0b21563eccce417c1301d14893fa6875c9d98e",
+      "adaptedSha256": "a68d4f3481d81f2d09c4229417a4020acc717b4ea817ce6dfc77193275aeee1d",
+      "reason": "Use explicit dual original/current source digest witness; preserve the historical aggregate immutable digest."
+    },
+    "tests/design04-validation.test.js": {
+      "originalSha256": "855156a1160ed47c34aa2f38ec31f7876af628d8ec1763cc6fcc34bb7f26b350",
+      "adaptedSha256": "63b07a7476bdf60205ea02b6700970591e2baa7ab2b38ce5f68c69e1144edbdf",
+      "reason": "Use explicit dual original/current source digest witness; preserve 174-file historical aggregate immutable digest."
+    },
+    "tests/repair_sheet_persistence.test.js": {
+      "originalSha256": "8dd91603387c91c4be463fb00a87a7f62ffbe338c2a9789292e129d0ffcdc6a1",
+      "adaptedSha256": "f1928bddd4128709865a554963c2da85499e438e420efc6c150e8afd28c0a5eb",
+      "reason": "Load actual optional diagnostic UI reset function in isolated QBACKUP restoration VM. Retain undo/redo epoch invariants; assert no author reset on quota error and exactly one after successful publish."
+    }
+  }
+}

@@ -1,0 +1,125 @@
+/* QX OFFICE DESIGN 06: a home canvas, not an application-wide theme.
+   The three art directions own all composition, narrative and illustration.
+   Use inherited Quantum Appearance roles; user palettes must remain editable. */
+@media screen {
+ .d06-home {
+   --d6-ink:var(--qo-text);
+   --d6-muted:var(--qo-muted);
+   --d6-paper:var(--qo-bg);
+   --d6-panel:var(--qo-surface);
+   --d6-raised:var(--qo-surface-raised,var(--qo-surface));
+   --d6-rule:var(--qo-border);
+   --d6-keyline:var(--qo-border-strong);
+   --d6-accent:var(--qo-accent);
+   --d6-tint:var(--qo-accent-soft,var(--qo-hover));
+   --d6-fill:var(--qo-accent-fill,var(--qo-accent));
+   --d6-on-fill:var(--qo-on-accent);
+   --d6-focus:var(--qo-focus,var(--qo-accent));
+   --d6-sans:var(--qo-font-ui,"Segoe UI"),Arial,sans-serif;
+   --d6-serif:Georgia,Cambria,"Times New Roman",serif;
+   --d6-mono:var(--qo-font-mono,Consolas),monospace;
+   --d6-body:var(--qo-type-body,13px);
+   --d6-meta:var(--qo-type-meta,12px);
+   --d6-title:clamp(1.7em,calc(1.16em + 1.15vw),3em);
+   --d6-line-reading:1.47;
+   min-inline-size:0;min-block-size:0;
+   color:var(--d6-ink);background-color:var(--d6-paper);
+   font-family:var(--d6-sans);font-size:var(--d6-body);line-height:1.4;
+ }
+ :where(.d06-home,.d06-home *,.d06-home *::before,.d06-home *::after){box-sizing:border-box}
+ .d06-home :where(h1,h2,h3,h4,p,ol,ul,dl,dd,figure,blockquote){margin:0}
+ .d06-home :where(p){line-height:var(--d6-line-reading)}
+ .d06-home :where(h1,h2,h3,h4){line-height:1.15;text-wrap:balance}
+ .d06-home :where(time,output,.d06-ordinal){font-variant-numeric:tabular-nums}
+ .d06-home :where(button,select,input){font-family:inherit}
+ .d06-home :where(button,a[href],select,input){touch-action:manipulation}
+ .d06-home :where(section,header,article,aside,nav,form,fieldset,li){min-inline-size:0}
+ .d06-home :where(button,a,input,select,summary,[tabindex]):focus-visible{
+   outline:max(2px,var(--qo-focus-width,2px)) solid var(--d6-focus);outline-offset:2px;
+   scroll-margin-block:12px;
+ }
+ .d06-home :where(button:enabled,a[href],summary){cursor:pointer}
+ .d06-home :where(button:disabled){cursor:not-allowed}
+ .d06-home :where(svg[aria-hidden=true]){flex-shrink:0;vertical-align:middle}
+ .d06-home :where(.d06-icon){display:inline-flex;align-items:center;justify-content:center;flex:none}
+ .d06-home :where(.d06-icon)>svg{width:var(--qo-icon-md,20px);height:var(--qo-icon-md,20px)}
+ .d06-home :where(.d06-visually-hidden){
+   position:absolute;width:1px;height:1px;overflow:hidden;padding:0;clip-path:inset(50%);white-space:nowrap;border:0;
+ }
+}
+@media (pointer:coarse){
+ .d06-home :where(button,input:not([type=hidden]),select,a[href],summary){min-block-size:40px}
+}
+@media (prefers-reduced-motion:reduce){
+ .d06-home,.d06-home *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+@media (forced-colors:active){
+ .d06-home :where(button,a,input,select,summary,[tabindex]):focus-visible{outline:2px solid Highlight;outline-offset:2px}
+ .d06-home :where(button){border:1px solid ButtonText}
+}
+
+/* The command bar remains the same product shell. At desktop width give the
+   ten routes readable names instead of clipping the last five into an icon strip.
+   Respect the owner's vertical/horizontal preference. Scope ends upon navigation. */
+@media screen and (min-width:800px){
+ #app:has(>main.d06-home)>.qo-unified-shell .logo{
+   width:max-content;max-width:none;gap:8px;
+ }
+ #app:has(>main.d06-home)>.qo-unified-shell .logo-wordmark{
+   display:grid;gap:0;align-content:center;font-size:10px;font-weight:650;letter-spacing:.115em;line-height:1.04;
+ }
+ #app:has(>main.d06-home)>.qo-unified-shell .logo-wordmark b{
+   font-size:8px;font-weight:500;line-height:1.15;letter-spacing:.27em;
+ }
+ #app:has(>main.d06-home)>.qo-unified-shell :is(.icon-button,.qo-theme-toggle,.shell-action:not(.primary)){
+   border-color:transparent;border-radius:3px;background:transparent;
+ }
+ #app:has(>main.d06-home)>.qo-unified-shell :is(.icon-button,.qo-theme-toggle,.shell-action:not(.primary)):hover{
+   color:var(--qo-shell-text);background:var(--qo-shell-hover);border-color:var(--qo-shell-border);
+ }
+ #app:has(>main.d06-home)>.qo-unified-shell .shell-action:disabled{
+   color:var(--qo-shell-muted);background:transparent;opacity:.67;border-color:transparent;
+ }
+ #app:has(>main.d06-home)>.qo-unified-shell :focus-visible{outline:2px solid var(--qo-shell-text);outline-offset:-3px}
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell{
+   grid-template-columns:max-content minmax(0,1fr) clamp(106px,8.5vw,150px) max-content;
+   padding-inline:clamp(12px,1.4vw,27px);column-gap:clamp(10px,1vw,20px);
+ }
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell .modules{
+   gap:1px;align-items:stretch;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+ }
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell .module{
+   width:auto;max-width:none;min-width:0;flex:0 0 auto;padding-inline:clamp(6px,.52vw,11px);gap:5px;
+   font-size:max(11px,calc(var(--qo-type-label,12px) - 1px));font-weight:550;letter-spacing:0;border-radius:0;
+ }
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell .module>span{
+   display:inline;overflow:visible;white-space:nowrap;max-width:none;
+ }
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell .module>svg{
+   width:15px;height:15px;opacity:.88;
+ }
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell .module[data-target="diagnostics"]{
+   margin-inline-start:5px;border-inline-start:1px solid var(--qo-shell-border);padding-inline-start:12px;
+ }
+ #app[data-qo-navigation="vertical"]:has(>main.d06-home)>.qo-unified-shell .module{gap:7px;line-height:1.22}
+ #app[data-qo-navigation="vertical"]:has(>main.d06-home)>.qo-unified-shell .module[data-target="diagnostics"]{
+   border-block-start:1px solid var(--qo-shell-border);margin-block-start:6px;padding-block-start:9px;
+ }
+}
+@media screen and (min-width:800px) and (max-width:1610px){
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell{
+   height:auto;min-height:0;max-height:none;flex:none;
+   grid-template-areas:"brand active actions" "routes routes routes";
+   grid-template-columns:max-content minmax(0,1fr) auto;grid-template-rows:35px auto;
+   row-gap:0;padding-block:0;align-items:center;
+ }
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell .logo{grid-area:brand}
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell .global-right{grid-area:actions;height:35px}
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell .shell-document{grid-area:active;justify-self:start;max-width:22em}
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell .modules{
+   grid-area:routes;height:auto;min-height:32px;align-self:stretch;border-block-start:1px solid var(--qo-shell-border);
+ }
+ #app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell .module{
+   min-height:32px;height:auto;padding-block:4px;padding-inline:clamp(6px,.82vw,13px);
+ }
+}

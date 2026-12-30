@@ -1,0 +1,77 @@
+/* DI03 command grammar. Opt in on the real trigger, not its artwork. The author of the
+   local layout owns display, position, width, font metrics and the interaction itself.
+   No selectors targeting unmarked HTML, editor pages, printable output or field values. */
+@media screen {
+  [data-qo-command] {
+    --_cmd-ink: var(--qo-cmd-ink, var(--qo-text, CanvasText));
+    --_cmd-hot: var(--qo-cmd-hover, var(--qo-hover, ButtonFace));
+    --_cmd-down: var(--qo-cmd-pressed, var(--qo-pressed, ButtonFace));
+    --_cmd-focus: var(--qo-cmd-focus, var(--qo-focus, Highlight));
+    box-sizing: border-box;
+    cursor: pointer;
+    color: var(--_cmd-ink);
+    box-shadow: none;
+    text-shadow: none;
+    background: transparent;
+    border: 0;
+    border-radius: var(--qo-radius-sm, 4px);
+    min-inline-size: 0;
+    min-block-size: var(--qo-cmd-target, var(--qo-control-compact, 26px));
+  }
+  [data-qo-command="launch"],
+  [data-qo-command="command"] { text-align: start; }
+  [data-qo-command="launch"] {
+    min-block-size: var(--qo-cmd-target, var(--qo-control, 32px));
+    white-space: normal;
+    gap: var(--qo-space-2, 8px);
+    padding-block: var(--qo-space-1, 4px);
+    padding-inline: var(--qo-cmd-inset, 2px);
+  }
+  [data-qo-command="launch"] :where(svg.qo-top-icon,svg.qo-icon) {
+    flex-shrink: 0;
+  }
+  [data-qo-command="primary"] {
+    --_cmd-ink: var(--qo-cmd-ink, var(--qo-on-accent, HighlightText));
+    --_cmd-hot: var(--qo-cmd-hover, var(--qo-accent-fill-hover, Highlight));
+    --_cmd-down: var(--qo-cmd-pressed, var(--qo-accent-fill-pressed, Highlight));
+    background: var(--qo-cmd-fill, var(--qo-accent-fill, Highlight));
+    padding-inline: var(--qo-cmd-inset, var(--qo-space-3, 12px));
+  }
+  [data-qo-command="danger"] {
+    --_cmd-ink: var(--qo-cmd-ink, var(--qo-danger, #a33145));
+    --_cmd-hot: var(--qo-cmd-hover, var(--qo-danger-soft, ButtonFace));
+  }
+  [data-qo-command-group="modes"] { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+  [data-qo-command="mode"] { min-inline-size: var(--qo-target-min, 24px); padding-inline: var(--qo-space-2, 8px); }
+  [data-qo-command="tool"] { min-inline-size: var(--qo-target-min, 24px); }
+  [data-qo-command]:where(:hover):not(:disabled,[aria-disabled="true"]) { background-color: var(--_cmd-hot); }
+  [data-qo-command]:where(:active):not(:disabled,[aria-disabled="true"]) { background-color: var(--_cmd-down); }
+  /* Selection is not simulated by hover, colouring an SVG, or changing weight. */
+  [data-qo-command]:is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"],[aria-current="page"]) {
+    color: var(--qo-cmd-selected-ink,var(--qo-text,CanvasText));
+    background-color: var(--qo-cmd-selected,var(--qo-accent-soft,ButtonFace));
+    box-shadow: inset 0 -2px 0 var(--qo-cmd-mark,var(--qo-accent,Highlight));
+  }
+  /* Depression remains visible even on an already selected tool. Keep its non-colour marker. */
+  [data-qo-command]:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],[aria-current=page]):where(:hover:not(:disabled,[aria-disabled=true])) {
+    background-color: var(--qo-cmd-selected-hover, color-mix(in srgb,var(--qo-cmd-mark,var(--qo-accent,Highlight)) 12%,var(--qo-cmd-selected,var(--qo-accent-soft,ButtonFace))));
+  }
+  [data-qo-command]:is([aria-pressed=true],[aria-selected=true],[aria-checked=true],[aria-current=page]):where(:active:not(:disabled,[aria-disabled=true])) {
+    background-color: var(--qo-cmd-selected-down, color-mix(in srgb,var(--qo-cmd-mark,var(--qo-accent,Highlight)) 22%,var(--qo-cmd-selected,var(--qo-accent-soft,ButtonFace))));
+  }
+  [data-qo-command]:focus-visible {
+    outline: var(--qo-focus-width,2px) solid var(--_cmd-focus);
+    outline-offset: var(--qo-cmd-focus-offset,-2px);
+  }
+  [data-qo-command]:is(:disabled,[aria-disabled="true"]) {
+    color: var(--qo-cmd-disabled, var(--qo-muted, GrayText));
+    cursor: not-allowed;
+    opacity: .68;
+  }
+  [data-qo-command="primary"]:is(:disabled,[aria-disabled="true"]) { background:var(--qo-surface-alt,ButtonFace); }
+  @media (forced-colors: active) {
+    [data-qo-command]:focus-visible {outline-color: Highlight;}
+    [data-qo-command]:is([aria-pressed="true"],[aria-selected="true"],[aria-checked="true"],[aria-current="page"]) {outline:1px solid Highlight;outline-offset:-1px;}
+    [data-qo-command]:is(:disabled,[aria-disabled="true"]) {color:GrayText;opacity:1;}
+  }
+}

@@ -11,3 +11,5 @@
 .qo-writer-symbols-grid button:hover,.qo-writer-symbols-grid button:focus-visible{background:var(--qo-hover);border-color:var(--qo-accent-border);outline-offset:1px}
 .qo-writer-symbols-panel footer{padding:10px 13px;border-top:1px solid var(--qo-border);font-size:11px;color:var(--qo-muted)}
 @media(max-width:440px){.qo-writer-symbols-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;padding:10px}.qo-writer-symbols-tabs button{font-size:11px;padding:6px}}
+
+.qo-writer-symbols-grid button{font-family:"QO STIX","QO Print Serif","Segoe UI Symbol",serif;font-synthesis:none}

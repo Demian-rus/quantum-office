@@ -1,22 +1,104 @@
-<!doctype html><html lang="ru" data-qo-theme="light" data-qo-accent="green"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quantum Office — каталог компонентов</title><link rel="stylesheet" href="../src/styles.css"><style>
-html,body{overflow:auto;height:auto;min-height:100%}body{margin:0;background:var(--qo-bg);color:var(--qo-text)}.catalog{max-width:1120px;margin:auto;padding:32px 24px}.catalog h1{margin:0 0 6px;font-size:26px}.catalog p{color:var(--qo-muted);font-size:13px;line-height:1.5}.catalog-controls,.catalog-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.catalog-controls{margin:24px 0}.catalog select,.catalog input:not([type=range]):not([type=checkbox]){min-height:32px;border:1px solid var(--qo-border-strong);border-radius:6px;padding:5px 8px}.catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.catalog-card{background:var(--qo-surface);border:1px solid var(--qo-border);border-radius:10px;padding:20px}.catalog h2{font-size:14px;margin:0 0 16px}.catalog-row label{font-size:12px;display:flex;align-items:center;gap:7px}.catalog-row+.catalog-row{margin-top:14px}.catalog .qo-work-tabs{padding:0}.catalog .qs-layer{flex:none;width:190px}.catalog .ribbon-group{height:auto;border:0;padding:0;display:block}.catalog .ribbon-group button.tool-btn{width:32px;height:28px;margin-right:5px}.catalog-status{padding:10px;border-radius:6px;font-size:12px;background:var(--qo-success-soft);color:var(--qo-success);margin:8px 0}.catalog-status.warning{background:var(--qo-warning-soft);color:var(--qo-warning)}.catalog-status.error{background:var(--qo-danger-soft);color:var(--qo-danger)}.catalog-tokens{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}.catalog-token{padding:10px;border:1px solid var(--qo-border);border-radius:7px;background:var(--qo-surface);font-size:11px}.catalog-token i{display:block;height:38px;border:1px solid var(--qo-border-strong);border-radius:4px;margin-bottom:7px}.catalog-token small{display:block;color:var(--qo-muted);margin-top:5px}.catalog-dialog{width:min(430px,calc(100vw - 32px));background:var(--qo-surface);color:var(--qo-text);border:1px solid var(--qo-border-strong);border-radius:10px;padding:24px;box-shadow:var(--qo-shadow)}.catalog-dialog::backdrop{background:#09142188}.catalog-dialog p{color:var(--qo-muted);font-size:13px;line-height:1.6}.catalog-menu{position:absolute;margin:6px 0 0;padding:8px;min-width:170px;background:var(--qo-surface);border:1px solid var(--qo-border-strong);border-radius:8px;box-shadow:var(--qo-shadow);z-index:2000}.catalog-menu button{display:block;width:100%;text-align:left;border:0}.catalog-menu[hidden]{display:none}#live-state{font:11px/1.6 Consolas,monospace;white-space:pre-wrap;color:var(--qo-muted)}@media(max-width:700px){.catalog-grid{grid-template-columns:1fr}.catalog-tokens{grid-template-columns:repeat(2,minmax(0,1fr))}.catalog{padding:20px 14px}}
-</style></head><body class="qo-component-catalog"><main class="catalog"><h1>Quantum Office · Компоненты</h1><p>Живой каталог использует те же CSS-файлы, что и редакторы. Наведите указатель, удерживайте кнопку или переходите клавишей Tab, чтобы проверить реальные состояния.</p>
-<div class="catalog-controls"><label>Тема <select id="catalog-theme"><option value="light">Светлая</option><option value="dark">Тёмная</option><option value="system">Системная</option></select></label><label>Акцент <select id="catalog-accent"><option value="green">Зелёный</option><option value="blue">Синий</option><option value="violet">Фиолетовый</option><option value="amber">Янтарный</option></select></label><button class="qo-control" id="export-tokens">Скачать токены JSON</button></div>
-<div class="catalog-grid"><section class="catalog-card"><h2>Кнопки и состояния</h2><div class="catalog-row"><button class="qo-control" id="default-control">Обычная</button><button class="qo-control qo-control-primary">Создать</button><button class="qo-control" aria-pressed="true" id="selected-control">Выбрана</button></div><div class="catalog-row"><button class="qo-control" disabled>Недоступна</button><button class="qo-control" disabled aria-pressed="true">Выбрана · недоступна</button><button class="qo-control" aria-busy="true">Сохранение</button></div><pre id="live-state"></pre></section>
-<section class="catalog-card"><h2>Настоящие инструменты редакторов</h2><div class="catalog-row"><div class="ribbon-group"><button class="tool-btn" aria-pressed="true" aria-label="Полужирный">Ж</button><button class="tool-btn" aria-label="Курсив">К</button></div><button class="qs-btn" aria-pressed="true">Выделение</button><button class="qo-work-btn qo-accent-tool" title="Добавить">＋</button></div><div class="catalog-row"><button class="qs-layer active"><span class="qs-layer-title">Выбранный слой</span><small>1</small></button></div><div class="qo-work-tabs" role="tablist" aria-label="Вкладки"><button class="qo-work-tab active" role="tab" aria-selected="true">Главная</button><button class="qo-work-tab" role="tab" aria-selected="false">Вставка</button></div></section>
-<section class="catalog-card"><h2>Поля и параметры</h2><div class="catalog-row"><label>Название <input value="Проект" aria-label="Название"></label><select aria-label="Размер"><option>16 px</option><option>24 px</option></select></div><div class="catalog-row"><label><input type="checkbox" checked> Привязка</label><label>Масштаб <input type="range" min="0" max="100" value="65"></label><progress value="65" max="100" aria-label="Прогресс"></progress></div></section>
-<section class="catalog-card"><h2>Меню, диалог и сообщения</h2><div class="catalog-row"><div><button class="qo-control" id="menu-trigger" aria-expanded="false">Открыть меню ▾</button><div class="catalog-menu" id="catalog-menu" hidden role="menu"><button class="qo-control" role="menuitem">Переименовать</button><button class="qo-control" role="menuitem">Скачать</button></div></div><button class="qo-control" id="dialog-trigger">Открыть диалог</button></div><div class="catalog-status">Проект сохранён</div><div class="catalog-status warning">Проверьте параметры экспорта</div><div class="catalog-status error">Введите название документа</div></section></div>
-<h2 style="margin-top:28px">Семантическая палитра</h2><div id="tokens" class="catalog-tokens"></div></main><dialog class="catalog-dialog" id="catalog-dialog"><h2>Сохранить проект</h2><p>Это реальный диалог. Проверьте навигацию клавишей Tab, фокус и закрытие через Escape.</p><form method="dialog"><button class="qo-control qo-control-primary">Готово</button></form></dialog>
-<script>
-const root=document.documentElement,os=matchMedia('(prefers-color-scheme:dark)'),theme=document.getElementById('catalog-theme'),accent=document.getElementById('catalog-accent'),roles=['bg','surface','surface-alt','surface-raised','text','muted','border','border-strong','hover','pressed','accent','accent-fill','accent-soft','selected-hover','accent-border','focus'];
-function tokens(){const s=getComputedStyle(root);return Object.fromEntries(roles.map(r=>['--qo-'+r,s.getPropertyValue('--qo-'+r).trim()]));}
-function apply(){root.dataset.qoTheme=theme.value==='system'?(os.matches?'dark':'light'):theme.value;root.dataset.qoAccent=accent.value;document.getElementById('tokens').innerHTML=Object.entries(tokens()).map(([k,v])=>`<div class="catalog-token"><i style="background:${v}"></i>${k}<small>${v}</small></div>`).join('');}
-theme.onchange=accent.onchange=apply;os.addEventListener('change',apply);apply();
-document.querySelectorAll('[role=tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[role=tab]').forEach(x=>{x.classList.toggle('active',x===b);x.setAttribute('aria-selected',x===b)});});
-document.getElementById('selected-control').onclick=e=>e.currentTarget.setAttribute('aria-pressed',e.currentTarget.getAttribute('aria-pressed')!=='true');
-const menu=document.getElementById('catalog-menu'),trigger=document.getElementById('menu-trigger');trigger.onclick=()=>{menu.hidden=!menu.hidden;trigger.setAttribute('aria-expanded',!menu.hidden);if(!menu.hidden)menu.querySelector('button').focus()};
-document.addEventListener('click',e=>{if(!e.target.closest('#catalog-menu,#menu-trigger')){menu.hidden=true;trigger.setAttribute('aria-expanded','false')}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){menu.hidden=true;trigger.setAttribute('aria-expanded','false');trigger.focus()}});
-document.getElementById('dialog-trigger').onclick=()=>document.getElementById('catalog-dialog').showModal();
-for(const ev of ['pointerover','pointerdown','pointerup','focusin'])document.addEventListener(ev,e=>{if(!e.target.closest('.qo-control'))return;const b=e.target.closest('.qo-control'),s=getComputedStyle(b);document.getElementById('live-state').textContent=`${b.textContent.trim()}\nbackground: ${s.backgroundColor}\ncolor: ${s.color}\nborder: ${s.borderColor}\nfocus: ${s.outlineStyle} ${s.outlineWidth}`});
-document.getElementById('export-tokens').onclick=()=>{const a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify({theme:root.dataset.qoTheme,accent:accent.value,tokens:tokens()},null,2)],{type:'application/json'}));a.href=url;a.download='quantum-design-tokens.json';a.click();URL.revokeObjectURL(url)};
+<!doctype html>
+<html lang="ru" data-qo-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quantum Office · Компоненты</title><link rel="stylesheet" href="../src/styles.css">
+<style>
+/* Only the exhibit layout is local; controls, states, icons, menus, editor surfaces
+   and the Appearance dialog are the production components, not painted replicas. */
+html,body{height:auto;min-height:100%;overflow:auto}
+body{margin:0;background:var(--qo-bg);color:var(--qo-text);font:var(--qo-type-body)/1.5 var(--qo-font-ui)}
+.catalog{max-width:1160px;margin:auto;padding:clamp(20px,4vw,48px)}
+.catalog h1{font-size:clamp(24px,3vw,34px);line-height:1.15;margin:0 0 var(--qo-space-3)}
+.catalog h2{font-size:var(--qo-type-heading);line-height:1.3;margin:0 0 var(--qo-space-3)}
+.catalog h3{font-size:var(--qo-type-body);margin:var(--qo-space-4) 0 var(--qo-space-1)}
+.catalog-intro{max-width:76ch;color:var(--qo-muted)}
+.catalog-controls,.catalog-grid,.catalog-fields{display:grid;gap:var(--qo-space-3);min-width:0}
+.catalog-controls{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));align-items:end;margin:var(--qo-space-6) 0}
+.catalog-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
+.catalog-card{min-width:0;align-content:start;padding:var(--qo-space-4);border:var(--qo-stroke) solid var(--qo-border);border-radius:var(--qo-radius-panel);background:var(--qo-surface)}
+.catalog-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--qo-space-2);min-width:0}
+.catalog-row+.catalog-row,.catalog-fields+.catalog-row{margin-top:var(--qo-space-3)}
+.catalog-fields{grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));margin-block:var(--qo-space-3)}
+.catalog-lab{max-width:30ch}
+.catalog-group{min-width:0;margin:var(--qo-space-2) 0;padding:var(--qo-space-2);border:1px solid var(--qo-border);border-radius:var(--qo-radius-sm)}
+.catalog code,#live-state{font:var(--qo-type-caption)/1.5 var(--qo-font-mono);overflow-wrap:anywhere;white-space:pre-wrap;color:var(--qo-muted)}
+.catalog-menu-anchor{position:relative}
+.catalog #catalog-menu{position:absolute;inset:auto auto auto 0;margin-top:3px;max-width:min(256px,80vw)}
+.catalog [hidden],#catalog-notice[hidden]{display:none}
+.catalog .qo-work-tabs{margin-top:var(--qo-space-3)}
+.catalog .ribbon-group{height:auto}
+.catalog-tokens{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:var(--qo-space-2);margin-top:var(--qo-space-3)}
+.catalog-token{min-width:0;padding:var(--qo-space-2);border:1px solid var(--qo-border);border-radius:var(--qo-radius);background:var(--qo-surface);overflow-wrap:anywhere}
+.catalog-token i{display:block;height:24px;border:1px solid var(--qo-border-strong);margin-bottom:var(--qo-space-1)}
+.catalog-token small{display:block;font-variant-numeric:tabular-nums;color:var(--qo-muted)}
+.catalog-dialog.qw-dialog{width:min(430px,calc(100vw - 32px))}
+.catalog details{margin-top:var(--qo-space-6)}
+</style></head>
+<body class="qo-component-catalog"><main class="catalog">
+<h1>Компоненты Quantum Office</h1>
+<p class="catalog-intro">Проверь, как ведут себя рабочие элементы Office при переносе подписей, смене плотности и управлении с клавиатуры. Настройки здесь действуют только до закрытия страницы и не изменяют установленный Office.</p>
+<div class="catalog-controls">
+<label class="qo-field">Тема<select id="catalog-theme"><option value="light">Светлая</option><option value="dark">Тёмная</option><option value="system">Системная</option><option value="custom">Пользовательская</option></select></label>
+<label class="qo-field">Акцент<select id="catalog-accent"><option value="green">Зелёный</option><option value="blue">Синий</option><option value="violet">Фиолетовый</option><option value="amber">Янтарный</option></select></label>
+<label class="qo-field">Плотность<select id="catalog-density"><option value="compact">Компактная</option><option value="standard" selected>Стандартная</option><option value="comfortable">Комфортная</option></select></label>
+<label class="qo-field">Масштаб интерфейса<select id="catalog-scale"><option>85</option><option selected>100</option><option>115</option><option>130</option></select></label>
+<button class="qo-control" id="appearance-trigger">Quantum Appearance…</button>
+</div>
+<div class="catalog-grid">
+<section class="catalog-card"><h2>Команды и состояния</h2>
+<div class="catalog-row"><button class="qo-control" id="default-control">Показать уведомление</button><button class="qo-control qo-control-primary" id="primary-control">Применить</button><button class="qo-control" aria-pressed="true" id="selected-control">Привязка</button></div>
+<div class="catalog-row"><button class="qo-control" disabled>Недоступна</button><button class="qo-control" disabled aria-pressed="true">Выбрана · недоступна</button><button class="qo-control" aria-busy="true" disabled>Сохранение</button></div>
+<h3>Компактная панель</h3><div class="catalog-row" role="toolbar" aria-label="Примеры команд"><button class="qo-control qo-control--compact" id="icon-text"><span id="icon-gear"></span>Параметры</button><button class="qo-control qo-control--compact qo-control--icon" id="icon-only" title="Открыть параметры оформления" aria-label="Открыть параметры оформления"></button></div>
+<pre id="live-state">Tab: проверка видимого фокуса.</pre></section>
+<section class="catalog-card"><h2>Выбор и длинные подписи</h2>
+<div class="catalog-lab"><div class="qo-choice-list"><label class="qo-choice"><input id="catalog-wrap-check" type="checkbox" checked><span>Показать плоское сечение объёмной фигуры на рабочем чертеже</span></label>
+<label class="qo-choice"><input type="checkbox" role="switch" id="catalog-switch"><span>Показывать направляющие</span></label>
+<label class="qo-choice"><input type="checkbox" disabled><span>Заблокированный параметр</span></label></div>
+<fieldset class="catalog-group"><legend>Расположение изображений</legend><div class="qo-choice-list"><label class="qo-choice"><input name="arrange" type="radio" value="row" checked><span>В один ряд</span></label><label class="qo-choice"><input name="arrange" type="radio" value="carousel"><span>В карусели с переключением иллюстраций</span></label></div></fieldset></div>
+</section>
+<section class="catalog-card"><h2>Панель свойств</h2>
+<div class="catalog-fields"><label class="qo-field">Название<input value="Наклонная плоскость"></label><label class="qo-field qo-field--compact">Угол, °<input type="number" value="30" min="0" max="90" step="1"></label></div>
+<div class="catalog-fields"><label class="qo-field">Вид проекции<select><option>Спереди</option><option>Изометрия</option></select></label><label class="qo-field">Масштаб, %<input id="range" type="range" min="50" max="150" value="100" step="5"></label></div>
+<div class="catalog-row"><output for="range" id="range-value">100 %</output><progress id="progress" value="100" max="150" aria-label="Текущее значение масштаба"></progress></div>
+</section>
+<section class="catalog-card"><h2>Меню, вкладки и диалоги</h2>
+<div class="catalog-row"><div class="catalog-menu-anchor"><button class="qo-control" id="menu-trigger" aria-haspopup="menu" aria-controls="catalog-menu" aria-expanded="false">Команды ▾</button><div class="size-context-menu" id="catalog-menu" hidden role="menu" aria-label="Команды"><button role="menuitem">Открыть параметры</button><button role="menuitem">Показать уведомление</button></div></div><button class="qo-control" id="dialog-trigger">Открыть диалог</button></div>
+<div class="qo-work-tabs" role="tablist" aria-label="Сведения"><button class="qo-work-tab active" role="tab" id="t-main" aria-controls="panel-main" aria-selected="true">Обзор</button><button class="qo-work-tab" role="tab" id="t-more" aria-controls="panel-more" aria-selected="false" tabindex="-1">Источник</button></div>
+<p role="tabpanel" id="panel-main" aria-labelledby="t-main">У вкладки, выбранной мышью или стрелками, остаётся постоянная метка.</p><p role="tabpanel" id="panel-more" aria-labelledby="t-more" hidden>Окно Quantum Appearance создано тем же контроллером, что в меню приложения. Данные страницы держатся только в памяти.</p>
+</section></div>
+<details open><summary>Семантическая палитра и текущие значения</summary><div id="tokens" class="catalog-tokens"></div><p><button class="qo-control" id="export-tokens">Скачать 16 цветовых ролей JSON</button></p></details>
+</main><div class="toast" id="catalog-notice" role="status" hidden></div>
+<dialog class="qw-dialog catalog-dialog" id="catalog-dialog" aria-labelledby="modal-title"><header><strong id="modal-title">Параметры страницы</strong></header><div class="qw-dialog-body"><label class="qo-choice"><input type="checkbox" checked><span>Печатать фон и линии сетки на страницах этого листа</span></label></div><footer><form method="dialog"><button class="qo-control qo-control-primary">Готово</button></form></footer></dialog>
+<script src="../src/core/workspace-icons.js"></script>
+<script type="module">
+import {qaDefault,qaPalette} from '../src/core/appearance.js';
+import {qaSettings,qaController} from '../src/core/appearance-settings.js';
+const $=id=>document.getElementById(id),root=document.documentElement,roles=['bg','surface','surface-alt','surface-raised','text','muted','border','border-strong','hover','pressed','accent','accent-fill','accent-soft','selected-hover','accent-border','focus'];
+const state=new Map(),storage={getItem:k=>state.get(k)??null,setItem:(k,v)=>state.set(k,v)},system=matchMedia('(prefers-color-scheme:dark)');
+function download(name,data,type){const a=document.createElement('a'),url=URL.createObjectURL(new Blob([data],{type}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);return true;}
+function palette(){const s=getComputedStyle(root);return Object.fromEntries(roles.map(r=>['--qo-'+r,s.getPropertyValue('--qo-'+r).trim()]));}
+function repalette(){const host=$('tokens');host.replaceChildren();for(const [k,v] of Object.entries(palette())){const card=document.createElement('div'),chip=document.createElement('i'),label=document.createElement('code'),value=document.createElement('small');card.className='catalog-token';chip.style.background=v;label.textContent=k;value.textContent=v;card.append(chip,label,value);host.append(card);}}
+const env={doc:document,media:system,store:()=>storage,confirm:msg=>confirm(msg),download,onApply:()=>queueMicrotask(sync),onClose:()=>$('appearance-trigger').focus()};
+const api=qaController(env);
+function sync(){const s=api.state,t=$('catalog-theme');if(![...t.options].some(o=>o.value===s.choice)&&s.choice!=='classic')t.add(new Option(s.choice,s.choice));t.value=s.choice==='classic'?'light':s.choice;$('catalog-accent').value=api.quickActive()||'';$('catalog-density').value=s.density;$('catalog-scale').value=s.scale;repalette();}
+$('catalog-theme').onchange=e=>{const k=e.target.value;if(k==='custom'){api.save({...api.state,choice:'custom',custom:{...qaPalette('mineral'),nav:'#243954',accent:'#733681'}});}else api.choose(k==='light'?'classic':k);};
+$('catalog-accent').onchange=e=>api.quickAccent(e.target.value);
+$('catalog-density').onchange=e=>api.save({...api.state,density:e.target.value});
+$('catalog-scale').onchange=e=>api.save({...api.state,scale:Number(e.target.value)});
+function appearance(){if(!$('qo-appearance-menu'))qaSettings(env,api);}
+$('appearance-trigger').onclick=$('icon-text').onclick=$('icon-only').onclick=appearance;
+$('icon-gear').replaceWith(document.createRange().createContextualFragment(qoWorkIcon('settings',16)));
+$('icon-only').innerHTML=qoWorkIcon('settings',16);
+let timer;function notice(text){const n=$('catalog-notice');n.textContent=text;n.hidden=false;clearTimeout(timer);timer=setTimeout(()=>n.hidden=true,2200);}
+$('default-control').onclick=()=>notice('Пример сообщения Office.');
+$('primary-control').onclick=()=>notice('Параметры приняты в этой галерее.');
+$('selected-control').onclick=e=>e.currentTarget.setAttribute('aria-pressed',String(e.currentTarget.getAttribute('aria-pressed')!=='true'));
+const menu=$('catalog-menu'),trigger=$('menu-trigger'),items=[...menu.querySelectorAll('button')];function setMenu(open){menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));if(open)items[0].focus();}
+trigger.onclick=()=>setMenu(menu.hidden);menu.onclick=e=>{const item=e.target.closest('button');if(!item)return;setMenu(false);trigger.focus();if(item===items[0])appearance();else notice('Пример сообщения Office.');};
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.catalog-menu-anchor'))setMenu(false);});document.addEventListener('keydown',e=>{if(menu.hidden)return;if(e.key==='Escape'){setMenu(false);trigger.focus();e.preventDefault();}else if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){const i=items.indexOf(document.activeElement);items[e.key==='Home'?0:e.key==='End'?items.length-1:(i+(e.key==='ArrowDown'?1:-1)+items.length)%items.length].focus();e.preventDefault();}else if(e.key==='Tab')setMenu(false);});
+$('dialog-trigger').onclick=()=>$('catalog-dialog').showModal();
+const tabs=[...document.querySelectorAll('[role=tab]')];function pick(b){tabs.forEach(x=>{const active=x===b;x.tabIndex=active?0:-1;x.classList.toggle('active',active);x.setAttribute('aria-selected',active);$(x.getAttribute('aria-controls')).hidden=!active;});}
+tabs.forEach((b,i)=>{b.onclick=()=>pick(b);b.onkeydown=e=>{if(!['Home','End','ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();const next=tabs[e.key==='Home'?0:e.key==='End'?tabs.length-1:(i+(e.key==='ArrowLeft'?-1:1)+tabs.length)%tabs.length];pick(next);next.focus();};});
+$('range').oninput=e=>{$('progress').value=e.target.value;$('range-value').value=e.target.value+' %';};
+for(const ev of ['pointerover','pointerdown','pointerup','focusin'])document.addEventListener(ev,e=>{const b=e.target.closest('.qo-control');if(!b||!b.closest('.catalog-card'))return;const s=getComputedStyle(b);$('live-state').textContent=(b.textContent.trim()||b.getAttribute('aria-label'))+' · '+Math.round(b.getBoundingClientRect().height)+' px · '+s.outlineStyle+' '+s.outlineWidth;});
+$('export-tokens').onclick=()=>download('quantum-design-tokens.json',JSON.stringify({theme:root.dataset.qoTheme,accent:api.quickActive(),tokens:palette()},null,2),'application/json');
 </script></body></html>

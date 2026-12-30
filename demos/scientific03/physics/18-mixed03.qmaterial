@@ -1,0 +1,609 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-scientific03-mixed03",
+  "type": "mini",
+  "title": "Одна ветвь разомкнулась: что покажут приборы?",
+  "tags": [
+    "Физика",
+    "Интерактивная лаборатория",
+    "Исследование"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Одна ветвь разомкнулась: что покажут приборы?",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-scientific03-mixed03-task",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "qx-scientific03-mixed03-condition",
+          "kind": "text",
+          "source": "Источник 12 В питает R₁ = 4 Ом последовательно с параллельными R₂ = 6 Ом и R₃ = 3 Ом. Ключ управляет только ветвью R₃. Сравни показания приборов при замкнутом и разомкнутом ключе."
+        },
+        {
+          "id": "qx-scientific03-mixed03-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 21,
+              "x2": 20,
+              "y2": 21,
+              "label": "ЛАБОРАТОРИЯ   /   ПОСТОЯННЫЙ ТОК",
+              "physicsRecipe": {
+                "v": 2,
+                "key": "mixed03",
+                "parameters": {
+                  "U": 12,
+                  "r1": 4,
+                  "r2": 6,
+                  "r3": 3,
+                  "closed": 1
+                }
+              },
+              "labelSize": 11,
+              "id": "lab3-mixed03-section",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 47,
+              "x2": 20,
+              "y2": 47,
+              "label": "Смешанная цепь · ключ и приборы",
+              "labelSize": 19,
+              "id": "lab3-mixed03-title",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "cell",
+              "x": 71,
+              "y": 184,
+              "x2": 147,
+              "y2": 220,
+              "label": "",
+              "id": "lab3-mixed03-source",
+              "rotation": 0,
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.9
+              },
+              "electricValue": 12
+            },
+            {
+              "kind": "ammeter",
+              "x": 177,
+              "y": 181,
+              "x2": 228,
+              "y2": 223,
+              "label": "",
+              "id": "lab3-mixed03-A",
+              "rotation": 0,
+              "style": {
+                "stroke": "#315e9d",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "resistor",
+              "x": 67,
+              "y": 96,
+              "x2": 145,
+              "y2": 126,
+              "label": "",
+              "id": "lab3-mixed03-r1",
+              "rotation": 0,
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.9
+              },
+              "electricValue": 4
+            },
+            {
+              "kind": "resistor",
+              "x": 272,
+              "y": 68,
+              "x2": 353,
+              "y2": 96,
+              "label": "",
+              "id": "lab3-mixed03-r2",
+              "rotation": 0,
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.9
+              },
+              "electricValue": 6
+            },
+            {
+              "kind": "resistor",
+              "x": 309,
+              "y": 119,
+              "x2": 380,
+              "y2": 147,
+              "label": "",
+              "id": "lab3-mixed03-r3",
+              "rotation": 0,
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.9
+              },
+              "electricValue": 3
+            },
+            {
+              "kind": "switchClosed",
+              "x": 244,
+              "y": 119,
+              "x2": 290,
+              "y2": 147,
+              "label": "",
+              "id": "lab3-mixed03-switch",
+              "rotation": 0,
+              "style": {
+                "stroke": "#087d74",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "voltmeter",
+              "x": 293,
+              "y": 171,
+              "x2": 345,
+              "y2": 212,
+              "label": "",
+              "id": "lab3-mixed03-V",
+              "rotation": 0,
+              "style": {
+                "stroke": "#315e9d",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "junction",
+              "x": 203,
+              "y": 108,
+              "x2": 203,
+              "y2": 108,
+              "label": "",
+              "id": "lab3-mixed03-L",
+              "rotation": 0,
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "junction",
+              "x": 427,
+              "y": 108,
+              "x2": 427,
+              "y2": 108,
+              "label": "",
+              "id": "lab3-mixed03-R",
+              "rotation": 0,
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 71,
+              "y": 202,
+              "x2": 67,
+              "y2": 111,
+              "label": "",
+              "id": "lab3-mixed03-wa",
+              "rotation": 0,
+              "bend": 48,
+              "links": {
+                "start": {
+                  "id": "lab3-mixed03-source",
+                  "port": "L"
+                },
+                "end": {
+                  "id": "lab3-mixed03-r1",
+                  "port": "L"
+                }
+              },
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 145,
+              "y": 111,
+              "x2": 203,
+              "y2": 108,
+              "label": "",
+              "id": "lab3-mixed03-wb",
+              "rotation": 0,
+              "bend": 174,
+              "links": {
+                "start": {
+                  "id": "lab3-mixed03-r1",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "lab3-mixed03-L",
+                  "port": "L"
+                }
+              },
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 203,
+              "y": 108,
+              "x2": 272,
+              "y2": 82,
+              "label": "",
+              "id": "lab3-mixed03-wc",
+              "rotation": 0,
+              "bend": 203,
+              "links": {
+                "start": {
+                  "id": "lab3-mixed03-L",
+                  "port": "U"
+                },
+                "end": {
+                  "id": "lab3-mixed03-r2",
+                  "port": "L"
+                }
+              },
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 353,
+              "y": 82,
+              "x2": 427,
+              "y2": 108,
+              "label": "",
+              "id": "lab3-mixed03-wd",
+              "rotation": 0,
+              "bend": 427,
+              "links": {
+                "start": {
+                  "id": "lab3-mixed03-r2",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "lab3-mixed03-R",
+                  "port": "U"
+                }
+              },
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 203,
+              "y": 108,
+              "x2": 244,
+              "y2": 133,
+              "label": "",
+              "id": "lab3-mixed03-we",
+              "rotation": 0,
+              "bend": 203,
+              "links": {
+                "start": {
+                  "id": "lab3-mixed03-L",
+                  "port": "D"
+                },
+                "end": {
+                  "id": "lab3-mixed03-switch",
+                  "port": "L"
+                }
+              },
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 290,
+              "y": 133,
+              "x2": 309,
+              "y2": 133,
+              "label": "",
+              "id": "lab3-mixed03-wf",
+              "rotation": 0,
+              "bend": 299,
+              "links": {
+                "start": {
+                  "id": "lab3-mixed03-switch",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "lab3-mixed03-r3",
+                  "port": "L"
+                }
+              },
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 380,
+              "y": 133,
+              "x2": 427,
+              "y2": 108,
+              "label": "",
+              "id": "lab3-mixed03-wg",
+              "rotation": 0,
+              "bend": 427,
+              "links": {
+                "start": {
+                  "id": "lab3-mixed03-r3",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "lab3-mixed03-R",
+                  "port": "D"
+                }
+              },
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 427,
+              "y": 108,
+              "x2": 228,
+              "y2": 202,
+              "label": "",
+              "id": "lab3-mixed03-wh",
+              "rotation": 0,
+              "bend": 449,
+              "links": {
+                "start": {
+                  "id": "lab3-mixed03-R",
+                  "port": "D"
+                },
+                "end": {
+                  "id": "lab3-mixed03-A",
+                  "port": "R"
+                }
+              },
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 177,
+              "y": 202,
+              "x2": 147,
+              "y2": 202,
+              "label": "",
+              "id": "lab3-mixed03-wi",
+              "rotation": 0,
+              "bend": 162,
+              "links": {
+                "start": {
+                  "id": "lab3-mixed03-A",
+                  "port": "L"
+                },
+                "end": {
+                  "id": "lab3-mixed03-source",
+                  "port": "R"
+                }
+              },
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 203,
+              "y": 108,
+              "x2": 293,
+              "y2": 191.5,
+              "label": "",
+              "id": "lab3-mixed03-wv1",
+              "rotation": 0,
+              "bend": 251,
+              "links": {
+                "start": {
+                  "id": "lab3-mixed03-L",
+                  "port": "D"
+                },
+                "end": {
+                  "id": "lab3-mixed03-V",
+                  "port": "L"
+                }
+              },
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 345,
+              "y": 191.5,
+              "x2": 427,
+              "y2": 108,
+              "label": "",
+              "id": "lab3-mixed03-wv2",
+              "rotation": 0,
+              "bend": 402,
+              "links": {
+                "start": {
+                  "id": "lab3-mixed03-V",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "lab3-mixed03-R",
+                  "port": "D"
+                }
+              },
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "text",
+              "x": 66,
+              "y": 89,
+              "x2": 66,
+              "y2": 89,
+              "label": "R₁ 4 Ом",
+              "labelSize": 13,
+              "id": "lab3-mixed03-r1label",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 275,
+              "y": 64,
+              "x2": 275,
+              "y2": 64,
+              "label": "R₂ 6 Ом",
+              "labelSize": 13,
+              "id": "lab3-mixed03-r2label",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 310,
+              "y": 158,
+              "x2": 310,
+              "y2": 158,
+              "label": "R₃ 3 Ом",
+              "labelSize": 13,
+              "id": "lab3-mixed03-r3label",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 146,
+              "y": 242,
+              "x2": 146,
+              "y2": 242,
+              "label": "2 А",
+              "labelSize": 13,
+              "id": "lab3-mixed03-readA",
+              "style": {
+                "text": "#315e9d"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 306,
+              "y": 232,
+              "x2": 306,
+              "y2": 232,
+              "label": "4 В",
+              "labelSize": 13,
+              "id": "lab3-mixed03-readV",
+              "style": {
+                "text": "#315e9d"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 77,
+              "y": 235,
+              "x2": 77,
+              "y2": 235,
+              "label": "12 В",
+              "labelSize": 13,
+              "id": "lab3-mixed03-sourceValue",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 20,
+              "y": 260,
+              "x2": 500,
+              "y2": 260,
+              "label": "",
+              "id": "lab3-mixed03-rule",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 281,
+              "x2": 20,
+              "y2": 281,
+              "label": "R = 6 Ом   ·   I₂ = 0,667 А   ·   I₃ = 1,333 А",
+              "labelSize": 14,
+              "id": "lab3-mixed03-result",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 305,
+              "x2": 20,
+              "y2": 305,
+              "label": "Идеальные источник и приборы. Ключ управляет только ветвью R₃.",
+              "labelSize": 12,
+              "id": "lab3-mixed03-note",
+              "style": {
+                "text": "#23394c"
+              }
+            }
+          ],
+          "caption": "Одна ветвь разомкнулась: что покажут приборы?",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-scientific03-mixed03-discussion",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "qx-scientific03-mixed03-answer",
+          "kind": "text",
+          "source": "При замкнутом ключе Rэкв = 6 Ом, I = 2 А, U₂ = 4 В. При разомкнутом ключе Rэкв = 10 Ом, I = 1,2 А, U₂ = 7,2 В. Приборы и источник идеальны."
+        }
+      ]
+    }
+  ]
+}

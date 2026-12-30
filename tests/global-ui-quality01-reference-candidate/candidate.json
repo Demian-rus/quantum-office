@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "status": "candidate",
+  "sourceHtmlSha256": "c6061522c19bae05ba59d858d6ae0dbfcd875364aab57c1e3d76a5ca298c1fea",
+  "review": "The selected label and handbook action are legible, with a single native square on the same row. The cube occupies the central stage, side tools are separated, and Apply/Cancel are accessible. Defer owner's product preference, installed-WebView2 and hardware DPI acceptance. Two additional frames inspected: separate independent diagrams with room between them, no overlay; physics with stable measurements and height-vs-time graph on isolated 40% phase.",
+  "files": {
+    "checkbox-1366x768-100-light.png": {
+      "sha256": "f581711a1a77c5bcf65ba116e49e084ba26b2dade7d28ee407c1275a1e507ae2",
+      "maxChangedFraction": 0.001
+    },
+    "stereo-1366x768-100-light.png": {
+      "sha256": "b5648b6ed7d843c6b4de8d6b5caabea2e3461693357becce545f2b112b2e3691",
+      "maxChangedFraction": 0.003
+    },
+    "atlas-two-on-sheet.png": {
+      "sha256": "262741a7272417a8fb439a0c34d90936659fed4a414429e8fd851749c107d020",
+      "maxChangedFraction": 0.003
+    },
+    "presentation-workspace.png": {
+      "sha256": "4041909b65e18558cb5fafabb27fa93df6b764378154766f80687b4eab85c12e",
+      "maxChangedFraction": 0.003
+    }
+  },
+  "reviewedBy": "Independent visual QA, specialist 6; technical sign-off following direct image inspection, 2026-12-25. This is not owner product acceptance.",
+  "acceptance": "Owner/architect approval required; independently reviewed, four repeated pixel comparisons matched, not approved for default regression use"
+}

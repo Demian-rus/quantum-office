@@ -1,0 +1,98 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "7403ae03-70fc-4ed1-ba03-000000000301",
+  "type": "mini",
+  "title": "Касательная и нормаль",
+  "tags": [
+    "Scientific Workspace 03",
+    "Динамическая математика",
+    "Редактируемый график"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "subject": "Математика",
+  "topic": "Касательная и нормаль",
+  "grade": "9–11",
+  "blocks": [
+    {
+      "id": "7403ae03-70fc-4ed1-ba03-000000000302",
+      "title": "Угол наклона в точке",
+      "items": [
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000303",
+          "kind": "text",
+          "source": "Для f(x)=x²/2 перемести точку к x=1. Проверь угловые коэффициенты касательной и нормали. Что особенного у нормали при x=0?"
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000304",
+          "kind": "graph",
+          "width": 92,
+          "align": "center",
+          "caption": "Сплошная линия: функция. Короткий пунктир: численная производная. Длинный пунктир: касательная; штрихпунктир: нормаль.",
+          "model": {
+            "xmin": -4,
+            "xmax": 4,
+            "ymin": -3,
+            "ymax": 5,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "y",
+            "coordinateMode": "math",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "x^2/2",
+                  "label": "f(x) = x²/2"
+                }
+              ],
+              "pro": {
+                "v": 1,
+                "a": 1,
+                "min": -3,
+                "max": 3,
+                "legend": true,
+                "lab": {
+                  "v": 1,
+                  "params": {},
+                  "normal": true,
+                  "derivative": true,
+                  "point": true,
+                  "animation": {
+                    "target": "x",
+                    "seconds": 12
+                  }
+                }
+              },
+              "x": 1,
+              "tangent": true
+            }
+          }
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000305",
+          "kind": "text",
+          "source": "При x=1 точка (1; 0,5), наклоны касательной и нормали равны 1 и −1. При x=0 нормаль вертикальна: x=0."
+        }
+      ]
+    }
+  ]
+}

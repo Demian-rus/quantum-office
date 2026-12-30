@@ -49,8 +49,10 @@ async function run(){
   assert.equal(item.width,32);assert.equal(item.illustration.original,annotated.illustration.original);assert.deepEqual(item.illustration.layers,annotated.illustration.layers);
   const file=path.join(out,'size.qmaterial'),arc=path.join(out,'size.qmcatalog');
   let dl=p.waitForEvent('download');await ms('export').click();await (await dl).saveAs(file);
-  await p.locator('.ms-archive summary').click();dl=p.waitForEvent('download');await ms('backup').click();await (await dl).saveAs(arc);
-  await p.reload();await p.locator('.global-bar [data-target=studio]').click();await p.locator('[data-material-id="'+expected.id+'"]').click();await ms('body').waitFor();assert.deepEqual(await doc(),expected);
+  await p.locator('[data-ms=archive]').click();dl=p.waitForEvent('download');await ms('backup').click();await (await dl).saveAs(arc);
+  await p.reload();await p.locator('.global-bar [data-target=studio]').click();await ms('to-catalog').or(p.locator('[data-material-id="'+expected.id+'"]')).first().waitFor();
+  if(await ms('to-catalog').isVisible())await ms('to-catalog').click();
+  await p.locator('[data-material-id="'+expected.id+'"]').click();await ms('body').waitFor();assert.deepEqual(await doc(),expected);
   for(const [selector,name] of [['#material-file',file],['[data-ms=archive-file]',arc]]){
    const q=await open();await q.locator(selector).setInputFiles(name);await q.waitForFunction(id=>materialSession.rows.some(r=>r.id===id)&&!materialSession.busy,expected.id);
    assert.deepEqual(await q.evaluate(async id=>(await materialStore('get',{id})).doc,expected.id),expected);

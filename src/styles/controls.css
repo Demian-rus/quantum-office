@@ -11,30 +11,61 @@
 :is(.ribbon-group button.tool-btn,.qo-work-btn,.qo-style-line button,.qo-work-mini-actions button,.qs-btn,.qs-rail-btn,.qs-preset,.qs-element,.qs-text-template,.qs-secondary,.qs-layer,.qs-layer-control,.font-picker-trigger,.font-item,.border-option,.chart-kinds button,.chart-choice,.size-context-menu button,.qo-control):active:not(:disabled):not([aria-disabled=true]),
 :is(.ribbon-group button.tool-btn,.qo-work-btn,.qo-style-line button,.qo-work-mini-actions button,.qs-btn,.qs-rail-btn,.qs-layer,.font-item,.border-option,.chart-kinds button,.chart-choice,.qo-control):is(.is-active,.active,.selected,[aria-pressed=true],[aria-selected=true],.qo-accent-tool):active:not(:disabled):not([aria-disabled=true]) { background:var(--qo-pressed); border-color:var(--qo-border-strong); color:var(--qo-text); }
 :is(.qs-primary,.qo-control-primary,.qs-toolbar-right .qs-btn:last-child) { background:var(--qo-accent-fill); border-color:transparent; color:var(--qo-on-accent); }
-:is(.qs-primary,.qo-control-primary,.qs-toolbar-right .qs-btn:last-child):hover:not(:disabled) { background:var(--qo-accent-fill-hover); color:var(--qo-on-accent); border-color:transparent; }
-:is(.qs-primary,.qo-control-primary,.qs-toolbar-right .qs-btn:last-child):active:not(:disabled) { background:var(--qo-accent-fill-pressed); color:var(--qo-on-accent); }
-:is(.ribbon-group button.tool-btn,.qo-work-btn,.qs-btn,.qs-rail-btn,.qs-primary,.qs-secondary,.qs-layer,.qo-control):is(:disabled,[aria-disabled=true]) { opacity:.45; cursor:default; color:var(--qo-muted); background:var(--qo-surface-alt); border-color:transparent; box-shadow:none; }
+:is(.qs-primary,.qo-control-primary,.qs-toolbar-right .qs-btn:last-child):hover:not(:disabled):not([aria-disabled=true]) { background:var(--qo-accent-fill-hover); color:var(--qo-on-accent); border-color:transparent; }
+:is(.qs-primary,.qo-control-primary,.qs-toolbar-right .qs-btn:last-child):active:not(:disabled):not([aria-disabled=true]) { background:var(--qo-accent-fill-pressed); color:var(--qo-on-accent); }
+:is(.ribbon-group button.tool-btn,.qo-work-btn,.qs-btn,.qs-rail-btn,.qs-primary,.qs-secondary,.qs-layer,.qo-control):is(:disabled,[aria-disabled=true]) { opacity:1; cursor:not-allowed; color:var(--qo-muted); background:var(--qo-surface-alt); border-color:var(--qo-border); border-style:dashed; box-shadow:none; }
 :is(.ribbon-tabs button,.qo-work-tab) { background:transparent; color:var(--qo-muted); border-color:transparent; box-shadow:none; }
 :is(.ribbon-tabs button,.qo-work-tab):hover { background:var(--qo-hover); color:var(--qo-text); }
 :is(.ribbon-tabs button,.qo-work-tab):is(.chosen,.active) { background:var(--qo-accent-soft); color:var(--qo-accent); border-bottom-color:var(--qo-accent-border); }
 :is(.ribbon-tabs button,.qo-work-tab):is(.chosen,.active):hover { background:var(--qo-selected-hover); }
 .ribbon-tabs button.chosen::after { background:var(--qo-accent-border); }
-:is(button,input,select,textarea,summary,[tabindex]):focus-visible { outline:2px solid var(--qo-focus); outline-offset:2px; }
-:is(.qs-studio,.qo-office-toolbar,.qo-slide-properties,.ribbon,.format-popover,.font-menu,.size-context-menu,.filter-popup,.chart-panel,.qo-appearance-menu,.qo-help-backdrop,.qo-component-catalog) :is(input:not([type=color]):not([type=range]):not([type=checkbox]),select,textarea) { background:var(--qo-surface); color:var(--qo-text); border-color:var(--qo-border-strong); }
+:is(button,input,select,textarea,summary,[tabindex]):focus-visible { outline:var(--qo-focus-width) solid var(--qo-focus); outline-offset:2px; }
+:is(.qs-studio,.qo-office-toolbar,.qo-slide-properties,.ribbon,.format-popover,.font-menu,.size-context-menu,.filter-popup,.chart-panel,.qo-appearance-menu,.qo-help-backdrop,.qo-component-catalog) :is(input:not([type=color]):not([type=range]):not([type=checkbox]):not([type=radio]),select,textarea) { background:var(--qo-surface); color:var(--qo-text); border-color:var(--qo-border-strong); }
 :is(.qs-studio,.qo-office-toolbar,.qo-slide-properties,.ribbon,.format-popover,.font-menu,.size-context-menu,.filter-popup,.chart-panel,.qo-component-catalog) :is(input,select,textarea):hover:not(:disabled) { border-color:var(--qo-accent-border); }
 input:is([type=range],[type=checkbox],[type=radio]),progress { accent-color:var(--qo-accent-fill); }
 input[type=range] { cursor:pointer; padding:0; min-height:20px; }
 input[type=checkbox] { width:15px; height:15px; flex:none; }
-.qo-control { min-height:var(--qo-control); padding:6px 12px; border:1px solid var(--qo-border-strong); border-radius:var(--qo-radius); font:600 12px "Segoe UI",sans-serif; }
+.qo-control { min-height:var(--qo-control); padding:6px 12px; border:1px solid var(--qo-border-strong); border-radius:var(--qo-radius); font:600 var(--qo-type-label)/1.25 var(--qo-font-ui); }
 
 /* Commands with an icon use a flex row instead of an inline text baseline. */
 :is(.qo-education-workspace,.qw-dialog) :is(button,summary):has(>svg.qo-work-icon) {
  display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.2;
 }
 :is(.qo-education-workspace,.qw-dialog) :is(button,summary)>svg.qo-work-icon {
- display:block;inline-size:16px;block-size:16px;flex:0 0 16px;
+ display:block;inline-size:var(--qo-icon-sm);block-size:var(--qo-icon-sm);flex:0 0 var(--qo-icon-sm);
 }
-.qo-control[aria-busy=true] { cursor:progress; }
-.qo-control[aria-busy=true]::before { content:""; display:inline-block; width:10px; height:10px; margin-right:7px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:qo-spin 800ms linear infinite; }
-@keyframes qo-spin { to { transform:rotate(360deg); } }
-@media(prefers-reduced-motion:reduce) { .qo-control[aria-busy=true]::before { animation:none; } }
+/* Busy feedback occupies no inline space; a changed state cannot push neighbouring commands. */
+.qo-control[aria-busy=true] {position:relative;cursor:progress}
+.qo-control[aria-busy=true]::after {
+  content:"";position:absolute;inset:auto 3px 1px;block-size:2px;
+  background:currentColor;pointer-events:none;transform-origin:left center;
+  animation:qo-busy-line 900ms ease-in-out infinite alternate;
+}
+@keyframes qo-busy-line {from{transform:scaleX(.25)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce) {.qo-control[aria-busy=true]::after{animation:none}}
+
+/* A persistent mark distinguishes selection from hover without moving the label. */
+.qo-control[aria-pressed=true]:not(:disabled):not([aria-disabled=true]) {
+  box-shadow: inset 0 -2px 0 var(--qo-accent-border);
+}
+:where(.qo-office-toolbar,.qs-inspector,.qo-appearance-menu,.qo-help-backdrop,.qo-component-catalog) :is(input,textarea,select)[aria-invalid=true] {
+  border-color:var(--qo-danger);
+  outline:var(--qo-stroke) solid var(--qo-danger);
+  outline-offset:-1px;
+}
+:where(.qo-office-toolbar,.qs-inspector,.qo-appearance-menu,.qo-help-backdrop,.qo-component-catalog) :is(input,textarea,select)[aria-invalid=true]:focus-visible {
+  outline:var(--qo-focus-width) solid var(--qo-focus);
+  outline-offset:2px;
+}
+/* Do not prescribe operating-system high-contrast colors for papers or artwork. */
+@media (forced-colors: active) {
+  :is(.qo-control,.qo-work-btn,.qs-btn,.qo-work-tab,.tool-btn):is([aria-pressed=true],[aria-selected=true],.active,.is-active,.chosen):not(:disabled) {
+    outline:1px solid Highlight;
+    outline-offset:-2px;
+  }
+  :is(button,input,select,textarea,summary,[tabindex]):focus-visible {
+    outline:2px solid Highlight;
+    outline-offset:-3px;
+  }
+  .qo-control:is(:disabled,[aria-disabled=true]) { color:GrayText; border:1px dashed GrayText; }
+}

@@ -1,0 +1,314 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-physics02-lever",
+  "type": "mini",
+  "title": "Один рычаг, два плеча",
+  "tags": [
+    "Физика",
+    "Равновесие твёрдого тела",
+    "Параметрическая схема"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Равновесие твёрдого тела",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-physics02-lever-task",
+      "title": "Задача",
+      "items": [
+        {
+          "id": "qx-physics02-lever-condition",
+          "kind": "text",
+          "source": "На невесомый горизонтальный рычаг слева от оси на расстоянии 2 м действует вертикальная сила 12 Н, направленная вниз. Какую вертикальную силу и куда надо приложить в 3 м справа от оси для равновесия?"
+        },
+        {
+          "id": "qx-physics02-lever-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 28,
+              "x2": 24,
+              "y2": 28,
+              "label": "03   /   МОМЕНТ СИЛЫ",
+              "physicsRecipe": {
+                "v": 1,
+                "key": "lever",
+                "parameter": 3
+              },
+              "labelSize": 12,
+              "id": "phy-lever-section",
+              "style": {
+                "text": "#00766f"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 55,
+              "x2": 24,
+              "y2": 55,
+              "label": "Рычаг в равновесии",
+              "labelSize": 20,
+              "id": "phy-lever-heading",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "rect",
+              "x": 74,
+              "y": 154,
+              "x2": 460,
+              "y2": 162,
+              "label": "",
+              "id": "phy-lever-beam",
+              "style": {
+                "stroke": "#253b4c",
+                "fill": "#e6eeee",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "polyline",
+              "x": 214,
+              "y": 162,
+              "x2": 246,
+              "y2": 187,
+              "label": "",
+              "id": "phy-lever-fulcrum",
+              "style": {
+                "stroke": "#253b4c",
+                "width": 1.8
+              },
+              "vertices": [
+                {
+                  "x": 214,
+                  "y": 187,
+                  "label": ""
+                },
+                {
+                  "x": 230,
+                  "y": 162,
+                  "label": ""
+                },
+                {
+                  "x": 246,
+                  "y": 187,
+                  "label": ""
+                },
+                {
+                  "x": 214,
+                  "y": 187,
+                  "label": ""
+                }
+              ]
+            },
+            {
+              "kind": "ground",
+              "x": 201,
+              "y": 189,
+              "x2": 259,
+              "y2": 189,
+              "label": "",
+              "id": "phy-lever-ground",
+              "style": {
+                "stroke": "#627485",
+                "width": 1.3
+              }
+            },
+            {
+              "kind": "forceVector",
+              "x": 130,
+              "y": 158,
+              "x2": 130,
+              "y2": 194,
+              "label": "",
+              "id": "phy-lever-F1",
+              "rotation": 0,
+              "style": {
+                "stroke": "#00766f",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "forceVector",
+              "x": 380,
+              "y": 158,
+              "x2": 380,
+              "y2": 182,
+              "label": "",
+              "id": "phy-lever-F2",
+              "rotation": 0,
+              "style": {
+                "stroke": "#315c94",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "text",
+              "x": 101,
+              "y": 216,
+              "x2": 101,
+              "y2": 216,
+              "label": "12 Н",
+              "labelSize": 14,
+              "id": "phy-lever-F1text",
+              "style": {
+                "text": "#00766f"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 389,
+              "y": 194,
+              "x2": 389,
+              "y2": 194,
+              "label": "8 Н",
+              "labelSize": 14,
+              "id": "phy-lever-F2text",
+              "style": {
+                "text": "#315c94"
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 130,
+              "y": 119,
+              "x2": 130,
+              "y2": 149,
+              "label": "",
+              "id": "phy-lever-extL",
+              "style": {
+                "stroke": "#b0bdc4",
+                "width": 0.85
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 230,
+              "y": 119,
+              "x2": 230,
+              "y2": 149,
+              "label": "",
+              "id": "phy-lever-extO",
+              "style": {
+                "stroke": "#b0bdc4",
+                "width": 0.85
+              }
+            },
+            {
+              "kind": "dashed",
+              "x": 380,
+              "y": 119,
+              "x2": 380,
+              "y2": 149,
+              "label": "",
+              "id": "phy-lever-extR",
+              "style": {
+                "stroke": "#b0bdc4",
+                "width": 0.85
+              }
+            },
+            {
+              "kind": "dimension",
+              "x": 130,
+              "y": 121,
+              "x2": 230,
+              "y2": 121,
+              "label": "",
+              "id": "phy-lever-arm1",
+              "style": {
+                "stroke": "#627485",
+                "width": 1.2
+              }
+            },
+            {
+              "kind": "dimension",
+              "x": 230,
+              "y": 121,
+              "x2": 380,
+              "y2": 121,
+              "label": "",
+              "id": "phy-lever-arm2",
+              "style": {
+                "stroke": "#627485",
+                "width": 1.2
+              }
+            },
+            {
+              "kind": "text",
+              "x": 168,
+              "y": 112,
+              "x2": 168,
+              "y2": 112,
+              "label": "2 м",
+              "labelSize": 14,
+              "id": "phy-lever-length1",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 291,
+              "y": 112,
+              "x2": 291,
+              "y2": 112,
+              "label": "3 м",
+              "labelSize": 14,
+              "id": "phy-lever-length2",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 24,
+              "y": 279,
+              "x2": 496,
+              "y2": 279,
+              "label": "",
+              "id": "phy-lever-baseline",
+              "style": {
+                "stroke": "#b0bdc4",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 302,
+              "x2": 24,
+              "y2": 302,
+              "label": "F₁l₁ = F₂l₂     ·     |M₁| = |M₂| = 24 Н·м",
+              "labelSize": 14,
+              "id": "phy-lever-result",
+              "style": {
+                "text": "#253b4c"
+              }
+            }
+          ],
+          "caption": "Механика · равновесие рычага",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-physics02-lever-solution",
+      "title": "Разбор",
+      "items": [
+        {
+          "id": "qx-physics02-lever-answer",
+          "kind": "text",
+          "source": "Левая сила создаёт момент 24 Н·м против часовой стрелки. Чтобы уравновесить его, справа нужна сила, направленная вниз: F = 24/3 = 8 Н."
+        }
+      ]
+    }
+  ]
+}

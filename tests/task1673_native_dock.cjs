@@ -28,7 +28,18 @@ async function checkNativePdfDock(page,out){
   // Activate the actual installed process, not a replacement page. CDP
   // bringToFront plus locator focus/press address WebView focus separately.
   const pid=Number(process.env.QO_NATIVE_PID);assert.ok(Number.isSafeInteger(pid)&&pid>0);
-  const command="$p=Get-Process -Id "+pid+"; $s=New-Object -ComObject WScript.Shell; $activated=$s.AppActivate($p.Id); Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class QODockFocus { [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); }'; [uint32]$foreground=0; $null=[QODockFocus]::GetWindowThreadProcessId([QODockFocus]::GetForegroundWindow(),[ref]$foreground); @{activated=$activated;foregroundPid=$foreground;targetPid=$p.Id}|ConvertTo-Json -Compress";
+  // Flush phase names before blocking calls so a timed-out child still explains
+  // which operation it reached. Keep the same activation, PID probe and deadline.
+  const command=`
+    function Phase($name) { [Console]::Error.WriteLine(('[{0:o}] {1}' -f [DateTime]::UtcNow,$name)); [Console]::Error.Flush() }
+    Phase 'process'; $p=Get-Process -Id ${pid}
+    Phase 'COM'; $s=New-Object -ComObject WScript.Shell
+    Phase 'AppActivate'; $activated=$s.AppActivate($p.Id)
+    Phase 'Add-Type'; Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class QODockFocus { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); }'
+    Phase 'foreground PID'; [uint32]$foreground=0
+    $null=[QODockFocus]::GetWindowThreadProcessId([QODockFocus]::GetForegroundWindow(),[ref]$foreground)
+    @{activated=$activated;foregroundPid=$foreground;targetPid=$p.Id}|ConvertTo-Json -Compress
+  `;
   const native=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-Command',command],{encoding:'utf8',timeout:15000});
   report.nativeFocus={status:native.status,stdout:native.stdout?.trim(),stderr:native.stderr?.trim(),error:native.error?.message};assert.equal(native.status,0,JSON.stringify(report.nativeFocus));
   await page.bringToFront();

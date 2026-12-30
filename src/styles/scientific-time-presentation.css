@@ -1,0 +1,182 @@
+/* Time experiments: these rules are editor chrome, never part of a printed/native diagram. */
+.qw-visual-dialog .qt04-transport[hidden],.qw-visual-dialog .qt04-presentation[hidden]{display:none}
+.qw-visual-dialog.qt04-lab{--qt-paper:var(--qo-surface,#fff);--qt-ink:var(--qo-text,#152c32);--qt-muted:var(--qo-muted,#475e66);--qt-edge:var(--qo-border,#cbd7d7);--qt-accent:var(--qo-accent,#126858)}
+.qt04-lab .qt04-transport{box-sizing:border-box;min-width:0;width:100%;max-width:100%;flex:0 0 auto;background:var(--qt-paper);color:var(--qt-ink);padding:6px 12px 9px;border:1px solid var(--qt-edge);border-radius:8px;font-family:var(--qo-font,system-ui,sans-serif);font-variant-numeric:tabular-nums}
+.qt04-lab .qt04-transport-heading{display:flex;align-items:center;justify-content:space-between;gap:6px 12px;margin:0 0 5px}
+.qt04-lab .qt04-transport-heading strong{font:650 12px/1.2 system-ui,sans-serif}
+.qt04-lab .qt04-transport .qt04-focus-toggle{color:var(--qt-accent);background:var(--qt-paper);border:1px solid var(--qt-edge);min-height:26px;padding:3px 9px;width:auto;font:650 12px/1.3 system-ui,sans-serif}
+.qt04-lab .qt04-transport-controls{display:grid;min-width:0;grid-template-columns:max-content 4.5em minmax(30px,1fr) max-content;gap:8px;align-items:center}
+.qt04-lab .qt04-buttons{display:flex;align-items:center;gap:2px;min-width:0}
+.qt04-lab .qt04-buttons button,.qt04-lab .qt04-transport-controls select{box-sizing:border-box;min-height:28px;line-height:1;font-family:system-ui,sans-serif;font-size:12px;padding:4px 7px;min-width:0;margin:0;max-width:none;flex:none;width:auto;color:var(--qt-ink);border:1px solid var(--qt-edge);background:var(--qt-paper);border-radius:4px}
+.qt04-lab .qt04-buttons button[data-time04-action=play]:not(:disabled){background:var(--qt-accent);color:var(--qo-on-accent,#fff);border-color:transparent}
+.qt04-lab .qt04-buttons button:disabled{opacity:.55}
+.qt04-lab .qt04-transport-controls select{width:100%;padding-inline:3px}
+.qt04-lab .qt04-transport-controls input[type=range]{width:100%;min-width:0;max-width:none;accent-color:var(--qt-accent);margin:0}
+.qt04-lab .qt04-transport-controls output{display:block;min-width:12ch;text-align:right;font:600 12px/1.4 system-ui,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+.qt04-lab #qw-science-fields input[type=number]{font-variant-numeric:tabular-nums}
+.qt04-lab #qw-science-fields label{font-weight:550}
+.qt04-focus.qw-visual-dialog>.qw-visual-body{display:flex!important;overflow:hidden;padding:0;gap:0}
+.qt04-focus.qw-visual-dialog .qw-visual-body>:not(.qw-visual-canvas),.qt04-focus.qw-visual-dialog .qw-visual-stage-space,.qt04-focus.qw-visual-dialog .qw-visual-canvas-footer,.qt04-focus.qw-visual-dialog>header .qw-dock-controls{display:none!important}
+.qt04-focus.qw-visual-dialog .qw-visual-canvas{box-sizing:border-box;display:flex;flex-flow:column nowrap;width:100%;min-height:0;min-width:0;flex:1;align-items:stretch;background:var(--qo-bg,#eef2f1);border-radius:0;padding:0;gap:0;overflow:hidden}
+.qt04-focus .qt04-transport{width:100%;border:0;border-top:1px solid var(--qt-edge);border-radius:0;padding:8px max(16px,calc((100% - 1120px)/2)) 10px}
+.qt04-focus .qt04-transport-heading{margin-bottom:5px}
+.qt04-presentation{box-sizing:border-box;flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable both-edges;color:var(--qt-ink);background:var(--qt-paper);font:14px/1.45 system-ui,sans-serif;display:flex;flex-flow:column nowrap;gap:13px;padding:20px max(18px,calc((100% - 1120px)/2)) 16px}
+.qt04-heading,.qt04-split,.qt04-readings,.qt04-lower{flex:none}
+.qt04-kicker,.qt04-section{display:flex;align-items:center;gap:10px}
+.qt04-kicker{font-size:11px;line-height:1.35;font-weight:650;color:var(--qt-muted);letter-spacing:.07em;text-transform:uppercase}
+.qt04-kicker i{height:1px;width:22px;background:var(--qt-accent)}
+.qt04-lab .qt04-heading h2{color:var(--qt-ink);font:620 clamp(22px,2.1vw,33px)/1.13 system-ui,sans-serif;letter-spacing:-.036em;padding:0;margin:6px 0 0}
+.qt04-split{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:clamp(12px,2vw,28px)}
+.qt04-split article{min-width:0;box-sizing:border-box;border:1px solid var(--qt-edge);border-radius:9px;padding:12px 15px 9px;min-height:200px;display:grid;align-content:stretch;overflow:hidden;background:var(--qt-paper)}
+.qt04-split .qt04-model{background:#f5f8f6;grid-template-rows:auto minmax(145px,1fr)}
+.qt04-section span{font-variant-numeric:tabular-nums;color:var(--qt-muted);font-size:10px;font-weight:700;letter-spacing:.08em}
+.qt04-lab .qt04-section h3{margin:0;color:var(--qt-ink);font:630 14px/1.3 system-ui,sans-serif}
+.qt04-model .qt04-section span{color:#516763}.qt04-lab .qt04-model .qt04-section h3{color:#1e3836}
+.qt04-model svg,.qt04-trace svg{display:block;width:100%;max-width:100%;height:clamp(186px,30.5vh,290px);align-self:center;overflow:hidden}
+.qt04-model svg{font:18px Arial,sans-serif;color:black}
+.qt04-trace{grid-template-rows:auto auto 1fr}
+.qt04-channel-label{display:flex;gap:8px;align-items:center;font-size:11px;color:var(--qt-muted);padding-top:6px}
+.qt04-lab .qt04-channel-label select{font:550 12px/1.2 system-ui,sans-serif;min-height:25px;padding:2px 6px;max-width:100%;min-width:0;width:auto;color:var(--qt-ink)}
+.qt04-trace svg{height:clamp(157px,25.5vh,232px);font:12px system-ui,sans-serif;fill:var(--qt-muted)}
+.qt04-trace svg path{fill:none}.qt04-grid{stroke:var(--qt-edge);stroke-width:.7}.qt04-axis{stroke:var(--qt-muted);stroke-width:.8}
+.qt04-curve{stroke:var(--qt-accent);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.qt04-cursor{stroke:var(--qt-muted);stroke-dasharray:3 3;stroke-width:1}.qt04-probe{fill:var(--qt-accent);stroke:var(--qt-paper);stroke-width:1.5}
+.qt04-readings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--qt-edge);padding:9px 0;gap:0}
+.qt04-readings>div{box-sizing:border-box;min-width:0;padding:0 12px 0 16px;border-inline-start:1px solid var(--qt-edge);white-space:nowrap}
+.qt04-readings>div:first-child{border:0;padding-left:0}
+.qt04-readings span{display:block;color:var(--qt-muted);font-size:11px;overflow:hidden;text-overflow:ellipsis}
+.qt04-readings b{font:550 clamp(19px,2vw,28px)/1.25 system-ui,sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:var(--qt-ink)}
+.qt04-readings small{font-size:12px;color:var(--qt-muted);margin-inline-start:.35em}
+.qt04-lower{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:20px}
+.qt04-params{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px 10px;padding-top:6px}
+.qt04-params label{min-width:0;display:grid;align-content:end;grid-template-rows:1fr auto;gap:3px;font-size:11px;line-height:1.3;color:var(--qt-muted)}
+.qt04-lab .qt04-params input{box-sizing:border-box;width:100%;min-width:0;font:550 13px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--qt-ink);min-height:28px;padding:4px 7px}
+.qt04-assumptions{min-width:0;border-inline-start:2px solid var(--qt-edge);padding:0 0 0 13px;align-self:start}
+.qt04-assumptions p{font-size:12px;color:var(--qt-muted);line-height:1.45;margin:5px 0 0}
+@media(max-width:850px){.qt04-presentation{padding:12px 14px;gap:9px}.qt04-split{gap:8px}.qt04-split article{padding:9px;min-height:150px}.qt04-lower{grid-template-columns:1fr}.qt04-kicker{font-size:10px}.qt04-assumptions{margin-top:-6px}.qt04-transport-controls{column-gap:5px}.qt04-lab .qt04-buttons button{padding-inline:5px}}
+@media(max-width:600px){.qt04-split{grid-template-columns:minmax(0,1fr)}.qt04-split svg{height:150px}.qt04-readings{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:7px}.qt04-lab .qt04-transport-controls{grid-template-columns:max-content minmax(0,1fr) max-content}.qt04-transport-controls .qt04-buttons{grid-column:1/3;grid-row:1}.qt04-transport-controls select{grid-row:1;grid-column:3}.qt04-transport-controls input{grid-row:2;grid-column:1/3}.qt04-transport-controls output{grid-row:2;grid-column:3}}
+@media(forced-colors:active){.qt04-curve,.qt04-cursor{stroke:CanvasText}.qt04-probe{fill:Highlight}.qt04-axis,.qt04-grid{stroke:GrayText}}
+
+.qt04-model svg [data-qw-port],.qt04-model svg [data-qw-editor-only]{display:none}
+/* A nested Bank/Ink editor has two extra title bars. Use the actual canvas height,
+   not the desktop viewport; keep time, measurements and controls on screen together. */
+.qt04-focus.qw-visual-dialog .qw-visual-canvas{container:qt04-desk / size}
+@container qt04-desk (max-height:570px) and (min-width:900px){
+ .qt04-presentation{display:grid;grid-template-columns:minmax(0,1fr) clamp(185px,17vw,235px);grid-template-areas:"heading lower" "charts lower" "reads lower";align-content:start;gap:8px 18px;padding:12px clamp(14px,3vw,48px)}
+ .qt04-heading{grid-area:heading}.qt04-lab .qt04-heading h2{margin-top:3px;font-size:23px}
+ .qt04-split{grid-area:charts;gap:10px}.qt04-split article{min-height:145px;padding:7px 10px 5px}
+ .qt04-model svg{height:clamp(135px,30cqh,175px)}.qt04-trace svg{height:clamp(107px,24cqh,149px)}
+ .qt04-lower{grid-area:lower;grid-template-columns:1fr;align-content:start;gap:11px;border-inline-start:1px solid var(--qt-edge);padding-inline-start:14px}
+ .qt04-params{grid-template-columns:repeat(2,minmax(0,1fr))}.qt04-lower .qt04-assumptions{border:0;border-top:1px solid var(--qt-edge);padding:8px 0 0}
+ .qt04-readings{grid-area:reads;padding-block:6px}.qt04-readings b{font-size:21px}.qt04-readings>div{padding-inline:7px}
+}/* Units stay pinned to the caption, never slide sideways as a sign/digit appears. */
+.qt04-readings>div{display:grid;grid-template-columns:minmax(0,auto) 1fr;grid-template-areas:"label unit" "value value";align-items:baseline;column-gap:4px}
+.qt04-readings span{grid-area:label}.qt04-readings b{grid-area:value}.qt04-readings small{grid-area:unit;justify-self:start;margin:0;font:500 11px/1.3 system-ui,sans-serif;white-space:nowrap}
+.qt04-readings small::before{content:"(";opacity:.8}.qt04-readings small::after{content:")";opacity:.8}
+/* The drawing desk is a tool shelf, a single sheet and a contextual inspector. */
+.di-scientific-desk .sci-desk-label{display:flex;gap:8px;align-items:baseline;color:var(--qo-muted);font:650 var(--qo-type-caption,11px)/1.4 var(--qo-font-ui,system-ui);letter-spacing:.075em;text-transform:uppercase;margin:2px 0 7px;padding:3px 0 7px;border-bottom:1px solid var(--qo-border)}
+.di-scientific-desk .sci-desk-label span{color:var(--qo-accent);font-variant-numeric:tabular-nums;letter-spacing:0}
+.di-scientific-desk .sci-command-shelf .sci-shelf-group{margin-block:0;border:0;border-radius:0;padding:0 0 7px}
+.di-scientific-desk .sci-command-shelf .sci-shelf-group+.sci-shelf-group{padding-top:7px;border-top:1px solid var(--qo-border)}
+.di-scientific-desk .sci-shelf-group>summary{margin-bottom:5px;font-weight:650}
+.di-scientific-desk .sci-shelf-group>div[role=group],.di-scientific-desk .qw-q3-group>div:first-of-type{gap:2px 4px}
+.di-scientific-desk .qw-visual-tools .qw-tool-tile{min-height:calc(27px * var(--qo-ui-scale,1));border:1px solid transparent;border-radius:3px;box-shadow:none;padding:3px 5px;background:transparent;line-height:1.25}
+.di-scientific-desk .qw-tool-tile:is(:hover,:focus-visible){background:var(--qo-selection,var(--qo-hover));border-color:var(--qo-border)}
+.di-scientific-desk .qw-visual-tools .qw-tool-tile[aria-pressed=true]{color:var(--qo-text);background:color-mix(in srgb,var(--qo-accent) 14%,var(--qo-surface));border-color:color-mix(in srgb,var(--qo-accent) 50%,var(--qo-border));box-shadow:inset 2px 0 var(--qo-accent)}
+.di-scientific-desk .sci-object-desk .qw-art-picker{order:0}
+.di-scientific-desk .qw-selected-settings>h2{display:grid;gap:2px;font:650 var(--qo-type-heading,16px)/1.22 var(--qo-font-ui,system-ui);margin-block:3px 9px}
+.di-scientific-desk .qw-selected-settings>h2 small{font:550 var(--qo-type-caption,11px)/1.4 var(--qo-font-ui,system-ui);color:var(--qo-muted)}
+.di-scientific-desk .qw-visual-inspector input[type=number]{font-variant-numeric:tabular-nums;text-align:right}
+.di-scientific-desk .qw-visual-actions{border-top:1px solid var(--qo-border)}
+
+/* Indexed laboratory plate: a controlled editorial hierarchy, not a row of cards. */
+.qt04-presentation .qt04-split{column-gap:clamp(12px,1.8vw,22px)}
+.qt04-presentation .qt04-model,.qt04-presentation .qt04-trace{border-radius:0;border:0;border-top:2px solid var(--qt-accent)}
+.qt04-presentation .qt04-model{background:#f1f5f2}
+.qt04-presentation .qt04-trace{border-top-color:var(--qt-edge);border-inline-start:1px solid var(--qt-edge)}
+.qt04-split .qt04-section{flex-wrap:wrap;row-gap:2px}
+.qt04-model [data-qt04-key-legend]{margin-left:auto;color:#365650;font:550 10px/1.35 var(--qo-font-ui,system-ui)}
+.qt04-lab .qt04-presentation .qt04-heading h2{font-family:Georgia,'Times New Roman',serif;font-weight:500;letter-spacing:-.025em}
+.qt04-sampling-ring{stroke:#3d756a;stroke-width:.7;fill:#d8e9df}
+.qt04-guide-line{stroke:#719087;stroke-width:.55}
+.qt04-station-guide{stroke:#78988f;stroke-width:.55;stroke-dasharray:1.75 2.5}
+.qt04-station-index{stroke:#286457;stroke-width:1.35}
+.qt04-wave-stem{stroke:#517c72;stroke-width:.55;opacity:.72}
+.qt04-meter-track{fill:#d7e4dc}.qt04-meter-fill{fill:#218069}
+.qt04-model svg .qt04-meter-text{fill:#294d45;stroke:none;font:7.5px system-ui}
+@media(max-width:850px){.qt04-model [data-qt04-key-legend]{margin-left:0}}
+
+/* Make the live experiment and its parameters visible before art/presets. */
+.di-scientific-desk.qt04-lab .sci-object-desk{display:flex;flex-flow:column nowrap}
+.di-scientific-desk.qt04-lab .sci-object-desk>.sci-desk-label{order:-3}
+.di-scientific-desk.qt04-lab .sci-object-desk>#qw-visual-properties{order:-2}
+.di-scientific-desk.qt04-lab .sci-object-desk>.qw-art-picker{order:0}
+.di-scientific-desk .qt04-transport .qt04-focus-toggle{padding-inline:12px;min-height:30px}
+.di-scientific-desk .qt04-transport .qt04-buttons button[data-time04-action=play]:not(:disabled){background:var(--qt-paper);color:var(--qt-accent);border-color:var(--qt-accent)}
+@media(min-width:1001px) and (max-width:1199px){
+.di-scientific-desk.qw-visual-dialog>.qw-visual-body{grid-template-columns:minmax(0,19%) minmax(0,1fr) minmax(0,23%)}
+.di-scientific-desk.qw-workspace-mode.qw-visual-dialog>.qw-visual-body{grid-template-columns:var(--qw-dock-left-size) minmax(0,1fr) var(--qw-dock-right-size)}
+.di-scientific-desk.qw-workspace-mode>.qw-visual-body:not(.qw-dock-hide-left){--qw-dock-left-size:min(var(--qw-dock-left,254px),19vw)}
+.di-scientific-desk.qw-workspace-mode>.qw-visual-body:not(.qw-dock-hide-right){--qw-dock-right-size:min(var(--qw-dock-right,278px),23vw)}
+/* At narrow desktop widths, long primary labels deserve a whole row, not a split word. */
+.di-scientific-desk.qw-visual-diagram .sci-shelf-group>div[role=group]>:is([data-tool=select],[data-tool=dashed]){grid-column:1/-1;white-space:nowrap}
+}
+
+/* Scientific view owns semantics and local chrome. Shared form rhythm is owned by controls. */
+.di-scientific-desk .sci-property-section{margin:0;min-width:0}
+.di-scientific-desk .sci-property-section h3,.di-scientific-desk .sci-property-section>summary{margin:0;color:var(--qo-text);font:650 var(--qo-type-label,12px)/1.4 var(--qo-font-ui,system-ui)}
+.di-scientific-desk .sci-property-section>summary,.di-scientific-desk .sci-model-lengths>summary{cursor:pointer;padding-block:4px}
+.di-scientific-desk .sci-property-section[open]>summary,.di-scientific-desk .sci-model-lengths[open]>summary{margin-block-end:var(--qo-space-2,8px)}
+.di-scientific-desk .sci-model-lengths[open]>.qo-field+.qo-field{margin-block-start:var(--qo-space-2,8px)}
+.di-scientific-desk .qw-selected-settings .sci-property-section+.sci-property-section{margin-block-start:var(--qo-space-1,4px)}
+.di-scientific-desk .sci-shelf-group.qw-q3-group>div:first-of-type{grid-template-columns:repeat(auto-fit,minmax(min(100%,8.6em),1fr));gap:4px}
+.di-scientific-desk .qw-q3-group .qw-tool-tile{white-space:normal;overflow-wrap:normal;word-break:normal;text-align:start}
+.di-scientific-desk.qw-visual-dialog header .qw-dock-controls{padding-inline-start:var(--qo-space-2,8px);border-inline-start:1px solid var(--qo-border)}
+.di-scientific-desk .qw-visual-inspector #qw-visual-properties{scroll-padding-block:var(--qo-space-2,8px)}
+
+.di-scientific-desk>header .sci-lesson-guide{position:relative;min-width:0;margin:0;padding:0;color:var(--qo-muted)}
+.di-scientific-desk>header .sci-lesson-guide summary{cursor:pointer;white-space:nowrap;font:600 var(--qo-type-label,12px)/1.4 var(--qo-font-ui,system-ui);padding:5px 3px}
+.di-scientific-desk .sci-lesson-guide [data-science-coach]{position:absolute;inset:auto 0 auto auto;z-index:5;width:min(23em,55vw);margin:3px 0 0;padding:10px 12px;color:var(--qo-text);background:var(--qo-panel);border:1px solid var(--qo-border);font:500 var(--qo-type-label,12px)/1.45 var(--qo-font-ui,system-ui)}
+
+/* A nested visual editor changes its transaction's scope, not Bank persistence. */
+.qw-bank-edit-dialog>footer>[data-science-bank-scope]{display:none}
+.qw-bank-edit-dialog:has(.qw-visual-dialog[open])>footer>:is([data-bank-edit-state],[data-qw-action="bank-edit-save"],[data-qw-action="bank-edit-back"]){display:none}
+.qw-bank-edit-dialog:has(.qw-visual-dialog[open])>footer>[data-science-bank-scope]{display:inline;color:var(--qo-muted)}
+
+/* Wrapped labels never offset the two related angle controls. The displacement is its own row. */
+.di-scientific-desk .sci-property-section .sci-section-normal{align-items:end}
+.di-scientific-desk .sci-section-normal>.qo-field:last-child{grid-column:1/-1}
+
+@media (max-width:1000px){
+ /* In drawer mode the inspector is display:contents. Its actions belong to the nav row,
+    not a two-line Studio toolbar eaten by an absolutely positioned drawer below. */
+ .di-scientific-desk.qw-visual-dialog .qw-visual-inspector>.qw-visual-actions{grid-template-columns:repeat(4,minmax(0,1fr));border:0}
+ .di-scientific-desk .qw-visual-inspector>.sci-desk-label{display:none}
+ .di-scientific-desk.qw-visual-dialog[data-panel=properties] #qw-visual-properties{position:relative;grid-area:2/1/3/-1;align-self:stretch;justify-self:end;inset:auto;margin:0 6px 6px 0;max-height:100%;box-sizing:border-box}
+}
+
+/* The active scientific layer owns Ctrl+S. The document-level Save has no action
+   until the layer closes; preserve the global bar's width without a false CTA. */
+body:has(dialog.qw-visual-dialog[open]) .global-right [data-action="save"]{visibility:hidden}
+
+/* DI03: local scientific controls inherit the same roles as Office, without restyling
+   the diagram, real data-entry fields, export, the selected-case inspector or its ƒx. */
+@media screen {
+ .di-scientific-desk.qw-visual-dialog .qw-visual-actions [data-qo-command],
+ .di-scientific-desk.qw-visual-dialog>header [data-qo-command],
+ .di-scientific-desk.qw-visual-dialog>footer [data-qo-command=command],
+ .di-scientific-desk.qt04-lab .qt04-transport [data-qo-command]{
+   color:var(--qo-text,CanvasText);background-color:transparent;border-color:transparent;box-shadow:none;
+ }
+ .di-scientific-desk.qw-visual-dialog>header #qw-visual-atlas{
+   color:var(--qo-accent,LinkText);border-inline-start:1px solid var(--qo-border);
+   padding-inline-start:10px;border-radius:0;
+ }
+ .di-scientific-desk.qw-visual-dialog .qw-visual-actions [data-qo-command=danger]{color:var(--qo-danger,#a33145);border-inline-start-color:var(--qo-border);border-radius:0}
+ .di-scientific-desk.qt04-lab .qt04-transport .qt04-buttons button[data-qo-command]{min-width:30px;min-height:30px;display:inline-flex;align-items:center;justify-content:center}
+ .di-scientific-desk.qt04-lab .qt04-transport .qt04-buttons button[data-time04-action=play]:not(:disabled){color:var(--qo-accent);border-color:var(--qo-accent);background-color:transparent}
+ .di-scientific-desk.qt04-lab .qt04-transport [data-qt04-focus][aria-pressed=true],
+ .di-scientific-desk.qw-visual-dialog>header [data-qw-dock-toggle][aria-expanded=true]{background-color:var(--qo-accent-soft);color:var(--qo-text);box-shadow:inset 0 -2px 0 var(--qo-accent)}
+ .di-scientific-desk.qw-visual-dialog :is(header,.qw-visual-actions,.qt04-transport,footer) [data-qo-command]:not([data-qo-command=primary]):not(:disabled):hover{background-color:var(--qo-hover,var(--qo-surface-alt));color:var(--qo-text)}
+ .di-scientific-desk.qw-visual-dialog :is(header,.qw-visual-actions,.qt04-transport,footer) [data-qo-command]:not([data-qo-command=primary]):not(:disabled):active{background-color:var(--qo-pressed,var(--qo-accent-soft))}
+ .di-scientific-desk.qw-visual-dialog :is(.qw-visual-actions,.qt04-transport) [data-qo-command]:disabled{color:var(--qo-muted,GrayText);opacity:.62}
+}

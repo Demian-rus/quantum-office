@@ -1,0 +1,252 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw3-06-similarity",
+  "type": "mini",
+  "title": "Подобие с поворотом",
+  "tags": [
+    "Динамическая геометрия",
+    "Подобие треугольников"
+  ],
+  "subject": "Геометрия",
+  "grade": "8–9",
+  "topic": "Подобие треугольников",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "sw3-06-similarity-b",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "sw3-06-similarity-p",
+          "kind": "text",
+          "source": "Треугольник KLM получен поворотом ABC вокруг O и гомотетией с коэффициентом 1,6. Во сколько раз изменилась площадь?"
+        },
+        {
+          "id": "sw3-06-similarity-d",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "triangle",
+              "x": 195,
+              "y": 104,
+              "x2": 264,
+              "y2": 182,
+              "label": "",
+              "measurement": {
+                "unit": "см",
+                "pxPerUnit": 34
+              },
+              "id": "tri",
+              "construction": {
+                "kind": "triangle3",
+                "reference": "A",
+                "other": "B",
+                "third": "C"
+              },
+              "style": {
+                "stroke": "#294357",
+                "fill": "none",
+                "width": 2.4
+              },
+              "vertices": [
+                {
+                  "x": 210,
+                  "y": 104,
+                  "label": ""
+                },
+                {
+                  "x": 195,
+                  "y": 177,
+                  "label": ""
+                },
+                {
+                  "x": 264,
+                  "y": 182,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            },
+            {
+              "kind": "triangle",
+              "x": 236.86960775926815,
+              "y": 180.05281334606303,
+              "x2": 352.86919556692567,
+              "y2": 311.1005652112689,
+              "label": "",
+              "measurement": {
+                "unit": "см",
+                "pxPerUnit": 34
+              },
+              "id": "image",
+              "construction": {
+                "kind": "triangle3",
+                "reference": "K",
+                "other": "L",
+                "third": "M"
+              },
+              "style": {
+                "stroke": "#315e93",
+                "fill": "none",
+                "width": 2.4
+              },
+              "vertices": [
+                {
+                  "x": 352.86919556692567,
+                  "y": 180.05281334606303,
+                  "label": ""
+                },
+                {
+                  "x": 236.86960775926815,
+                  "y": 207.66323942849715,
+                  "label": ""
+                },
+                {
+                  "x": 276.27620155914815,
+                  "y": 311.1005652112689,
+                  "label": ""
+                }
+              ],
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 181,
+              "y": 209,
+              "x2": 181,
+              "y2": 209,
+              "label": "O",
+              "id": "O",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 210,
+              "y": 104,
+              "x2": 210,
+              "y2": 104,
+              "label": "A",
+              "id": "A",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 195,
+              "y": 177,
+              "x2": 195,
+              "y2": 177,
+              "label": "B",
+              "id": "B",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 264,
+              "y": 182,
+              "x2": 264,
+              "y2": 182,
+              "label": "C",
+              "id": "C",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 352.86919556692567,
+              "y": 180.05281334606303,
+              "x2": 352.86919556692567,
+              "y2": 180.05281334606303,
+              "label": "K",
+              "id": "K",
+              "construction": {
+                "kind": "similarPoint",
+                "reference": "A",
+                "other": "O",
+                "angle": -65,
+                "factor": 1.6
+              },
+              "style": {
+                "stroke": "#315e93",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 236.86960775926815,
+              "y": 207.66323942849715,
+              "x2": 236.86960775926815,
+              "y2": 207.66323942849715,
+              "label": "L",
+              "id": "L",
+              "construction": {
+                "kind": "similarPoint",
+                "reference": "B",
+                "other": "O",
+                "angle": -65,
+                "factor": 1.6
+              },
+              "style": {
+                "stroke": "#315e93",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 276.27620155914815,
+              "y": 311.1005652112689,
+              "x2": 276.27620155914815,
+              "y2": 311.1005652112689,
+              "label": "M",
+              "id": "M",
+              "construction": {
+                "kind": "similarPoint",
+                "reference": "C",
+                "other": "O",
+                "angle": -65,
+                "factor": 1.6
+              },
+              "style": {
+                "stroke": "#315e93",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            }
+          ],
+          "caption": "Потяните A, B или C. Для обеих фигур установлен один масштаб. Коэффициент и угол одинаковы у всех трёх вершин образа.",
+          "width": 94,
+          "align": "center",
+          "drawing": "geometry"
+        }
+      ]
+    },
+    {
+      "id": "sw3-06-similarity-solution",
+      "title": "Вывод",
+      "items": [
+        {
+          "kind": "text",
+          "id": "sw3-06-similarity-r",
+          "source": "Площадь увеличилась в 1,6² = 2,56 раза. Углы остались равными, а длины выросли в 1,6 раза."
+        }
+      ]
+    }
+  ]
+}

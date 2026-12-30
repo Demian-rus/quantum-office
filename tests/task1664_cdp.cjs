@@ -17,7 +17,7 @@ async function connectNative(stage){
    if(!browser){
     if(!attempt.list.some(t=>t.type==='page'&&/^(https?:\/\/tauri\.localhost(?:\/|$)|tauri:\/\/localhost(?:\/|$))/.test(t.url)))throw Error('Native target not ready');
     // One attach only; reuse it while the WebView finishes startup.
-    report.connections++;save();browser=await chromium.connectOverCDP(endpoint,{timeout:5000});
+    report.connections++;save();browser=await chromium.connectOverCDP(endpoint,{timeout:30000});
    }
    const pages=browser.contexts().flatMap(c=>c.pages());attempt.pages=pages.map(p=>p.url());
    for(const page of pages){

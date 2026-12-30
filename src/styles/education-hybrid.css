@@ -1,0 +1,89 @@
+
+/* Design 04. UI only; document paint and print markup have separate tokens. */
+.qd-project-dialog{width:min(980px,94vw);max-width:96vw;max-height:92dvh;padding:0;border:1px solid var(--qo-border);border-radius:var(--qo-radius);background:var(--qo-panel,var(--qo-surface));color:var(--qo-text)}
+.qd-project-dialog[open]{display:flex;flex-direction:column}.qd-project-dialog::backdrop{background:var(--qo-overlay,rgba(0,0,0,.45))}
+.qd-project-dialog header,.qd-project-dialog footer{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px}
+.qd-project-dialog button{min-height:var(--qo-control);padding:4px 10px;border:1px solid var(--qo-border);border-radius:var(--qo-radius);background:var(--qo-surface);color:var(--qo-text)}
+.qd-project-dialog button:disabled{opacity:.5}.qd-project-dialog article{min-height:0;overflow:auto;padding:clamp(16px,3vw,40px);background:var(--qo-paper,#fff);color:var(--qo-paper-text,#17231f);font:clamp(16px,1.4vw,23px)/1.5 Georgia,Cambria,serif}
+.qd-project-dialog article h2{font-size:1.55em;line-height:1.2;margin:.5em 0}.qd-project-folio{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid currentColor;padding-bottom:7px;opacity:.76;font:12px/1.4 var(--qo-font-mono,monospace)}
+.qd-project-dialog figure{margin:12px 0}.qd-project-dialog img{display:block;max-height:38vh;max-width:100%;object-fit:contain;margin:auto}.qd-project-dialog figcaption{font-size:.76em;text-align:center}.qd-project-options li{padding:3px 4px;overflow-wrap:anywhere}
+.qd-guided-status .qd-teacher-mode{font:600 var(--qo-type-meta,12px)/1.4 var(--qo-font-ui,system-ui);color:var(--qo-muted)}
+.qo-il-tray{min-width:0;background:var(--qo-panel,var(--qo-surface));color:var(--qo-text);border:1px solid var(--qo-border);border-radius:var(--qo-radius);overflow:auto;align-self:stretch}
+.qo-il-tray>summary{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:var(--qo-control);padding:8px 10px!important;border:none!important;border-radius:0!important;font-weight:650}
+.qo-il-tray>summary::after{content:'▾';color:var(--qo-muted)}.qo-il-tray[open]>summary{border-bottom:1px solid var(--qo-border)!important}
+.qo-il-tray [data-il-selection-info]{padding:10px;overflow-wrap:anywhere}.qo-il-tray p,.qo-il-tray li small{font-size:var(--qo-type-meta,12px);color:var(--qo-muted)}.qo-il-tray li small{display:block}
+.qo-il-tray .qo-il-tray-title{display:block;font-size:var(--qo-type-editor,14px);line-height:1.35}.qo-il-tray dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 10px;font-size:12px}.qo-il-tray dt{color:var(--qo-muted)}.qo-il-tray dd{margin:0}.qo-il-tray ol{padding-inline-start:24px}.qo-il-tray li+li{margin-block-start:5px}.qo-il-tray [data-il-single-actions]{display:flex;flex-wrap:wrap;gap:var(--qo-command-gap,5px);padding:0 10px 10px}.qo-il-tray [data-il-single-actions][hidden]{display:none}
+@media(min-width:1100px){
+.qo-il-workstation{display:grid;grid-template-columns:var(--qo-layout-left,clamp(155px,14vw,230px)) minmax(0,1fr) var(--qo-layout-right,clamp(190px,17vw,295px));grid-template-rows:auto auto auto auto minmax(0,1fr);grid-template-areas:"head head head" "facets choose tray" "facets sync tray" "facets notice tray" "facets grid tray";gap:5px 12px;background:var(--qo-workspace-bg,var(--qo-surface-alt))}
+.qo-il-workstation .qo-il-header{grid-area:head}.qo-il-workstation .qo-il-filters{grid-area:facets;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;flex-wrap:nowrap;overflow:auto;background:var(--qo-panel,var(--qo-surface))}
+.qo-il-workstation .qo-il-filters label{align-items:flex-start;flex-wrap:wrap;min-width:0;gap:4px}.qo-il-workstation .qo-il-filters label:first-child{flex:none;min-width:0}.qo-il-workstation .qo-il-filters input[type=search],.qo-il-workstation .qo-il-filters select{display:block;width:100%;min-width:0;margin-inline:0;flex-basis:100%}.qo-il-workstation .qo-il-filters .qo-il-favorite-filter{align-items:center}
+.qo-il-workstation .qo-il-selection{grid-area:choose}.qo-il-workstation [data-il-sync-status]{grid-area:sync}.qo-il-workstation [data-il-status]{grid-area:notice}.qo-il-workstation .qo-il-grid{grid-area:grid}.qo-il-workstation .qo-il-tray{grid-area:tray}
+}
+@media(max-width:1099px){.qo-il-workstation .qo-il-tray{order:1;max-height:25vh;flex:none}.qo-il-workstation .qo-il-grid{min-height:110px}}
+
+/* Side-by-side content for the selected diagnostic question only. All-cards
+ * editing stays linear; imported math, figures and print colors stay authored. */
+#qo-diag-root .qd-focus-spread{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--qo-space-3,12px);min-width:0}
+#qo-diag-root .qd-focus-side{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:8px 10px;border-inline-start:2px solid var(--qo-border);background:var(--qo-panel,var(--qo-surface))}
+#qo-diag-root .qd-focus-side:first-child{border-inline-start-color:var(--qo-accent)}#qo-diag-root .qd-focus-side>label{display:grid;gap:5px;width:100%;margin:0;color:var(--qo-text)}#qo-diag-root .qd-focus-side textarea{min-width:0;width:100%}#qo-diag-root .qd-focus-side .qd-media-slot{width:100%;min-width:0}
+.qw-property-folder{grid-column:1/-1;min-width:0;border-top:1px solid var(--qo-border);padding:3px 0}.qw-property-folder summary{cursor:pointer;font:600 var(--qo-type-body,13px)/1.4 var(--qo-font-ui,system-ui);min-height:var(--qo-control-compact,26px);padding:4px 0;color:var(--qo-text)}
+.qw-folder-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.qw-folder-fields label{min-width:0}
+.qw-bank-chips{display:flex;align-items:center;gap:var(--qo-command-gap,5px);overflow:auto;min-width:0;padding:3px 5px;flex:none;scrollbar-width:thin}.qw-bank-chips[hidden]{display:none}
+.qw-bank-chips button{display:inline-flex;align-items:center;gap:5px;flex:none;max-width:min(225px,65vw);min-height:var(--qo-control-compact,26px);background:var(--qo-selection,var(--qo-accent-soft));border:1px solid var(--qo-accent-border);color:var(--qo-text);border-radius:var(--qo-radius-sm,4px);padding:2px 6px}
+.qw-bank-chips button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qw-bank-chips button svg{width:14px;height:14px;flex:none}
+.ms-figure-index{border-top:1px solid var(--qo-border);padding-block:7px;margin:6px 0}.ms-figure-index summary{cursor:pointer;font-weight:600;min-height:var(--qo-control-compact,26px)}.ms-figure-index input{width:100%;min-width:0;min-height:var(--qo-control,32px);border:1px solid var(--qo-border);background:var(--qo-surface);color:var(--qo-text);padding:3px 6px}.ms-figure-index output,.ms-figure-results small{display:block;color:var(--qo-muted);font-size:var(--qo-type-meta,12px)}
+.ms-figure-results button{display:grid;gap:2px;text-align:start;padding:5px 6px;width:100%;max-width:100%;overflow-wrap:anywhere;background:var(--qo-panel,var(--qo-surface));border:0;border-bottom:1px solid var(--qo-border);color:var(--qo-text)}.ms-figure-results button:hover,.ms-figure-results button:focus-visible{background:var(--qo-selection,var(--qo-accent-soft))}.ms-figure-results strong{font-size:var(--qo-type-body,13px)}
+@media(max-width:1199px){#qo-diag-root .qd-focus-spread{grid-template-columns:minmax(0,1fr)}}@media(max-width:700px){.qw-folder-fields{grid-template-columns:1fr}}
+
+/* Native narrow drawers and hidden panels remain authoritative. Saved wide
+ * widths override the native initial width; actual separators stay draggable. */
+@media(min-width:1200px){
+ :is(.qd-workbench.qw-dock-layout,#qo-work-root.qw-author-workspace,.qw-bank-catalogue.qw-dock-layout):not(.qw-dock-hide-left){--qw-dock-left-size:min(var(--qo-layout-left,var(--qw-dock-left,228px)),29vw)}
+ .qd-workbench.qw-dock-layout:not(.qw-dock-hide-right){--qw-dock-right-size:min(var(--qo-layout-right,var(--qw-dock-right,272px)),29vw)}
+ .qw-bank-catalogue.qw-dock-layout:not(.qw-dock-hide-left){--qw-dock-left-size:min(var(--qo-layout-left,var(--qw-dock-left,208px)),22vw)}
+ .qw-bank-catalogue.qw-dock-layout:not(.qw-dock-hide-right){--qw-dock-right-size:min(var(--qo-layout-right,var(--qw-dock-right,350px)),34vw)}
+ #qo-work-root.qw-author-workspace:not(.qw-dock-hide-right){--qw-author-right:min(var(--qo-layout-right,var(--qw-dock-right,260px)),36vw)}
+ #qo-diag-root.qd-layout143.qd-desk-builder:not(.qd-desk-wide) .qd-workbench:not(.qw-dock-layout){grid-template-columns:var(--qo-layout-left,var(--qo-workbench-nav,240px)) minmax(0,1fr) var(--qo-layout-right,var(--qo-workbench-inspector,272px))}
+}
+@media(min-width:851px){
+ .material-studio .ms-layout>.ms-catalog{flex-basis:var(--qo-layout-left,clamp(180px,17vw,285px))}
+ .material-studio .ms-layout>.ms-properties{flex-basis:var(--qo-layout-right,clamp(235px,20vw,310px))}
+}
+@container(max-width:235px){.qw-folder-fields{grid-template-columns:minmax(0,1fr)}}
+
+/* Short desktop windows: document title/route and actions/docks share two
+ * real rows. Keep original controls, keyboard order, settings and drawers. */
+@media(min-width:1200px) and (max-height:850px){
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-top{display:grid;grid-template-columns:minmax(0,1fr) max-content;justify-content:stretch;align-items:center;gap:4px 8px;padding:4px 0}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-name-editor{grid-area:1/1}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-actions{grid-area:1/2;justify-self:end}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-builder-actionbar{grid-area:2/1;inline-size:auto;min-width:0;max-width:100%;margin:0;padding:0;gap:0;position:static;background:transparent;border:0}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-main-commands{gap:3px 4px;min-height:0}
+#qo-diag-root.qd-layout143.qd-desk-builder #qd-builder-save-state{flex:1 1 100%;min-width:0;max-width:none;margin:0;font:inherit;color:var(--qo-muted)}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-top>.qw-dock-controls{grid-area:2/2;justify-self:end;align-self:start;gap:3px;margin:0;padding:0}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-top>.qw-dock-controls button{min-height:var(--qo-control-compact,26px);padding:3px 6px;font-size:12px}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-precision-header{padding:3px 0;gap:4px}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-precision-header>div:first-child{display:flex;align-items:baseline;gap:3px 9px;flex-wrap:wrap}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-precision-header h2{margin:0}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-object-meta{font-size:12px}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-editor{gap:4px}
+#qo-diag-root.qd-layout143.qd-desk-builder :is(.qd-global-options,.qd-section-options)>summary{min-height:24px;padding:2px 3px}
+#qo-diag-root.qd-layout143.qd-desk-builder .qd-editor .qd-edit-card{margin-block:4px;padding-block:6px;gap:4px}
+}
+
+/* A projected question must visually replace all teacher chrome, not merely
+ * obscure it with a translucent modal. This is presentation, not access control. */
+dialog.qd-project-dialog[open]{position:fixed;inset:0;box-sizing:border-box;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;background:#fff;color:#152721}
+dialog.qd-project-dialog::backdrop{background:#152721;opacity:1}
+.qd-project-dialog article{box-sizing:border-box;min-height:0;overflow:auto;padding:clamp(16px,4vh,48px) max(16px,calc((100% - 1050px)/2));background:#fff;color:#152721;overflow-wrap:anywhere}
+.qd-project-dialog article{font-size:clamp(20px,2.1vw,38px)}.qd-project-dialog article>.qw-study-text,.qd-project-dialog article>.qd-project-options,.qd-project-dialog article>.qw-study-text>p{font-size:inherit;line-height:1.55}
+.qd-project-dialog header,.qd-project-dialog footer{background:var(--qo-panel,var(--qo-surface));color:var(--qo-text)}
+.ms-figure-index>button[hidden]{display:none!important}
+
+/* Stable, optional native teaching templates. Closed by default; no demo rows. */
+.ms-teaching-examples{margin:8px 0;padding:6px 10px;border:1px solid var(--qo-border,currentColor);border-radius:6px}
+.ms-teaching-examples summary{cursor:pointer;font-weight:600}.ms-teaching-examples p{margin:6px 0}
+.ms-teaching-choices,.qd-project-screen-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ms-teaching-choices button{white-space:normal;text-align:start}
+.qd-project-screen-controls{justify-content:flex-end}.qd-project-screen-controls [role=status]:empty{display:none}
+.qd-project-screen-controls [hidden]{display:none!important}

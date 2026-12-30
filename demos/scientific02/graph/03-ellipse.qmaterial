@@ -1,0 +1,88 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "c4410f03-d186-489e-a2c2-68efb3db0001",
+  "type": "mini",
+  "title": "Две гармонические координаты",
+  "tags": [
+    "Scientific Workspace 02",
+    "Интерактивный график",
+    "Параметрическая кривая"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "subject": "Математика",
+  "topic": "Свойства функций",
+  "grade": "9–11",
+  "blocks": [
+    {
+      "id": "c4410f03-d186-489e-a2c2-68efb3db0002",
+      "title": "Эллипс без формулы y(x)",
+      "items": [
+        {
+          "id": "c4410f03-d186-489e-a2c2-68efb3db0003",
+          "kind": "text",
+          "source": "Координаты заданы уравнениями x = a cos t и y = sin t, где 0 ≤ t ≤ 2π и a > 0. Найдите полуоси траектории. Как изменится ширина фигуры, если a удвоить?"
+        },
+        {
+          "id": "c4410f03-d186-489e-a2c2-68efb3db0004",
+          "kind": "graph",
+          "width": 92,
+          "align": "center",
+          "caption": "Изменяйте a: растёт горизонтальная амплитуда, вертикальная остаётся равной 1.",
+          "model": {
+            "xmin": -4,
+            "xmax": 4,
+            "ymin": -2.34,
+            "ymax": 2.34,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "y",
+            "coordinateMode": "math",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "a*cos(t) | sin(t)",
+                  "from": 0,
+                  "to": 6.283185307179586,
+                  "label": "Траектория (x(t), y(t))",
+                  "color": "#166b69"
+                }
+              ],
+              "pro": {
+                "v": 1,
+                "a": 2,
+                "min": 0.5,
+                "max": 3,
+                "legend": true
+              }
+            }
+          }
+        },
+        {
+          "id": "c4410f03-d186-489e-a2c2-68efb3db0005",
+          "kind": "text",
+          "source": "Исключив t, получим x²/a² + y² = 1. Горизонтальная полуось равна a, вертикальная равна 1. Ширина 2a удваивается. При a = 1 получается окружность в математических координатах."
+        }
+      ]
+    }
+  ]
+}

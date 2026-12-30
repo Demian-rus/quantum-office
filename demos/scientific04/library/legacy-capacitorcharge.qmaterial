@@ -1,0 +1,251 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-physics02-capacitorCharge",
+  "type": "mini",
+  "title": "Заряд не течёт бесконечно",
+  "tags": [
+    "Физика",
+    "Электричество",
+    "Конденсатор",
+    "Параметрическая схема"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Конденсатор",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-physics02-capacitorCharge-task",
+      "title": "Задача",
+      "items": [
+        {
+          "id": "qx-physics02-capacitorCharge-condition",
+          "kind": "text",
+          "source": "Конденсатор ёмкостью 5 мкФ полностью заряжен от источника 8 В. Найдите модуль заряда каждой обкладки и энергию электрического поля. Каков ток после зарядки в идеальной цепи?"
+        },
+        {
+          "id": "qx-physics02-capacitorCharge-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 28,
+              "x2": 24,
+              "y2": 28,
+              "label": "05   /   ЭЛЕКТРИЧЕСКОЕ ПОЛЕ",
+              "physicsRecipe": {
+                "v": 1,
+                "key": "capacitorCharge",
+                "parameter": 5
+              },
+              "labelSize": 12,
+              "id": "phy-capacitorCharge-section",
+              "style": {
+                "text": "#00766f"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 55,
+              "x2": 24,
+              "y2": 55,
+              "label": "Конденсатор после зарядки",
+              "labelSize": 20,
+              "id": "phy-capacitorCharge-heading",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "capacitor",
+              "x": 187,
+              "y": 113,
+              "x2": 333,
+              "y2": 185,
+              "label": "",
+              "id": "phy-capacitorCharge-cap",
+              "rotation": 0,
+              "style": {
+                "stroke": "#00766f",
+                "width": 2
+              }
+            },
+            {
+              "kind": "cell",
+              "x": 200,
+              "y": 201,
+              "x2": 321,
+              "y2": 254,
+              "label": "",
+              "id": "phy-capacitorCharge-source",
+              "rotation": 0,
+              "style": {
+                "stroke": "#253b4c",
+                "width": 2
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 200,
+              "y": 227.5,
+              "x2": 187,
+              "y2": 149,
+              "label": "",
+              "id": "phy-capacitorCharge-left",
+              "rotation": 0,
+              "bend": 96,
+              "links": {
+                "start": {
+                  "id": "phy-capacitorCharge-source",
+                  "port": "L"
+                },
+                "end": {
+                  "id": "phy-capacitorCharge-cap",
+                  "port": "L"
+                }
+              },
+              "style": {
+                "stroke": "#253b4c",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 333,
+              "y": 149,
+              "x2": 321,
+              "y2": 227.5,
+              "label": "",
+              "id": "phy-capacitorCharge-right",
+              "rotation": 0,
+              "bend": 424,
+              "links": {
+                "start": {
+                  "id": "phy-capacitorCharge-cap",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "phy-capacitorCharge-source",
+                  "port": "R"
+                }
+              },
+              "style": {
+                "stroke": "#253b4c",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 222,
+              "y": 102,
+              "x2": 222,
+              "y2": 102,
+              "label": "C = 5 мкФ",
+              "labelSize": 14,
+              "id": "phy-capacitorCharge-capValue",
+              "style": {
+                "text": "#00766f"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 233,
+              "y": 128,
+              "x2": 233,
+              "y2": 128,
+              "label": "+",
+              "labelSize": 14,
+              "id": "phy-capacitorCharge-plus",
+              "style": {
+                "text": "#a14e21"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 276,
+              "y": 128,
+              "x2": 276,
+              "y2": 128,
+              "label": "−",
+              "labelSize": 14,
+              "id": "phy-capacitorCharge-minus",
+              "style": {
+                "text": "#315c94"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 242,
+              "y": 260,
+              "x2": 242,
+              "y2": 260,
+              "label": "8 В",
+              "labelSize": 14,
+              "id": "phy-capacitorCharge-supply",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 60,
+              "y": 82,
+              "x2": 60,
+              "y2": 82,
+              "label": "Установившийся режим",
+              "labelSize": 12,
+              "id": "phy-capacitorCharge-state",
+              "style": {
+                "text": "#627485"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 24,
+              "y": 279,
+              "x2": 496,
+              "y2": 279,
+              "label": "",
+              "id": "phy-capacitorCharge-baseline",
+              "style": {
+                "stroke": "#b0bdc4",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 302,
+              "x2": 24,
+              "y2": 302,
+              "label": "U = 8 В     ·     |q| = 40 мкКл     ·     W = 160 мкДж",
+              "labelSize": 14,
+              "id": "phy-capacitorCharge-result",
+              "style": {
+                "text": "#253b4c"
+              }
+            }
+          ],
+          "caption": "Цепь · заряд конденсатора",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-physics02-capacitorCharge-solution",
+      "title": "Разбор",
+      "items": [
+        {
+          "id": "qx-physics02-capacitorCharge-answer",
+          "kind": "text",
+          "source": "|q| = CU = 40 мкКл, W = CU²/2 = 160 мкДж. Заряды обкладок равны по модулю и противоположны по знаку. В установившемся режиме постоянный ток равен нулю; переходный процесс не моделируется."
+        }
+      ]
+    }
+  ]
+}

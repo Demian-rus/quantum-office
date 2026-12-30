@@ -8,6 +8,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci
       - name: Check desktop source and runtime scripts
         run: |
           for file in tests/task1664*.cjs tests/task1664*.js src/core/native-drafts-bootstrap.js scripts/build.mjs; do
@@ -26,16 +27,9 @@ jobs:
         run: |
           node --input-type=module -e "import fs from 'node:fs'; import vm from 'node:vm'; const context={window:{},document:{body:{}}}; vm.runInNewContext(fs.readFileSync('dist-native/print.js','utf8'),context); if(typeof context.window.qwPrintReady?.then!=='function') throw Error('Native print entry point missing'); await context.window.qwPrintReady"
       - run: node -e "const fs=require('fs');if(!fs.readFileSync('dist/index.html','utf8').includes('grid-scroll'))process.exit(1)"
-      # Direct HTML download; unlike the ZIP artifact this requires no extraction.
-      - uses: actions/upload-artifact@v7
-        with:
-          path: Quantum-Office.html
-          archive: false
-          if-no-files-found: error
+      - run: node scripts/verify-standalone.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: Quantum-Office-offline
-          path: |
-            Quantum-Office.html
-            Quantum-Office.zip
+          name: Quantum-Office-offline-${{ github.sha }}
+          path: dist-offline/
           if-no-files-found: error

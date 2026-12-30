@@ -1,0 +1,94 @@
+/* SD02 contextual editor chrome. It lives in nonmodal top-layer popovers,
+   outside the editable content, so neither the material nor print can change. */
+@media screen {
+.material-studio .sd02-quick-format{
+ position:fixed;inset:auto;margin:0;box-sizing:border-box;min-width:0;
+ color:var(--qo-text,#23332e);background:var(--qo-panel,var(--qo-surface,#fff));
+ font:var(--qo-type-body,13px)/1.35 var(--qo-font-ui,system-ui,sans-serif);
+ border:1px solid var(--qo-border-strong,var(--qo-border,#c7d4ce));border-radius:8px;
+ box-shadow:0 6px 24px #132a2430;overflow:auto;overscroll-behavior:contain;
+}
+.sd02-quick-format.sd02-qf-ctrl-pass,.sd02-quick-format.sd02-qf-ctrl-pass *{pointer-events:none!important}
+.sd02-quick-format.sd02-qf-ctrl-hide{opacity:0!important}
+.material-studio .sd02-qf-toolbar:popover-open{
+ display:flex;flex-wrap:wrap;align-items:center;width:max-content;
+ padding:8px;gap:6px 12px;scrollbar-gutter:auto;
+}
+.material-studio .sd02-qf-group{
+ display:flex;align-items:center;gap:6px;max-width:100%;min-width:0;flex:0 0 auto;
+}
+.material-studio .sd02-qf-group[hidden],.material-studio .sd02-quick-format [hidden]{display:none!important}
+.material-studio .sd02-qf-group:not(:first-child):not(.sd02-qf-selection){
+ padding-inline-start:8px;border-inline-start:1px solid var(--qo-border,#d4ded9);
+}
+.material-studio .sd02-qf-toolbar button,.material-studio .sd02-qf-menu button{
+ margin:0;padding:4px 7px;min-width:30px;min-height:max(30px,var(--qo-control-compact,26px));height:auto;line-height:1.3;
+ color:var(--qo-text);font-family:var(--qo-font-ui);text-align:center;align-items:center;
+}
+.material-studio .sd02-qf-toolbar .sd02-qf-button{
+ display:inline-flex;justify-content:center;flex:none;border:1px solid var(--qo-border);
+ border-radius:var(--qo-radius,4px);background:var(--qo-panel,var(--qo-surface));
+}
+.material-studio .sd02-qf-toolbar .sd02-qf-button:hover,.material-studio .sd02-qf-font-row:hover,.material-studio .sd02-qf-swatch:hover{
+ background:var(--qo-hover);color:var(--qo-text);
+}
+.material-studio .sd02-qf-toolbar .sd02-qf-button[aria-pressed=true],.material-studio .sd02-qf-font-row[aria-pressed=true]{
+ border-color:var(--qo-accent);background:var(--qo-accent-soft);color:var(--qo-text);
+}
+.material-studio .sd02-qf-toolbar .sd02-qf-button[aria-pressed=mixed]{
+ border-color:var(--qo-accent);border-style:dashed;background:var(--qo-hover);
+}
+.material-studio .sd02-quick-format :is(button,input):focus-visible{outline:2px solid var(--qo-focus,var(--qo-accent));outline-offset:1px}
+.material-studio .sd02-quick-format [data-sd02-keyboard-focus]:focus{outline:2px solid var(--qo-focus,var(--qo-accent));outline-offset:1px}
+.material-studio .sd02-qf-toolbar [data-sd02-action=font]{
+ width:auto;min-width:124px;max-width:100%;gap:8px;justify-content:space-between;font-size:var(--qo-type-label,12px);white-space:normal;
+}
+.material-studio .sd02-qf-typography{max-width:100%;flex-wrap:wrap}
+.material-studio .sd02-qf-toolbar [data-sd02-font-name]{overflow-wrap:anywhere;line-height:1.3;min-width:0}
+.material-studio .sd02-qf-chevron{display:inline-block;width:7px;height:7px;flex:none;border-inline-end:1.5px solid currentColor;border-block-end:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);margin:2px}
+.material-studio .sd02-qf-size{display:flex;align-items:center;gap:4px;box-sizing:border-box;padding-inline-end:5px;border:1px solid var(--qo-border);border-radius:var(--qo-radius,4px);background:var(--qo-panel,var(--qo-surface));min-height:max(30px,var(--qo-control-compact,26px));white-space:nowrap;color:var(--qo-muted)}
+.material-studio .sd02-qf-size input[data-sd02-size]{font:inherit;width:46px;height:max(28px,calc(var(--qo-control-compact,26px) - 2px));min-height:28px;border:0;border-radius:4px;background:transparent;color:var(--qo-text);padding:3px 4px;margin:0;text-align:center}
+.material-studio .sd02-qf-size input[aria-invalid=true],.material-studio .sd02-qf-menu input[aria-invalid=true]{outline:2px solid var(--qo-danger);outline-offset:-2px}
+.material-studio .sd02-qf-size span{font-size:var(--qo-type-caption,11px)}
+.material-studio .sd02-qf-styles .sd02-qf-button{width:max(30px,var(--qo-control-compact,26px));font-size:var(--qo-type-body,13px)}
+.material-studio .sd02-qf-split{display:inline-flex;gap:0;align-items:center}
+.material-studio .sd02-qf-split button:first-child{border-start-end-radius:0;border-end-end-radius:0}
+.material-studio .sd02-qf-split button:last-child{border-start-start-radius:0;border-end-start-radius:0;border-inline-start:0;min-width:34px;padding-inline:5px;gap:4px}
+.material-studio .sd02-qf-current-color{width:10px;height:10px;border:1px solid var(--qo-border-strong);border-radius:2px;background:var(--sd02-current-color);flex:none}.material-studio .sd02-qf-current-mixed .sd02-qf-current-color{border-style:dashed;background:linear-gradient(135deg,var(--qo-panel) 45%,var(--qo-muted) 46%,var(--qo-muted) 52%,var(--qo-panel) 53%)}
+.material-studio .sd02-qf-color-icon{display:inline-grid;justify-items:stretch;min-width:16px;gap:1px;line-height:1;font-weight:650;font-size:14px}
+.material-studio .sd02-qf-color-line{height:3px;border:1px solid var(--qo-border-strong);border-radius:1px;background:var(--sd02-last-color,#1d4ed8)}
+.material-studio .sd02-qf-mixed-color .sd02-qf-color-line{border-style:dashed}
+.material-studio .sd02-qf-toolbar [data-sd02-action=clear]{gap:5px;font-size:var(--qo-type-label,12px);white-space:nowrap}.material-studio .sd02-qf-toolbar [data-sd02-action=clear] svg{flex:none}
+.material-studio .sd02-qf-toolbar.sd02-qf-compact:popover-open{column-gap:6px;row-gap:6px}
+.material-studio .sd02-qf-toolbar.sd02-qf-compact .sd02-qf-group:not(:first-child):not(.sd02-qf-selection){padding-inline-start:4px}
+.material-studio .sd02-qf-toolbar.sd02-qf-compact [data-sd02-action=font]{min-width:100px;padding-inline:5px;gap:6px}
+.material-studio .sd02-qf-toolbar.sd02-qf-compact [data-sd02-action=clear]{padding-inline:5px;gap:4px}
+.material-studio .sd02-qf-selection{font-size:var(--qo-type-caption,11px);font-weight:550;color:var(--qo-muted);white-space:nowrap;gap:6px}
+.material-studio .sd02-qf-selection [data-sd02-action=deselect]{min-width:30px;min-height:30px}
+.material-studio .sd02-qf-menu:popover-open{display:grid;align-content:start;gap:8px;padding:10px;scrollbar-gutter:stable;min-width:0}
+.material-studio .sd02-qf-menu-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0;color:var(--qo-text)}
+.material-studio .sd02-qf-menu-head strong{font-weight:650}
+.material-studio .sd02-qf-menu-head>span{font-size:var(--qo-type-caption,11px);color:var(--qo-muted)}
+.material-studio .sd02-qf-search{min-width:0}
+.material-studio .sd02-qf-menu input{display:block;width:100%;min-width:0;max-width:100%;min-height:30px;border:1px solid var(--qo-border);border-radius:var(--qo-radius,4px);color:var(--qo-text);background:var(--qo-surface,var(--qo-panel));font:inherit;padding:5px 8px;line-height:1.3;margin:0}
+.material-studio .sd02-qf-font-list{display:grid;gap:4px;min-width:0}
+.material-studio .sd02-qf-menu .sd02-qf-font-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:38px;text-align:start;padding:5px 7px;border:1px solid var(--qo-border);border-radius:var(--qo-radius,4px);background:var(--qo-surface,var(--qo-panel));color:var(--qo-text)}
+.material-studio .sd02-qf-font-label{display:grid;min-width:0;gap:2px;overflow-wrap:anywhere;line-height:1.25}
+.material-studio .sd02-qf-font-label strong{font-weight:550}
+.material-studio .sd02-qf-font-label small{color:var(--qo-muted);font-size:var(--qo-type-caption,11px)}
+.material-studio .sd02-qf-font-sample{font-size:17px;line-height:1.2;flex:0 1 auto;min-width:0;overflow-wrap:anywhere;text-align:end;color:var(--qo-text)}
+.material-studio .sd02-qf-empty,.material-studio .sd02-qf-message{margin:0;color:var(--qo-muted);font-size:var(--qo-type-caption,11px)}
+.material-studio .sd02-qf-message{color:var(--qo-danger)}
+.material-studio .sd02-qf-palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(26px,1fr));gap:5px;min-width:0}
+.material-studio .sd02-qf-menu .sd02-qf-swatch{min-width:26px;min-height:28px;padding:3px;display:grid;place-items:stretch;border:1px solid var(--qo-border);border-radius:5px;background:var(--qo-panel,var(--qo-surface))}
+.material-studio .sd02-qf-swatch::before{content:"";background:var(--sd02-swatch);border:1px solid #77817f;border-radius:2px;min-width:0;min-height:20px}
+.material-studio .sd02-qf-swatch[aria-pressed=true]{border:2px solid var(--qo-accent);padding:2px}
+.material-studio .sd02-qf-menu h3{margin:2px 0 6px;font-size:var(--qo-type-label,12px);font-weight:550}
+.material-studio .sd02-qf-hex{display:flex;align-items:end;gap:6px;flex-wrap:wrap}
+.material-studio .sd02-qf-hex label{display:grid;gap:4px;flex:1 1 98px;min-width:0;max-width:100%;font-size:var(--qo-type-caption,11px);color:var(--qo-muted)}
+.material-studio .sd02-qf-hex button{flex:0 0 auto;min-height:30px;color:var(--qo-on-accent,#fff);background:var(--qo-accent);border-color:var(--qo-accent)}.material-studio .sd02-qf-hex button:hover{color:var(--qo-on-accent,#fff);background:var(--qo-accent-fill-hover,var(--qo-accent))}
+.sd02-qf-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[data-ms=body].sd02-quick-selection-active ::selection{background:color-mix(in srgb,var(--qo-accent,#126c56) 24%,transparent);color:inherit}
+::highlight(sd02-selection){background:color-mix(in srgb,var(--qo-accent,#126c56) 25%,transparent)}
+}
+@media print{.sd02-quick-format{display:none!important}}

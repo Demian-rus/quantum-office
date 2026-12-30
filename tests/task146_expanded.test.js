@@ -58,7 +58,8 @@ test('TASK146 automatically places a labeled point away from adjacent segments',
 });
 test('TASK146 has only one PDF button and icon-first physics drawing palette',()=>{
  const source=readFileSync(new URL('../src/core/work-builder.js',import.meta.url),'utf8');
- assert.equal((source.match(/tool\('work-pdf','Скачать PDF'/g)||[]).length,1);
+ assert.equal((source.match(/tool\('work-pdf',/g)||[]).length,1,'one PDF/print action on the work ribbon');
+ assert.match(source,/tool\('work-pdf','Печать листа ученика \/ PDF','printer'\)/,'action identifies the audience and the real system print mechanism');
  assert.doesNotMatch(source,/(?:qoWorkButton|tool)\('work-pdf-student'/);
  assert.doesNotMatch(source,/qwButton\('preview-pdf','PDF \(растровый\)'/);
  assert.match(source,/function qwPrintDocumentHTML/);

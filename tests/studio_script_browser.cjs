@@ -22,7 +22,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
    const section=p.locator('[data-section]').nth(i);
    await section.locator('[data-block=title]').fill(name);await section.locator('.ms-timing input').fill(time);
    await section.locator('[data-ms-text]').first().fill(voice);
-   if(i===0){await insert('note');await p.locator('.ms-note-object [contenteditable]').fill('Показать половины круга и сделать паузу.');}
+   if(i===0){await insert('note');await p.locator('.ms-note-object [data-ms-text]').fill('Показать половины круга и сделать паузу.');}
    if(i===1){
     const fixture=await browser.newPage();await fixture.setContent('<div style="background:#edf5ef;padding:14px;font:28px Georgia;width:260px">½ + ⅓ = ³⁄₆ + ²⁄₆</div>');
     const buffer=await fixture.locator('div').screenshot();await fixture.close();await ms('images').setInputFiles({name:'sixths.png',mimeType:'image/png',buffer});
@@ -42,7 +42,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   let clone=p.locator('[data-section]').nth(2);await clone.locator('.ms-section-head summary').click();await clone.locator('[data-block=delete]').click();
   assert.deepEqual((await doc()).blocks,original.blocks);
   const third=p.locator('[data-section]').nth(2);await third.locator('[data-block=collapse]').click();
-  assert.equal(await third.locator('[contenteditable]').count(),0);
+  assert.equal(await third.locator('[data-ms-text]').count(),0);
   await ms('outline').getByRole('button',{name:/Вступление/}).click();
   await p.locator('.ms-scroll').evaluate(el=>el.scrollTop=0);
   await p.screenshot({path:path.join(out,'script.png')});

@@ -1,0 +1,71 @@
+/* DI04 · Office chrome, never document pages, authored fonts, cells or export. */
+@media screen {
+  :is([data-qo-office="writer"],.qo-slides-workspace,.qs-studio) .qo-office-toolbar,
+  .sheet-page .ribbon {
+    --qo-editor-ribbon-caption: var(--qo-type-caption,11px);
+    --qo-editor-ribbon-leading:14px;
+    --qo-editor-ribbon-unit:28px;
+    --qo-editor-ribbon-body:calc(2 * var(--qo-editor-ribbon-unit) + 2px);
+    --qo-ribbon-tile:var(--qo-editor-ribbon-unit);
+    --qo-ribbon-tile-gap:2px;
+  }
+  :is([data-qo-office="writer"],.qo-slides-workspace,.qs-studio) .qo-office-toolbar .qo-work-group,
+  .sheet-page .ribbon-controls > .ribbon-group {
+    border-inline-end:1px solid var(--qo-border);
+    padding-inline:var(--qo-space-2,8px);
+  }
+  :is([data-qo-office="writer"],.qo-slides-workspace,.qs-studio) .qo-office-toolbar .qo-work-group:last-child,
+  .sheet-page .ribbon-controls > .ribbon-group:last-child {border-inline-end:0}
+  .sheet-page .ribbon-controls>.ribbon-group>.group-name {
+    font:600 var(--qo-editor-ribbon-caption)/var(--qo-editor-ribbon-leading) var(--qo-font-ui);
+    color:var(--qo-muted);letter-spacing:normal;padding:0 2px;min-height:var(--qo-editor-ribbon-leading);
+  }
+  :is([data-qo-office="writer"],.qo-slides-workspace,.qs-studio) .qo-office-toolbar .qo-work-group-caption {
+    font-family:var(--qo-font-ui);letter-spacing:normal;font-weight:600;
+    padding:0 2px;white-space:nowrap;
+  }
+  .sheet-page .ribbon-group.font-group :is(.font-picker-trigger,.ribbon-font-size),
+  [data-qo-office="writer"] .qo-office-toolbar :is(#qo-writer-font,#qo-writer-size) {
+    box-sizing:border-box;min-block-size:var(--qo-editor-ribbon-unit);block-size:var(--qo-editor-ribbon-unit);
+    font-size:var(--qo-type-label,12px);border:1px solid var(--qo-border-strong);
+    border-radius:var(--qo-radius-sm,4px);color:var(--qo-text);background:var(--qo-panel);
+  }
+  .sheet-page .font-menu .font-item:focus-visible {
+    outline:2px solid var(--qo-focus);outline-offset:-2px;
+  }
+  .sheet-page .font-menu .font-item[aria-selected="true"] {box-shadow:inset 2px 0 var(--qo-accent)}
+  @media(forced-colors:active){.sheet-page .font-menu .font-item[aria-selected="true"]{border-inline-start:2px solid Highlight}}
+}/* DI05: visible labels for layout values and whole words on Photo's navigation.
+   The scope is editor chrome; no change to document or export styles. */
+@media screen{
+  [data-qo-office="writer"] .qo-writer-paragraph-metrics .qo-work-field>span,
+  [data-qo-office="writer"] .qo-writer-running-head .qo-work-field>span{
+    position:static;width:auto;height:auto;clip:auto;clip-path:none;overflow:visible;
+    margin:0;padding:0;white-space:nowrap;color:var(--qo-muted);
+    font:500 var(--qo-type-caption,11px)/1.15 var(--qo-font-ui,system-ui);
+  }
+  [data-qo-office="writer"] .qo-writer-paragraph-metrics{
+    grid-template-columns:minmax(calc(var(--qo-type-caption,11px)*6),1fr) minmax(calc(var(--qo-type-caption,11px)*8.8),1.1fr) repeat(2,minmax(calc(var(--qo-type-caption,11px)*5.8),1fr)) 28px;gap:6px;max-width:none;
+  }
+  [data-qo-office="writer"] .qo-writer-paragraph-metrics .qo-work-field,
+  [data-qo-office="writer"] .qo-writer-running-head .qo-work-field{height:auto;min-height:0;gap:2px;align-items:flex-start;}
+  [data-qo-office="writer"] .qo-writer-paragraph-metrics .qo-work-field:nth-child(2)>span{white-space:nowrap;max-width:none;}
+  [data-qo-office="writer"] .qo-writer-running-head .qo-work-field{display:flex;flex-direction:column;}
+  [data-qo-office="writer"] .qo-writer-running-head .qo-work-field input[type=text]{width:clamp(112px,11vw,170px);}
+  [data-qo-office="writer"] .qo-writer-running-head .qo-choice{min-height:16px;line-height:1.15;}
+  .qs-studio .qs-nav .qs-rail-btn{
+    width:100%;max-width:100%;padding-inline:3px;box-sizing:border-box;
+    overflow-wrap:normal;word-break:normal;font-size:var(--qo-type-caption,11px);
+  }
+  .qs-studio .qs-nav .qs-rail-btn>span{white-space:nowrap;line-height:1.2;max-width:100%;}
+  .qs-studio{--qs-rail:max(84px,calc(var(--qo-type-caption,11px) * 7.7));}
+  @media(max-width:1100px){
+    [data-qo-office="writer"] .qo-writer-paragraph-metrics{grid-template-columns:minmax(calc(var(--qo-type-caption,11px)*5.6),1fr) minmax(calc(var(--qo-type-caption,11px)*8.5),1.1fr) repeat(2,minmax(calc(var(--qo-type-caption,11px)*5.6),1fr)) 28px;gap:6px;}
+    [data-qo-office="writer"] .qo-writer-running-head .qo-work-field input[type=text]{width:110px;}
+  }
+}
+@media screen{
+  .qs-studio .qs-elements{grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--qo-type-caption,11px)*13)),1fr));gap:4px;}
+  .qs-studio .qs-element{min-height:var(--qo-control,32px);padding:5px 8px;overflow-wrap:normal;word-break:normal;}
+  .qs-studio .qs-element>span{white-space:nowrap;line-height:1.2;}
+}

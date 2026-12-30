@@ -1,0 +1,93 @@
+name: Release 0.4.17 installed upgrade — pinned source fixture
+on:
+  push:
+    branches: ['codex/illustration-library-01']
+    paths: ['.github/workflows/release0417-rebuilt-fixture.yml','scripts/release0417-nsis-upgrade.ps1','tests/release_stabilization01.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  installed:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 6364f9fc3029cc53d959e3cdc2465296e9571303
+          path: released
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@1.93.1
+        with:
+          targets: x86_64-pc-windows-msvc
+      - run: npm ci
+      - run: npm ci
+        working-directory: released
+      - name: Fetch already compiled candidate, verify exact SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $dest=Join-Path $env:RUNNER_TEMP 'candidate0417'
+          gh run download 49718402866 -n 'Quantum-Office-0.4.17-NSIS-CANDIDATE-NOT-APPROVED' -D $dest
+          if($LASTEXITCODE){throw 'Cannot download exact candidate'}
+          $files=@(Get-ChildItem $dest -Recurse -Filter '*0.4.17*x64-setup.exe')
+          if($files.Count -ne 1){throw 'Ambiguous candidate'}
+          $expected='DD4B0CC266509BF9B94C793EC10A6C1A0D1BA934315223DA3CACE9DF8C0AB927'
+          if((Get-FileHash $files[0].FullName).Hash -ne $expected){throw 'Candidate hash mismatch'}
+          $target=New-Item -ItemType Directory -Force 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis'
+          Copy-Item $files[0].FullName $target.FullName
+          New-Item -ItemType Directory -Force evidence/release-stabilization | Out-Null
+          "$($expected.ToLowerInvariant())  $($files[0].Name)" | Set-Content -Encoding ascii evidence/release-stabilization/SHA256SUMS.txt
+          Write-Host "Candidate SHA256: $expected"
+      - name: Build genuine 0.4.16 NSIS from released source (not original bytes)
+        working-directory: released
+        shell: pwsh
+        run: |
+          if((git rev-parse HEAD).Trim() -ne '6364f9fc3029cc53d959e3cdc2465296e9571303'){throw 'Wrong released source'}
+          if((Get-Content package.json -Raw | ConvertFrom-Json).version -ne '0.4.16'){throw 'Wrong version'}
+          node scripts/native-icon.mjs
+          if($LASTEXITCODE){throw 'Icon generation failed'}
+          npx --yes @tauri-apps/cli@2.11.4 build --target x86_64-pc-windows-msvc --bundles nsis -- --locked
+          if($LASTEXITCODE){throw 'Old fixture NSIS build failed'}
+          if(git status --porcelain --untracked-files=no){throw 'Tracked old sources changed during build'}
+      - name: Record rebuilt installer provenance
+        shell: pwsh
+        run: |
+          $old=Get-Item 'released/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*0.4.16*x64-setup.exe'
+          $sha=(Get-FileHash $old.FullName).Hash
+          Copy-Item $old.FullName (Join-Path $env:RUNNER_TEMP 'Quantum-Office_0.4.16_x64-setup.exe')
+          @{source='6364f9fc3029cc53d959e3cdc2465296e9571303';sha256=$sha;size=$old.Length;originalByteMatch=($sha -eq '594D02DE86C1982509203C4A64EB1542BC8850E6F0382B567E34079A2FD09673');candidateRun=49718402866;candidateCommit='dcefec321babcd61791a962e127be0c9d41af2e7'} | ConvertTo-Json | Set-Content evidence/release-stabilization/rebuilt-fixture.json
+          Write-Host "Rebuilt old NSIS SHA256: $sha"
+      - name: Exercise actual installed migration, cold backup, restart
+        run: ./scripts/release0417-nsis-upgrade.ps1
+        shell: pwsh
+        env:
+          QO_REBUILT_RELEASE_FIXTURE: '1'
+      - uses: actions/upload-artifact@v7
+        with:
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*0.4.17*x64-setup.exe
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Quantum-Office-0.4.17-NSIS-tested-rebuilt-0416
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*0.4.17*x64-setup.exe
+            evidence/release-stabilization/
+            evidence/native/cdp-release*.json
+            src-tauri/nsis/release-0417-profile.ps1
+            docs/RELEASE-0.4.17-CANDIDATE.md
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: release0417-rebuilt-fixture-diagnostics
+          path: |
+            evidence/release-stabilization/
+            evidence/native/cdp-release*.json
+          if-no-files-found: warn

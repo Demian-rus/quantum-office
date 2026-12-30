@@ -28,7 +28,7 @@ async function colors(p,selector){return p.locator(selector).first().evaluate(el
   qoWriter.html='<h1>Рабочие заметки</h1><p>Quantum Office · образец оформления</p><h2>Пространство для работы</h2><p>Панели, инструменты и документ имеют разные визуальные роли. Акцент помогает находить активные команды.</p><ul><li>Единое оформление редакторов</li><li>Удобная навигация с клавиатуры</li></ul>';
   route('photo');qoPhotoLeftOpen=true;qoPhotoRightOpen=true;qoPhotoRefresh();
  });
- await p.locator('[data-action="photo-template"][data-template="minimal"]').click();
+ await p.locator('[data-ps-act=continue]').click();await p.locator('.ps-classic-layouts>summary').click();await p.locator('[data-action="photo-template"][data-template="minimal"]').click();
  await p.evaluate(()=>{qoPhotoSidebar='layers';qoPhotoSetSelection([qoPhotoStrokes[1].id]);qoPhotoRefresh();qoPhotoFit();});
  const state=()=>({book:encodeBook(book()),writer:qoWriter.html,slides:JSON.stringify({...qoSlides,updated:undefined}),studio:JSON.stringify(qoPhotoState())});
  const before=await p.evaluate(state);
@@ -89,6 +89,7 @@ async function colors(p,selector){return p.locator(selector).first().evaluate(el
   const q=await c.newPage();q.on('pageerror',e=>errors.push(e.message));await q.goto(url);let shell=[];
   for(const module of ['sheet','writer','slides','photo']){
    await q.evaluate(({module,theme})=>{qoThemePreference=theme;qoAccent=theme==='light'?'green':'amber';qoApplyAppearance();route(module);if(module==='photo'){qoPhotoLeftOpen=false;qoPhotoRightOpen=false;qoPhotoRefresh();qoPhotoFit()}},{module,theme});
+   if(module==='photo'&&await q.locator('[data-ps-act=continue]').isVisible()){await q.locator('[data-ps-act=continue]').click();await q.evaluate(()=>{qoPhotoLeftOpen=false;qoPhotoRightOpen=false;qoPhotoRefresh();qoPhotoFit()});}
    const g=await q.evaluate(()=>{const h=document.querySelector('.global-bar'),r=h.getBoundingClientRect(),name=h.querySelector('.shell-document').getBoundingClientRect(),nav=h.querySelector('.modules').getBoundingClientRect(),right=h.querySelector('.global-right').getBoundingClientRect();return {header:[r.x,r.y,r.width,r.height],title:[name.x,name.y,name.width,name.height],overflow:document.documentElement.scrollWidth>innerWidth,overlap:nav.right>name.left+.1||name.right>right.left+.1,body:document.querySelector('main').getBoundingClientRect().height,unnamed:[...h.querySelectorAll('button')].filter(b=>!b.getAttribute('aria-label')&&!b.getAttribute('title')&&!b.textContent.trim()).length}});
    if(module==='slides'){
     const font=await q.evaluate(()=>{const frame=document.querySelector('.qo-slide-stage .qo-slide-frame'),el=frame.querySelector('.qo-slide-text');return {actual:parseFloat(getComputedStyle(el).fontSize),expected:(qoSlide().items.find(i=>i.kind==='text').size/960)*frame.clientWidth}});assert.ok(Math.abs(font.actual-font.expected)<.2,JSON.stringify(font));

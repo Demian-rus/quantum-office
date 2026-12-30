@@ -1,0 +1,79 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw03-19-space-diagonals",
+  "type": "mini",
+  "title": "Диагональ параллелепипеда",
+  "tags": [
+    "Математика",
+    "Стереометрия",
+    "Динамическое построение",
+    "Геометрия"
+  ],
+  "subject": "Математика",
+  "grade": "10–11",
+  "topic": "Стереометрия",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "19-space-diagonals-draw",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "19-space-diagonals-problem",
+          "kind": "text",
+          "source": "Как узнать длину AC₁, если три измерения прямоугольного параллелепипеда равны 6, 3 и 2? Почему на экране отрезок кажется то длиннее, то короче?"
+        },
+        {
+          "id": "19-space-diagonals-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "solidBox",
+              "x": 113,
+              "y": 14,
+              "x2": 405,
+              "y2": 306,
+              "label": "",
+              "canvasFrame": "full",
+              "solid": {
+                "projection": "orthographic",
+                "hidden": true,
+                "azimuth": 23,
+                "elevation": 26,
+                "length": 6,
+                "width": 3,
+                "height": 2,
+                "vertexNames": true,
+                "faceOpacity": 21,
+                "diagonal": "0:6"
+              },
+              "id": "19-space-diagonals-solid",
+              "style": {
+                "stroke": "#294c60",
+                "fill": "none",
+                "width": 1.75
+              }
+            }
+          ],
+          "width": 88,
+          "align": "center",
+          "drawing": "geometry",
+          "caption": "Выбрана пространственная диагональ AC₁. Поверните камеру, затем измените длину, ширину или высоту. Сравните с диагональю основания AC."
+        }
+      ]
+    },
+    {
+      "id": "19-space-diagonals-check",
+      "title": "Обоснование",
+      "items": [
+        {
+          "id": "19-space-diagonals-answer",
+          "kind": "text",
+          "source": "Сначала AC² = 6² + 3² = 45. Затем AC₁² = 45 + 2² = 49, поэтому AC₁ = 7. Поворот ортогональной камеры меняет длину проекции, но не длину отрезка."
+        }
+      ]
+    }
+  ]
+}

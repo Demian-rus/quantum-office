@@ -47,6 +47,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task154');
   assert.equal(await title.inputValue(),'Аналоги ЕГЭ 2018');
   await title.fill('Аналоги ЕГЭ 2018 — тренировочный вариант');
   await title.press('Tab');
+  await page.locator('[data-design-group=typography] summary').click();
   await page.locator('[data-print-setting="titleFont"]').selectOption('serif');
   await page.locator('[data-print-setting="titlePt"]').fill('18');
   await page.locator('[data-print-setting="titlePt"]').press('Tab');
@@ -54,6 +55,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task154');
   await page.locator('[data-print-setting="bodyFont"]').selectOption('serif');
   await page.locator('[data-print-setting="showMeta"]').uncheck();
   await page.locator('[data-print-setting="showVariant"]').uncheck();
+  await page.locator('[data-design-group=extra] summary').click();
   await page.locator('[data-print-setting="theme"]').selectOption('academic');
   await page.locator('select[name="qw-pdf-layout"]').selectOption('booklet');
   const ready=async()=>{await page.waitForFunction(()=>{

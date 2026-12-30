@@ -1,0 +1,694 @@
+{
+  "version": 1,
+  "name": "Оптический атлас · Два луча",
+  "width": 1200,
+  "height": 736,
+  "bg": "#FFFFFC",
+  "imageSrc": "",
+  "transparent": false,
+  "strokes": [
+    {
+      "id": "atlas-1",
+      "tool": "text",
+      "name": "Рубрика",
+      "color": "#176B60",
+      "size": 16,
+      "points": [
+        [
+          62,
+          53
+        ]
+      ],
+      "text": "QX    /    ОПТИЧЕСКИЙ АТЛАС",
+      "bold": true,
+      "font": "Segoe UI"
+    },
+    {
+      "id": "atlas-2",
+      "tool": "text",
+      "name": "Номер листа",
+      "color": "#176B60",
+      "size": 15,
+      "points": [
+        [
+          971,
+          53
+        ]
+      ],
+      "text": "ЛИСТ   01",
+      "bold": true,
+      "font": "Segoe UI"
+    },
+    {
+      "id": "atlas-3",
+      "tool": "line",
+      "name": "Верхний колонтитул",
+      "color": "#B3C5BD",
+      "size": 1,
+      "points": [
+        [
+          62,
+          72
+        ],
+        [
+          1138,
+          72
+        ]
+      ]
+    },
+    {
+      "id": "atlas-4",
+      "tool": "text",
+      "name": "Заголовок",
+      "color": "#213332",
+      "size": 53,
+      "points": [
+        [
+          60,
+          146
+        ]
+      ],
+      "text": "Два луча дают изображение",
+      "bold": false,
+      "font": "Georgia"
+    },
+    {
+      "id": "atlas-5",
+      "tool": "text",
+      "name": "Введение",
+      "color": "#213332",
+      "size": 21,
+      "points": [
+        [
+          63,
+          190
+        ]
+      ],
+      "text": "Тонкая собирающая линза. Предмет находится между фокусом и двойным фокусом.",
+      "bold": false,
+      "font": "Segoe UI"
+    },
+    {
+      "id": "atlas-6",
+      "tool": "line",
+      "name": "Главная оптическая ось",
+      "color": "#71867C",
+      "size": 2,
+      "points": [
+        [
+          120,
+          354
+        ],
+        [
+          1088,
+          354
+        ]
+      ]
+    },
+    {
+      "id": "atlas-7",
+      "tool": "line",
+      "name": "Отметка 2F₁",
+      "color": "#70877D",
+      "size": 2,
+      "points": [
+        [
+          268,
+          348
+        ],
+        [
+          268,
+          360
+        ]
+      ]
+    },
+    {
+      "id": "atlas-8",
+      "tool": "text",
+      "name": "Подпись 2F₁",
+      "color": "#405A4E",
+      "size": 19,
+      "points": [
+        [
+          255,
+          386
+        ]
+      ],
+      "text": "2F₁",
+      "bold": false,
+      "font": "Segoe UI"
+    },
+    {
+      "id": "atlas-9",
+      "tool": "line",
+      "name": "Отметка F₁",
+      "color": "#70877D",
+      "size": 2,
+      "points": [
+        [
+          398,
+          348
+        ],
+        [
+          398,
+          360
+        ]
+      ]
+    },
+    {
+      "id": "atlas-10",
+      "tool": "text",
+      "name": "Подпись F₁",
+      "color": "#405A4E",
+      "size": 19,
+      "points": [
+        [
+          385,
+          386
+        ]
+      ],
+      "text": "F₁",
+      "bold": false,
+      "font": "Segoe UI"
+    },
+    {
+      "id": "atlas-11",
+      "tool": "line",
+      "name": "Отметка F₂",
+      "color": "#70877D",
+      "size": 2,
+      "points": [
+        [
+          658,
+          348
+        ],
+        [
+          658,
+          360
+        ]
+      ]
+    },
+    {
+      "id": "atlas-12",
+      "tool": "text",
+      "name": "Подпись F₂",
+      "color": "#405A4E",
+      "size": 19,
+      "points": [
+        [
+          645,
+          386
+        ]
+      ],
+      "text": "F₂",
+      "bold": false,
+      "font": "Segoe UI"
+    },
+    {
+      "id": "atlas-13",
+      "tool": "line",
+      "name": "Отметка 2F₂",
+      "color": "#70877D",
+      "size": 2,
+      "points": [
+        [
+          788,
+          348
+        ],
+        [
+          788,
+          360
+        ]
+      ]
+    },
+    {
+      "id": "atlas-14",
+      "tool": "text",
+      "name": "Подпись 2F₂",
+      "color": "#405A4E",
+      "size": 19,
+      "points": [
+        [
+          775,
+          386
+        ]
+      ],
+      "text": "2F₂",
+      "bold": false,
+      "font": "Segoe UI"
+    },
+    {
+      "id": "atlas-15",
+      "tool": "line",
+      "name": "Собирающая линза",
+      "color": "#176B60",
+      "size": 4,
+      "points": [
+        [
+          528,
+          231
+        ],
+        [
+          528,
+          488
+        ]
+      ]
+    },
+    {
+      "id": "atlas-16",
+      "tool": "line",
+      "name": "Линза сверху / левое перо",
+      "color": "#176B60",
+      "size": 3,
+      "points": [
+        [
+          528,
+          231
+        ],
+        [
+          523,
+          241
+        ]
+      ]
+    },
+    {
+      "id": "atlas-17",
+      "tool": "line",
+      "name": "Линза сверху / правое перо",
+      "color": "#176B60",
+      "size": 3,
+      "points": [
+        [
+          528,
+          231
+        ],
+        [
+          533,
+          241
+        ]
+      ]
+    },
+    {
+      "id": "atlas-18",
+      "tool": "line",
+      "name": "Линза снизу / левое перо",
+      "color": "#176B60",
+      "size": 3,
+      "points": [
+        [
+          528,
+          488
+        ],
+        [
+          523,
+          478
+        ]
+      ]
+    },
+    {
+      "id": "atlas-19",
+      "tool": "line",
+      "name": "Линза снизу / правое перо",
+      "color": "#176B60",
+      "size": 3,
+      "points": [
+        [
+          528,
+          488
+        ],
+        [
+          533,
+          478
+        ]
+      ]
+    },
+    {
+      "id": "atlas-20",
+      "tool": "line",
+      "name": "Луч 01 / параллельно оси",
+      "color": "#9F502F",
+      "size": 3,
+      "points": [
+        [
+          333,
+          273
+        ],
+        [
+          528,
+          273
+        ]
+      ]
+    },
+    {
+      "id": "atlas-21",
+      "tool": "line",
+      "name": "Луч 01 / через задний фокус",
+      "color": "#9F502F",
+      "size": 3,
+      "points": [
+        [
+          528,
+          273
+        ],
+        [
+          990,
+          560.8615384615
+        ]
+      ]
+    },
+    {
+      "id": "atlas-22",
+      "tool": "line",
+      "name": "Луч 02 / через оптический центр",
+      "color": "#615A84",
+      "size": 3,
+      "points": [
+        [
+          333,
+          273
+        ],
+        [
+          1012,
+          555.04615
+        ]
+      ]
+    },
+    {
+      "id": "atlas-23",
+      "tool": "line",
+      "name": "Предмет АВ",
+      "color": "#213332",
+      "size": 4,
+      "points": [
+        [
+          333,
+          354
+        ],
+        [
+          333,
+          273
+        ]
+      ]
+    },
+    {
+      "id": "atlas-24",
+      "tool": "line",
+      "name": "Предмет / левое перо",
+      "color": "#213332",
+      "size": 3,
+      "points": [
+        [
+          333,
+          273
+        ],
+        [
+          328,
+          283
+        ]
+      ]
+    },
+    {
+      "id": "atlas-25",
+      "tool": "line",
+      "name": "Предмет / правое перо",
+      "color": "#213332",
+      "size": 3,
+      "points": [
+        [
+          333,
+          273
+        ],
+        [
+          338,
+          283
+        ]
+      ]
+    },
+    {
+      "id": "atlas-26",
+      "tool": "line",
+      "name": "Изображение",
+      "color": "#213332",
+      "size": 4,
+      "points": [
+        [
+          918,
+          354
+        ],
+        [
+          918,
+          516
+        ]
+      ]
+    },
+    {
+      "id": "atlas-27",
+      "tool": "line",
+      "name": "Изображение / левое перо",
+      "color": "#213332",
+      "size": 3,
+      "points": [
+        [
+          918,
+          516
+        ],
+        [
+          913,
+          506
+        ]
+      ]
+    },
+    {
+      "id": "atlas-28",
+      "tool": "line",
+      "name": "Изображение / правое перо",
+      "color": "#213332",
+      "size": 3,
+      "points": [
+        [
+          918,
+          516
+        ],
+        [
+          923,
+          506
+        ]
+      ]
+    },
+    {
+      "id": "atlas-29",
+      "tool": "ellipse",
+      "name": "Оптический центр O",
+      "color": "#213332",
+      "size": 1,
+      "points": [
+        [
+          524,
+          350
+        ],
+        [
+          532,
+          358
+        ]
+      ],
+      "fill": true
+    },
+    {
+      "id": "atlas-30",
+      "tool": "ellipse",
+      "name": "Пересечение лучей",
+      "color": "#213332",
+      "size": 1,
+      "points": [
+        [
+          914,
+          512
+        ],
+        [
+          922,
+          520
+        ]
+      ],
+      "fill": true
+    },
+    {
+      "id": "atlas-31",
+      "tool": "text",
+      "name": "Обозначение B",
+      "color": "#213332",
+      "size": 22,
+      "points": [
+        [
+          304,
+          271
+        ]
+      ],
+      "text": "B",
+      "bold": false,
+      "font": "Georgia"
+    },
+    {
+      "id": "atlas-32",
+      "tool": "text",
+      "name": "Обозначение A",
+      "color": "#213332",
+      "size": 22,
+      "points": [
+        [
+          311,
+          383
+        ]
+      ],
+      "text": "A",
+      "bold": false,
+      "font": "Georgia"
+    },
+    {
+      "id": "atlas-33",
+      "tool": "text",
+      "name": "Обозначение O",
+      "color": "#213332",
+      "size": 22,
+      "points": [
+        [
+          533,
+          381
+        ]
+      ],
+      "text": "O",
+      "bold": false,
+      "font": "Georgia"
+    },
+    {
+      "id": "atlas-34",
+      "tool": "text",
+      "name": "Обозначение A′",
+      "color": "#213332",
+      "size": 22,
+      "points": [
+        [
+          927,
+          383
+        ]
+      ],
+      "text": "A′",
+      "bold": false,
+      "font": "Georgia"
+    },
+    {
+      "id": "atlas-35",
+      "tool": "text",
+      "name": "Обозначение B′",
+      "color": "#213332",
+      "size": 22,
+      "points": [
+        [
+          929,
+          507
+        ]
+      ],
+      "text": "B′",
+      "bold": false,
+      "font": "Georgia"
+    },
+    {
+      "id": "atlas-36",
+      "tool": "line",
+      "name": "Легенда 01",
+      "color": "#9F502F",
+      "size": 4,
+      "points": [
+        [
+          65,
+          596
+        ],
+        [
+          99,
+          596
+        ]
+      ]
+    },
+    {
+      "id": "atlas-37",
+      "tool": "text",
+      "name": "Условие луча 01",
+      "color": "#213332",
+      "size": 17,
+      "points": [
+        [
+          110,
+          602
+        ]
+      ],
+      "text": "Параллельный луч после линзы проходит через F₂.",
+      "bold": false,
+      "font": "Segoe UI"
+    },
+    {
+      "id": "atlas-38",
+      "tool": "line",
+      "name": "Легенда 02",
+      "color": "#615A84",
+      "size": 4,
+      "points": [
+        [
+          65,
+          628
+        ],
+        [
+          99,
+          628
+        ]
+      ]
+    },
+    {
+      "id": "atlas-39",
+      "tool": "text",
+      "name": "Условие луча 02",
+      "color": "#213332",
+      "size": 17,
+      "points": [
+        [
+          110,
+          634
+        ]
+      ],
+      "text": "Луч через оптический центр не меняет направления.",
+      "bold": false,
+      "font": "Segoe UI"
+    },
+    {
+      "id": "atlas-40",
+      "tool": "line",
+      "name": "Нижний колонтитул",
+      "color": "#B3C5BD",
+      "size": 1,
+      "points": [
+        [
+          62,
+          654
+        ],
+        [
+          1138,
+          654
+        ]
+      ]
+    },
+    {
+      "id": "atlas-41",
+      "tool": "text",
+      "name": "Вывод",
+      "color": "#176B60",
+      "size": 22,
+      "points": [
+        [
+          63,
+          695
+        ]
+      ],
+      "text": "Изображение действительное, перевёрнутое.     a = 1,5f      b = 3f      |Г| = 2",
+      "bold": true,
+      "font": "Segoe UI"
+    }
+  ]
+}

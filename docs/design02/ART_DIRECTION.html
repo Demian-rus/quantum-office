@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Три направления · Quantum Office 02</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+:root{font:15px/1.5 system-ui,sans-serif;color:#243037;background:#e9edee;--ink:#1e3034;--line:#c7d0cd;--mineral:#146246;--paper:#fff}
+body{margin:0}header{background:var(--ink);color:#fff;padding:1.2rem clamp(1rem,4vw,4rem)}header h1{font-size:clamp(22px,3vw,34px);margin:0}header p{margin:.25rem 0;color:#d4e0dc}
+nav,.lab{max-width:76rem;margin-inline:auto}nav{display:flex;flex-wrap:wrap;gap:.45rem;padding:1rem}
+button,input,textarea{font:inherit;color:inherit}button{background:white;border:1px solid #84958e;border-radius:4px;padding:.4rem .8rem;cursor:pointer;text-align:start}button[aria-pressed=true]{border-inline-start:4px solid var(--mineral);background:#dcebe3;color:#144a34;font-weight:650}button:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid #176697;outline-offset:3px}
+.lab{margin-block:0 2rem;padding:0 1rem}.frame{border:1px solid var(--line);background:var(--paper)}.bar{padding:.8rem 1rem;border-bottom:1px solid var(--line);font-size:13px;font-weight:650}
+.work{display:grid;grid-template-columns:clamp(12rem,17vw,16rem) minmax(0,1fr) clamp(13rem,18vw,17rem);min-height:23rem}.work>*{padding:1rem;min-width:0}.work aside{background:#f2f5f4}.work aside:first-child{border-inline-end:1px solid var(--line)}.work aside:last-child{border-inline-start:1px solid var(--line)}
+h2,h3{line-height:1.25;margin:.2rem 0 .7rem}h2{font-size:22px}h3{font-size:16px}.idx,.steps{display:grid;gap:.5rem}.idx button{width:100%}label,.meta{display:block;color:#52635d;font-size:13px;margin:.45rem 0}.meta{font-weight:600}
+textarea,input{display:block;width:100%;border:1px solid #879a91;border-radius:3px;padding:.55rem;background:white}textarea{min-height:8rem;resize:vertical}.paper{margin:auto;max-width:53rem;padding:clamp(1.2rem,4vw,3rem)}.paper h2,.paper h3{font-family:Georgia,serif}.paper h2{font-size:32px}.proof{display:grid;grid-template-columns:7rem minmax(0,1fr);gap:1rem;margin-block:1.3rem}.proof aside{border-top:2px solid #816441;padding-top:.45rem;color:#704d29;font:italic 14px/1.5 Georgia,serif}.proof p{margin:.4rem 0}.steps{grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--line);padding:.8rem}.route{max-width:46rem;padding:clamp(1rem,4vw,3rem);margin:auto}.route li{margin:.65rem 0}
+.note{font-size:13px;color:#425650;margin:1rem 0}.line{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:780px){.work{grid-template-columns:1fr}.work aside:first-child,.work aside:last-child{border-inline:0}.idx{grid-template-columns:repeat(auto-fit,minmax(8rem,1fr))}}
+@media(max-width:470px){.proof{grid-template-columns:1fr;gap:.4rem}.steps{grid-template-columns:1fr}}
+</style>
+<body><header><p>Quantum Office · лаборатория интерфейса</p><h1>Один материал, три рабочих места</h1><p>Механика · 8 класс · 3 задания</p></header>
+<nav aria-label="Направление" id="directions"><button type="button" aria-pressed="true" data-view="a">A · Координата</button><button type="button" aria-pressed="false" data-view="b">B · Редакторская полоса</button><button type="button" aria-pressed="false" data-view="c">C · Маршрут занятия</button></nav>
+<main class="lab"><section class="frame" id="a"><div class="bar">Конструктор / Механика</div><div class="work"><aside><h3>Состав работы</h3><div class="idx" id="questions"></div></aside><article><span class="meta" id="ordinal"></span><h2 id="title"></h2><label for="prompt">Условие задания</label><textarea id="prompt"></textarea></article><aside><h3>Свойства вопроса</h3><label for="points">Баллы (0–10)</label><input id="points" type="number" min="0" max="10" step="1"><p>Изменения попадут в два других эскиза.</p></aside></div></section>
+<section class="frame" id="b" hidden><div class="bar">Вычитка / Ученический лист</div><article class="paper"><p class="meta">Физика · диагностическая работа</p><h2>Механика: проверьте себя</h2><p>Прочитайте задания по порядку. Сопоставьте формулировку каждого вопроса с его весом на полях.</p><div id="proofs"></div></article></section>
+<section class="frame" id="c" hidden><div class="bar">Учебный сценарий / Механика</div><div id="stages" class="steps"><button data-stage="0" aria-pressed="true">01 · Собрать</button><button data-stage="1" aria-pressed="false">02 · Провести</button><button data-stage="2" aria-pressed="false">03 · Разобрать</button></div><article class="route"><span class="meta" id="stageNo"></span><h2 id="stageTitle"></h2><p id="stageIntro"></p><ol id="stageList"></ol><button id="next" type="button"></button></article></section>
+<p class="note">Интерактивные эскизы, не снимки приложения. Можно изменить условие и баллы в A и сверить B и C. Данные только в памяти этой страницы; после перезагрузки они сбросятся.</p></main>
+<script>
+'use strict';
+const by=id=>document.getElementById(id);
+const model=[{name:'Инерция',text:'Почему пассажир наклоняется вперёд при торможении автобуса?',points:2},{name:'Скорость',text:'Тележка проходит 18 метров за 6 секунд. Найдите её среднюю скорость.',points:3},{name:'Равновесие',text:'Какие силы уравновешивают друг друга, когда книга лежит на столе?',points:2}];
+const stageNames=['Проверить состав работы','Провести диагностику','Подготовить разбор'];
+let selected=0,stage=0;
+function node(tag,s){const e=document.createElement(tag);e.textContent=s;return e}
+function choose(n){selected=n;const q=model[n];by('ordinal').textContent='Вопрос '+(n+1)+' из '+model.length;by('title').textContent=q.name;by('prompt').value=q.text;by('points').value=q.points;Array.from(by('questions').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===n)))}
+model.forEach((q,i)=>{const b=node('button',(i+1)+'. '+q.name);b.type='button';b.onclick=()=>choose(i);by('questions').append(b)});
+by('prompt').oninput=e=>{model[selected].text=e.target.value};
+by('points').oninput=e=>{const n=e.target.valueAsNumber;if(Number.isInteger(n)&&n>=0&&n<=10)model[selected].points=n};
+by('points').onblur=e=>{e.target.value=model[selected].points};
+function proof(){const target=by('proofs');target.replaceChildren();model.forEach((q,i)=>{const section=node('section','');section.className='proof';const body=node('div',''),p=node('p',q.text);p.className='line';body.append(node('h3',(i+1)+'. '+q.name),p);section.append(node('aside','Вес: '+q.points+' б.'),body);target.append(section)})}
+function step(n){stage=n;by('stages').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===n)));by('stageNo').textContent='Этап '+(n+1)+' из 3';by('stageTitle').textContent=stageNames[n];by('stageIntro').textContent=['Сверьте темы и баллы перед занятием.','Передайте ученикам формулировки; участвуют все три задания.','Ответов учеников в эскизе нет. Ниже темы для обсуждения.'][n];by('stageList').replaceChildren(...model.map(q=>node('li',n===0?q.name+' · '+q.points+' б.':n===1?q.text:q.name)));by('next').textContent=['Перейти к проведению','Перейти к разбору','Вернуться к составу'][n]}
+function view(id){for(const k of ['a','b','c'])by(k).hidden=k!==id;by('directions').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===id)));if(id==='b')proof();if(id==='c')step(stage)}
+by('directions').querySelectorAll('button').forEach(b=>b.onclick=()=>view(b.dataset.view));by('stages').querySelectorAll('button').forEach(b=>b.onclick=()=>step(Number(b.dataset.stage)));by('next').onclick=()=>step((stage+1)%3);choose(0);
+</script></body></html>

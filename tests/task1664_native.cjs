@@ -266,10 +266,11 @@ let connection,dialogs;
   await page.locator('[data-bank-add="native-'+i+'"]').click();
   await page.waitForFunction(count=>qwDoc.tasks.length===count&&qwDoc.tasks.every(q=>q.image),i+1);
  }
+ // Leaving Work can wait for the pending native draft write before mounting Writer.
+ await page.evaluate(()=>route('writer'));
+ await page.locator('#qo-writer-title').fill('TASK1664 Writer');
  await page.evaluate(async()=>{
   // Real editor persistence functions and actual data structures.
-  route('writer');
-  const title=document.getElementById('qo-writer-title');title.value='TASK1664 Writer';
   document.getElementById('qo-writer-page').innerHTML='<h1>Newton</h1><p>Force equals mass times acceleration.</p>';qoPersistWriter();
   // The diagnostic workspace intentionally starts with zero sections (qdBlank on mount).
   // Create an actual section/question before attaching media; never assume a default card exists.
@@ -319,7 +320,7 @@ let connection,dialogs;
   assert.equal(await ps("if(Get-Process -Id "+pid+" -ErrorAction SilentlyContinue){'alive'}else{'exited'}"),'alive');
   return handled;
  };
- const drawingPrompt=/^Отменить несохранённые изменения рисунка\?$/,bankPrompt=/^Отменить несохранённые изменения задания и рисунка\?$/;
+ const drawingPrompt=/^Отменить несохранённые изменения рисунка\?$/,bankPrompt=/^Отменить несохранённые изменения задания\?$/;
  await page.evaluate(()=>{route('work');qwSelected=qwDoc.tasks[0].id;qwRender();qwVisualEditor('graph');});
  if(!await page.locator('#qw-graph-preset').isVisible())await page.locator('[data-visual-panel="tools"]').click();
  await page.locator('#qw-graph-preset').selectOption('v');
@@ -328,7 +329,7 @@ let connection,dialogs;
  await page.screenshot({path:path.join(out,'native-close-declined-graph.png')});
  // A second edit and undo prove the editor still works after decline.
  await page.locator('#qw-graph-preset').selectOption('x');await page.locator('#qw-visual-undo').click();
- decision.accept=true;await page.locator('[data-qw-action="visual-cancel"]').click();await page.locator('#qw-dialog').waitFor({state:'detached'});assert.equal(await page.evaluate(()=>JSON.stringify(qwDoc.tasks[0].graph)),originalGraph);
+ decision.accept=true;await page.locator('[data-qw-action="visual-cancel"]').click();await page.locator('.qw-visual-close-confirm [data-visual-exit=discard]').click();await page.locator('#qw-dialog').waitFor({state:'detached'});assert.equal(await page.evaluate(()=>JSON.stringify(qwDoc.tasks[0].graph)),originalGraph);
  // A separate record avoids changing the historical native-0 revision fixture.
  await page.evaluate(async()=>{await qwBankOpen();const task=qwTask('graph');task.prompt='Native lifecycle fixture';await qwBankRepository.createTask({id:'task1673-native-lifecycle',subject:'physics',task});});
  const bankLifecycle=await require('./task1673_bank_lifecycle.cjs').checkBankLifecycle(page,'task1673-native-lifecycle',decision);await dialogs.drain();
@@ -337,7 +338,7 @@ let connection,dialogs;
  await page.locator('#qw-diagram-preset').selectOption('surface');assert.ok(await page.evaluate(()=>qwActiveEditorDirty()));
  const diagramDecline=await declineClose('dirty diagram',drawingPrompt);
  await page.screenshot({path:path.join(out,'native-close-declined-diagram.png')});
- decision.accept=true;await page.locator('[data-qw-action="visual-cancel"]').click();await page.locator('#qw-dialog').waitFor({state:'detached'});
+ decision.accept=true;await page.locator('[data-qw-action="visual-cancel"]').click();await page.locator('.qw-visual-close-confirm [data-visual-exit=discard]').click();await page.locator('#qw-dialog').waitFor({state:'detached'});
  // Native close with an unchanged child and dirty parent must also ask.
  await page.evaluate(()=>route('bank'));await page.locator('[data-bank-view="task1673-native-lifecycle"]').click();await page.locator('.qw-bank-preview-actions [data-bank-edit="task1673-native-lifecycle"]').click();await page.locator('[data-bank-source]').click();await page.locator('[data-bank-task-field="prompt"]').fill('Native unsaved parent');await page.locator('[data-bank-visual="graph"]').click();await page.locator('#qw-visual-stage').waitFor();
  const bankDecline=await declineClose('dirty bank parent',bankPrompt);await page.screenshot({path:path.join(out,'native-close-declined-bank.png')});

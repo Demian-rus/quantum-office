@@ -123,8 +123,9 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task1601');
     doc.tasks[0]={...linked.task,source:{kind:'bank',id:linked.id,number:linked.bankNumber,slot:linked.slot}};
     if(linked.bankNumber!==1807)throw Error('existing permanent number changed');
     const page=qwPrintDocumentHTML(qwValidate(doc),false,{format:'booklet'});
-    const exact='№ 1 ('+String(linked.bankNumber).padStart(5,'0')+').';
-    if(!page.includes(exact)||!page.includes('data-qw-bank-number="'+linked.bankNumber+'"'))throw Error('missing printed bank identity');
+    const exact='1. ('+String(linked.bankNumber).padStart(5,'0')+')';
+    const parsed=new DOMParser().parseFromString(page,'text/html'),marker=parsed.querySelector('.qw-print-number[data-qw-bank-number="'+linked.bankNumber+'"]');
+    if(!marker||marker.textContent!==exact)throw Error('missing printed bank identity');
     return {numbers:n,printedIdentity:true,legacyPreserved:true};
    }finally{
     if(original===null)localStorage.removeItem(QW_BANK_KEY);else localStorage.setItem(QW_BANK_KEY,original);

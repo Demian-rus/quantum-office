@@ -1,0 +1,247 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-scientific03-block03",
+  "type": "mini",
+  "title": "Два груза на одной идеальной нити",
+  "tags": [
+    "Физика",
+    "Интерактивная лаборатория",
+    "Исследование"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Два груза на одной идеальной нити",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-scientific03-block03-task",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "qx-scientific03-block03-condition",
+          "kind": "text",
+          "source": "Грузы 2 и 3 кг соединены через идеальный неподвижный блок. Сравни перемещения грузов при отпускании из покоя, затем поменяй массы местами."
+        },
+        {
+          "id": "qx-scientific03-block03-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 21,
+              "x2": 20,
+              "y2": 21,
+              "label": "ЛАБОРАТОРИЯ   /   ДИНАМИКА",
+              "physicsRecipe": {
+                "v": 2,
+                "key": "block03",
+                "parameters": {
+                  "m1": 2,
+                  "m2": 3,
+                  "phase": 0.55
+                }
+              },
+              "labelSize": 11,
+              "id": "lab3-block03-section",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 47,
+              "x2": 20,
+              "y2": 47,
+              "label": "Нить и два груза",
+              "labelSize": 19,
+              "id": "lab3-block03-title",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "ground",
+              "x": 186,
+              "y": 72,
+              "x2": 290,
+              "y2": 72,
+              "label": "",
+              "id": "lab3-block03-support",
+              "style": {
+                "stroke": "#23394c",
+                "width": 2
+              }
+            },
+            {
+              "kind": "fixedPulley",
+              "x": 206,
+              "y": 76,
+              "x2": 270,
+              "y2": 140,
+              "label": "",
+              "id": "lab3-block03-wheel",
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "arc",
+              "x": 206,
+              "y": 76,
+              "x2": 270,
+              "y2": 140,
+              "label": "",
+              "id": "lab3-block03-thread",
+              "style": {
+                "stroke": "#087d74",
+                "width": 2
+              },
+              "startAngle": 0,
+              "endAngle": 180
+            },
+            {
+              "kind": "rope",
+              "x": 206,
+              "y": 108,
+              "x2": 206,
+              "y2": 163.2025,
+              "label": "",
+              "id": "lab3-block03-rope1",
+              "style": {
+                "stroke": "#087d74",
+                "width": 2
+              }
+            },
+            {
+              "kind": "rope",
+              "x": 270,
+              "y": 108,
+              "x2": 270,
+              "y2": 186.7975,
+              "label": "",
+              "id": "lab3-block03-rope2",
+              "style": {
+                "stroke": "#087d74",
+                "width": 2
+              }
+            },
+            {
+              "kind": "block",
+              "x": 190,
+              "y": 163.2025,
+              "x2": 222,
+              "y2": 187.2025,
+              "label": "",
+              "id": "lab3-block03-m1",
+              "rotation": 0,
+              "style": {
+                "stroke": "#23394c",
+                "fill": "#e8f2f1",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "block",
+              "x": 254,
+              "y": 186.7975,
+              "x2": 286,
+              "y2": 210.7975,
+              "label": "",
+              "id": "lab3-block03-m2",
+              "rotation": 0,
+              "style": {
+                "stroke": "#23394c",
+                "fill": "#e8f2f1",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "text",
+              "x": 110,
+              "y": 178.2025,
+              "x2": 110,
+              "y2": 178.2025,
+              "label": "2 кг",
+              "labelSize": 13,
+              "id": "lab3-block03-left",
+              "style": {
+                "text": "#315e9d"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 296,
+              "y": 201.7975,
+              "x2": 296,
+              "y2": 201.7975,
+              "label": "3 кг",
+              "labelSize": 13,
+              "id": "lab3-block03-right",
+              "style": {
+                "text": "#a64e23"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 20,
+              "y": 260,
+              "x2": 500,
+              "y2": 260,
+              "label": "",
+              "id": "lab3-block03-rule",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 281,
+              "x2": 20,
+              "y2": 281,
+              "label": "a справа вниз = 1,96 м/с²     ·     T = 23,54 Н",
+              "labelSize": 14,
+              "id": "lab3-block03-result",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 305,
+              "x2": 20,
+              "y2": 305,
+              "label": "Идеальные блок и нить; грузы отпущены из покоя. Разность высот меняется, длина н",
+              "labelSize": 12,
+              "id": "lab3-block03-note",
+              "style": {
+                "text": "#23394c"
+              }
+            }
+          ],
+          "caption": "Два груза на одной идеальной нити",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-scientific03-block03-discussion",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "qx-scientific03-block03-answer",
+          "kind": "text",
+          "source": "a = g(m₂ − m₁)/(m₁ + m₂); для правого груза положительное направление вниз. При перестановке масс знак a меняется, натяжение T и модуль ускорения не меняются. Перемещения равны по модулю."
+        }
+      ]
+    }
+  ]
+}

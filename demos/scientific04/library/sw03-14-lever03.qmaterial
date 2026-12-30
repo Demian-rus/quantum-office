@@ -1,0 +1,277 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-scientific03-lever03",
+  "type": "mini",
+  "title": "Две силы и один момент равновесия",
+  "tags": [
+    "Физика",
+    "Статика"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Две силы и один момент равновесия",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-scientific03-lever03-task",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "qx-scientific03-lever03-condition",
+          "kind": "text",
+          "source": "На горизонтальный рычаг действуют вниз две силы по разные стороны оси. Слева 9 Н на расстоянии 2 м. Справа плечо 1,5 м. Подбери силу для равновесия."
+        },
+        {
+          "id": "qx-scientific03-lever03-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 21,
+              "x2": 20,
+              "y2": 21,
+              "label": "ЛАБОРАТОРИЯ   /   СТАТИКА",
+              "physicsRecipe": {
+                "v": 2,
+                "key": "lever03",
+                "parameters": {
+                  "left": 2,
+                  "right": 1.5,
+                  "f1": 9,
+                  "f2": 12
+                }
+              },
+              "labelSize": 11,
+              "id": "lab3-lever03-section",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 47,
+              "x2": 20,
+              "y2": 47,
+              "label": "Рычаг · моменты сил",
+              "labelSize": 19,
+              "id": "lab3-lever03-title",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 70,
+              "y": 153,
+              "x2": 442,
+              "y2": 153,
+              "label": "",
+              "id": "lab3-lever03-beam",
+              "style": {
+                "stroke": "#23394c",
+                "width": 4
+              }
+            },
+            {
+              "kind": "triangle",
+              "x": 241,
+              "y": 153,
+              "x2": 271,
+              "y2": 181,
+              "label": "",
+              "id": "lab3-lever03-fulcrum",
+              "style": {
+                "stroke": "#8496a0",
+                "fill": "#e8f2f1",
+                "width": 1.9
+              },
+              "vertices": [
+                {
+                  "x": 241,
+                  "y": 181,
+                  "label": "A"
+                },
+                {
+                  "x": 271,
+                  "y": 181,
+                  "label": "B"
+                },
+                {
+                  "x": 256,
+                  "y": 153,
+                  "label": "C"
+                }
+              ],
+              "edgeLabels": [
+                "",
+                "",
+                ""
+              ]
+            },
+            {
+              "kind": "arrow",
+              "x": 142,
+              "y": 153,
+              "x2": 142,
+              "y2": 195.3,
+              "label": "",
+              "id": "lab3-lever03-left",
+              "style": {
+                "stroke": "#a64e23",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "arrow",
+              "x": 341.5,
+              "y": 153,
+              "x2": 341.5,
+              "y2": 209.4,
+              "label": "",
+              "id": "lab3-lever03-right",
+              "style": {
+                "stroke": "#315e9d",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "text",
+              "x": 128,
+              "y": 135,
+              "x2": 128,
+              "y2": 135,
+              "label": "9 Н",
+              "labelSize": 13,
+              "id": "lab3-lever03-F1",
+              "style": {
+                "text": "#a64e23"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 328.5,
+              "y": 135,
+              "x2": 328.5,
+              "y2": 135,
+              "label": "12 Н",
+              "labelSize": 13,
+              "id": "lab3-lever03-F2",
+              "style": {
+                "text": "#315e9d"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 142,
+              "y": 107,
+              "x2": 256,
+              "y2": 107,
+              "label": "",
+              "id": "lab3-lever03-arm1",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 1
+              }
+            },
+            {
+              "kind": "line",
+              "x": 256,
+              "y": 91,
+              "x2": 341.5,
+              "y2": 91,
+              "label": "",
+              "id": "lab3-lever03-arm2",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 1
+              }
+            },
+            {
+              "kind": "text",
+              "x": 187,
+              "y": 100,
+              "x2": 187,
+              "y2": 100,
+              "label": "2 м",
+              "labelSize": 13,
+              "id": "lab3-lever03-l1",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 286.75,
+              "y": 85,
+              "x2": 286.75,
+              "y2": 85,
+              "label": "1,5 м",
+              "labelSize": 13,
+              "id": "lab3-lever03-l2",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 20,
+              "y": 260,
+              "x2": 500,
+              "y2": 260,
+              "label": "",
+              "id": "lab3-lever03-rule",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 281,
+              "x2": 20,
+              "y2": 281,
+              "label": "ΣM = 0 Н·м     ·     Равновесие",
+              "labelSize": 14,
+              "id": "lab3-lever03-result",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 305,
+              "x2": 20,
+              "y2": 305,
+              "label": "Мгновенные моменты на горизонтальном невесомом рычаге; вращение не моделируется.",
+              "labelSize": 12,
+              "id": "lab3-lever03-note",
+              "style": {
+                "text": "#23394c"
+              }
+            }
+          ],
+          "caption": "Две силы и один момент равновесия",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-scientific03-lever03-discussion",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "qx-scientific03-lever03-answer",
+          "kind": "text",
+          "source": "Для равновесия моменты должны взаимно компенсироваться: 9·2 = F·1,5, значит F = 12 Н. Если увеличить только правое плечо, суммарный момент станет направлен по часовой стрелке."
+        }
+      ]
+    }
+  ]
+}

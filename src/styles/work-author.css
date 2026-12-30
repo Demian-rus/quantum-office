@@ -8,3 +8,8 @@
 .qw-author-actions {display:flex;flex-wrap:wrap;gap:4px}
 .qw-author-library small:empty {display:none}
 .qw-editor-text-tools select[data-editor-style=font] {max-width:210px}
+
+.qw-editor-text-tools :is(select,input:not([type=checkbox],[type=color])){
+ box-sizing:border-box;height:30px;min-height:30px;line-height:1.3;padding-block:3px;
+}
+.qw-editor-text-tools .qw-author-library select{max-width:none}

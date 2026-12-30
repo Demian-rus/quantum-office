@@ -1,0 +1,405 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-physics02-parallelCircuit",
+  "type": "mini",
+  "title": "Что покажет общий амперметр?",
+  "tags": [
+    "Физика",
+    "Параллельное соединение",
+    "Параметрическая схема"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Параллельное соединение",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-physics02-parallelCircuit-task",
+      "title": "Задача",
+      "items": [
+        {
+          "id": "qx-physics02-parallelCircuit-condition",
+          "kind": "text",
+          "source": "К идеальному источнику 12 В подключены параллельно сопротивления 6 и 12 Ом. Найдите токи в ветвях и показание идеального амперметра в неразветвлённом участке цепи."
+        },
+        {
+          "id": "qx-physics02-parallelCircuit-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 28,
+              "x2": 24,
+              "y2": 28,
+              "label": "04   /   ПОСТОЯННЫЙ ТОК",
+              "physicsRecipe": {
+                "v": 1,
+                "key": "parallelCircuit",
+                "parameter": 12
+              },
+              "labelSize": 12,
+              "id": "phy-parallelCircuit-section",
+              "style": {
+                "text": "#00766f"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 55,
+              "x2": 24,
+              "y2": 55,
+              "label": "Две ветви под общим напряжением",
+              "labelSize": 20,
+              "id": "phy-parallelCircuit-heading",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "resistor",
+              "x": 188,
+              "y": 75,
+              "x2": 323,
+              "y2": 111,
+              "label": "",
+              "id": "phy-parallelCircuit-r1",
+              "rotation": 0,
+              "style": {
+                "stroke": "#253b4c",
+                "width": 2
+              }
+            },
+            {
+              "kind": "resistor",
+              "x": 188,
+              "y": 140,
+              "x2": 323,
+              "y2": 176,
+              "label": "",
+              "id": "phy-parallelCircuit-r2",
+              "rotation": 0,
+              "style": {
+                "stroke": "#00766f",
+                "width": 2
+              }
+            },
+            {
+              "kind": "cell",
+              "x": 156,
+              "y": 206,
+              "x2": 233,
+              "y2": 248,
+              "label": "",
+              "id": "phy-parallelCircuit-source",
+              "rotation": 0,
+              "style": {
+                "stroke": "#253b4c",
+                "width": 2
+              }
+            },
+            {
+              "kind": "ammeter",
+              "x": 300,
+              "y": 202,
+              "x2": 377,
+              "y2": 252,
+              "label": "",
+              "id": "phy-parallelCircuit-A",
+              "rotation": 0,
+              "style": {
+                "stroke": "#315c94",
+                "width": 2
+              }
+            },
+            {
+              "kind": "junction",
+              "x": 107,
+              "y": 158,
+              "x2": 107,
+              "y2": 158,
+              "label": "",
+              "id": "phy-parallelCircuit-L",
+              "rotation": 0,
+              "style": {
+                "stroke": "#253b4c",
+                "width": 2
+              }
+            },
+            {
+              "kind": "junction",
+              "x": 408,
+              "y": 158,
+              "x2": 408,
+              "y2": 158,
+              "label": "",
+              "id": "phy-parallelCircuit-R",
+              "rotation": 0,
+              "style": {
+                "stroke": "#253b4c",
+                "width": 2
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 107,
+              "y": 158,
+              "x2": 188,
+              "y2": 93,
+              "label": "",
+              "id": "phy-parallelCircuit-w1",
+              "rotation": 0,
+              "bend": 107,
+              "links": {
+                "start": {
+                  "id": "phy-parallelCircuit-L",
+                  "port": "U"
+                },
+                "end": {
+                  "id": "phy-parallelCircuit-r1",
+                  "port": "L"
+                }
+              },
+              "style": {
+                "stroke": "#253b4c",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 323,
+              "y": 93,
+              "x2": 408,
+              "y2": 158,
+              "label": "",
+              "id": "phy-parallelCircuit-w2",
+              "rotation": 0,
+              "bend": 408,
+              "links": {
+                "start": {
+                  "id": "phy-parallelCircuit-r1",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "phy-parallelCircuit-R",
+                  "port": "U"
+                }
+              },
+              "style": {
+                "stroke": "#253b4c",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 107,
+              "y": 158,
+              "x2": 188,
+              "y2": 158,
+              "label": "",
+              "id": "phy-parallelCircuit-w3",
+              "rotation": 0,
+              "bend": 148,
+              "links": {
+                "start": {
+                  "id": "phy-parallelCircuit-L",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "phy-parallelCircuit-r2",
+                  "port": "L"
+                }
+              },
+              "style": {
+                "stroke": "#253b4c",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 323,
+              "y": 158,
+              "x2": 408,
+              "y2": 158,
+              "label": "",
+              "id": "phy-parallelCircuit-w4",
+              "rotation": 0,
+              "bend": 367,
+              "links": {
+                "start": {
+                  "id": "phy-parallelCircuit-r2",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "phy-parallelCircuit-R",
+                  "port": "L"
+                }
+              },
+              "style": {
+                "stroke": "#253b4c",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 156,
+              "y": 227,
+              "x2": 107,
+              "y2": 158,
+              "label": "",
+              "id": "phy-parallelCircuit-w5",
+              "rotation": 0,
+              "bend": 107,
+              "links": {
+                "start": {
+                  "id": "phy-parallelCircuit-source",
+                  "port": "L"
+                },
+                "end": {
+                  "id": "phy-parallelCircuit-L",
+                  "port": "D"
+                }
+              },
+              "style": {
+                "stroke": "#253b4c",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 233,
+              "y": 227,
+              "x2": 300,
+              "y2": 227,
+              "label": "",
+              "id": "phy-parallelCircuit-w6",
+              "rotation": 0,
+              "bend": 267,
+              "links": {
+                "start": {
+                  "id": "phy-parallelCircuit-source",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "phy-parallelCircuit-A",
+                  "port": "L"
+                }
+              },
+              "style": {
+                "stroke": "#253b4c",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "wireOrth",
+              "x": 377,
+              "y": 227,
+              "x2": 408,
+              "y2": 158,
+              "label": "",
+              "id": "phy-parallelCircuit-w7",
+              "rotation": 0,
+              "bend": 408,
+              "links": {
+                "start": {
+                  "id": "phy-parallelCircuit-A",
+                  "port": "R"
+                },
+                "end": {
+                  "id": "phy-parallelCircuit-R",
+                  "port": "D"
+                }
+              },
+              "style": {
+                "stroke": "#253b4c",
+                "width": 1.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 233,
+              "y": 83,
+              "x2": 233,
+              "y2": 83,
+              "label": "6 Ом",
+              "labelSize": 14,
+              "id": "phy-parallelCircuit-label1",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 229,
+              "y": 147,
+              "x2": 229,
+              "y2": 147,
+              "label": "12 Ом",
+              "labelSize": 14,
+              "id": "phy-parallelCircuit-label2",
+              "style": {
+                "text": "#00766f"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 165,
+              "y": 258,
+              "x2": 165,
+              "y2": 258,
+              "label": "12 В",
+              "labelSize": 14,
+              "id": "phy-parallelCircuit-U",
+              "style": {
+                "text": "#253b4c"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 24,
+              "y": 279,
+              "x2": 496,
+              "y2": 279,
+              "label": "",
+              "id": "phy-parallelCircuit-baseline",
+              "style": {
+                "stroke": "#b0bdc4",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 24,
+              "y": 302,
+              "x2": 24,
+              "y2": 302,
+              "label": "I₁ = 2 А     ·     I₂ = 1 А     ·     I = 3 А",
+              "labelSize": 14,
+              "id": "phy-parallelCircuit-result",
+              "style": {
+                "text": "#253b4c"
+              }
+            }
+          ],
+          "caption": "Цепь · две параллельные ветви",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-physics02-parallelCircuit-solution",
+      "title": "Разбор",
+      "items": [
+        {
+          "id": "qx-physics02-parallelCircuit-answer",
+          "kind": "text",
+          "source": "Напряжение на каждом резисторе равно 12 В. Токи соответственно 2 и 1 А. По правилу узла общий ток равен 3 А. Проводники привязаны к контактам элементов."
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+.ps-dialog:has(.psl-list,.psl-actions){max-width:min(720px,92vw);max-height:88vh;overflow:auto}
+.psl-actions{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 12px}
+.psl-list{display:grid;max-height:53vh;overflow:auto;gap:0}
+.psl-card{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--qo-border,#cad8d2)}
+.psl-card img,.psl-icon{width:66px;height:46px;object-fit:contain;flex:0 0 66px;background:var(--qo-surface,#e8edeb);border-radius:3px}
+.psl-card>div{flex:1;min-width:0}.psl-card strong,.psl-card small{display:block;overflow-wrap:break-word}
+.psl-card small{opacity:.78}.psl-card button,.psl-actions button{white-space:normal}
+.psl-fields{margin:8px 0;padding:8px 0;border-top:1px solid var(--qo-border,#cad8d2)}.psl-fields summary{cursor:pointer}
+@media(max-width:620px){.psl-card{flex-wrap:wrap}.psl-card>div{min-width:58%}}
+

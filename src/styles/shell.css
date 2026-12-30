@@ -24,7 +24,10 @@
 .qo-unified-shell .global-right { display:flex; align-items:center; height:40px; gap:6px; }
 .qo-unified-shell :is(.shell-action,.icon-button,.qo-theme-toggle) { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:31px; height:30px; padding:4px 8px; background:transparent; color:var(--qo-shell-text); border:1px solid var(--qo-shell-border); border-radius:var(--qo-radius); font:600 11px/1.2 "Segoe UI",sans-serif; white-space:nowrap; }
 .qo-unified-shell :is(.icon-button,.qo-theme-toggle) { width:31px; padding:0; flex:none; }
-.qo-unified-shell .shell-btn-icon { display:flex; width:16px; height:16px; flex:none; }
+/* Both slot and drawing follow the small icon token. A medium SVG in a fixed
+   16px slot overlapped Open/Save labels when the Office UI scaled to 150%. */
+.qo-unified-shell .shell-btn-icon { display:flex; width:var(--qo-icon-sm,16px); height:var(--qo-icon-sm,16px); flex:none; }
+.qo-unified-shell .shell-btn-icon > svg.qo-top-icon { width:100%; height:100%; }
 .qo-unified-shell :is(.shell-action,.icon-button,.qo-theme-toggle):hover { background:var(--qo-shell-hover); }
 .qo-unified-shell .shell-action.primary { background:var(--qo-accent-fill); color:var(--qo-on-accent); border-color:transparent; }
 .qo-unified-shell .shell-action.primary:hover { background:var(--qo-accent-fill-hover); }
@@ -68,3 +71,46 @@
 
 .qo-education-workspace[data-workspace="diagnostics"]>.qo-office-toolbar,
 .qo-education-workspace[data-workspace="work"]>.qo-office-toolbar{box-sizing:border-box;height:78px;min-height:78px;max-height:78px}
+
+/* WF01: a separate flex slot for the section list; it never overlays a tab.
+   display:contents preserves the established wide and vertical arrangements. */
+.qo-unified-shell .wf-route-strip{display:contents}
+.qo-unified-shell .qo-section-trigger{display:none}
+@media screen and (max-width:1500px){
+ #app[data-qo-navigation="horizontal"] .qo-unified-shell .wf-route-strip{display:flex;align-items:center;min-width:0;gap:3px;grid-area:auto}
+ #app[data-qo-navigation="horizontal"] .qo-unified-shell .wf-route-strip .modules{flex:1 1 auto;min-width:0;overflow:hidden}
+ #app[data-qo-navigation="horizontal"] .qo-unified-shell .wf-route-strip .qo-section-trigger{display:inline-flex;align-items:center;gap:3px;flex:none;padding:3px 6px;min-height:26px;background:var(--qo-shell);color:var(--qo-shell-text);border:1px solid var(--qo-shell-border);border-radius:var(--qo-radius-sm);font:600 var(--qo-type-label,12px)/1.2 var(--qo-font-ui)}
+ #app[data-qo-navigation="horizontal"] .qo-unified-shell .qo-section-trigger:hover{background:var(--qo-shell-hover)}
+ #app[data-qo-navigation="horizontal"] .qo-unified-shell .module.active>span{display:inline}
+}
+@media screen and (min-width:800px) and (max-width:1500px){#app[data-qo-navigation="horizontal"]:has(>main.d06-home)>.qo-unified-shell .wf-route-strip{grid-area:routes}}
+@media screen and (max-width:860px){#app[data-qo-navigation="vertical"] .qo-unified-shell .wf-route-strip{display:flex;align-items:center;min-width:0;gap:3px}#app[data-qo-navigation="vertical"] .qo-unified-shell .wf-route-strip .modules{flex:1 1 auto;min-width:0;overflow:hidden}#app[data-qo-navigation="vertical"] .qo-unified-shell .qo-section-trigger{display:inline-flex;gap:3px;flex:none;background:var(--qo-shell);color:var(--qo-shell-text);border:1px solid var(--qo-shell-border);padding:4px 6px;border-radius:var(--qo-radius-sm)}}
+@media screen and (max-width:1000px){
+ #app[data-qo-navigation]>.qo-unified-shell:has(.module.active:not([data-target="home"])) .global-right [data-action="import"]>span:last-child{display:none}
+ #app[data-qo-navigation="horizontal"]>.qo-unified-shell:has(.module.active:not([data-target="home"])) {grid-template-columns:30px minmax(0,1fr) clamp(72px,10vw,100px) max-content;gap:3px;padding-inline:4px}
+ #app[data-qo-navigation="horizontal"]>.qo-unified-shell:has(.module.active:not([data-target="home"])) .modules .module{min-inline-size:24px;padding-inline:3px}
+ #app[data-qo-navigation="horizontal"]>.qo-unified-shell:has(.module.active:not([data-target="home"])) .modules .module:not(.active)>span{display:none}
+ html:root #app[data-qo-navigation="horizontal"]>.qo-unified-shell:has(.module.active:not([data-target="home"])) .modules .module.active>span{display:inline;white-space:nowrap;max-width:none;overflow:visible}
+}
+#app .qo-unified-shell .modules .module[data-wf-overflow]{display:none}
+.qo-section-menu{position:fixed;inset:auto;margin:0;left:clamp(6px,var(--wf-menu-x),calc(100vw - min(17rem,96vw) - 6px));top:var(--wf-menu-y);width:min(17rem,96vw);max-height:calc(100dvh - var(--wf-menu-y) - 8px);overflow:auto;box-sizing:border-box;padding:var(--qo-space-2,8px);border:1px solid var(--qo-border-strong);border-radius:var(--qo-radius-panel,6px);background:var(--qo-panel,var(--qo-surface));color:var(--qo-text);font:var(--qo-type-body,13px)/1.3 var(--qo-font-ui);box-shadow:0 6px 20px rgb(0 0 0/.16)}
+.qo-section-menu::backdrop{background:transparent}
+.qo-section-menu header{display:flex;align-items:center;justify-content:space-between;padding:1px 5px 7px;border-bottom:1px solid var(--qo-border)}
+.qo-section-menu nav{display:grid;gap:2px;margin-top:5px}
+.qo-section-menu .qo-section-option{display:grid;grid-template-columns:18px 1fr;align-items:center;gap:8px;min-height:29px;padding:4px 8px;text-align:start;border:1px solid transparent;border-radius:var(--qo-radius-sm);background:transparent;color:var(--qo-text);font:inherit}
+.qo-section-menu .qo-section-option>svg{width:16px;height:16px}
+.qo-section-menu .qo-section-option>span{grid-column:2}
+.qo-section-menu .qo-section-option:hover,.qo-section-menu .qo-section-option[aria-current]{background:var(--qo-accent-soft,var(--qo-surface));color:var(--qo-text)}
+.qo-section-menu .qo-section-option[aria-current]{border-inline-start-color:var(--qo-accent)}
+.qo-section-menu button:focus-visible{outline:2px solid var(--qo-focus);outline-offset:-2px}
+
+/* Keep the original ten shortcuts in reach: the small QX mark already serves
+   as the brand at narrower widths. The approved Creative cover is untouched. */
+@media screen and (min-width:1051px) and (max-width:1500px){
+ #app[data-qo-navigation="horizontal"]:not(:has(>main.d06-home))>.qo-unified-shell{grid-template-columns:30px minmax(0,1fr) clamp(106px,11vw,155px) max-content}
+ #app[data-qo-navigation="horizontal"]:not(:has(>main.d06-home))>.qo-unified-shell .logo{width:30px}
+ #app[data-qo-navigation="horizontal"]:not(:has(>main.d06-home))>.qo-unified-shell .logo-wordmark{display:none}
+}
+
+/* A complete labeled Home row already provides all ten destinations. */
+#app[data-qo-navigation] .qo-unified-shell[data-wf-all-named] .wf-route-strip .qo-section-trigger{display:none}

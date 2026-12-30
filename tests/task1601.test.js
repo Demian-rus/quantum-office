@@ -52,7 +52,8 @@ test('TASK160.1 QWORK bank display identity round-trips and does not depend on p
  assert.equal(qwValidate(normalized).tasks[0].source.number,1807);
  const legacy=structuredClone(doc);legacy.tasks[0].source={kind:'bank',id:'old-record'};
  assert.deepEqual(qwValidate(legacy).tasks[0].source,{kind:'bank',id:'old-record'});
- for(const invalid of [{number:0},{number:100000},{number:'1807'},{slot:'41'}]){
+ for(const number of [100000,999999999]){const wide=structuredClone(doc);wide.tasks[0].source.number=number;assert.equal(qwValidate(JSON.parse(JSON.stringify(wide))).tasks[0].source.number,number);}
+ for(const invalid of [{number:0},{number:1000000000},{number:1.5},{number:'1807'},{slot:'41'}]){
   const broken=structuredClone(doc);broken.tasks[0].source={kind:'bank',id:'x',...invalid};
   assert.throws(()=>qwValidate(broken));
  }

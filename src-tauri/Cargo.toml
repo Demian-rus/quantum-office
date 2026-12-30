@@ -1,13 +1,14 @@
 [package]
 name = "quantum-office"
-version = "0.4.8"
+version = "0.4.22"
 edition = "2021"
 [build-dependencies]
 tauri-build = { version = "=2.7.6", features = [] }
 [dependencies]
 tauri = { version = "=2.12.7", features = [] }
-rusqlite = {version = "=0.43.0", features = ["bundled", "functions"] }
-serde_json = "1.0"
+rusqlite = {version = "=0.43.0", features = ["bundled", "functions", "blob"] }
+# Ink integrity hashes cover the exact IEEE-754 coordinates received from the editor.
+serde_json = { version = "1.0", features = ["float_roundtrip"] }
 anyhow = "1.0"
 base64 = "=0.22.1"
 sha2 = "0.10"
@@ -15,3 +16,14 @@ uuid = {version = "1", features = ["v4"] }
 image = {version = "=0.25.10", default-features = false, features = ["png", "jpeg", "webp"] }
 tempfile = "3"
 rfd = "=0.15.4"
+
+zip = { version = "=6.0.0", default-features = false, optional = true }
+fs2 = { version = "=0.4.3", optional = true }
+ryu-js = { version = "=1.0.4", optional = true }
+
+[features]
+storage-scale-experiment = ["dep:zip", "dep:fs2", "dep:ryu-js"]
+# Separate Windows-only, non-installable, synthetic-data application.
+storage-trial = ["storage-scale-experiment"]
+# Explicit production integration candidate; no deployment implied.
+storage-integration = ["storage-scale-experiment"]

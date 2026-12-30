@@ -1,0 +1,77 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-sphere-offset",
+  "type": "mini",
+  "title": "Шар: круг вне центра",
+  "tags": [
+    "Стереометрия",
+    "Плоское сечение",
+    "Пространственная модель"
+  ],
+  "subject": "Математика",
+  "grade": "10–11",
+  "topic": "Стереометрия",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "sphere-offset-construct",
+      "title": "Построение",
+      "items": [
+        {
+          "id": "sphere-offset-prompt",
+          "kind": "text",
+          "source": "Плоскость удалена от центра шара радиуса 5 на расстояние 3. Найдите площадь сечения. Меняется ли она при повороте нормали вокруг центра с сохранением расстояния?"
+        },
+        {
+          "id": "sphere-offset-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "solidSphere",
+              "id": "sphere-offset-solid",
+              "x": 110,
+              "y": 10,
+              "x2": 410,
+              "y2": 310,
+              "label": "",
+              "solid": {
+                "projection": "orthographic",
+                "hidden": true,
+                "radius": 5,
+                "azimuth": 115,
+                "elevation": 24,
+                "section": true,
+                "sectionTilt": 57,
+                "sectionAzimuth": 29,
+                "sectionOffset": 60
+              },
+              "style": {
+                "stroke": "#294c60",
+                "width": 1.75,
+                "fill": "none"
+              },
+              "canvasFrame": "full"
+            }
+          ],
+          "width": 88,
+          "align": "center",
+          "drawing": "geometry",
+          "caption": "Смещение 60% радиуса даёт расстояние 3. Сравните результат при произвольной ориентации нормали и при касании 100%."
+        }
+      ]
+    },
+    {
+      "id": "sphere-offset-check",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "sphere-offset-answer",
+          "kind": "text",
+          "source": "Радиус сечения равен √(25−9)=4, площадь 16π. Она зависит от расстояния до центра, но не от ориентации; при касании площадь равна нулю."
+        }
+      ]
+    }
+  ]
+}

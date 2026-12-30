@@ -7,8 +7,9 @@
 #qo-diag-root h1{font-size:25px;line-height:1.25;letter-spacing:-.03em;margin:7px 0}
 #qo-diag-root h2{font-size:17px;font-weight:750}
 #qo-diag-root button,#qo-diag-root input,#qo-diag-root select,#qo-diag-root textarea{font:inherit}
-#qo-diag-root button{appearance:none;border:1px solid var(--qo-border);border-radius:8px;min-height:34px;padding:7px 12px;background:var(--qo-surface);color:var(--qo-text);font-weight:600;transition:background var(--qo-motion),border-color var(--qo-motion);cursor:pointer}
-#qo-diag-root button:not(:disabled):hover{background:var(--qo-hover);border-color:var(--qo-border-strong)}
+#qo-diag-root button{appearance:none;min-height:34px;padding:7px 12px;font-weight:600;transition:background var(--qo-motion),border-color var(--qo-motion);cursor:pointer}
+#qo-diag-root button:not(:where([data-qo-command])){border:1px solid var(--qo-border);border-radius:8px;background:var(--qo-surface);color:var(--qo-text)}
+#qo-diag-root button:not(:where([data-qo-command])):not(:disabled):hover{background:var(--qo-hover);border-color:var(--qo-border-strong)}
 #qo-diag-root button:focus-visible,#qo-diag-root input:focus-visible,#qo-diag-root textarea:focus-visible,#qo-diag-root select:focus-visible{outline:2px solid var(--qo-focus);outline-offset:2px}
 #qo-diag-root button:disabled{opacity:.45;cursor:default}
 #qo-diag-root button.qd-primary{background:var(--qo-accent-fill);border-color:var(--qo-accent-fill);color:var(--qo-on-accent)}
@@ -20,8 +21,8 @@
 #qo-diag-root .qd-top p{color:var(--qo-muted);max-width:570px}
 #qo-diag-root .qd-eyebrow{color:var(--qo-muted);font-size:10px;font-weight:750;letter-spacing:.13em}
 #qo-diag-root .qd-actions{display:flex;background:var(--qo-surface-alt);padding:4px;border:1px solid var(--qo-border);border-radius:10px;flex-shrink:0;gap:4px}
-#qo-diag-root .qd-actions button{border-color:transparent;background:transparent}
-#qo-diag-root .qd-actions button.active{background:var(--qo-surface);border-color:var(--qo-border);box-shadow:0 1px 5px #0001;color:var(--qo-accent)}
+#qo-diag-root .qd-actions button:not(:where([data-qo-command])){border-color:transparent;background:transparent}
+#qo-diag-root .qd-actions button:not(:where([data-qo-command])).active{background:var(--qo-surface);border-color:var(--qo-border);box-shadow:0 1px 5px #0001;color:var(--qo-accent)}
 #qo-diag-root .qd-panel,#qo-diag-root .qd-card{background:var(--qo-surface);border:1px solid var(--qo-border);border-radius:11px;padding:17px;margin-bottom:11px}
 #qo-diag-root .qd-section{margin:20px 0 25px}
 #qo-diag-root .qd-section-title,#qo-diag-root .qd-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}

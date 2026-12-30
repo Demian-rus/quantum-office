@@ -68,7 +68,7 @@ function qoMiniSheetShow(point){
  const sizeOptions=sizes.map(n=>'<option value="'+n+'"'+(n===(style.fontSize||11)?' selected':'')+'>'+n+'</option>').join('');
  const buttons=[['bold','Жирный','<b>Ж</b>'],['italic','Курсив','<i>К</i>'],
   ['underline','Подчёркивание','<u>Ч</u>'],['strike','Зачёркивание','<s>З</s>']]
-  .map(([key,title,inner])=>'<button type="button" class="qo-mini-format-btn" data-mini-style="'+key+'" title="'+title+'" aria-label="'+title+'" aria-pressed="false">'+inner+'</button>').join('');
+  .map(([key,title,inner])=>'<button type="button" class="qo-mini-format-btn" data-qo-command="tool" data-mini-style="'+key+'" title="'+title+'" aria-label="'+title+'" aria-pressed="false">'+inner+'</button>').join('');
  const bar=document.createElement('div');bar.id='qo-mini-sheet-toolbar';bar.className='qo-mini-sheet-toolbar';
  bar.setAttribute('role','toolbar');bar.setAttribute('aria-label','Быстрое оформление выделенных ячеек');
  bar.innerHTML='<select data-mini-font aria-label="Шрифт" title="Шрифт">'+fontOptions+'</select>'+

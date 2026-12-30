@@ -1,0 +1,99 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-square-root",
+  "type": "mini",
+  "title": "Область определения и край графика",
+  "subject": "Математика",
+  "grade": "8–11",
+  "topic": "Перенос корня вдоль оси x",
+  "tags": [
+    "Математика",
+    "Функции",
+    "Перенос корня вдоль оси x"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Как зависит самая левая точка графика от a?"
+        },
+        {
+          "id": "model",
+          "kind": "graph",
+          "model": {
+            "xmin": -4,
+            "xmax": 8,
+            "ymin": -1,
+            "ymax": 4,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "y",
+            "coordinateMode": "custom",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "sqrt(x-a)",
+                  "color": "#087b71",
+                  "label": "Модель"
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": false,
+              "x": 1,
+              "pro": {
+                "v": 1,
+                "a": 1,
+                "min": -3,
+                "max": 4,
+                "legend": false,
+                "extrema": false,
+                "asymptotes": false,
+                "table": false
+              }
+            }
+          },
+          "width": 94,
+          "align": "center",
+          "caption": "Перенос корня вдоль оси x"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "x − a ≥ 0, поэтому область определения [a; +∞); край находится в (a; 0)."
+        }
+      ]
+    }
+  ]
+}

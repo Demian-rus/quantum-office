@@ -1,0 +1,67 @@
+name: Ink quality 02
+on:
+  push:
+    branches: ['codex/ink-quality-02-integration', 'local/editor-02-development']
+  workflow_dispatch:
+concurrency:
+  group: ink-quality02-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/checkout@v4
+        with:
+          ref: 059c782a69f0f1934085a43a735b3b9e8bab9868
+          path: old-ink
+      - run: npm run build
+        working-directory: old-ink
+      - run: npx playwright install --with-deps chromium
+        id: browser_install
+      - run: node tests/ink_quality02_browser.cjs
+        env:
+          QO_INK_BASELINE_HTML: old-ink/Quantum-Office.html
+      - run: node tests/ink_quality022_workflow.cjs
+      - run: node tests/product_quality01a.cjs
+      - run: node tests/ink_quality02_load.cjs
+        if: ${{ !cancelled() && steps.browser_install.outcome == 'success' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ink-quality02-evidence
+          path: evidence/ink-quality02/
+          if-no-files-found: warn
+  sqlite-image:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm run build
+      - run: node scripts/native-icon.mjs
+      - run: cargo test --locked -- --nocapture
+        working-directory: src-tauri
+      - run: npm ci
+      - run: cargo build --locked --features tauri/custom-protocol
+        working-directory: src-tauri
+      - run: ./scripts/ink-quality023-native.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ink-quality02-native-load
+          path: |
+            evidence/ink-quality02/native-load.json
+            evidence/native/cdp-ink-quality023.json
+            evidence/native/ink-quality023-*.json
+          if-no-files-found: warn

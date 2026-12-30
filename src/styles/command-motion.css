@@ -1,0 +1,26 @@
+/* No hit geometry or author transform is animated. Relative top works for inline
+   text runs too: long labels retain their natural break opportunities and baseline. */
+/* Retain the same click target if the input modality changes after first hover. */
+[data-qo-motion-ready] > [data-qo-moving-ink] {pointer-events:none}
+@media screen and (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+ [data-qo-motion-ready] > [data-qo-moving-ink] {
+   position:relative; top:0; pointer-events:none;
+   transition:top 150ms cubic-bezier(.22,.62,.3,1);
+ }
+ [data-qo-motion-ready=surface][data-qo-mouse-hot]:not(:active,:disabled,[aria-disabled=true]) > [data-qo-moving-ink] { top:-1.5px }
+ [data-qo-motion-ready=glyph][data-qo-mouse-hot]:not(:active,:disabled,[aria-disabled=true]) > [data-qo-moving-ink] { top:-1px }
+ [data-qo-motion-ready]:active > [data-qo-moving-ink] { top:0; transition-duration:85ms }
+ /* The optical face follows the ink; the real painted base, ring and hitbox remain stationary. */
+ [data-qo-painted-face] {position:relative;isolation:isolate;}
+ [data-qo-painted-face]::before {content:"";position:absolute;inset:0;z-index:-1;background:inherit;border-radius:inherit;pointer-events:none;translate:0 0;transition:translate 150ms cubic-bezier(.22,.62,.3,1);}
+ [data-qo-painted-face][data-qo-mouse-hot]:not(:active,:disabled,[aria-disabled=true])::before {translate:0 -1.5px}
+ [data-qo-painted-face]:active::before {translate:0 0;transition-duration:85ms}
+}
+@media (prefers-reduced-motion:reduce),(pointer:coarse),(hover:none) {
+ [data-qo-motion-ready] > [data-qo-moving-ink] {top:auto;transition:none}
+ [data-qo-painted-face]::before {translate:none;transition:none}
+}
+
+/* Hybrid desktops can receive a pen even with a fine-primary mouse. Stop immediately. */
+:root[data-qo-static-input] [data-qo-motion-ready] > [data-qo-moving-ink] {top:auto;transition:none}
+:root[data-qo-static-input] [data-qo-painted-face]::before {translate:none;transition:none}

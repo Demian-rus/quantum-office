@@ -1,0 +1,99 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-magnetic-flux",
+  "type": "mini",
+  "title": "Поворот рамки в магнитном поле",
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Поток через плоскую рамку",
+  "tags": [
+    "Физика",
+    "Магнетизм",
+    "Поток через плоскую рамку"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "При каком угле поток меняет знак? Меняйте a = BS в мВб."
+        },
+        {
+          "id": "model",
+          "kind": "graph",
+          "model": {
+            "xmin": 0,
+            "xmax": 6.3,
+            "ymin": -4,
+            "ymax": 4,
+            "step": 1,
+            "xlabel": "α, рад",
+            "ylabel": "Φ, мВб",
+            "coordinateMode": "custom",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "a*cos(x)",
+                  "color": "#087b71",
+                  "label": "Модель"
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": false,
+              "x": 2,
+              "pro": {
+                "v": 1,
+                "a": 2,
+                "min": 0.5,
+                "max": 3.8,
+                "legend": false,
+                "extrema": false,
+                "asymptotes": false,
+                "table": false
+              }
+            }
+          },
+          "width": 94,
+          "align": "center",
+          "caption": "Поток через плоскую рамку"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "Угол измеряется от положительной нормали: Φ = BS cos α. Нули при π/2 и 3π/2."
+        }
+      ]
+    }
+  ]
+}

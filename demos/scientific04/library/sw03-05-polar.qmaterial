@@ -1,0 +1,100 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "7403ae03-70fc-4ed1-ba03-000000000501",
+  "type": "mini",
+  "title": "Три лепестка в полярных координатах",
+  "tags": [
+    "Математика",
+    "Тригонометрия"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "subject": "Математика",
+  "topic": "Три лепестка в полярных координатах",
+  "grade": "9–11",
+  "blocks": [
+    {
+      "id": "7403ae03-70fc-4ed1-ba03-000000000502",
+      "title": "Поворот оси или изменение радиуса?",
+      "items": [
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000503",
+          "kind": "text",
+          "source": "Рассмотри полярную розу r(t)=a cos(3t). Увеличь a вдвое. Предскажи число лепестков и их длину до изменения. Почему промежутка [0; π] достаточно для замыкания рисунка?"
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000504",
+          "kind": "graph",
+          "width": 92,
+          "align": "center",
+          "caption": "Угол t измеряется в радианах. Отрицательный радиус означает направление, противоположное углу t.",
+          "model": {
+            "xmin": -6.833333333333333,
+            "xmax": 6.833333333333333,
+            "ymin": -4,
+            "ymax": 4,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "y",
+            "coordinateMode": "math",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "r(t)=a*cos(3t)",
+                  "from": 0,
+                  "to": 3.141592653589793,
+                  "label": "Трёхлепестковая роза"
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": false,
+              "pro": {
+                "v": 1,
+                "a": 2.5,
+                "min": 0.5,
+                "max": 3.5,
+                "legend": true,
+                "extrema": false,
+                "asymptotes": false,
+                "table": false,
+                "lab": {
+                  "v": 1,
+                  "params": {},
+                  "animation": {
+                    "target": "a",
+                    "seconds": 8
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000505",
+          "kind": "text",
+          "source": "Длина лепестка равна |a|. При t→t+π меняется и знак r, и направление луча: геометрическая точка повторяется."
+        }
+      ]
+    }
+  ]
+}

@@ -17,7 +17,7 @@ for audience in ('Student', 'Answers'):
     doc = pymupdf.open(file)
     assert len(doc) == (2 if audience == 'Student' else 1), (file.name, len(doc))
     text = unicodedata.normalize('NFKC', ''.join(p.get_text() for p in doc))
-    assert all(f'Задание {i}' in text for i in range(1, 5)) if audience == 'Student' else 'Ответы' in text
+    assert all(f'{i}.' in text for i in range(1, 5)) if audience == 'Student' else 'Ответы' in text
     assert 'Для преподавателя' not in text
     for answer in ('10 Н.', '50 Н.', '10 см.'):
         assert (answer in text) == (audience == 'Answers'), (audience, answer)
@@ -33,8 +33,8 @@ for audience in ('Student', 'Answers'):
         pix.save(out / f'{audience}-verified-{i + 1}.png')
         pages.append({'page': i + 1, 'textSpans': len(spans), 'vectorPaths': len(drawings), 'sizePt': [page.rect.width, page.rect.height], 'footers': footers})
     if audience == 'Student':
-        assert all(f'Задание {i}' in doc[0].get_text() for i in (1, 2))
-        assert all(f'Задание {i}' in doc[1].get_text() for i in (3, 4))
+        assert all(f'{i}.' in doc[0].get_text() for i in (1, 2))
+        assert all(f'{i}.' in doc[1].get_text() for i in (3, 4))
     else:
         assert [int(n) for n in re.findall(r'(?m)^(\d+)\.',text)] == [1,2,3,4]
         assert 'Брусок массой' not in text

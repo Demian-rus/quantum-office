@@ -1,0 +1,89 @@
+.studio-ink>header,.studio-ink #image-insert {display:none!important}
+.studio-ink {--bar:#fff;--ink-fg:#203b3d;--edge:#cdd9db;--accent:#17694f}
+.studio-ink[data-theme=dark]{--bar:#233136;--ink-fg:#e4eeea;--edge:#506460;--accent:#ace7cd;color-scheme:dark}
+@media(prefers-color-scheme:dark){.studio-ink:not([data-theme=light]){--bar:#233136;--ink-fg:#e4eeea;--edge:#506460;--accent:#ace7cd;color-scheme:dark}}
+.studio-ink #bar,.studio-ink #message{background:var(--bar);color:var(--ink-fg);border-color:var(--edge)}
+.studio-ink #bar{padding:7px 12px;gap:6px}
+.studio-ink #edit{gap:6px}
+.studio-ink #bar :is(select,button){padding:6px 8px;min-height:32px;max-width:100%;border-color:var(--edge);background:var(--bar);color:inherit}
+.studio-ink #bar :is(select,button):hover{border-color:var(--accent)}
+.studio-ink #bar #save,.studio-ink #properties #edit-model{background:#17694f;color:white}
+.studio-ink #edit-model{width:100%;margin-top:8px}
+.studio-ink #bar #ink-title{font-weight:600;flex:1 1 98px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;border-color:transparent}
+.studio-ink #bar #ink-title:hover{border-color:var(--edge)}
+.studio-ink #ink-insert{width:112px}.studio-ink #ink-export{width:92px}
+.studio-ink #message:not(:empty){position:absolute;bottom:8px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;box-shadow:0 2px 8px #12253126;border-radius:6px}
+.studio-ink #ink-title::after{content:"  ✎";color:var(--accent)}
+@media(max-width:1160px){.studio-ink #edit label{font-size:0;gap:0}.studio-ink #edit select{font-size:13px}}
+
+.studio-ink #bar #sheet-settings,.studio-ink #bar #paper-mode[aria-pressed=true],#paper-dialog #paper-apply,#paper-strip #region-close{color:white;background:#17694f;border-color:#17694f;font-weight:600}
+.studio-ink #bar #paper-guide{width:114px}
+.studio-ink #bar #edit{max-width:100%}
+.studio-ink #workspace.editing-paper :is(#properties,#dock){visibility:hidden}
+#paper-strip,#paper-dialog{background:var(--bar);color:var(--ink-fg);font:13px/1.4 "Segoe UI",Arial,sans-serif}
+#paper-strip{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:6px 10px;border-block:1px solid var(--edge)}
+#paper-strip b{color:var(--accent)}
+#paper-strip button,#paper-dialog :is(button,input,select){background:var(--bar);color:inherit;border:1px solid var(--edge);border-radius:6px;font:inherit;min-height:31px;max-width:100%;accent-color:var(--accent)}
+#paper-strip button:hover,#paper-dialog button:hover{border-color:var(--accent)}
+#paper-dialog{padding:0;border:1px solid var(--edge);box-shadow:0 12px 64px #001c2440;width:min(760px,96vw);max-width:96vw;max-height:94dvh;border-radius:14px;overflow:hidden}
+#paper-dialog::backdrop{background:#10233370}
+#paper-form{display:flex;flex-direction:column;max-height:calc(94dvh - 3px)}
+#paper-dialog header,#paper-dialog footer{flex:none;color:inherit;background:inherit;padding:12px 18px;gap:10px;justify-content:space-between}
+#paper-dialog header{font-size:16px;border-bottom:1px solid var(--edge)}
+#paper-dialog footer{border-top:1px solid var(--edge);flex-wrap:wrap}
+#paper-dialog #paper-cancel{font-size:19px;padding:0;width:31px}
+.paper-content{min-height:0;display:grid;grid-template-columns:1.2fr 1fr;gap:17px;padding:17px 18px;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--edge) transparent}
+#paper-dialog label,.paper-actions,.paper-pair{display:flex;align-items:center;gap:7px}
+.paper-fields{display:grid;min-width:0;gap:12px;align-content:start}
+#paper-dialog .paper-fields>label,#paper-custom label{justify-content:space-between}
+#paper-dialog .paper-pair label{flex:1;align-items:stretch;flex-direction:column;gap:4px}
+#paper-dialog input[type=checkbox]{min-height:0}
+#paper-dialog #format-row{margin-top:7px}
+#paper-swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#paper-swatches button{display:grid;gap:4px;justify-items:center;min-width:0;padding:5px;font-size:12px}
+#paper-swatches button[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);color:var(--accent)}
+#paper-swatches svg{display:block;width:100%;height:auto;border-radius:3px;box-shadow:0 0 0 1px #76849135}
+#paper-custom{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+#paper-custom label:last-child{grid-column:1/-1}
+#paper-custom input{width:60px;padding:3px}
+#paper-custom input[type=range]{flex:1}
+#paper-preview{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:16px;border-radius:10px;background:color-mix(in srgb,var(--ink-fg) 7%,var(--bar));text-align:center}
+#paper-preview-image{width:100%;display:grid;place-items:center}
+#paper-preview-image svg{display:block;max-height:290px;width:auto;max-width:100%;box-shadow:0 3px 12px #11293528}
+#paper-pages{display:flex;gap:5px;flex-wrap:wrap;max-height:80px;overflow:auto}
+#paper-pages label{padding:5px 8px;border:1px solid var(--edge);border-radius:6px}
+#paper-error:not(:empty){order:3;flex:1 0 100%;color:var(--accent);font-weight:600}
+@media(max-width:740px){.paper-content{grid-template-columns:1fr}#paper-preview-image svg{max-height:120px}}
+@media(max-height:570px){#paper-dialog header,#paper-dialog footer{padding:6px 12px}#paper-preview-image svg{max-height:170px}}
+
+/* Creative chrome only. Publication, ink paths, paper and export live in their own surfaces. */
+.studio-ink #ink-pages-panel{padding:0;width:min(516px,94vw);max-height:88dvh;overflow:auto;background:var(--bar);color:var(--ink-fg);border:1px solid var(--edge);border-radius:8px;font:13px/1.45 "Segoe UI",sans-serif}
+#ink-pages-panel::backdrop{background:#10181a60}
+#ink-pages-panel :is(header,footer){padding:9px 13px;display:flex;gap:8px;align-items:center;justify-content:space-between;color:inherit;background:inherit}
+#ink-pages-panel header{border-bottom:1px solid var(--edge)}#ink-pages-panel footer{border-top:1px solid var(--edge)}
+#ink-pages-panel button{font:inherit;color:inherit;background:var(--bar);border:1px solid var(--edge);border-radius:4px;padding:4px 8px;min-height:28px}
+#ink-pages-panel button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#ink-pages-panel .ink-page-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:12px}
+#ink-pages-panel .ink-page-cards button{min-width:0;display:grid;gap:5px;text-align:center;padding:6px}
+#ink-pages-panel .ink-page-cards svg{width:100%;height:clamp(80px,21vh,142px);max-width:100%;display:block}
+#ink-pages-panel .ink-page-cards [aria-current=page]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:650}
+.studio-ink #bar #save,.studio-ink #properties #edit-model,.studio-ink #bar #sheet-settings,.studio-ink #bar #paper-mode[aria-pressed=true],.studio-ink #paper-dialog #paper-apply,.studio-ink #paper-strip #region-close{background:var(--ink-primary,#17694f);color:var(--ink-on-primary,#fff);border-color:var(--ink-primary,#17694f)}
+@media(max-height:780px){.studio-ink #bar{padding:4px 8px;gap:4px}.studio-ink #edit{gap:4px}.studio-ink #bar :is(select,button){min-height:27px;padding:3px 6px}}
+
+/* Manuscript identity belongs to the toolbar, never the pages or stroke palette. */
+.studio-ink #bar #ink-title{box-shadow:inset 3px 0 var(--ink-module,var(--accent));padding-inline-start:9px}
+
+/* DI04 · native control settings in the editor chrome, not in the printable
+   document, the stroke palette or author data. Leave forced colors to the UA. */
+@media screen {
+ body[data-ink-chrome=office]{color-scheme:light}
+ body[data-ink-chrome=office][data-theme=dark]{color-scheme:dark}
+ [data-ink-chrome=office] :is(#bar,#properties,#paper-dialog,#ise-dialog) input:is([type=checkbox],[type=radio],[type=range]){
+   accent-color:var(--qo-accent-fill,var(--accent));
+ }
+ [data-ink-chrome=office] :is(#bar,#dock,#properties,#paper-dialog,#ink-bank-science-choice) :is(button,input,select,summary):focus-visible{
+   outline:2px solid var(--qo-focus,var(--accent));outline-offset:2px;
+ }
+ body.embedded-solution[data-ink-chrome=office] #bar{background:var(--bar);color:var(--ink-fg);border-color:var(--edge)}
+ body.embedded-solution[data-ink-chrome=office] #bar :is(select,button){border-color:var(--edge);background:var(--bar);color:var(--ink-fg)}
+}

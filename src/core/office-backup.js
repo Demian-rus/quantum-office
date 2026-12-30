@@ -2,14 +2,16 @@
 import {validateWorkspace,decodeWorkspace} from './store.js';
 import {bankStableJSON,verifyBankBackupV3} from './bank-backup.js';
 import {validateStudioProject} from './studio-model.js';
+import {psPackProject,psUnpackProject} from './studio-project.js';
 
 export const OFFICE_BACKUP_V2='quantum-office-backup-v2';
 const jsonSize=value=>JSON.stringify(value).length;
 
 function validateBackupWriter(value){
+ if(typeof value?.html==='string'&&value.html.length>2700000)throw Error('Некорректный документ «Тексты» для QBACKUP: текст превышает предел архива. Сохраните текст как QDOC или HTML, а диагностику отдельно как QDIAG.');
  if(!value||typeof value!=='object'||Array.isArray(value)||
     typeof value.name!=='string'||value.name.length>120||
-    typeof value.html!=='string'||value.html.length>2700000||
+    typeof value.html!=='string'||
     jsonSize(value)>8500000)throw Error('Некорректный документ «Тексты» в архиве');
  return value;
 }
@@ -23,9 +25,10 @@ function validateBackupSlides(value){
  return value;
 }
 function validateBackupStudio(value){
- if(!value||typeof value!=='object'||Array.isArray(value)||
-    jsonSize(value)>34000000)throw Error('Некорректный проект «Студия» в архиве');
- return validateStudioProject(value);
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Некорректный проект «Студия» в архиве');
+ const compact=value.version===2?(value.resources?psPackProject(psUnpackProject(value)):psPackProject(value)):value;
+ if((value.version===2?new Blob([JSON.stringify(compact)]).size:jsonSize(compact))>34000000)throw Error('Проект «Студия» превышает предел раздела QBACKUP (34 МБ). Сохраните также отдельный QSTUDIO.');
+ return value.version===2?compact:validateStudioProject(compact);
 }
 /** Produce one portable download containing all four editors, not just spreadsheets. */
 export function encodeOfficeBackup(workspace,writer,slides,studio){

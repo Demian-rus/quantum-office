@@ -1,0 +1,23 @@
+/* Real DI03/04 two-document checkbox witness. Isolated synthetic demo only.
+ * node tests/di04-ink-theme.cjs demo.html out before|after [width] [mutation]
+ * Mutant is a browser-local test style in a disposable profile only. */
+'use strict';
+const A=require('node:assert/strict'),P=require('node:path'),F=require('node:fs/promises'),{createHash}=require('node:crypto'),{pathToFileURL}=require('node:url'),{chromium}=require('playwright');
+const [file,out,stage='after',w='1366',mutation='']=process.argv.slice(2),width=+w,height=width===2047?746:width===1736?885:width===1920?1080:768;
+const report={stage,mutation,width,height,rows:[],errors:[]};
+async function read(n){const k=n.getBoundingClientRect(),s=getComputedStyle(n),l=n.closest('label'),a=n.ownerDocument.elementFromPoint(k.x+k.width/2,k.y+k.height/2);return {id:n.id,checked:n.checked,size:[k.width,k.height],accent:s.accentColor,scheme:s.colorScheme,hit:a===n||!!l?.contains(a),label:l?.textContent.trim(),owner:n.ownerDocument.URL.slice(0,30)};}
+(async()=>{await F.mkdir(out,{recursive:true});report.hash=createHash('sha256').update(await F.readFile(file)).digest('hex');const b=await chromium.launch({executablePath:process.env.QO_CHROME_BIN||'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',headless:true});
+try{report.browser=b.version();for(const kind of ['physics','ink']){const c=await b.newContext({offline:true,viewport:{width,height},deviceScaleFactor:1}),p=await c.newPage();p.on('pageerror',e=>report.errors.push(e.message));p.on('dialog',d=>d.accept());p.setDefaultTimeout(15000);
+try{await p.goto(pathToFileURL(P.resolve(file)).href);await p.locator('html[data-qo-demo-ready=true]').waitFor();if(await p.locator('#qo-di05-shortcuts').count()){await p.locator('#qo-appearance-menu[open]').waitFor();await p.locator('[data-qa=close]').click();}await p.locator('details[id$="shortcuts"] > summary').click();
+const select=p.locator('select[id$="-route"]'),opt=await select.locator('option[value="'+kind+'"]').textContent();await select.selectOption(kind);await p.locator('button[id$="-open"]').filter({hasText:/Открыть/i}).first().click();
+const f=p.frameLocator('[data-bank-ink-mount] iframe'),q=kind==='ink'?f.locator('#grid'):p.locator('#qw-show-grid-geometry'),other=kind==='ink'?f.locator('#color'):p.locator('#qw-snap-geometry');await q.waitFor();await other.waitFor({state:'attached'});await q.scrollIntoViewIfNeeded();
+const color=kind==='ink'?await other.inputValue():null;
+for(const theme of ['classic','dark','custom','classic-back']){if(theme!=='classic'){await p.evaluate(name=>{if(name==='custom'){qoAppearanceController.choose('classic');qoAppearanceController.edit('accent','#8f3766');}else qoAppearanceController.choose(name==='classic-back'?'classic':name);},theme);await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));}
+if(mutation&&kind==='ink')await q.evaluate(n=>{n.style.setProperty('accent-color','Highlight');});const metric=await q.evaluate(read),token=await p.evaluate(()=>{const e=document.createElement('i');e.style.color='var(--qo-accent-fill)';document.body.append(e);const v=getComputedStyle(e).color;e.remove();return v;});
+const row={kind,theme,opt,metric,token,additional:kind==='physics'?await other.evaluate(read):null};report.rows.push(row);
+if(theme==='classic'||theme==='custom'){await p.screenshot({path:P.join(out,kind+'-'+theme+'-full.png')});await q.locator('..').screenshot({path:P.join(out,kind+'-'+theme+'-detail.png')});}
+A.ok(metric.hit&&metric.size.every(v=>v>=14),'checkbox hit target / visible');if(kind==='ink')A.equal(await other.inputValue(),color,'author ink remains unchanged');if(stage==='after'){A.equal(metric.accent,token,kind+' / '+theme+' checkbox differs from Office');if(row.additional)A.equal(row.additional.accent,token);}}
+const old=await q.isChecked();await q.locator('..').click();A.equal(await q.isChecked(),!old);await q.focus();await q.press('Space');A.equal(await q.isChecked(),old);await c.close();}catch(e){await p.screenshot({path:P.join(out,kind+'-failure.png')}).catch(()=>{});throw e;}}
+if(stage==='before')A.notEqual(report.rows.find(x=>x.kind==='ink'&&x.theme==='classic').metric.accent,report.rows.find(x=>x.kind==='physics'&&x.theme==='classic').metric.accent,'RED missing');
+A.deepEqual(report.errors,[]);report.ok=true;
+} catch(e){report.failure=e.stack;process.exitCode=1;console.error(e.message);}finally{await b.close();await F.writeFile(P.join(out,'ink-theme.json'),JSON.stringify(report,null,2));console.log(report.ok,report.rows.map(x=>[x.kind,x.theme,x.metric.accent,x.token]));}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -1,0 +1,101 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "7403ae03-70fc-4ed1-ba03-000000000701",
+  "type": "mini",
+  "title": "Параметрический эллипс",
+  "tags": [
+    "Scientific Workspace 03",
+    "Динамическая математика",
+    "Редактируемый график"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "subject": "Математика",
+  "topic": "Параметрический эллипс",
+  "grade": "9–11",
+  "blocks": [
+    {
+      "id": "7403ae03-70fc-4ed1-ba03-000000000702",
+      "title": "Что меняет каждая полуось?",
+      "items": [
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000703",
+          "kind": "text",
+          "source": "В параметрической записи x=a cos(t), y=b sin(t) меняй только b. Затем поменяй a. Когда кривая становится окружностью? Каким точкам соответствуют t=0 и t=π/2?"
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000704",
+          "kind": "graph",
+          "width": 92,
+          "align": "center",
+          "caption": "Полуоси a и b меняются независимо. Обе координаты вычисляются в одном и том же параметре t.",
+          "model": {
+            "xmin": -4,
+            "xmax": 4,
+            "ymin": -4,
+            "ymax": 4,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "y",
+            "coordinateMode": "math",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "a*cos(t) | b*sin(t)",
+                  "label": "Параметрический эллипс",
+                  "from": 0,
+                  "to": 6.283185307179586
+                }
+              ],
+              "pro": {
+                "v": 1,
+                "a": 3,
+                "min": 0.25,
+                "max": 3.5,
+                "legend": true,
+                "lab": {
+                  "v": 1,
+                  "params": {
+                    "b": {
+                      "min": 0.25,
+                      "max": 3.5,
+                      "value": 1.5
+                    }
+                  },
+                  "animation": {
+                    "target": "b",
+                    "seconds": 8
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000705",
+          "kind": "text",
+          "source": "При положительных a и b получаем окружность при a=b. При t=0 точка (a;0), а при t=π/2 точка (0;b)."
+        }
+      ]
+    }
+  ]
+}

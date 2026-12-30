@@ -1,5 +1,5 @@
 export {cellName,parseCell};
-import { cellName,parseCell,colLabel,evaluateCell,createCalculationSession,csvEncode,csvDecode } from './formulas.js';
+import { cellName,parseCell,colLabel,mapSheetFormulaRefs,evaluateCell,createCalculationSession,csvEncode,csvDecode } from './formulas.js';
 import {formatTemporal,parseTemporalInput} from './dates.js';
 import {validateCharts} from './charts.js';
 import {validateConditionalRules} from './conditional.js';
@@ -532,7 +532,7 @@ export function rectangle(a,b){const p=parseCell(a),q=parseCell(b);return p&&q?{
 export function translateFormula(source, rowDelta, colDelta){
  if(typeof source!=='string'||!source.startsWith('='))return source;
  if(!Number.isInteger(rowDelta)||!Number.isInteger(colDelta))throw Error('Некорректный сдвиг');
- return '='+source.slice(1).replace(/(?<![A-Z0-9_.$])(\$?)([A-Z]+)(\$?)([1-9]\d*)(?![A-Z0-9_.])/gi,(full,lockCol,letters,lockRow,digits)=>{
+ return mapSheetFormulaRefs(source,(full,sheet,[,lockCol,letters,lockRow,digits])=>{
    const p=parseCell(letters+digits);
    if(!p||p.row>=LIMITS.rows||p.col>=LIMITS.columns)throw Error('Формула ссылается на ячейку вне таблицы');
    const row=p.row+(lockRow?0:rowDelta),col=p.col+(lockCol?0:colDelta);
@@ -540,12 +540,26 @@ export function translateFormula(source, rowDelta, colDelta){
    return `${lockCol}${colLabel(col)}${lockRow}${row+1}`;
  });
 }
+/** A typed entry can change more than the cells (links, derived table range,
+ * and filters). Validate the whole prospective book before publishing the edit.
+ * Keep the outer sheet identity for UI consumers and undo transactions. */
+function commitTypedSheet(sheet,staged,book){
+ if(Object.keys(staged.cells).length>LIMITS.cells)throw Error('Превышен лимит заполненных ячеек (50 000)');
+ if(book&&!book.sheets.includes(sheet))throw Error('Изменяемый лист не принадлежит книге');
+ const candidate=book?{...book,sheets:book.sheets.map(s=>s===sheet?staged:s)}:
+  {type:'sheet',id:'staged',name:'',sheets:[staged],activeSheetId:staged.id};
+ validateWorkbook(candidate);
+ for(const field of ['cells','hyperlinks','smartTable','autoFilter']){
+  if(Object.hasOwn(staged,field))sheet[field]=staged[field];
+ }
+ invalidateGridGeometry(sheet);
+}
 /** Atomic fill plan: snapshot source values/styles first, validate, then mutate. */
 /** Excel Ctrl+Enter: one typed value or a relative formula across a selection.
  * Validate every destination and stage changes before touching the source.
  * Existing destination styles are preserved unless typed date/time formatting
  * intentionally changes their number format. */
-export function fillTypedSelection(sheet,from,to,input,origin=from){
+export function fillTypedSelection(sheet,from,to,input,origin=from,book=null){
  const area=rectangle(from,to),start=parseCell(origin);
  if(!area||!validRef(from)||!validRef(to)||!validRef(origin)||
     start.row<area.r1||start.row>area.r2||start.col<area.c1||start.col>area.c2)
@@ -561,14 +575,13 @@ export function fillTypedSelection(sheet,from,to,input,origin=from){
   const typed=input.startsWith('=')?translateFormula(input,row-start.row,col-start.col):input;
   setTypedCell(staged,ref,typed);
  }
- if(Object.keys(staged.cells).length>LIMITS.cells)throw Error('Превышен лимит заполненных ячеек (50 000)');
- sheet.cells=staged.cells;
+ commitTypedSheet(sheet,staged,book);
  return total;
 }
 /** Disjoint Ctrl selections: stage all destinations, then commit a single atomic mutation.
  * Each relative formula is translated from the active edit cell across all areas.
  * Repeated/overlapping areas are deduplicated so no target is written twice. */
-export function fillTypedAreas(sheet,areas,input,origin){
+export function fillTypedAreas(sheet,areas,input,origin,book=null){
  if(!Array.isArray(areas)||areas.length<1||areas.length>25||
     typeof input!=='string'||input.length>50000||!validRef(origin))
   throw Error('Недопустимое множественное выделение');
@@ -591,9 +604,7 @@ export function fillTypedAreas(sheet,areas,input,origin){
     translateFormula(input,at.row-start.row,at.col-start.col):input;
   setTypedCell(staged,ref,typed);
  }
- if(Object.keys(staged.cells).length>LIMITS.cells)throw Error('Превышен лимит заполненных ячеек (50 000)');
- sheet.cells=staged.cells;
- if(sheet.autoFilter)invalidateGridGeometry(sheet);
+ commitTypedSheet(sheet,staged,book);
  return refs.size;
 }
 
@@ -738,7 +749,7 @@ export function extendFillHandle(sheet,from,to,direction,targetIndex,fillMode='a
   const source=Array.from({length},(_,i)=>{
    const row=vertical?a.r1+i:a.r1+cross,col=vertical?a.c1+cross:a.c1+i;
    const ref=cellName(row,col);
-   return {row,col,cell:structuredClone(getCell(sheet,ref)),format:getEffectiveStyle(sheet,ref).format};
+   const style=getEffectiveStyle(sheet,ref);return {row,col,cell:structuredClone(getCell(sheet,ref)),format:style.format,style};
   });
   const nums=source.map(e=>numeric(e.cell.value)?Number(e.cell.value):null),
    allNumbers=nums.every(v=>v!==null),
@@ -769,7 +780,7 @@ export function extendFillHandle(sheet,from,to,direction,targetIndex,fillMode='a
    }else if(textSeries)value=textSeries(sequenceIndex);
    else if(fillMode!=='formats'&&value.startsWith('='))
     value=translateFormula(value,row-origin.row,col-origin.col);
-   prepared.push({ref:destRef,value,style:structuredClone((fillMode==='values'?previous:origin.cell).style||{})});
+   prepared.push({ref:destRef,value,style:structuredClone(fillMode==='values'?previous.style||{}:origin.style)});
   }
  }
  // Validate the full result on an isolated copy before changing the original sheet.
@@ -838,13 +849,12 @@ export function referencedFromOtherSheet(book,target){
   for(const other of book.sheets){if(other.id===target.id)continue;
     for(const cell of Object.values(other.cells)){
       if(!cell.value.startsWith('='))continue;
-      // Quoted sheet names may contain doubled apostrophes. Conservative guard: reject
-      // on a matching prefix even in unusual formulas rather than silently break links.
-      const prefixes=cell.value.match(/'(?:[^']|'')*'!|[A-Z_А-ЯЁ][A-Z0-9_.А-ЯЁ]*!/gi)||[];
-      if(prefixes.some(x=>{
-        const name=x[0]==="'"?x.slice(1,-2).replaceAll("''", "'"):x.slice(0,-1);
-        return name.toLocaleUpperCase('ru-RU')===needle;
-      }))return true;
+      let found=false;
+      mapSheetFormulaRefs(cell.value,(ref,name)=>{
+        if(name!==null&&name.toLocaleUpperCase('ru-RU')===needle)found=true;
+        return ref;
+      },needle);
+      if(found)return true;
     }
   }
   return false;

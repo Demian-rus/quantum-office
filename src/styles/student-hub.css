@@ -109,7 +109,7 @@
 @media(max-width:640px){
  .sheet-page #qo-hub-sheet-panel{top:105px;right:7px;bottom:35px;width:calc(100vw - 14px)}
  .sheet-page .formula-line .qo-hub-sheet-trigger{font-size:0;width:38px;padding:4px}
- .sheet-page .formula-line .qo-hub-sheet-trigger:before{content:'👤';font-size:16px}
+ .sheet-page .formula-line .qo-hub-sheet-trigger .qo-hub-trigger-label{display:none}
  .sheet-page .formula-line .qo-hub-trigger-counter{font-size:9px}
  #qo-diag-root .qo-hub-roster{padding:10px}
  #qo-diag-root .qo-hub-roster-row{flex-wrap:wrap}
@@ -155,3 +155,11 @@
   .qo-hub-overview{gap:6px}
   .qo-hub-overview>div{padding:9px}
 }
+
+.sheet-page .qo-hub-sheet-trigger .qo-work-icon{width:16px;height:16px;flex:0 0 16px}
+#qo-diag-root .qo-hub-roster-list{gap:0 16px}
+#qo-diag-root .qo-hub-roster-row{border:0;border-bottom:1px solid var(--qo-border);border-radius:0;background:transparent;padding:8px 0}
+#qo-diag-root .qo-hub-roster-row [data-hub-action=select]{display:inline-flex;align-items:center;gap:4px;padding-inline:6px;min-height:28px}
+#qo-diag-root .qo-hub-roster-row [data-hub-action=select] svg{width:16px;height:16px;visibility:hidden}
+#qo-diag-root .qo-hub-roster-row [data-hub-action=select][aria-pressed=true] svg{visibility:visible}
+#qo-diag-root .qo-hub-roster [data-hub-no-results]{grid-column:1/-1;margin:4px 0;padding:8px;color:var(--qo-muted)}

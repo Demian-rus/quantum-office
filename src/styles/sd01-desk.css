@@ -1,0 +1,100 @@
+/* Studio authoring desk; only editor chrome. QMATERIAL, reader, print and the Ink
+   canvas keep their own typography and geometry. Both panel and page zoom are independent. */
+@media screen {
+.material-studio.sd01-desk {
+ container:sd01desk / inline-size;
+ --sd01-outline:clamp(184px,16.7vw,268px);
+ --sd01-properties:clamp(226px,19.5vw,292px);
+ --sd01-gap:var(--qo-command-gap,6px);
+}
+.sd01-desk[data-outline-width=narrow]{--sd01-outline:168px}
+.sd01-desk[data-outline-width=wide]{--sd01-outline:clamp(200px,23vw,360px)}
+.sd01-desk[data-properties-width=narrow]{--sd01-properties:202px}
+.sd01-desk[data-properties-width=wide]{--sd01-properties:clamp(226px,25vw,370px)}
+.material-studio.sd01-desk .di-studio-commandbar {
+ display:grid;grid-template-columns:max-content max-content minmax(0,1fr) max-content;
+ grid-template-areas:"nav views compose files";column-gap:12px;row-gap:6px;align-items:center;
+ padding:5px 12px;flex:none;
+}
+.sd01-desk .di-studio-docnav{grid-area:nav}
+.sd01-desk .di-studio-editoractions{grid-area:views}
+.sd01-desk .di-studio-fileactions{grid-area:files;justify-self:end}
+.sd01-desk .sd01-compose{grid-area:compose;display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;min-inline-size:0}
+.material-studio.sd01-desk .di-studio-commandbar>.di-group,
+.material-studio.sd01-desk .di-studio-commandbar>.sd01-compose {margin:0;padding:0;border:0;gap:var(--sd01-gap)}
+.material-studio.sd01-desk .di-studio-commandbar button,
+.material-studio.sd01-desk .di-studio-commandbar summary {
+ min-width:24px;min-height:28px;height:auto;line-height:1.3;align-items:center;gap:6px;
+}
+.material-studio.sd01-desk .di-studio-commandbar>.di-group,
+.material-studio.sd01-desk .sd01-compose>.ms-tool-group {flex-wrap:wrap}
+.material-studio.sd01-desk .di-studio-commandbar .ms-tool-group {
+ padding:0;border:0;gap:var(--sd01-gap);min-width:0
+}
+.material-studio.sd01-desk .di-studio-commandbar .ms-tool-group:not(:first-child) {
+ padding-inline-start:10px;border-inline-start:1px solid var(--qo-border)
+}
+.sd01-compose .ms-tool-group[aria-label="История"] button {display:inline-grid;place-items:center;min-inline-size:29px;padding-inline:5px}
+.sd01-compose .ms-insert {gap:var(--sd01-gap);min-width:0}
+.material-studio.sd01-desk .sd01-compose [data-ms=insert-kind] {
+ field-sizing:content;width:auto;min-inline-size:78px;max-inline-size:min(260px,100%);height:auto;min-height:28px;padding-block:4px;
+}
+.sd01-compose .ms-view>summary{display:list-item;cursor:pointer;padding:4px 8px;white-space:nowrap}
+.sd01-compose .ms-view>.ms-flyout:popover-open {display:grid;gap:10px;width:min(355px,calc(100vw - 20px))}
+.sd01-compose .ms-view>.ms-flyout label{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:8px}
+.sd01-compose .ms-view>.ms-flyout select{width:100%;margin:0}
+.material-studio.sd01-desk .ms-layout {display:flex;position:relative;min-width:0;flex:1}
+.material-studio.sd01-desk .ms-layout>.ms-navigation,
+.material-studio.sd01-desk .ms-layout>.ms-properties {
+ box-sizing:border-box;position:static;min-width:0;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;
+}
+.material-studio.sd01-desk .ms-layout>.ms-navigation {width:var(--sd01-outline);flex:0 0 var(--sd01-outline);padding:10px 8px}
+.material-studio.sd01-desk .ms-layout>.ms-properties {width:var(--sd01-properties);flex:0 0 var(--sd01-properties);padding:10px}
+.material-studio.sd01-desk .ms-navigation h2:first-child {margin:0 0 8px;font:600 var(--qo-type-heading,16px)/1.3 var(--qo-font-ui)}
+.material-studio.sd01-desk .ms-scroll {padding:12px clamp(10px,1.25vw,22px);min-inline-size:0;scroll-padding:12px}
+.material-studio.sd01-desk .ms-page .ms-head {gap:4px;margin-block:0 10px}
+.material-studio.sd01-desk .ms-page .ms-head>span {font:600 var(--qo-type-label,12px)/1.3 var(--qo-font-ui);color:var(--qo-muted)}
+.sd01-desk .sd01-context {color:var(--qo-text);min-inline-size:0}
+.sd01-desk .sd01-dock[hidden],.material-studio.sd01-desk .sd01-context [hidden]{display:none!important}
+.sd01-desk .ms-properties>.sd01-context{
+ display:grid;gap:8px;margin:0 0 12px;padding:0 0 12px;border-block-end:1px solid var(--qo-border)
+}
+.material-studio.sd01-desk .sd01-context .ms-tools {display:flex;align-items:center;min-width:0;gap:6px;padding:0;margin:0;border:0;background:transparent}
+.material-studio.sd01-desk .ms-properties .sd01-context .ms-tools{display:grid;justify-items:stretch}
+.material-studio.sd01-desk .sd01-context .ms-tool-group {display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0;padding:0;border:0}
+.material-studio.sd01-desk .sd01-context .ms-tool-group :is(button,input,select),.material-studio.sd01-desk .sd01-context .di-studio-type {width:auto;min-width:24px;min-height:28px;height:auto;margin:0;max-width:100%}
+.material-studio.sd01-desk .sd01-context .di-studio-type {display:inline-flex;justify-content:flex-start;align-items:center;gap:6px;padding:4px 8px;color:var(--qo-text)}
+.material-studio.sd01-desk .sd01-context .ms-tool-group [data-ms=size]{width:58px}
+.material-studio.sd01-desk .sd01-context .ms-science-strip {display:flex;align-items:center;align-content:start;flex-wrap:wrap;gap:6px;min-width:0;overflow:visible;padding:0;border:0;background:transparent}
+.sd01-context .ms-science-label {color:var(--qo-muted)}
+.material-studio.sd01-desk .ms-properties .ms-science-label {flex:1 0 100%;font:600 var(--qo-type-label,12px)/1.3 var(--qo-font-ui);margin:0}
+.material-studio.sd01-desk .sd01-context .ms-science-strip button:not([hidden]){display:inline-flex;align-items:center;gap:6px;flex:0 1 auto;width:auto;min-width:24px;min-height:28px;height:auto;margin:0;padding:4px 8px;text-align:start;white-space:normal;overflow-wrap:normal;line-height:1.3}
+.sd01-desk .ms-properties .sd01-context .ms-science-strip [data-ms=science-edit]:not([hidden]){flex:1 0 100%;padding-inline-start:8px}
+.sd01-desk .sd01-dock {flex:none;min-width:0;max-height:34%;overflow:auto;overscroll-behavior:contain;background:var(--qo-surface-alt);border-block-end:1px solid var(--qo-border)}
+.sd01-desk .sd01-dock>.sd01-context {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:4px 10px}
+.sd01-desk .sd01-dock>.sd01-context>.ms-science-strip {padding-inline-start:12px;border-inline-start:1px solid var(--qo-border)}
+.sd01-desk .sd01-dock>.sd01-context>.ms-tools {flex:0 1 auto}
+.material-studio.sd01-desk .di-studio-commandbar .di-studio-editoractions [aria-expanded=true]{background:var(--qo-accent-soft);color:var(--qo-text)}
+@container sd01desk (max-width:1220px){
+ .material-studio.sd01-desk .di-studio-commandbar {
+ grid-template-columns:max-content minmax(0,1fr) max-content;
+ grid-template-areas:"nav views files" "compose compose compose";
+ }
+ .material-studio.sd01-desk .sd01-compose {padding-block-start:5px!important;border-block-start:1px solid var(--qo-border)!important}
+}
+@container sd01desk (max-width:830px){
+ .material-studio.sd01-desk .di-studio-commandbar{grid-template-columns:max-content minmax(0,1fr);grid-template-areas:"nav views" "compose compose" "files files";gap:4px 8px;padding:4px 8px}
+ .material-studio.sd01-desk .di-studio-commandbar .di-studio-fileactions{justify-self:start}
+ .material-studio.sd01-desk .ms-layout {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto}
+ .material-studio.sd01-desk .ms-layout>.ms-editor{grid-area:1/1/2/3}
+ .material-studio.sd01-desk .ms-layout>.ms-navigation,.material-studio.sd01-desk .ms-layout>.ms-properties {max-height:clamp(96px,25dvh,200px);width:auto;border-top:1px solid var(--qo-border);box-shadow:none}
+ .material-studio.sd01-desk .ms-layout>.ms-navigation{grid-area:2/1/3/3}
+ .material-studio.sd01-desk .ms-layout>.ms-properties{grid-area:2/1/3/3}
+ .material-studio.sd01-desk.ms-left.ms-right .ms-navigation{grid-column:1}.material-studio.sd01-desk.ms-left.ms-right .ms-properties{grid-column:2}
+}
+@container sd01desk (max-width:520px){
+ .material-studio.sd01-desk .di-studio-commandbar {display:flex;align-items:start;gap:5px}
+ .material-studio.sd01-desk .di-studio-commandbar .di-studio-fileactions{margin:0}
+ .sd01-compose .ms-view>.ms-flyout label{grid-template-columns:1fr}
+}
+}

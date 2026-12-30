@@ -1,0 +1,43 @@
+/* Photo only: named, icon, icon-and-label, toggle and font pick are distinct components. */
+#app .qs-studio .ps03-command,#app .qs-studio .ps03-font-pick{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0;max-width:100%;height:auto;min-height:32px;padding:5px 9px;border:1px solid var(--qo-border);border-radius:var(--qo-radius,4px);background:var(--qo-surface);color:var(--qo-text);font:600 var(--qo-type-label,12px)/1.28 var(--qo-font-ui,system-ui);text-align:start;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+#app .qs-studio .ps03-command svg,#app .qs-studio .ps03-font-pick svg{width:15px;height:15px;flex-shrink:0}
+#app .qs-studio .ps03-command-icon{inline-size:30px;min-block-size:30px;justify-content:center;padding:3px}
+#app .qs-studio .ps03-font-pick{justify-content:space-between;inline-size:100%;border-color:var(--qo-border-strong);font-weight:550}
+#app .qs-studio :is(.ps03-command,.ps03-font-pick,.ps03-context-tools button):not(:disabled):hover{background:var(--qo-hover,var(--qo-surface-alt));border-color:var(--qo-accent);color:var(--qo-text)}
+#app .qs-studio :is(.ps03-command,.ps03-font-pick,.ps03-context-tools button):focus-visible{outline:2px solid var(--qo-focus,var(--qo-accent));outline-offset:1px}
+#app .ps02-inspector .ps03-text{min-inline-size:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding-block:0 12px;container-type:inline-size}
+#app .ps02-inspector .ps03-text>h4{margin:0;color:var(--qo-text);font:650 13px/1.3 var(--qo-font-ui,system-ui)}
+#app .ps03-text .qs-inspector-label{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:4px;color:var(--qo-text);font:560 var(--qo-type-label,12px)/1.24 var(--qo-font-ui,system-ui)}
+#app .ps03-text .ps03-writing{display:grid;gap:5px}
+#app .ps03-writing .ps03-command{justify-self:start}
+#app .ps03-text .ps03-font-size{display:grid;grid-template-columns:minmax(0,1fr) minmax(52px,27%);gap:8px;align-items:end}
+#app .ps03-text .ps03-typopair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#app .ps03-text .ps03-toggle-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:2px 6px}
+#app .ps03-text .ps03-toggle{min-width:0;display:flex;justify-content:start;align-items:center;gap:7px;padding:3px 1px;min-height:25px;line-height:1.28;white-space:normal;cursor:pointer}
+#app .ps03-text .ps03-toggle input{flex:0 0 auto;inline-size:15px;block-size:15px;margin:0}
+#app .ps03-text .ps03-effects-inner{display:grid;gap:8px;margin:8px 0}
+#app .ps03-text details>summary{margin:0;padding:5px 0;color:var(--qo-accent);font-weight:630;cursor:pointer}
+#app .ps02-inspector .ps02-property-heading>strong{white-space:normal;text-overflow:clip;overflow:visible;overflow-wrap:anywhere}
+@container(max-width:235px){#app .ps03-text .ps03-typopair{grid-template-columns:minmax(0,1fr)}}
+#app .qs-studio .qs-contextbar.ps02-context:has(.ps03-context-tools){height:36px;min-height:36px;gap:6px;padding:2px 7px}
+#app .ps02-context:has(.ps03-context-tools) .ps02-context-page{flex:0 1 auto;max-width:18%}
+#app .ps02-context:has(.ps03-context-tools) .qs-context-object{display:none}
+#app .ps03-context-tools{display:flex;align-items:center;gap:3px;min-width:0;max-width:100%;overflow-x:auto;scrollbar-width:thin;padding:2px}
+#app .ps03-context-tools>*{flex:none}
+#app .qs-studio .ps03-context-tools button,#app .ps03-ctx-field input{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--qo-border);border-radius:4px;box-sizing:border-box;min-height:26px;height:26px;min-width:26px;padding:2px 5px;color:var(--qo-text);background:var(--qo-surface)}
+#app .qs-studio .ps03-context-tools .ps03-font-pick{max-width:none;width:max-content;white-space:nowrap;gap:5px}
+#app .ps03-context-tools button[aria-pressed=true]{color:var(--qo-accent);background:var(--qo-accent-soft);border-color:var(--qo-accent)}
+#app .ps03-context-tools button svg{width:15px;height:15px;flex:none}
+#app .ps03-ctx-field input[type=number]{width:49px;min-width:49px}
+#app .ps03-ctx-field input[type=color]{width:28px;padding:3px}
+@media(max-width:1100px){#app .ps02-context:has(.ps03-context-tools) .ps02-context-page{display:none}}
+
+#app .ps03-context-tools .ps03-letter{font:600 14px/1 Georgia,serif;color:inherit}
+#app .ps03-context-tools .ps03-bold{font-weight:800}#app .ps03-context-tools .ps03-italic{font-style:italic}#app .ps03-context-tools .ps03-underline{text-decoration:underline;text-underline-offset:2px}
+
+/* Named inspector commands, including nested groups in the photo brush/curve,
+   use a separate responsive surface from icon buttons and ribbon commands. */
+#app .ps02-inspector .qs-inspector-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));align-items:stretch;gap:6px;min-inline-size:0}
+#app .ps02-inspector .qs-inspector-tools>.qs-btn{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;inline-size:100%;min-inline-size:0;max-inline-size:100%;block-size:auto;min-block-size:32px;padding:5px 7px;gap:6px;white-space:normal;overflow-wrap:anywhere;line-height:1.28;text-align:start}
+#app .ps02-inspector .qs-inspector-tools>.qs-btn>.qs-command-label{display:block;flex:1;min-inline-size:0;white-space:normal;overflow-wrap:anywhere;text-align:start}
+#app .ps02-inspector .qs-inspector-tools>.qs-btn svg{flex:none}

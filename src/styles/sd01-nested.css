@@ -1,0 +1,36 @@
+/* Studio's directly reachable editing surfaces. The document's own fonts, ink widths,
+   scientific drawing geometry and export stylesheet are deliberately not selected. */
+.ms-illustration{
+  --ie-tools:104px;
+  font-family:var(--qo-font-ui,system-ui,sans-serif);
+}
+.ms-illustration .ie-work{grid-template-columns:var(--ie-tools) minmax(0,1fr) var(--ie-props,184px)}
+.ms-illustration.ie-hide-tools{--ie-tools:0px}
+.ms-illustration .ie-tools,.ms-illustration .ie-properties{scroll-padding-block:6px;overscroll-behavior:contain}
+.ms-illustration .ie-tool-group{padding-block:3px 5px}
+.ms-illustration .ie-tool-group>summary,.ms-illustration .ie-layers>summary{
+  box-sizing:border-box;min-height:26px;padding-block:4px;
+  font:600 12px/1.45 var(--qo-font-ui,system-ui,sans-serif);
+  letter-spacing:normal;color:var(--qo-text);
+}
+.ms-illustration .ie-tool-group-items{gap:4px}
+.ms-illustration .ie-header-group{gap:4px}
+.ms-illustration header{column-gap:6px;padding-inline:8px}
+.ms-illustration :is(.ie-tool-group,.ie-layers)>summary:focus-visible,
+.qw-equation-editor [data-eq-code]>summary:focus-visible,.qo-sci04-atlas .qa-detail details>summary:focus-visible{
+  outline:2px solid var(--qo-focus,currentColor);outline-offset:-2px;
+}
+.qw-equation-editor [data-eq-code]>summary,
+.qw-visual-dialog :is([data-qg-panel],.qw-objects-section)>summary,
+.qo-sci04-atlas .qa-detail details>summary{
+  box-sizing:border-box;min-height:24px;padding-block:3px;
+  cursor:pointer;
+}
+@media (max-width:700px){
+  .ms-illustration{--ie-tools:92px}
+  .ms-illustration .ie-work{grid-template-columns:var(--ie-tools) minmax(0,1fr) var(--ie-props,150px)}
+}
+@media (max-width:540px){
+  .ms-illustration .ie-work{grid-template-columns:var(--ie-tools) minmax(0,1fr)}
+}
+

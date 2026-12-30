@@ -1,0 +1,99 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-temperature-mixing",
+  "type": "mini",
+  "title": "Тепловой баланс без потерь",
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Смешивание воды двух температур",
+  "tags": [
+    "Физика",
+    "Термодинамика",
+    "Смешивание воды двух температур"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Сколько горячей воды нужно добавить к a кг холодной, чтобы получить 50 °C?"
+        },
+        {
+          "id": "model",
+          "kind": "graph",
+          "model": {
+            "xmin": 0,
+            "xmax": 5,
+            "ymin": 0,
+            "ymax": 85,
+            "step": 1,
+            "xlabel": "m₂, кг",
+            "ylabel": "T, °C",
+            "coordinateMode": "first",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "(20*a+80*x)/(a+x)",
+                  "color": "#087b71",
+                  "label": "Модель"
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": false,
+              "x": 1,
+              "pro": {
+                "v": 1,
+                "a": 1,
+                "min": 0.3,
+                "max": 4,
+                "legend": false,
+                "extrema": false,
+                "asymptotes": false,
+                "table": false
+              }
+            }
+          },
+          "width": 94,
+          "align": "center",
+          "caption": "Смешивание воды двух температур"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "При одинаковой теплоёмкости воды: m₂ = a. 50 °C — среднее двух температур лишь при равных массах."
+        }
+      ]
+    }
+  ]
+}

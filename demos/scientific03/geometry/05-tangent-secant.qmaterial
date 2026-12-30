@@ -1,0 +1,228 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw3-05-tangent-secant",
+  "type": "mini",
+  "title": "Касательная и секущая",
+  "tags": [
+    "Динамическая геометрия",
+    "Хорда, секущая и касательная"
+  ],
+  "subject": "Геометрия",
+  "grade": "8–9",
+  "topic": "Хорда, секущая и касательная",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "sw3-05-tangent-secant-b",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "sw3-05-tangent-secant-p",
+          "kind": "text",
+          "source": "Передвигайте секущую через S и T относительно окружности. Сколько общих точек может быть у прямой и окружности?"
+        },
+        {
+          "id": "sw3-05-tangent-secant-d",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "circle",
+              "x": 152,
+              "y": 52,
+              "x2": 364,
+              "y2": 264,
+              "label": "",
+              "id": "circ",
+              "construction": {
+                "kind": "circleRadius",
+                "reference": "O",
+                "radius": 106
+              },
+              "style": {
+                "stroke": "#315e93",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "infiniteLine",
+              "x": 69,
+              "y": 198,
+              "x2": 444,
+              "y2": 193,
+              "label": "",
+              "id": "sec",
+              "construction": {
+                "kind": "line2",
+                "reference": "S",
+                "other": "T"
+              },
+              "style": {
+                "stroke": "#315e93",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 258,
+              "y": 158,
+              "x2": 311,
+              "y2": 66.2013071988495,
+              "label": "",
+              "id": "rad",
+              "construction": {
+                "kind": "segment2",
+                "reference": "O",
+                "other": "K"
+              },
+              "style": {
+                "stroke": "#197872",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "infiniteLine",
+              "x": 311,
+              "y": 66.2013071988495,
+              "x2": 345.6410161513775,
+              "y2": 86.2013071988495,
+              "label": "",
+              "id": "tan",
+              "construction": {
+                "kind": "tangentAt",
+                "reference": "circ",
+                "other": "K"
+              },
+              "style": {
+                "stroke": "#a7532e",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 159.35453984993364,
+              "y": 196.79527280200088,
+              "x2": 159.35453984993364,
+              "y2": 196.79527280200088,
+              "label": "X",
+              "id": "X",
+              "construction": {
+                "kind": "intersection",
+                "reference": "sec",
+                "other": "circ",
+                "branch": 0
+              },
+              "style": {
+                "stroke": "#315e93",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 357.64474916535255,
+              "y": 194.15140334446195,
+              "x2": 357.64474916535255,
+              "y2": 194.15140334446195,
+              "label": "Y",
+              "id": "Y",
+              "construction": {
+                "kind": "intersection",
+                "reference": "sec",
+                "other": "circ",
+                "branch": 1
+              },
+              "style": {
+                "stroke": "#315e93",
+                "width": 2
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 258,
+              "y": 158,
+              "x2": 258,
+              "y2": 158,
+              "label": "O",
+              "id": "O",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 311,
+              "y": 66.2013071988495,
+              "x2": 311,
+              "y2": 66.2013071988495,
+              "label": "K",
+              "id": "K",
+              "construction": {
+                "kind": "onCircle",
+                "reference": "circ",
+                "t": -1.0471975511965976
+              },
+              "style": {
+                "stroke": "#197872",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 69,
+              "y": 198,
+              "x2": 69,
+              "y2": 198,
+              "label": "S",
+              "id": "S",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 444,
+              "y": 193,
+              "x2": 444,
+              "y2": 193,
+              "label": "T",
+              "id": "T",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            }
+          ],
+          "caption": "У секущей SТ редактируются оба конца. Красная касательная следует за K по окружности. Вне пересечения точки X, Y скрываются, а не остаются на старом месте.",
+          "width": 94,
+          "align": "center",
+          "drawing": "geometry"
+        }
+      ]
+    },
+    {
+      "id": "sw3-05-tangent-secant-solution",
+      "title": "Вывод",
+      "items": [
+        {
+          "kind": "text",
+          "id": "sw3-05-tangent-secant-r",
+          "source": "Две, одна или ни одной. Касательная в K перпендикулярна радиусу OK."
+        }
+      ]
+    }
+  ]
+}

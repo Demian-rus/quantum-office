@@ -157,7 +157,7 @@ async function main() {
    const expectedTitle='Вариант 1'+({ 'brief-key':' — ответы','solutions-and-rubrics':' — решения и критерии','tasks-and-solutions':' — условия и решения'}[name]||'');
    assert.equal(info.title,expectedTitle,name);
    assert.equal(info.squareCount,0,name);
-   assert.deepEqual(info.headings,work.tasks.map((task,i)=>({text:'№ '+(i+1)+' ('+String(task.source.number).padStart(5,'0')+').',number:task.source.number})),name);
+   assert.deepEqual(info.headings,work.tasks.map((task,i)=>({text:(i+1)+'. ('+String(task.source.number).padStart(5,'0')+')',number:task.source.number})),name);
    assert.ok(info.geometry.every(g=>g.indent<1&&g.next&&g.weight==='700'&&g.border===0),JSON.stringify(info.geometry));
    assert.ok(info.layout.sheets>=1,name);
    const ratio = orientation==='landscape'?297/210:210/297;

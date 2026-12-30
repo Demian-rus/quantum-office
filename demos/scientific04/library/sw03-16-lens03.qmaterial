@@ -1,0 +1,307 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "qx-scientific03-lens03",
+  "type": "mini",
+  "title": "Почему изображение уходит за край?",
+  "tags": [
+    "Физика",
+    "Оптика"
+  ],
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Почему изображение уходит за край?",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "qx-scientific03-lens03-task",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "qx-scientific03-lens03-condition",
+          "kind": "text",
+          "source": "Предмет находится в 24 см от собирающей линзы с фокусным расстоянием 10 см. Подведи предмет к фокусу, а затем поставь ближе фокуса. Исследуй переход от действительного к мнимому изображению."
+        },
+        {
+          "id": "qx-scientific03-lens03-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 21,
+              "x2": 20,
+              "y2": 21,
+              "label": "ЛАБОРАТОРИЯ   /   ОПТИКА",
+              "physicsRecipe": {
+                "v": 2,
+                "key": "lens03",
+                "parameters": {
+                  "type": 0,
+                  "f": 10,
+                  "u": 24,
+                  "h": 3
+                }
+              },
+              "labelSize": 11,
+              "id": "lab3-lens03-section",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 47,
+              "x2": 20,
+              "y2": 47,
+              "label": "Тонкая линза · два луча",
+              "labelSize": 19,
+              "id": "lab3-lens03-title",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 24,
+              "y": 163,
+              "x2": 496,
+              "y2": 163,
+              "label": "",
+              "id": "lab3-lens03-axis",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 1.05
+              }
+            },
+            {
+              "kind": "convergingLens",
+              "x": 262,
+              "y": 71,
+              "x2": 276,
+              "y2": 242,
+              "label": "",
+              "id": "lab3-lens03-lens",
+              "rotation": 0,
+              "style": {
+                "stroke": "#087d74",
+                "width": 1.9
+              }
+            },
+            {
+              "kind": "line",
+              "x": 199,
+              "y": 159,
+              "x2": 199,
+              "y2": 167,
+              "label": "",
+              "id": "lab3-lens03-tickL",
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.3
+              }
+            },
+            {
+              "kind": "text",
+              "x": 194,
+              "y": 179,
+              "x2": 194,
+              "y2": 179,
+              "label": "F",
+              "labelSize": 11,
+              "id": "lab3-lens03-fL",
+              "style": {
+                "text": "#8496a0"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 339,
+              "y": 159,
+              "x2": 339,
+              "y2": 167,
+              "label": "",
+              "id": "lab3-lens03-tickR",
+              "style": {
+                "stroke": "#23394c",
+                "width": 1.3
+              }
+            },
+            {
+              "kind": "text",
+              "x": 334,
+              "y": 179,
+              "x2": 334,
+              "y2": 179,
+              "label": "F",
+              "labelSize": 11,
+              "id": "lab3-lens03-fR",
+              "style": {
+                "text": "#8496a0"
+              }
+            },
+            {
+              "kind": "arrow",
+              "x": 101,
+              "y": 163,
+              "x2": 101,
+              "y2": 142,
+              "label": "",
+              "id": "lab3-lens03-object",
+              "style": {
+                "stroke": "#23394c",
+                "width": 2.2
+              }
+            },
+            {
+              "kind": "text",
+              "x": 95,
+              "y": 133,
+              "x2": 95,
+              "y2": 133,
+              "label": "A",
+              "labelSize": 13,
+              "id": "lab3-lens03-obj",
+              "style": {
+                "text": "#23394c"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 101,
+              "y": 142,
+              "x2": 269,
+              "y2": 142,
+              "label": "",
+              "id": "lab3-lens03-prePar",
+              "style": {
+                "stroke": "#a64e23",
+                "width": 1.7
+              }
+            },
+            {
+              "kind": "line",
+              "x": 101,
+              "y": 142,
+              "x2": 269,
+              "y2": 163,
+              "label": "",
+              "id": "lab3-lens03-preCentral",
+              "style": {
+                "stroke": "#315e9d",
+                "width": 1.5
+              }
+            },
+            {
+              "kind": "line",
+              "x": 269,
+              "y": 142,
+              "x2": 494,
+              "y2": 209.5,
+              "label": "",
+              "id": "lab3-lens03-par",
+              "style": {
+                "stroke": "#a64e23",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "line",
+              "x": 269,
+              "y": 163,
+              "x2": 494,
+              "y2": 191.125,
+              "label": "",
+              "id": "lab3-lens03-central",
+              "style": {
+                "stroke": "#315e9d",
+                "width": 1.6
+              }
+            },
+            {
+              "kind": "arrow",
+              "x": 389,
+              "y": 163,
+              "x2": 389,
+              "y2": 178,
+              "label": "",
+              "id": "lab3-lens03-image",
+              "style": {
+                "stroke": "#087d74",
+                "width": 2.2
+              }
+            },
+            {
+              "kind": "text",
+              "x": 394,
+              "y": 172,
+              "x2": 394,
+              "y2": 172,
+              "label": "A′",
+              "labelSize": 13,
+              "id": "lab3-lens03-imageLabel",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "line",
+              "x": 20,
+              "y": 260,
+              "x2": 500,
+              "y2": 260,
+              "label": "",
+              "id": "lab3-lens03-rule",
+              "style": {
+                "stroke": "#8496a0",
+                "width": 0.8
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 281,
+              "x2": 20,
+              "y2": 281,
+              "label": "Действительное     ·     b = 17,14 см     ·     Γ = -0,71",
+              "labelSize": 14,
+              "id": "lab3-lens03-result",
+              "style": {
+                "text": "#087d74"
+              }
+            },
+            {
+              "kind": "text",
+              "x": 20,
+              "y": 305,
+              "x2": 20,
+              "y2": 305,
+              "label": "Геометрическая оптика, параксиальное приближение. Пунктир означает продолжение л",
+              "labelSize": 12,
+              "id": "lab3-lens03-note",
+              "style": {
+                "text": "#23394c"
+              }
+            }
+          ],
+          "caption": "Почему изображение уходит за край?",
+          "width": 90,
+          "align": "center"
+        }
+      ]
+    },
+    {
+      "id": "qx-scientific03-lens03-discussion",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "qx-scientific03-lens03-answer",
+          "kind": "text",
+          "source": "При a > f изображение действительное, при a = f выходящие лучи параллельны, при 0 < a < f расходятся. Их продолжения дают прямое мнимое изображение. Для рассеивающей линзы f отрицательно. Масштаб чертежа не подстраивается под результат."
+        }
+      ]
+    }
+  ]
+}

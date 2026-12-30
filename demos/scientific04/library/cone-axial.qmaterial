@@ -1,0 +1,81 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-cone-axial",
+  "type": "mini",
+  "title": "Конус: осевое сечение",
+  "tags": [
+    "Математика",
+    "Стереометрия",
+    "пространственная геометрия",
+    "сечение",
+    "Плоское сечение",
+    "Пространственная модель"
+  ],
+  "subject": "Математика",
+  "grade": "10–11",
+  "topic": "Стереометрия",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "cone-axial-construct",
+      "title": "Построение",
+      "items": [
+        {
+          "id": "cone-axial-prompt",
+          "kind": "text",
+          "source": "Конус имеет радиус 3 и высоту 5. Проведите плоскость через ось. Какая фигура видна внутри? Найдите её площадь."
+        },
+        {
+          "id": "cone-axial-figure",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "solidCone",
+              "x": 110,
+              "y": 10,
+              "x2": 410,
+              "y2": 310,
+              "label": "",
+              "canvasFrame": "full",
+              "solid": {
+                "projection": "orthographic",
+                "hidden": true,
+                "azimuth": 100,
+                "elevation": 22,
+                "radius": 3,
+                "height": 5,
+                "section": true,
+                "sectionTilt": 90,
+                "sectionAzimuth": 35,
+                "sectionOffset": 0
+              },
+              "id": "cone-axial-solid",
+              "style": {
+                "stroke": "#294c60",
+                "fill": "none",
+                "width": 1.75
+              }
+            }
+          ],
+          "width": 88,
+          "align": "center",
+          "drawing": "geometry",
+          "caption": "Поверните азимут нормали при наклоне 90°. Смещение 0% сохраняет осевое сечение, ненулевое смещение убирает вершину из плоскости."
+        }
+      ]
+    },
+    {
+      "id": "cone-axial-check",
+      "title": "Проверка",
+      "items": [
+        {
+          "id": "cone-axial-answer",
+          "kind": "text",
+          "source": "Равнобедренный треугольник: основание 6 и высота 5. Площадь 15."
+        }
+      ]
+    }
+  ]
+}

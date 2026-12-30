@@ -47,7 +47,7 @@ function inspectPrint() {
       const issue=name=>proof.errors.push({task:number,page:page+1,error:name});
       if(examNumber){
         const b=bounds(examNumber),h=bounds(heading),c=bounds(content),bank=examNumber.dataset.qwBankNumber;
-        const expected='№ '+number+(bank?' ('+String(bank).padStart(5,'0')+')':'')+'.';
+        const expected=number+'.'+(bank?' ('+String(bank).padStart(5,'0')+')':'');
         if(examNumber.textContent!==expected||heading.children.length!==1||marker)issue('incorrect exam number');
         if(getComputedStyle(examNumber).fontWeight!=='700'||parseFloat(getComputedStyle(examNumber).borderLeftWidth)!==0)issue('incorrect number weight or border');
         if(c.top<h.bottom+.4||Math.abs(b.left-c.left)>.6)issue('exam condition row or indent');
@@ -56,7 +56,7 @@ function inspectPrint() {
         proof.tasks.push({number,page:page+1,rect:relative(bounds(entry)),mark:relative(b),permanent:bank?'№ '+String(bank).padStart(5,'0')+'.':''});
       }else if(heading){
         const b=bounds(marker),h=bounds(heading),c=bounds(content);
-        if(Math.abs(b.width-b.height)>.08)issue('ordinal is not square');
+        if(marker.textContent!==number+'.'||getComputedStyle(marker).fontWeight!=='700'||parseFloat(getComputedStyle(marker).borderLeftWidth)!==0||getComputedStyle(marker).backgroundColor!=='rgba(0, 0, 0, 0)')issue('ordinal is not plain bold text');
         if(heading.querySelector('math')||heading.children.length!==(permanent?2:1))issue('heading contains other material');
         if(c.top<h.bottom+.5)issue('condition must begin on the next row');
         if(permanent){
@@ -240,9 +240,9 @@ async function main(){
     const card=await page.locator('.qw-study-task').evaluate(article=>{
       const id=article.querySelector('.qw-study-id'),marker=article.querySelector('.qw-task-marker'),body=article.querySelector('.qw-study-condition');
       const a=id.getBoundingClientRect(), b=marker.getBoundingClientRect(), c=body.getBoundingClientRect();
-      return { id:id.textContent, delta:Math.abs((a.top+a.bottom-b.top-b.bottom)/2)*.75, square:Math.abs(b.width-b.height), next:c.top>b.bottom, indent:Math.abs(a.left-c.left) };
+      return { id:id.textContent, delta:Math.abs((a.top+a.bottom-b.top-b.bottom)/2)*.75, border:parseFloat(getComputedStyle(marker).borderLeftWidth),number:marker.textContent, next:c.top>b.bottom, indent:Math.abs(a.left-c.left) };
     });
-    assert.equal(card.id,'№ 00809.');assert.ok(card.delta<=.5&&card.next&&card.indent<.6&&card.square<.08);
+    assert.equal(card.id,'№ 00809.');assert.ok(card.delta<=.5&&card.next&&card.indent<.6&&card.border===0&&/^\d+\.$/.test(card.number));
     await screenshot(page,'bank-card');
     await edit(9);await page.locator('[data-bank-live=prompt] msqrt').waitFor();await screenshot(page,'visual-editor');
     await action(page,'bank-edit-back').click();

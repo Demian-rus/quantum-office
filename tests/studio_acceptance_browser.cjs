@@ -40,7 +40,7 @@ const {pathToFileURL}=require('node:url'),{chromium}=require('playwright');
   await ms('copy').click();assert.match(await p.evaluate(()=>navigator.clipboard.readText()),/знаменател/);
   await open(library.script);await capture('script');await p.locator('.ms-export summary').click();
   const txt=await download(ms('txt'),'script.txt');const text=await fs.readFile(txt,'utf8');assert.match(text,/00:00/);assert.doesNotMatch(text,/паузу/);
-  await ms('export-notes').check();await ms('voice').click();const voiced=await p.evaluate(()=>navigator.clipboard.readText());
+  await ms('export-mode').selectOption('full');await ms('voice').click();const voiced=await p.evaluate(()=>navigator.clipboard.readText());
   assert.match(voiced,/Две половины/);assert.doesNotMatch(voiced,/00:00|паузу/);
   await ms('copy').click();assert.match(await p.evaluate(()=>navigator.clipboard.readText()),/паузу/);
   await ms('read').click();await ms('next').click();await ms('zoom').selectOption('150');await capture('reading');await ms('back').click();

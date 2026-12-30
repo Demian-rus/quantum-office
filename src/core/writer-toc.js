@@ -8,15 +8,15 @@ function qoWriterTocHeadings(editor){
   .filter(h=>!h.closest('[data-qo-toc]')&&h.textContent.trim());
 }
 function qoWriterTocAssignIds(headings){
- const used=new Set();
- for(const heading of headings){
-  let id=heading.id;
+ // Reserve every valid existing ID before assigning any new one. The first
+ // duplicate keeps its anchor, just as in the previous scan-ahead algorithm.
+ const reserved=new Set(headings.map(h=>h.id).filter(id=>QO_WRITER_TOC_ID.test(id)));
+ const used=new Set();let next=1;
+ for(const h of headings){
+  let id=h.id;
   if(!QO_WRITER_TOC_ID.test(id)||used.has(id)){
-   let index=1;
-   while(used.has('qo-toc-h-'+index)||
-      headings.some(h=>h!==heading&&h.id==='qo-toc-h-'+index))index++;
-   id='qo-toc-h-'+index;
-   heading.id=id;
+   do{id='qo-toc-h-'+next++;}while(reserved.has(id));
+   h.id=id;
   }
   used.add(id);
  }

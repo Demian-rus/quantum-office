@@ -1,0 +1,99 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-lens-power",
+  "type": "mini",
+  "title": "Оптическая сила двух тонких линз",
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Система тонких линз в контакте",
+  "tags": [
+    "Физика",
+    "Оптика",
+    "Система тонких линз в контакте"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Как компенсировать оптическую силу второй линзы a?"
+        },
+        {
+          "id": "model",
+          "kind": "graph",
+          "model": {
+            "xmin": -6,
+            "xmax": 6,
+            "ymin": -10,
+            "ymax": 10,
+            "step": 1,
+            "xlabel": "D₁, дптр",
+            "ylabel": "D, дптр",
+            "coordinateMode": "custom",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "x+a",
+                  "color": "#087b71",
+                  "label": "Модель"
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": false,
+              "x": 2,
+              "pro": {
+                "v": 1,
+                "a": 2,
+                "min": -4,
+                "max": 4,
+                "legend": false,
+                "extrema": false,
+                "asymptotes": false,
+                "table": false
+              }
+            }
+          },
+          "width": 94,
+          "align": "center",
+          "caption": "Система тонких линз в контакте"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "В приближении тонких линз в контакте D = D₁ + D₂ = 0 при D₁ = −a. Расстоянием между линзами пренебрегаем."
+        }
+      ]
+    }
+  ]
+}

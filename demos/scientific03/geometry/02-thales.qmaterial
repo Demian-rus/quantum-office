@@ -1,0 +1,210 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw3-02-thales",
+  "type": "mini",
+  "title": "Теорема Фалеса: равные отрезки",
+  "tags": [
+    "Динамическая геометрия",
+    "Теорема Фалеса"
+  ],
+  "subject": "Геометрия",
+  "grade": "8–9",
+  "topic": "Теорема Фалеса",
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "sw3-02-thales-b",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "sw3-02-thales-p",
+          "kind": "text",
+          "source": "На одной стороне угла OA = AB. Из A и B проведены параллели до второй стороны в C и D. Сохранится ли OC = CD, если перемещать A или C?"
+        },
+        {
+          "id": "sw3-02-thales-d",
+          "kind": "diagram",
+          "model": [
+            {
+              "kind": "ray",
+              "x": 68,
+              "y": 216,
+              "x2": 195,
+              "y2": 151,
+              "label": "",
+              "id": "upper",
+              "construction": {
+                "kind": "ray2",
+                "reference": "O",
+                "other": "A"
+              },
+              "style": {
+                "stroke": "#7d8b94",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "ray",
+              "x": 68,
+              "y": 216,
+              "x2": 182,
+              "y2": 232,
+              "label": "",
+              "id": "lower",
+              "construction": {
+                "kind": "ray2",
+                "reference": "O",
+                "other": "C"
+              },
+              "style": {
+                "stroke": "#7d8b94",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "line",
+              "x": 195,
+              "y": 151,
+              "x2": 182,
+              "y2": 232,
+              "label": "",
+              "id": "ac",
+              "construction": {
+                "kind": "segment2",
+                "reference": "A",
+                "other": "C"
+              },
+              "style": {
+                "stroke": "#315e93",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "infiniteLine",
+              "x": 322,
+              "y": 86,
+              "x2": 315.6613640195919,
+              "y2": 125.49457803177387,
+              "label": "",
+              "id": "bd",
+              "construction": {
+                "kind": "parallelThrough",
+                "reference": "ac",
+                "other": "B"
+              },
+              "style": {
+                "stroke": "#315e93",
+                "fill": "none",
+                "width": 1.9
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 68,
+              "y": 216,
+              "x2": 68,
+              "y2": 216,
+              "label": "O",
+              "id": "O",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 195,
+              "y": 151,
+              "x2": 195,
+              "y2": 151,
+              "label": "A",
+              "id": "A",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 182,
+              "y": 232,
+              "x2": 182,
+              "y2": 232,
+              "label": "C",
+              "id": "C",
+              "style": {
+                "stroke": "#197872",
+                "width": 2.4
+              }
+            },
+            {
+              "kind": "point",
+              "x": 322,
+              "y": 86,
+              "x2": 322,
+              "y2": 86,
+              "label": "B",
+              "id": "B",
+              "construction": {
+                "kind": "homothetyPoint",
+                "reference": "A",
+                "other": "O",
+                "factor": 2
+              },
+              "style": {
+                "stroke": "#a7532e",
+                "fill": "none",
+                "width": 2.4
+              },
+              "rotation": 0
+            },
+            {
+              "kind": "point",
+              "x": 296.0000000000001,
+              "y": 248,
+              "x2": 296.0000000000001,
+              "y2": 248,
+              "label": "D",
+              "id": "D",
+              "construction": {
+                "kind": "intersection",
+                "reference": "lower",
+                "other": "bd",
+                "branch": 0
+              },
+              "style": {
+                "stroke": "#a7532e",
+                "width": 2
+              },
+              "rotation": 0
+            }
+          ],
+          "caption": "Перетащите A или C. B получается гомотетией с коэффициентом 2, а D является пересечением второго луча с параллелью через B.",
+          "width": 94,
+          "align": "center",
+          "drawing": "geometry"
+        }
+      ]
+    },
+    {
+      "id": "sw3-02-thales-solution",
+      "title": "Вывод",
+      "items": [
+        {
+          "kind": "text",
+          "id": "sw3-02-thales-r",
+          "source": "Да, из параллельности AC и BD следует OA/OB = OC/OD = 1/2."
+        }
+      ]
+    }
+  ]
+}

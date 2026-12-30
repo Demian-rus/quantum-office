@@ -1,0 +1,99 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "sw04-exponential",
+  "type": "mini",
+  "title": "Период полураспада",
+  "subject": "Физика",
+  "grade": "8–11",
+  "topic": "Число нераспавшихся ядер в среднем",
+  "tags": [
+    "Физика",
+    "Атомная физика",
+    "Число нераспавшихся ядер в среднем"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "blocks": [
+    {
+      "id": "condition",
+      "title": "Исследование",
+      "items": [
+        {
+          "id": "question",
+          "kind": "text",
+          "source": "Меняйте период полураспада a. Когда число ядер станет равным 2 тысячам?"
+        },
+        {
+          "id": "model",
+          "kind": "graph",
+          "model": {
+            "xmin": 0,
+            "xmax": 8,
+            "ymin": 0,
+            "ymax": 9,
+            "step": 1,
+            "xlabel": "t, ч",
+            "ylabel": "N, тыс.",
+            "coordinateMode": "first",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "8*exp(-ln(2)*x/a)",
+                  "color": "#087b71",
+                  "label": "Модель"
+                }
+              ],
+              "zeros": false,
+              "crossings": false,
+              "tangent": false,
+              "x": 2,
+              "pro": {
+                "v": 1,
+                "a": 2,
+                "min": 0.5,
+                "max": 4,
+                "legend": false,
+                "extrema": false,
+                "asymptotes": false,
+                "table": false
+              }
+            }
+          },
+          "width": 94,
+          "align": "center",
+          "caption": "Число нераспавшихся ядер в среднем"
+        }
+      ]
+    },
+    {
+      "id": "solution",
+      "title": "Объяснение",
+      "items": [
+        {
+          "id": "answer",
+          "kind": "text",
+          "source": "После двух периодов полураспада: 8 → 4 → 2 тысячи. График описывает математическое ожидание."
+        }
+      ]
+    }
+  ]
+}

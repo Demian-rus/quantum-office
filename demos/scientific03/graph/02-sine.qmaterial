@@ -1,0 +1,117 @@
+{
+  "format": "quantum-office-material",
+  "version": 1,
+  "id": "7403ae03-70fc-4ed1-ba03-000000000201",
+  "type": "mini",
+  "title": "Синусоида: один параметр за раз",
+  "tags": [
+    "Scientific Workspace 03",
+    "Динамическая математика",
+    "Редактируемый график"
+  ],
+  "createdAt": "2026-12-25T00:00:00.000Z",
+  "updatedAt": "2026-12-25T00:00:00.000Z",
+  "subject": "Математика",
+  "topic": "Синусоида: один параметр за раз",
+  "grade": "9–11",
+  "blocks": [
+    {
+      "id": "7403ae03-70fc-4ed1-ba03-000000000202",
+      "title": "Что определяет период?",
+      "items": [
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000203",
+          "kind": "text",
+          "source": "Проведи два опыта: сначала увеличь b с 1 до 2, а затем верни b и увеличь a. В каком случае меняется расстояние между соседними максимумами? Включи движение параметра c и объясни направление переноса."
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000204",
+          "kind": "graph",
+          "width": 92,
+          "align": "center",
+          "caption": "Серый пунктир: y = sin(x). Цветная кривая: y = a sin(bx + c) + d. Для b ≠ 0 период равен 2π/|b|.",
+          "model": {
+            "xmin": -7,
+            "xmax": 7,
+            "ymin": -4,
+            "ymax": 4,
+            "step": 1,
+            "xlabel": "x",
+            "ylabel": "y",
+            "coordinateMode": "math",
+            "grid": true,
+            "connected": true,
+            "smooth": false,
+            "snapToGrid": true,
+            "curveFamily": "points",
+            "curve": {
+              "a": 1,
+              "b": 0,
+              "c": 0,
+              "amplitude": 3,
+              "frequency": 1,
+              "phase": 0,
+              "offset": 0,
+              "trig": "sin"
+            },
+            "points": [],
+            "elements": [],
+            "study": {
+              "v": 1,
+              "functions": [
+                {
+                  "expr": "a*sin(bx+c)+d",
+                  "label": "Настраиваемая волна"
+                },
+                {
+                  "expr": "sin(x)",
+                  "label": "Эталон: sin(x)",
+                  "dash": true,
+                  "color": "#667b83"
+                }
+              ],
+              "pro": {
+                "v": 1,
+                "a": 1.65,
+                "min": -3,
+                "max": 3,
+                "legend": true,
+                "lab": {
+                  "v": 1,
+                  "params": {
+                    "b": {
+                      "min": 0.25,
+                      "max": 3,
+                      "value": 1
+                    },
+                    "c": {
+                      "min": -3.15,
+                      "max": 3.15,
+                      "value": 0
+                    },
+                    "d": {
+                      "min": -2,
+                      "max": 2,
+                      "value": 0.75
+                    }
+                  },
+                  "point": true,
+                  "animation": {
+                    "target": "c",
+                    "seconds": 8
+                  }
+                }
+              },
+              "x": 0
+            }
+          }
+        },
+        {
+          "id": "7403ae03-70fc-4ed1-ba03-000000000205",
+          "kind": "text",
+          "source": "Для b ≠ 0 период равен 2π/|b|, амплитуда равна |a|. Добавление c при положительном b сдвигает профиль влево на c/b относительно графика без фазы."
+        }
+      ]
+    }
+  ]
+}

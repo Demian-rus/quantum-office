@@ -36,7 +36,7 @@
 }
 .qs-studio .qo-work-group{min-width:64px;gap:2px;padding:0 11px}
 .qs-studio .qo-work-group-body{display:flex;min-height:52px;gap:5px;align-items:center;justify-content:flex-start}
-.qs-studio .qs-btn{
+.qs-studio .qo-work-ribbon .qs-btn{
  display:inline-flex;align-items:center;justify-content:center;
  width:var(--qo-office-ribbon-icon);min-width:var(--qo-office-ribbon-icon);
  max-width:var(--qo-office-ribbon-icon);height:var(--qo-office-ribbon-icon);
@@ -44,11 +44,11 @@
  background:transparent;color:var(--qo-text);border:1px solid transparent;
  border-radius:5px;box-sizing:border-box;cursor:pointer;flex:none;
 }
-.qs-studio .qs-btn>span{display:none!important}
-.qs-studio .qs-btn svg{display:block;width:17px;height:17px;flex:none}
-.qs-studio .qs-btn:hover:not(:disabled){background:var(--qo-hover);border-color:var(--qo-border)}
-.qs-studio .qs-btn[aria-pressed="true"]{background:var(--qo-accent-soft);color:var(--qo-accent);border-color:var(--qo-accent-border)}
-.qs-studio .qs-btn:disabled{opacity:.36;cursor:default}
+.qs-studio .qo-work-ribbon .qs-btn .qs-command-label{display:none}
+.qs-studio .qo-work-ribbon .qs-btn svg{display:block;width:17px;height:17px;flex:none}
+.qs-studio .qo-work-ribbon .qs-btn:hover:not(:disabled){background:var(--qo-hover);border-color:var(--qo-border)}
+.qs-studio .qo-work-ribbon .qs-btn[aria-pressed="true"]{background:var(--qo-accent-soft);color:var(--qo-accent);border-color:var(--qo-accent-border)}
+.qs-studio .qo-work-ribbon .qs-btn:disabled{opacity:.36;cursor:default}
 .qs-studio .qs-ribbon-save{align-self:center;margin-left:10px;padding:0 8px;color:var(--qo-muted);font-size:10px;white-space:nowrap}
 @media(max-width:700px){
  :is(.qo-document-workspace,.qo-slides-workspace,.qs-studio) .qo-work-tabs{overflow-x:auto;scrollbar-width:none}
@@ -57,4 +57,26 @@
 }
 @media print{
  .qs-studio .qo-office-toolbar{display:none!important}
+}
+
+/* DI03: file/export choices have words; formatting remains compact.  No sizing
+   overrides on a generic button, document, printable sheet or document canvas. */
+@media screen{
+ .qo-office-toolbar .qo-work-group-body:has(>.qo-office-named-command),
+ .ribbon .ribbon-group-content:has(>.qo-office-named-command){
+  display:grid;grid-template-rows:repeat(2,minmax(24px,1fr));grid-auto-flow:column;grid-auto-columns:max-content;
+  align-content:center;align-items:center;justify-content:start;justify-items:start;gap:2px 8px;min-width:0;
+ }
+ .qo-office-named-command[data-qo-command]{display:inline-flex;align-items:center;justify-content:start;gap:6px;padding:3px 7px;line-height:1.16;font:500 var(--qo-type-label,12px)/1.16 var(--qo-font-ui);text-align:start;white-space:nowrap;inline-size:max-content;max-inline-size:none;min-height:26px;}
+ .qo-office-named-command[data-qo-command] svg{width:16px;height:16px;flex:none;color:inherit;}
+ .qo-office-named-command[data-qo-command] span{display:inline;}
+ .qs-crop-bar .qo-office-named-command[data-qo-command]{min-height:29px;}
+ .qo-unified-shell{--qo-cmd-ink:var(--qo-shell-text);--qo-cmd-hover:var(--qo-shell-hover);--qo-cmd-selected-ink:var(--qo-shell-text);--qo-cmd-selected:var(--qo-shell-hover);--qo-cmd-mark:var(--qo-shell-text);--qo-cmd-focus:var(--qo-shell-text);}
+ .qo-unified-shell [data-qo-command="primary"]{--qo-cmd-ink:var(--qo-on-accent);--qo-cmd-hover:var(--qo-accent-fill-hover);--qo-cmd-pressed:var(--qo-accent-fill-pressed);}
+ .qo-unified-shell nav.modules[data-qo-command-group]{flex-wrap:nowrap;}
+ .qo-office-toolbar .qo-work-tabs[data-qo-command-group],.ribbon .ribbon-tabs[data-qo-command-group]{flex-wrap:nowrap;}
+ .qo-office-toolbar .qo-writer-icon-grid [aria-pressed=mixed]{box-shadow:inset 0 -2px var(--qo-accent);border-block-end:1px dashed var(--qo-accent);}
+}
+@media screen{
+ .qo-office-toolbar .qo-office-named-command[data-qo-command="primary"] svg,.ribbon .qo-office-named-command[data-qo-command="primary"] svg,.qs-crop-bar .qo-office-named-command[data-qo-command="primary"] svg{color:inherit;}
 }
