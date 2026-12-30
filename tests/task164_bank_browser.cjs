@@ -18,7 +18,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task164-ban
    q.answer='6 Н';q.comment='### Обоснование\nПрименим **второй закон Ньютона**.\n\n1. \\(F=ma\\).\n2. \\(F=2\\cdot3=6\\).';q.criteria='Записан закон Ньютона.';
    localStorage.setItem(QW_BANK_KEY,JSON.stringify([qwBankNormalize({id:'task164',bankNumber:1901,subject:'physics',grade:'11',exam:'ege',slot:'27',topic:'Динамика',task:q})]));
   });
-  await p.locator('[data-action="launcher-bank"]').click();
+  await p.locator('.dc-education [data-action="launcher-bank"]').click();
   await p.locator('#qw-dialog [data-bank-view="task164"]').click();
   await p.locator('#qw-dialog [data-bank-edit="task164"]').last().click();
   const editor=p.locator('.qw-bank-edit-dialog');

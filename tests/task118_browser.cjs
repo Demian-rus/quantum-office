@@ -1,3 +1,4 @@
+const {revealPane,listCards,fieldsInCard}=require('./diagnostic-workspace-controls.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
 const path=require('node:path');
@@ -33,10 +34,10 @@ const {pathToFileURL}=require('node:url');
  assert.equal(await page.evaluate(()=>qdDoc().sections.reduce((n,s)=>n+s.questions.length,0)),15);
  assert.equal(await page.evaluate(()=>qdDoc().history.length),0);
  await page.locator('[data-qd-action="mode"][data-mode="builder"]').click();
- const selector=page.locator('#qd-template-pick');
+ await revealPane(page,'precision-settings');const selector=page.locator('#qd-template-pick');
  assert.equal(await selector.locator('option').count(),14);
  await selector.selectOption('physics8');
- await page.locator('[data-qd-action="use-template"]').click();
+ await page.locator('[data-qd-action="use-template"]').click();await listCards(page);await fieldsInCard(page);
  const expanded=await page.evaluate(()=>({
   count:qdQuestionList().length,
   topics:qdDoc().sections.length,

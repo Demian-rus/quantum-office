@@ -19,4 +19,8 @@ async function fieldsInCard(page) {
  const toggle=page.locator('.qd-inspector-toggle[data-qd-action="properties"]');
  if(await toggle.count()&&await toggle.getAttribute('aria-expanded')==='true')await toggle.click();
 }
-module.exports={revealPane,listCards,diagnosticSample,fieldsInCard};
+async function openBuilderMenu(page) {
+ const menu=page.locator('.qd-command-menu');
+ if(await menu.count()&&!await menu.evaluate(e=>e.open))await menu.locator(':scope > summary').click();
+}
+module.exports={revealPane,listCards,diagnosticSample,fieldsInCard,openBuilderMenu};

@@ -19,7 +19,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task163-ban
    localStorage.setItem(QW_BANK_KEY,JSON.stringify([x,y]));
    localStorage.setItem(QW_BANK_NUMBER_KEY,'1802');
   });
-  await p.locator('[data-action="launcher-bank"]').click();
+  await p.locator('.dc-education [data-action="launcher-bank"]').click();
   const dialog=p.locator('#qw-dialog');
   await p.waitForFunction(()=>document.querySelectorAll('#qw-bank-list [data-bank-entry]').length===2);
   assert.equal(await dialog.locator('#qw-bank-list [data-bank-entry]').count(),2);
