@@ -10,7 +10,10 @@ def run():
         page.set_default_timeout(4000)
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
-        page.set_content(Path(__file__).parents[1].joinpath("dist/index.html").read_text(),wait_until="load")
+        # Open the actual standalone document; keep the 4s interaction bound.
+        # CI load previously timed out while injecting the 22 MB HTML through CDP.
+        page.goto(url,wait_until='load',timeout=30000)
+        page.locator('.launcher-editor .launcher-tile').first.wait_for(state='visible',timeout=4000)
         assert not errors, 'Uncaught initialization errors: '+repr(errors)
         assert page.locator('.launcher-editor .launcher-tile').count()==4, 'Office launcher must contain all four editors; page errors: '+repr(errors)
         assert sorted(page.locator('.dc-education .launcher-tile').evaluate_all('(xs) => xs.map(x => x.dataset.target)')) == ['bank','diagnostics','illustrations','studio','work']
