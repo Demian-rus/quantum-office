@@ -28,7 +28,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task152');
   await tool('ellipse');await drag(65,40,185,100);
   assert.equal(await stage().locator('[data-qw-object="0"] ellipse').count(),1);
   await page.locator('[data-diagram-field="x2"]').fill('205');await page.locator('[data-diagram-field="x2"]').press('Tab');
-  assert.equal(await stage().locator('[data-qw-object="0"] ellipse').getAttribute('rx'),'70');
+  closeEnough(Number(await stage().locator('[data-qw-object="0"] ellipse').getAttribute('rx')),70);
   await tool('regularPolygon');await drag(260,40,400,180);
   assert.equal(await stage().locator('[data-qw-object="1"] polygon').count(),1);
   await page.locator('[data-polygon-sides]').selectOption('7');

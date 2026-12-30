@@ -135,7 +135,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task1672');
   for(let i=0;i<3;i++){assert.deepEqual(finalGeometry.tasks[i].graph,original.tasks[i].graph);assert.deepEqual(finalGeometry.tasks[i].diagram,original.tasks[i].diagram);assert.equal(finalGeometry.tasks[i].image,original.tasks[i].image);}
   assert.equal(await p.evaluate(async()=>JSON.stringify((await qwBankRepository.getTask('task1672-raster')).task)),fixture.source);
   for(const [w,h] of [[1440,900],[1024,768]])for(const theme of ['light','dark']){
-   await p.setViewportSize({width:w,height:h});await p.evaluate(t=>{qoThemePreference=t;qoApplyAppearance();},theme);
+   await p.setViewportSize({width:w,height:h});await p.evaluate(t=>{qoAppearanceController.choose(t);},theme);
    assert.ok(await format.isVisible());assert.ok(await mode.isVisible());
    assert.ok(await mode.evaluate(e=>{const b=e.getBoundingClientRect(),panel=e.closest('.qw-pdf-design').getBoundingClientRect();return b.left>=panel.left-1&&b.right<=panel.right+1;}));
    await p.screenshot({path:path.join(out,'controls-'+w+'-'+theme+'.png')});

@@ -16,7 +16,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task1671');
  try{
   await p.goto(url);
   assert.equal(await p.locator('.launcher-editor .launcher-tile').count(),4);
-  assert.equal(await p.locator('.qo-education-launcher .launcher-tile').count(),5);
+  assert.equal(await p.locator('.dc-education .launcher-tile').count(),5);
   assert.equal(await p.locator('.global-bar .modules [data-target="illustrations"]').count(),1);
   await p.screenshot({path:path.join(out,'home.png'),fullPage:true});
   await route('diagnostics');
@@ -69,7 +69,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task1671');
   const checked=await p.evaluate(async text=>{await decodeOfficeBackupWithBank(text);return true;},fs.readFileSync(backupPath,'utf8'));
   assert.equal(checked,true,'common verified backup works from bank route');
   for(const [width,height] of [[1920,1080],[1440,900],[1024,768]])for(const theme of ['light','dark']){
-   await p.setViewportSize({width,height});await p.evaluate(t=>{qoThemePreference=t;qoApplyAppearance();},theme);
+   await p.setViewportSize({width,height});await p.evaluate(t=>{qoAppearanceController.choose(t);},theme);
    for(const target of ['home','writer','diagnostics','work','bank']){
     await route(target);if(target==='bank'){
      await ready();
