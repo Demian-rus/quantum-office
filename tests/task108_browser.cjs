@@ -1,3 +1,4 @@
+const {listCards}=require('./diagnostic-workspace-controls.cjs');
 const {openDiagnosticMenu}=require('./diagnostic-menu.cjs');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 const assert=require('node:assert/strict');
@@ -51,7 +52,7 @@ const {pathToFileURL}=require('node:url');
  assert.equal(await page.locator('.qd-library-card').filter({hasText:'Молекулы: авторская диагностика — копия'}).count(),1);
  await page.locator('.qd-library-card').filter({hasText:'Алгебра: уравнения и функции'})
    .locator('[data-qd-action="library-open"]').click();
- assert.ok((await page.locator('.qd-edit-card').count())>=18,'math7 opens for authoring in TASK141');
+ await listCards(page);assert.ok((await page.locator('.qd-edit-card').count())>=18,'math7 opens for authoring in TASK141');
  await library();
  card=page.locator('.qd-library-card').filter({hasText:'Молекулы: авторская диагностика'})
    .filter({has:page.locator('[data-qd-action="library-edit"]')}).last();

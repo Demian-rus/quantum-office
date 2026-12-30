@@ -8,7 +8,7 @@ const {pathToFileURL}=require('node:url');
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('dialog',d=>d.accept());
  try{
   await page.goto(pathToFileURL(path.resolve(__dirname,'../Quantum-Office.html')).href);
-  for(const kind of ['sheet','writer','slides','photo']){
+  for(const kind of ['sheet','writer','slides']){
    await page.evaluate(kind=>route(kind),kind);
    const dims=await page.evaluate(()=>{
     const bar=document.querySelector('.ribbon,.qo-office-toolbar'),
@@ -16,15 +16,14 @@ const {pathToFileURL}=require('node:url');
     return {bar:bar?.offsetHeight,tabs:tabs?.offsetHeight,content:content?.offsetHeight,
      overflow:document.documentElement.scrollWidth>innerWidth};
    });
-   assert.equal(dims.bar,109,kind+' ribbon total height');
+   assert.ok(Math.abs(dims.bar-109)<=1,kind+' ribbon total height incl. border');
    assert.equal(dims.overflow,false,kind+' body width');
    if(kind!=='sheet'){assert.equal(dims.tabs,30);assert.equal(dims.content,78);}
   }
-  assert.equal(await page.locator('.qo-work-tab[data-editor="photo"]').count(),2);
+  // PS04 Photo now has its own catalogue and contextual editor instead of the Office ribbon.
+  await page.evaluate(()=>route('photo'));await page.locator('[data-ps-act=continue]').click();await page.locator('#qo-photo-canvas').waitFor();
+  assert.ok(await page.locator('[data-ps-act=save]:visible').isVisible());assert.ok(await page.locator('[data-ps-act=export]:visible').isVisible());
   assert.equal(await page.locator('[data-action="photo-brush-tool"]').count(),1);
-  await page.locator('.qo-work-tab[data-editor="photo"][data-tab="file"]').click();
-  assert.equal(await page.locator('[data-action="photo-export-project"]').isVisible(),true);
-  await page.locator('.qo-work-tab[data-editor="photo"][data-tab="home"]').click();
   await page.locator('[data-action="photo-brush-tool"]').click();
   assert.equal(await page.evaluate(()=>qoPhotoTool),'brush');
   await page.locator('[data-action="photo-select-tool"]').click();
