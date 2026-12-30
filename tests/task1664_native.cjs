@@ -211,6 +211,8 @@ let connection,dialogs;
  // TASK167.2: exercise actual layout controls on the bank image, then retain the local width for restart stages.
  const originalBankFigure=await page.evaluate(async()=>JSON.stringify((await qwBankRepository.getTask('native-0')).task));
  await page.evaluate(()=>qwPreview());
+ const figurePanel=page.locator('[data-design-group=illustrations]');
+ if(!await figurePanel.evaluate(e=>e.open))await figurePanel.locator('summary').click();
  await page.locator('#qw-layout-figure-mode').selectOption('manual');
  await page.locator('#qw-layout-figure-width').fill('62');
  await page.locator('#qw-layout-figure-width').press('Tab');

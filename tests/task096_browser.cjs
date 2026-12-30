@@ -21,6 +21,7 @@ async function computedContrast(p, selector) {
 async function colors(p,selector){return p.locator(selector).first().evaluate(el=>{const s=getComputedStyle(el);return {fg:s.color,bg:s.backgroundColor,border:s.borderTopColor,outline:s.outlineColor,outlineWidth:s.outlineWidth,outlineStyle:s.outlineStyle}})}
 (async()=>{
  const browser=await chromium.launch({headless:true,...(process.env.QO_CHROMIUM_PATH?{executablePath:process.env.QO_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
+ try{
  const ctx=await browser.newContext({viewport:{width:1440,height:960},acceptDownloads:true});
  const p=await ctx.newPage();p.on('pageerror',e=>errors.push(e.message));p.on('dialog',d=>d.accept());await p.goto(url);
  await p.evaluate(()=>{
@@ -118,6 +119,7 @@ async function colors(p,selector){return p.locator(selector).first().evaluate(el
  }
  const download=q.waitForEvent('download');await q.locator('#export-tokens').click();const d=await download;await d.saveAs(path.join(out,'catalog-tokens.json'));assert.equal(Object.keys(JSON.parse(fs.readFileSync(path.join(out,'catalog-tokens.json'))).tokens).length,16);
  check('live production component catalog: states, menus, modal and token JSON export');await c.close();
- assert.deepEqual(errors,[]);check('no Chromium runtime errors');await browser.close();
+ assert.deepEqual(errors,[]);check('no Chromium runtime errors');
  fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({results,matrix,contrast,notifications,errors,zoomMethod:'physical viewport / zoom, matching deviceScaleFactor; headless layout equivalent, not OS browser chrome'},null,2));console.log('COMPLETE',results.length,'checks;',matrix.length,'layouts;',contrast.length,'contrast pairs');
+ }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
