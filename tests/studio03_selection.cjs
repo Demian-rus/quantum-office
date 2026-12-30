@@ -88,11 +88,14 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
    await saved();
   });
   assert.ok(await p.evaluate(()=>materialSession.revision)>revision);
+  // SD02 displays the active range's controls in the contextual formatting bar.
+  const quick=k=>p.locator('[data-sd02-action="'+k+'"]');
   for(const k of ['bold','italic','underline','font','size','color']){
-   if(['bold','italic','underline'].includes(k))await control(k).click();
-   if(k==='font')await control(k).selectOption({label:'Arial'});
-   if(k==='size'){await control(k).fill('18');await control(k).press('Tab');}
-   if(k==='color')await control(k).evaluate(n=>{n.value='#234567';n.dispatchEvent(new Event('change',{bubbles:true}));});
+   if(!(await p.locator('.sd02-qf-toolbar').isVisible()))await p.keyboard.press('Alt+F10');
+   if(['bold','italic','underline'].includes(k))await quick({bold:'weight',italic:'slant',underline:'decoration'}[k]).click();
+   if(k==='font'){await quick('font').click();await p.locator('[data-sd02-search]').fill('Arial');await p.locator('[data-sd02-font=arial]').click();}
+   if(k==='size'){await p.locator('[data-sd02-size]').fill('18');await p.locator('[data-sd02-size]').press('Enter');}
+   if(k==='color'){await quick('palette').click();await p.locator('[data-sd02-hex]').fill('#234567');await p.locator('[data-sd02-hex]').press('Enter');}
    await saved();assert.equal((await state()).text,selected.text,k);
   }
   const styles=await el.evaluate(e=>{

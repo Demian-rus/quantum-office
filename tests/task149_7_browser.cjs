@@ -20,7 +20,8 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task149.7')
    const line=(await geometry())[0];
    // Containment semantics: enclosing the whole visible segment selects it.
    await drag(2,90,518,150);assert.deepEqual(await selected(),[0],kind+' visible segment must be selected');
-   await p.keyboard.press('Escape');
+   // Escape is now the intentional scoped dirty-editor exit, not deselect. Click empty canvas.
+   await drag(30,30,30,30);assert.deepEqual(await selected(),[]);
    // The anchor is not the bounds of the extended visible geometry.
    await drag(140,100,180,140);assert.deepEqual(await selected(),[],kind+' anchor-only box must not select the whole line');
    // A small box intersecting only the middle is not full containment either.
@@ -39,7 +40,7 @@ const root=path.resolve(__dirname,'..'),out=path.join(root,'evidence/task149.7')
   const b=await stage.boundingBox();await p.mouse.click(b.x+120*b.width/520,b.y+220*b.height/320);
   await tool('select');await selectDiagramObject(p, 0);await tool('perpendicular');await p.mouse.click(b.x+350*b.width/520,b.y+200*b.height/320);
   const prior=await geometry();await selectDiagramObject(p, 0);await p.locator('[data-diagram-field="y2"]').fill('180');await p.locator('[data-diagram-field="y2"]').press('Tab');
-  const linked=await geometry(),u={x:200,y:80};assert.ok(Math.abs(u.x*(linked[0].y2-linked[0].y1)-u.y*(linked[0].x2-linked[0].x1))<.01);assert.ok(Math.abs(u.x*(linked[1].x2-linked[1].x1)+u.y*(linked[1].y2-linked[1].y1))<.01);
+  const linked=await geometry(),xy=await Promise.all(['x','y','x2','y2'].map(k=>p.locator('[data-diagram-field="'+k+'"]').inputValue().then(Number))),u={x:xy[2]-xy[0],y:xy[3]-xy[1]};assert.ok(Math.abs(u.x-200)<.1&&Math.abs(u.y-80)<.1);assert.ok(Math.abs(u.x*(linked[0].y2-linked[0].y1)-u.y*(linked[0].x2-linked[0].x1))<.01);assert.ok(Math.abs(u.x*(linked[1].x2-linked[1].x1)+u.y*(linked[1].y2-linked[1].y1))<.01);
   await p.locator('#qw-visual-undo').click();assert.deepEqual(await geometry(),prior);await action('visual-apply').click();
   assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'marquee-result.json'),JSON.stringify({status:'PASS',checks,linkedEdit:true,errors},null,2));
   console.log('PASS TASK149.7: visible line containment, anchor-only exclusion, group movement, Undo/Redo, linked direction edit');

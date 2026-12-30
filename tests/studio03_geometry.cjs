@@ -81,8 +81,8 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url');
   await page.locator('[data-tool=rightAngleMark]').click();await clickAt(200,160);
   assert.match(await page.locator('#qw-visual-state').innerText(),/выберите угол 90°/);
   assert.match(await properties.locator('.qw-objects-section summary').innerText(),/Объекты \(3\)/,'an invalid angle does not add a marker or alter the source');
-  page.once('dialog',dialog=>dialog.accept());
   await page.locator('[data-qw-action=visual-cancel]').click();
+  await page.locator('.qw-visual-close-confirm').getByRole('button',{name:'Выйти без сохранения',exact:true}).click();
 
   await page.locator('.ms-diagram-object figure').dblclick();await stage.waitFor();
   assert.equal(await stage.locator('[data-qw-object="2"] [data-angle-warning]').count(),0,'cancelling restores the last applied geometry');
