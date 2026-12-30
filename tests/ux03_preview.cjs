@@ -90,7 +90,7 @@ async function runPreview(page,out,project){
   }
  }
  try{
-  await page.evaluate(()=>{qoThemePreference='light';qoApplyAppearance();route('work');qwSelected=qwDoc.tasks[0].id;qwRender();});
+  await page.evaluate(()=>{qoAppearanceController.choose('light');route('work');qwSelected=qwDoc.tasks[0].id;qwRender();});
   assert.equal(await page.locator('html').getAttribute('data-qo-theme'),'light');
   await number(editor,expected);await screenshot('constructor-visual-editor');
   await editor.locator('[data-bank-source]').click();await number(editor,expected);await screenshot('constructor-source-editor');await editor.locator('[data-bank-source]').click();
