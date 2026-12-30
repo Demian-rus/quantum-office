@@ -62,8 +62,12 @@ function ungroupExpected(source,itemId){
   }
   async function reopen(id){
    await openCatalog();await p.reload();
-   if(await p.locator('[data-ms=list]').count()===0){await p.locator('[data-ms=to-catalog]').click();}
-   await p.locator('[data-ms=list]').waitFor();await p.locator('[data-material-id="'+id+'"]').click();
+   // Reload completes before asynchronous catalog restoration. Wait for one of
+   // the actual Studio states instead of deciding from an empty startup shell.
+   const catalog=p.locator('[data-ms=list]:visible'),back=p.locator('[data-ms=to-catalog]:visible');
+   await catalog.or(back).first().waitFor();
+   if(!await catalog.isVisible()){await back.click();}
+   await catalog.waitFor();await catalog.locator('[data-material-id="'+id+'"]').click();
    await p.waitForFunction(id=>materialSession.doc?.id===id,id);await p.locator('[data-ms-object]').first().waitFor();
   }
   async function actionMenu(id,selector){
@@ -337,10 +341,11 @@ function ungroupExpected(source,itemId){
     await imported.locator('#material-file').setInputFiles(qmaterialPath);await imported.waitForFunction(id=>materialSession.doc?.id===id,middleInfo.doc.id);
     const qmDoc=await imported.evaluate(()=>structuredClone(materialSession.doc));assert.deepEqual(comparable(qmDoc),comparable(afterState),'QMATERIAL import round-trips the extracted document');
 
-    const archived=await browser.newPage({viewport:{width:1600,height:1000},offline:true});archived.on('pageerror',error=>errors.push(error.message));archived.on('dialog',dialog=>dialog.accept());
+    const archived=await browser.newPage({viewport:{width:1600,height:1000},offline:true});archived.on('pageerror',error=>errors.push(error.message));
     await archived.goto(url);await archived.locator('.global-bar [data-target=studio]').click();await archived.locator('[data-ms=list]').waitFor();
-    await archived.locator('[data-ms=archive-file]').setInputFiles(archivePath);
-    await archived.waitForTimeout(500);
+    const archiveConfirm=archived.waitForEvent('dialog').then(dialog=>dialog.accept());
+    await Promise.all([archived.locator('[data-ms=archive-file]').setInputFiles(archivePath),archiveConfirm]);
+    await archived.waitForFunction(async ids=>{const rows=await Promise.all(ids.map(id=>materialStore('get',{id})));return rows.every(Boolean);},[middleInfo.doc.id,...transferred.map(doc=>doc.id)]);
     const archiveState=await archived.evaluate(async id=>({record:await materialStore('get',{id}),rows:materialSession.rows.map(row=>row.id),status:materialControl('status')?.innerText}),middleInfo.doc.id);
     assert.ok(archiveState.record,`Studio archive should restore the document. Rows: ${archiveState.rows.join(',')}; status: ${archiveState.status}`);
     assert.deepEqual(comparable(archiveState.record.doc),comparable(afterState),'Studio archive restores the complete extracted document');
