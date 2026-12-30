@@ -47,12 +47,18 @@ const root=path.resolve(__dirname,'..'),out=path.resolve(process.env.QO_EVIDENCE
  const demo={version:1,width:900,height:650,name:'Studio_TASK098_demo',bg:'#f1ede5',transparent:false,imageSrc:'',adjust:{brightness:100,contrast:100,saturation:100},strokes:[
  {id:'card',tool:'rect',points:[[35,45],[865,605]],fill:true,size:1,color:'#187e94',opacity:.1},
  {id:'circle',tool:'ellipse',points:[[650,430],[820,600]],fill:true,size:1,color:'#1a8fa5',opacity:.9},
- {id:'label',tool:'text',points:[[80,95]],text:'QUANTUM STUDIO / TASK 098',font:'Arial',size:16,spacing:1.5,color:'#386174',textBox:{width:700,height:30}},
- {id:'headline',tool:'text',points:[[80,170]],text:'Создавайте\nсмелые обложки',font:'Georgia',size:46,bold:true,spacing:.3,lineHeight:1.25,color:'#143f58',textBox:{width:550,height:160},shadow:true,shadowX:1,shadowY:2,shadowBlur:3,shadowColor:'#829ba3'},
- {id:'caption',tool:'text',points:[[80,370]],text:'Оформляйте текст. Подбирайте цвет.\nСохраняйте редактируемый проект.',font:'Arial',size:23,lineHeight:1.5,color:'#34566c',textBox:{width:700,height:100}}
- ]};await p.evaluate(v=>{qoPhotoApplyState(v);qoPhotoSetSelection(['headline']);qoPhotoRefresh();qoPhotoFit();},demo);
+ {id:'label',tool:'text',points:[[80,95]],text:'QUANTUM STUDIO / TASK 098',font:'Manrope',size:16,spacing:1.5,color:'#386174',textBox:{width:700,height:30}},
+ {id:'headline',tool:'text',points:[[80,170]],text:'Создавайте\nсмелые обложки',font:'PT Serif',size:46,bold:true,spacing:.3,lineHeight:1.25,color:'#143f58',textBox:{width:550,height:160},shadow:true,shadowX:1,shadowY:2,shadowBlur:3,shadowColor:'#829ba3'},
+ {id:'caption',tool:'text',points:[[80,370]],text:'Оформляйте текст. Подбирайте цвет.\nСохраняйте редактируемый проект.',font:'Manrope',size:23,lineHeight:1.5,color:'#34566c',textBox:{width:700,height:100}}
+ ]};
+ // This is a new synthetic demo, not a legacy fixture. Require the exact bundled faces before export.
+ assert.deepEqual(await p.evaluate(strokes=>psTypeLoadFor(strokes),demo.strokes),[]);
+ await p.evaluate(v=>{qoPhotoApplyState(v);qoPhotoSetSelection(['headline']);qoPhotoRefresh();qoPhotoFit();},demo);
 
  for(const theme of ['light','dark']){await p.locator('.qo-theme-toggle:visible').first().click();await p.locator('[data-qa-tab="themes"]').click();const appearance=p.locator('#qa-choice');await appearance.selectOption(theme==='dark'?'dark':'classic');await p.waitForFunction(t=>document.documentElement.dataset.qoTheme===t,theme);await p.locator('[data-qa="close"]').click();await p.locator('#qa-choice').waitFor({state:'detached'});await p.locator('.qs-text-properties details').first().evaluate(e=>e.open=true);await p.screenshot({path:path.join(out,`studio_${theme}_text.png`)});await p.evaluate(()=>{qoColorTarget='tool';document.querySelector('.qs-text-properties details').open=false;qoPhotoRefresh();document.querySelector('.qs-color-palette').open=true;});await action('picker-start');await p.locator('.qs-color-palette').evaluate(e=>e.scrollIntoView({block:'center'}));const a=await point([735,520]);await p.mouse.move(a.x,a.y);await p.screenshot({path:path.join(out,`studio_${theme}_picker.png`)});await p.keyboard.press('Escape');}
- await download('export-project');await download('export');
+ const demoProject=await download('export-project'),demoPNG=await download('export');
+ assert.deepEqual(JSON.parse(fs.readFileSync(demoProject,'utf8')),await state());
+ assert.ok(fs.readFileSync(demoPNG).subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])));
+ console.log('PASS portable synthetic demo uses actual bundled faces and exports editable project + PNG');
  assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({results,errors},null,2));await b.close();complete=true;console.log('COMPLETE',results.length,'checks');
 })().catch(e=>{console.error(e.stack);process.exit(1)});
