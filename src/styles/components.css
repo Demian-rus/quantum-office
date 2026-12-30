@@ -923,6 +923,10 @@ button {
   align-items: center;
 }
 
+/* The current document library uses a flex row and a disclosure menu. */
+.d06-doc-row:has(> .file-card-rename) { flex-wrap: wrap; }
+.d06-doc-row > .file-card-rename { flex: 0 0 100%; min-width: 0; padding: 4px 0 8px; }
+
 .file-card-rename input {
   flex: 1;
   min-width: 0;

@@ -401,9 +401,13 @@ jobs:
       - run: python tests/task076_browser.py
         if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
 
+      - run: node tests/ci-library-rename.cjs
+        if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
+        timeout-minutes: 5
       - run: node tests/task095_browser.cjs
         if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
       - run: node tests/task096_browser.cjs
+        timeout-minutes: 15
         if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}
       - run: node tests/task097_browser.cjs
         if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' }}

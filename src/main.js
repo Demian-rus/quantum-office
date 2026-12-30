@@ -272,7 +272,7 @@ function removeBook(id){const b=workspace.books.find(x=>x.id===id);if(!b||!confi
 function cloneBook(id){const orig=workspace.books.find(x=>x.id===id);if(!orig)return;const copy=structuredClone(orig), fresh=newWorkbook();copy.id=fresh.id;copy.name=`${copy.name} — копия`;copy.created=copy.updated=dateNow();workspace.books.unshift(copy);workspace.active=copy.id;activeCell=rangeEnd='A1';extraRanges=[];extraRangeSheetId=null;scrollTop=scrollLeft=0;persist();page='sheet';render();}
 /** Rename a library card without opening its workbook or changing cell data. */
 function renameBookInline(id,button){
- const item=workspace.books.find(b=>b.id===id),card=button.closest('.file-card');
+ const item=workspace.books.find(b=>b.id===id),card=button.closest('.file-card,.d06-doc-row');
  if(!item||!card||card.querySelector('.file-card-rename'))return;
  const form=document.createElement('form');form.className='file-card-rename';
  const input=document.createElement('input');input.type='text';input.maxLength=200;
@@ -287,7 +287,9 @@ function renameBookInline(id,button){
   if(title!==item.name){item.name=title;item.updated=dateNow();dirtyFiles.add(item.id);persist();}
   render();
  });
- form.append(input,ok,cancel);card.querySelector('.file-card-actions').before(form);
+ form.append(input,ok,cancel);
+ const menu=card.querySelector('.d06-doc-actions');
+ if(menu){menu.open=false;card.append(form);}else card.querySelector('.file-card-actions').before(form);
  input.focus();input.select();
 }
 function safeFile(s){return String(s).replace(/[\\/:*?"<>|]/g,'_').slice(0,90)||'quantum-office';}
