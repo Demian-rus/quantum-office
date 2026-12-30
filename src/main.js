@@ -2545,7 +2545,7 @@ function qoPhotoFileDownload(name,content,type){return download(name,content,typ
 async function qoPhotoExport(){try{await qoPsExportRun('png');}catch(error){status(error.message,true);}}
 async function qoPhotoExportProject(asNew=false){try{
  const filename=asNew&&!qoNativeDesktop?prompt('Сохранить QSTUDIO как',qoPhotoFile):qoPhotoFile;
- if(!filename?.trim())return;const model=qoPhotoState();const data=model.version===2?psEncodeProject(model):JSON.stringify(validateStudioProject(model));if(new Blob([data]).size>PS_PROJECT_LIMIT)throw Error('Проект больше 64 МиБ');await qoPhotoFileDownload(safeFile(filename.replace(/\.[^.]+$/,''))+'.qstudio',data,'application/json');}catch(error){status(error.message,true);}}
+ if(!filename?.trim())return;qoPhotoCancelCrop();const model=qoPhotoState();const data=model.version===2?psEncodeProject(model):JSON.stringify(validateStudioProject(model));if(new Blob([data]).size>PS_PROJECT_LIMIT)throw Error('Проект больше 64 МиБ');await qoPhotoFileDownload(safeFile(filename.replace(/\.[^.]+$/,''))+'.qstudio',data,'application/json');}catch(error){status(error.message,true);}}
 async function qoPhotoReadImage(file){if(!file||!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>8_000_000)throw Error('Изображение: PNG, JPEG или WebP до 8 МБ');return await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Ошибка чтения файла'));r.readAsDataURL(file);});}
 async function qoPhotoFileLoad(file){
  if(!file.name.toLowerCase().endsWith('.qstudio')){

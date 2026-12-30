@@ -20,6 +20,10 @@ DELTAS = {
     ('theory-notes.pdf', 1): ((55, 321, 542, 376),
         '92158747fa3170ccefabed96a9f6cc0c89631a16d235dc88f9caa397263295d6',
         '038f866d49abc8807a4ec4d6efcd15d0eef53e0dc78d710b8a2085d37dd6d305'),
+    # 0.4.22: two occurrences of the Cyrillic subscript "kad" now have compact, correct spacing.
+    ('theory-notes.pdf', 2): ((93, 340, 528, 380),
+        '23196b8239c5c97aa7592d8917077dc456715311e15a5d53c0944c0de9f1a784',
+        'e3b2d4bb854880dd962443f2764a357d9f60d19d8062745f90673a48f336bc52'),
 }
 ORDINALS = {1: {13: '1', 49: '2', 94: '3', 132: '4', 185: '5'}, 2: {0: '6'}}
 
